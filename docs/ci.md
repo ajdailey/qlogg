@@ -12,6 +12,8 @@ run.
 test x6 ------------+----------------------> coverage-badge   push to main
                     |
 package -> bundle x6 +--> release             v* tag; needs test, bundle
+                    |     |
+                    |     +--> winget x2      every run; needs bundle, and release on a v* tag
                     |
 test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk4, bundle
 ```
@@ -24,6 +26,7 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `test-gtk4` | `ubuntu-24.04` | The SWT modules' and `qlogg-dist`'s tests with `SWT_GTK4=1`; a test that hits a known GTK 4 failure skips itself |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 13 signed archives, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
+| `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qlogg-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
 
 CI keeps the JDK archives, `rcodesign`, `nfpm` and NSIS in
@@ -179,7 +182,7 @@ To release:
 
 6. Publish the draft on the Releases page, or with `gh release edit v<version>
    --draft=false`. Publishing starts the [package repository](#package-repository)
-   update.
+   update and, for a final tag, the [WinGet](#winget) pull request.
 
 To fix a bad draft, delete the draft and the tag
 (`gh release delete v<version> --cleanup-tag`) and tag again.
@@ -230,6 +233,129 @@ expiry apt and dnf refuse the repository's indexes. Before then, extend the
 key or create a new one and replace the public key and the secret, as the
 `ajdailey/packages` README describes; a new key means every user downloads the
 repository file again.
+
+## WinGet
+
+`.github/workflows/winget.yml` writes the WinGet manifests of package
+`AdamDailey.QLogg` for a release's two Windows setups, validates them, and
+installs from them; a final release also opens the pull request that adds them
+to `microsoft/winget-pkgs`. Release candidates are tested and never submitted;
+`winget install AdamDailey.QLogg` works once that pull request merges.
+
+| Started by | Setups from | winget installs from | Pull request |
+|---|---|---|---|
+| `ci.yml` job `winget`, every run | The run's `qlogg-archives` | An HTTP server on the runner (`winget-local-url.ps1`), signed runs only | Never |
+| A published `v*` release | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags |
+| Manual run, input `tag` (default `continuous`) | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags, with input `submit`; `dry_run` submits nothing |
+
+A `v*` tag's CI run waits for the draft release, and its manifests name the
+asset URLs that release gets when published. A draft's assets download only
+with a token, and winget sends none, so that run serves the same setup files
+over HTTP and installs from a copy of the manifests whose `InstallerUrl`
+points there. The URL names the address of the runner's default route; the
+script exempts winget from loopback isolation (`CheckNetIsolation
+LoopbackExempt`) and sets its `network.downloader` to `wininet`. With the
+default downloader, or from `127.0.0.1` or `localhost`, the download fails
+with `0x80072EFD` (measured on `windows-2025`). Other CI runs name the
+`continuous` release.
+
+`.github/scripts/winget-manifests.sh <setup dir> <tag> <out dir>` writes
+schema 1.28.0 manifests in the `winget-pkgs` layout: `AdamDailey.QLogg.yaml`,
+`AdamDailey.QLogg.installer.yaml` and `AdamDailey.QLogg.locale.en-US.yaml`,
+with the version the setup file names. The installer manifest has four
+`nullsoft` installers:
+
+| Architecture | Scope | Switches | `ProductCode` | Installed apps name |
+|---|---|---|---|---|
+| `x64`, `arm64` | `user` | `/S /USER` | `QLogg.User` | QLogg (current user) |
+| `x64`, `arm64` | `machine` | `/S /MACHINE` | `QLogg` | QLogg |
+
+`ProductCode` and `AppsAndFeaturesEntries` name the setup's Installed apps
+keys, so winget finds an install made by setup or by winget. Machine scope
+carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
+unelevated caller exits 5 instead of asking for elevation. The locale manifest
+names Adam Dailey as publisher and Apache-2.0 as license;
+`AppsAndFeaturesEntries` carry Publisher `QLogg`, the value setup writes.
+
+Job `test` runs on `windows-2025` and `windows-11-arm`:
+
+1. `Manifests`: `winget-manifests.sh`; the x64 job uploads them as
+   `winget-manifests`.
+2. `winget`: `winget-setup.ps1` installs WinGet 1.29.380, SHA-256 checked,
+   when the image has none or one older than 1.28, and enables
+   `LocalManifestFiles`.
+3. `Validate`: `winget validate --manifest`.
+4. `Install, run and uninstall`: `winget-install-test.ps1` once per scope,
+   user then machine: `winget install --manifest` for the runner's
+   architecture, checks the folder and the Installed apps key, name and
+   version, starts `qlogg.exe` until its log shows the main window, then
+   `winget uninstall --manifest` and checks that the folder and key are gone.
+   A winget command that runs past 300 s fails the step and lists the
+   processes started after it.
+
+The install test runs only on signed setups: a `ci.yml` run passes input
+`signed` true on a push to `main` or a `v*` tag, the rule `EXPECT_SIGNED`
+follows, and `winget.yml`'s own release and manual runs take release assets,
+which signed builds produce. Any other run (pull requests, other branches,
+manual `ci.yml` runs) validates only and skips the install with a notice
+(step `Unsigned setups`). On `windows-2025`, winget installing an unsigned
+setup stops after `Starting package install...` and never exits; the cause is
+not found. The same unsigned setup installed on `windows-11-arm`, and signed
+setups install on both runners.
+
+Job `submit` runs on `windows-2025` and submits the manifests the `test`
+job's `Manifests` step wrote, from the `winget-manifests` artifact:
+
+1. `wingetcreate`: `wingetcreate-setup.ps1` downloads `wingetcreate.exe`
+   1.28.1.0 from the `microsoft/winget-create` release, checks its SHA-256,
+   and writes its settings: telemetry off, no browser after a pull request,
+   target `microsoft/winget-pkgs`. 1.28.1.0 is the first release on manifest
+   schema 1.28.0.
+2. `Open the winget-pkgs pull request`: `winget-submit.ps1` ends with a
+   notice, passing, when the `WINGET_PAT` secret is missing, when the tag is
+   not final (`v` and digits and dots only), when `winget-pkgs` holds the
+   version, or when an open pull request's title names the package and
+   version. Otherwise it runs `wingetcreate submit --prtitle <title> --no-open
+   --token <WINGET_PAT>`, which forks `winget-pkgs` to the token user's
+   account when needed and opens the pull request. The title is `New package:
+   AdamDailey.QLogg version <version>` for the first version and `New
+   version:` after. The token reaches `wingetcreate` from the step's
+   environment, so the step log holds only the masked secret.
+
+A manual run with `dry_run` runs both steps, reports every check, and prints
+the `wingetcreate submit` command instead of running it. A release published
+before the secret existed, or a failed run, is submitted again with:
+
+```sh
+gh workflow run winget.yml -f tag=v<version> -f submit=true
+```
+
+### WinGet token
+
+`WINGET_PAT` is a personal access token (classic) of `ajdailey` with the
+`public_repo` scope. GitHub lists contributing to a public repository the user
+is not a member of, such as `microsoft/winget-pkgs`, among the fine-grained
+token's limitations ("Managing your personal access tokens"), and
+`wingetcreate`'s `doc/token.md` asks for a classic token with `public_repo`
+and states that fine-grained tokens are not supported. `public_repo` grants write access to every public repository of
+the account, so give the token an expiry.
+
+1. Optional: fork `microsoft/winget-pkgs` to `ajdailey/winget-pkgs`
+   (`gh repo fork microsoft/winget-pkgs --clone=false --default-branch-only`);
+   the first submission creates the fork otherwise.
+2. GitHub Settings, Developer settings, Personal access tokens, Tokens
+   (classic), Generate new token (classic): note `winget-pkgs submit`, scope
+   `public_repo` only, an expiry of up to a year.
+3. `gh secret set WINGET_PAT --repo ajdailey/qlogg`, and the same in
+   `ajdailey/qcaret`, which uses the same token.
+4. On the first pull request, sign the Microsoft Contributor License Agreement
+   when its bot asks.
+
+GitHub emails before the token expires. An expired or revoked token fails the
+`Open the winget-pkgs pull request` step: `wingetcreate` prints "Token was
+invalid" (wording from its 1.28.1.0 resources, not observed). To rotate, use
+Regenerate token on the token's page, which keeps the scope, and set the secret
+again in each repository.
 
 ## Dependencies
 
