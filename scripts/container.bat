@@ -45,10 +45,14 @@ set "REST=!argline:*rem #=!"
 set "REST=!REST:~0,-2!"
 set "QT=""
 
-rem A double-clicked window closes on exit and takes the output with it.
+rem A double-clicked window closes on exit and takes the output with it, so it
+rem pauses. Explorer runs cmd /c ""<script>" ", with no arguments and a final
+rem quote-space-quote; PowerShell and cmd /c also name the script, without it.
 set "PAUSE_ON_EXIT="
 set "LINE=!cmdcmdline!"
-if /i not "!LINE:%~nx0=!"=="!LINE!" set "PAUSE_ON_EXIT=1"
+set "END=!LINE:~-3!"
+set "END=!END:"=Q!"
+if not defined REST if "!END!"=="Q Q" if /i not "!LINE:%~nx0=!"=="!LINE!" set "PAUSE_ON_EXIT=1"
 
 :parse
 call :split

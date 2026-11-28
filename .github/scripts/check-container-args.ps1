@@ -2,7 +2,8 @@
 # (Linux) with QLOGG_CONTAINER_DRYRUN=1, and fails unless each case prints the expected output
 # directory and docker compose run line: named commands, check -Pcoverage, --out with a space,
 # the README's GTK 4 route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in
-# arguments.
+# arguments. On Windows it then checks that container.bat pauses before exit only when
+# double-clicked, not when run from PowerShell with output redirected or from cmd /c.
 $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -48,6 +49,60 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
     if (-not $process.WaitForExit(60000)) { throw "container.bat $($case[0]) did not exit within 60 s" }
     if ($process.ExitCode -ne 0) { Write-Output "FAIL: container.bat $($case[0]) exited $($process.ExitCode)"; $failures++; continue }
     Assert-Output "container.bat $($case[0])" $stdout $case[1]
+  }
+
+  # Pause cases run without the dry run, with PATH a folder holding only where.exe, so
+  # each fails before docker; windows-2025 finds docker with PATH System32 alone. stdin is closed:
+  # a pause prints its prompt and returns instead of waiting.
+  Write-Output "docker on this runner: $((Get-Command docker -ErrorAction SilentlyContinue).Source)"
+  $noDocker = Join-Path $work 'path-without-docker'
+  New-Item -ItemType Directory -Force -Path $noDocker | Out-Null
+  Copy-Item -Force (Join-Path $env:SystemRoot 'System32\where.exe') $noDocker
+  $pwsh = (Get-Process -Id $PID).Path
+  $log = Join-Path $work 'container-pause.log'
+  $batQ = $bat -replace "'", "''"
+  $logQ = $log -replace "'", "''"
+  # Each case: name, program, arguments, expected message, whether it must pause.
+  # PowerShell runs a .bat as cmd /c "<path> args", so cmdcmdline names the script;
+  # the last case is Explorer's double-click line.
+  $pauseCases = @(
+    @('PowerShell, redirected: container.bat --out', $pwsh,
+      "-NoProfile -NonInteractive -Command `"& '$batQ' --out > '$logQ' 2>&1; exit `$LASTEXITCODE`"",
+      '--out needs a directory', $false),
+    @('PowerShell, redirected: container.bat check', $pwsh,
+      "-NoProfile -NonInteractive -Command `"& '$batQ' check > '$logQ' 2>&1; exit `$LASTEXITCODE`"",
+      'Docker is required', $false),
+    @('PowerShell, redirected: container.bat', $pwsh,
+      "-NoProfile -NonInteractive -Command `"& '$batQ' > '$logQ' 2>&1; exit `$LASTEXITCODE`"",
+      'Docker is required', $false),
+    @('cmd /c: container.bat', $env:ComSpec, "/d /c `"`"$bat`"`"", 'Docker is required', $false),
+    @('double-click: container.bat', $env:ComSpec, "/d /c `"`"$bat`" `"", 'Docker is required', $true)
+  )
+  foreach ($case in $pauseCases) {
+    Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    $info = New-Object System.Diagnostics.ProcessStartInfo $case[1]
+    $info.Arguments = $case[2]
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.Environment['PATH'] = $noDocker
+    $info.Environment.Remove('QLOGG_CONTAINER_DRYRUN') | Out-Null
+    $process = [System.Diagnostics.Process]::Start($info)
+    $process.StandardInput.Close()
+    $read = $process.StandardOutput.ReadToEndAsync()
+    if (-not $process.WaitForExit(60000)) {
+      $process.Kill($true)
+      Write-Output "FAIL: $($case[0]) did not exit within 60 s"; $failures++; continue
+    }
+    $got = $read.Result
+    if (Test-Path -LiteralPath $log) { $got += Get-Content -Raw -LiteralPath $log }
+    $paused = $got.Contains('Press any key')
+    if ($process.ExitCode -ne 1 -or -not $got.Contains($case[3]) -or $paused -ne $case[4]) {
+      Write-Output "FAIL: $($case[0]) exited $($process.ExitCode), paused $paused, printed`n$got"
+      $failures++
+    } else {
+      Write-Output "PASS: $($case[0])"
+    }
   }
 } else {
   $sh = Join-Path $repo 'scripts/container.sh'
