@@ -6,6 +6,7 @@
 # QLogg
 
 [![CI](https://github.com/ajdailey/qlogg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ajdailey/qlogg/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/ajdailey/qlogg/badges/coverage.svg)](https://github.com/ajdailey/qlogg/actions/workflows/ci.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/release/ajdailey/qlogg)](https://github.com/ajdailey/qlogg/releases/latest)
 [![License](https://img.shields.io/github/license/ajdailey/qlogg)](LICENSE)
 [![Continuous build](https://img.shields.io/github/release-date-pre/ajdailey/qlogg?label=continuous)](https://github.com/ajdailey/qlogg/releases/tag/continuous)
@@ -90,6 +91,26 @@ check of a plain `verify` (`-Dqlogg.gate=all`, the default).
 | `./mvnw -B clean verify -Dqlogg.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
 | `xvfb-run -a ./mvnw -B verify -Dqlogg.gate=gui` | Only the `swt` tests, including the `qlogg-dist` smoke test, over the headless half's build |
 
+### Coverage
+
+`-Pcoverage` runs every test under the JaCoCo agent and writes the line and
+branch coverage of the shipped modules (`qlogg-core`, `qlogg-app`,
+`qlogg-ui-swt`, `qlogg-launcher`, `qlogg-bootstrap`) to
+`qlogg-dist/target/site/jacoco-aggregate/` (`index.html`, `jacoco.xml`).
+`qlogg-bench` is left out. Each module's tests append to its
+`target/jacoco.exec`, so the split gate's halves both take the profile and the
+gui half's report covers both:
+
+```sh
+./mvnw -B clean verify -Pcoverage -Dqlogg.gate=headless
+xvfb-run -a ./mvnw -B verify -Pcoverage -Dqlogg.gate=gui
+```
+
+A run on Linux leaves the Windows and macOS classes partly uncovered. The
+profile's `prepare-agent` sets `qlogg.test.agent`, which every surefire
+`argLine` reads as `@{qlogg.test.agent}`; an execution whose `argLine` drops it
+runs unmeasured.
+
 ### Archives
 
 Archives, installers and packages are written to `dist/`, which no build step
@@ -121,6 +142,7 @@ and runs the same `./mvnw`. The default command runs CI's `package` job, and
 ```sh
 scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
 scripts/container.sh check         # xvfb-run ./mvnw clean verify, SWT and user guide tests included
+scripts/container.sh check -Pcoverage  # the same, plus the coverage report
 scripts/container.sh clean         # ./mvnw clean, and empty dist/
 scripts/container.sh shell         # a shell in the build image
 scripts/container.sh --rebuild     # rebuild the build image first
@@ -144,6 +166,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   GTK 4 backend. Its tests use `target/test-home-gtk4` as `user.home`, apart
   from GTK 3's `target/test-home`: SWT caches shell trims there, and GTK 3's
   values misplace GTK 4 shells.
+- `check` passes its arguments to `mvnw`. The container builds the coverage
+  report but publishes no badge: publishing needs the workflow's
+  `contents: write` token.
 - On Linux the container runs as the calling user, so files in `dist/` and
   `target/` belong to that user.
 - The service is `linux/amd64`, because packaging runs launch4j's x86-64
@@ -161,9 +186,10 @@ run.
 
 | Job | Runners | Does |
 |---|---|---|
-| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`) |
+| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
 | `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, then `sbom-components.sh`; uploads the seven archives, two Windows installers, four Linux packages and the SBOM as `qlogg-archives`, kept 90 days for a tag and 14 otherwise |
 | `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qlogg.conf`, runs `codesign --verify --deep --strict` on a macOS bundle, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens, failing when its log holds `Unhandled failure` or `UI task failed`; a second launch must hand that instance a file and exit 0, and the instance must log `Handoff of 1 files taken`. On Windows it also finds the `javaw.exe` child running `qlogg.jar` and passes only when its image is the bundle's `runtime\bin\javaw.exe` with the target's PE machine type (`ARM64` on `windows-11-arm`) and its `-l` log shows the main window; then starts the universal zip's launcher with setup-java's JDK as `JAVA_HOME`. Each Windows launch repeats through `qlogg.cmd`, which also runs over a probe jar from folders whose names hold a space, `&` and `%` to check the Java it picks, the JVM options and each argument, then passes unquoted `&`, `^`, `!` and `%` names the way Explorer drops them, and escaped ones from a command prompt, and fails if any name changes or a command in one runs. A CJK file name beside a decoy then goes through both launchers, and the job fails if the decoy opens or the launch neither opens the name nor shows its message. Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space. Linux runners then install the `.deb` with `apt`, check its files, desktop entry and icons, run the same launch against `/opt/qlogg` through `/usr/bin/qlogg` with the main window's `WM_CLASS` checked against `StartupWMClass`, remove it, and install, verify (`rpm -V`), run `qlogg -v` and remove the `.rpm` in a Fedora 44 container. Windows runners walk the setup's pages and upload each as a PNG (`installer-screenshots-<target>`), check that the finish page starts QLogg through Explorer, then install silently for all users and for the current user, check the Installed apps entry, shortcut and Open With, run the same launch checks against the installed folder, install over it, uninstall and check removal; then, as a standard local user, an unelevated per-user install and a refused silent `/MACHINE`; then a portable install, an install over it, and three refused folders; then `/NOEXPLORERMENU`, and `register-associations.cmd` from the zip, where Open in QLogg on two selected files must hand both to the running QLogg |
+| `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `test-gtk4` | `ubuntu-24.04` | The SWT modules' and `qlogg-dist`'s tests with `SWT_GTK4=1`; a test that hits a known GTK 4 failure skips itself |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, writes `SHA256SUMS` over the `package` job's 13 archives, installers and packages, checks the rebuild against it, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
@@ -185,8 +211,8 @@ Maven logs each download, so a job log shows what came from Central.
 The draft Release carries the archives, installers and packages the `bundle`
 jobs ran, `SHA256SUMS` and `qlogg-<version>-sbom.cdx.json`, with GitHub's generated
 release notes. A tag with a suffix (`v0.2.0-rc1`) drafts a pre-release, which
-never becomes the repository's latest release. Only the `release` and
-`continuous` jobs have `contents: write`.
+never becomes the repository's latest release. Only the `release`,
+`continuous` and `coverage-badge` jobs have `contents: write`.
 
 The [`continuous`](https://github.com/ajdailey/qlogg/releases/tag/continuous)
 pre-release holds the build of the newest `main` commit whose CI run passed,

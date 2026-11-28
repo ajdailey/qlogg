@@ -340,6 +340,52 @@
                 <qlogg.archives.skip>false</qlogg.archives.skip>
             </properties>
         </profile>
+        <!-- The aggregate coverage report over the shipped modules, in
+             target/site/jacoco-aggregate. report-aggregate reads only direct
+             dependencies, so the profile names the modules qlogg-launcher
+             brings in transitively; the resolved set is unchanged.
+             qlogg-bench is not a dependency, so its classes and data stay
+             out. -->
+        <profile>
+            <id>coverage</id>
+            <dependencies>
+                <dependency>
+                    <groupId>io.github.ajdailey.qlogg</groupId>
+                    <artifactId>qlogg-core</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>io.github.ajdailey.qlogg</groupId>
+                    <artifactId>qlogg-app</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>io.github.ajdailey.qlogg</groupId>
+                    <artifactId>qlogg-ui-swt</artifactId>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jacoco-report</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report-aggregate</goal>
+                                </goals>
+                                <configuration>
+                                    <formats>
+                                        <format>XML</format>
+                                        <format>HTML</format>
+                                    </formats>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>all-targets</id>
             <properties>

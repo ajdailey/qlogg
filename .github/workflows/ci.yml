@@ -61,7 +61,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
       - name: Verify (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a ./mvnw -B verify
+        run: xvfb-run -a ./mvnw -B verify ${{ matrix.target == 'linux-x86_64' && '-Pcoverage' || '' }}
+      # The aggregate JaCoCo report; the coverage-badge job reads its XML.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.target == 'linux-x86_64'
+        with:
+          name: coverage-report
+          path: qlogg-dist/target/site/jacoco-aggregate/
+          if-no-files-found: error
       # Puts the SBOM plugin in the Linux x86-64 cache, which package restores.
       - name: Resolve the SBOM plugin
         if: matrix.target == 'linux-x86_64'
@@ -73,6 +80,31 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: mvnw.cmd -B verify
+
+  # A push to main: write coverage.svg from the linux-x86_64 report and commit
+  # it to the badges branch (publish-badge.sh), which the README badge reads.
+  coverage-badge:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: coverage
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/publish-badge.sh coverage/jacoco.xml
 
   # The SWT and distribution tests on the experimental GTK 4 backend. Tests that hit a known
   # GTK 4 defect skip themselves under SWT_GTK4=1 (ui-swt test class Gtk4).

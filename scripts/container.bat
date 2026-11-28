@@ -5,6 +5,7 @@ rem
 rem   container.bat                 archives, installers, packages, SBOM into dist\
 rem   container.bat --out D:\rel    write the archives to D:\rel
 rem   container.bat check           every test, SWT included, under Xvfb
+rem   container.bat check -Pcoverage  the same, plus the coverage report
 rem   container.bat clean           mvnw clean, and empty dist\
 rem   container.bat shell           a shell in the build image
 rem   container.bat --rebuild       rebuild the build image first
@@ -66,11 +67,11 @@ if /i "!TOK:~0,6!"=="--out=" (
 )
 
 rem The first other token names the command, and the line passes on from there
-rem as typed. A named command takes no arguments; an empty one runs
-rem compose.yaml's own.
+rem as typed. check passes its arguments to mvnw; the other named commands take
+rem none, and an empty one runs compose.yaml's own.
 set "CMD=!TOK!!REST!"
 if /i "!TOK!"=="build" set "CMD="
-if /i "!TOK!"=="check" set "CMD=xvfb-run -a ./mvnw -B clean verify"
+if /i "!TOK!"=="check" set "CMD=xvfb-run -a ./mvnw -B clean verify!REST!"
 rem dist is a mount source: empty it, never remove it.
 if /i "!TOK!"=="clean" set CMD=sh -c "./mvnw -B clean && find dist -mindepth 1 -delete"
 if /i "!TOK!"=="shell" set "CMD=bash"

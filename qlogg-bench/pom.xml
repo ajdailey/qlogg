@@ -15,8 +15,9 @@
     <name>QLogg benchmarks</name>
 
     <properties>
-        <!-- Benchmarks are not shipped and are not scanned. -->
+        <!-- Benchmarks are not shipped, scanned or measured for coverage. -->
         <spotbugs.skip>true</spotbugs.skip>
+        <jacoco.skip>true</jacoco.skip>
     </properties>
 
     <dependencies>

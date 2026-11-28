@@ -22,6 +22,8 @@ a display; the untagged classes run without one. Module overview:
   `UiText` reads the bundle of the JVM's default locale once; it skips in any
   other execution. `-Dqlogg.pseudo.shots=<dir>` saves each window it reads as a
   PNG.
+- Both executions keep `@{qlogg.test.agent}` in their `argLine`, so
+  `-Pcoverage` measures them (root README, "Coverage").
 - The `test-gtk4` CI job runs them with `SWT_GTK4=1`. A test that hits a known
   GTK 4 failure skips itself there through the test class `Gtk4`.
 - On GTK 3 the user guide tests need WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`);
