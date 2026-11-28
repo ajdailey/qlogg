@@ -18,7 +18,7 @@ jsign_sha256=6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5
 
 if [ "${1:-}" = login ]; then
   jar="$RUNNER_TEMP/jsign-$jsign_version.jar"
-  curl -sSfLo "$jar" "https://repo1.maven.org/maven2/net/jsign/jsign/$jsign_version/jsign-$jsign_version.jar"
+  curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$jar" "https://repo1.maven.org/maven2/net/jsign/jsign/$jsign_version/jsign-$jsign_version.jar"
   echo "$jsign_sha256  $jar" | sha256sum -c -
   oidc=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
     "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)

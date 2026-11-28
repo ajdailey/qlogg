@@ -1,0 +1,38 @@
+name: Packages
+
+# A published v* release: ask ajdailey/packages to add its .deb and .rpm
+# files to the apt and yum repository, a -rc<N> tag to the testing channel and
+# any other tag to stable. The continuous pre-release is published by
+# GITHUB_TOKEN, which starts no workflow, and is skipped here as well.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch publish-packages
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_DISPATCH_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No PACKAGES_DISPATCH_TOKEN secret; $TAG not sent to ajdailey/packages"
+            exit 0
+          fi
+          channel=stable
+          if [[ "$TAG" =~ -rc[0-9]+$ ]]; then
+            channel=testing
+          elif [[ "$TAG" == *-* ]]; then
+            echo "::notice::$TAG is neither a final nor an -rc<N> tag; not sent"
+            exit 0
+          fi
+          gh api repos/ajdailey/packages/dispatches -f event_type=publish-packages \
+            -f "client_payload[app]=$GITHUB_REPOSITORY" -f "client_payload[tag]=$TAG" \
+            -f "client_payload[channel]=$channel"
+          echo "Sent $TAG to the $channel channel"

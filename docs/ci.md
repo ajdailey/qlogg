@@ -178,10 +178,58 @@ To release:
    ```
 
 6. Publish the draft on the Releases page, or with `gh release edit v<version>
-   --draft=false`.
+   --draft=false`. Publishing starts the [package repository](#package-repository)
+   update.
 
 To fix a bad draft, delete the draft and the tag
 (`gh release delete v<version> --cleanup-tag`) and tag again.
+
+## Package repository
+
+`ajdailey/packages` serves the signed apt and yum repository on GitHub Pages
+for the apps listed in its `apps.txt`; its README covers the layout, the workflow, pruning and
+the install checks. `.github/workflows/packages.yml` runs when a `v*` release
+is published and sends `repository_dispatch` to `ajdailey/packages`:
+
+| Field | Value |
+|---|---|
+| `event_type` | `publish-packages` |
+| `client_payload.app` | `ajdailey/qlogg` |
+| `client_payload.tag` | The release tag |
+| `client_payload.channel` | `testing` for a `-rc<N>` tag, `stable` for a tag without a suffix; other suffixes send nothing |
+
+Its job `dispatch`, step `Dispatch publish-packages`, reads the token from the
+`PACKAGES_DISPATCH_TOKEN` repository secret and ends with a notice, passing,
+when the secret is missing. The `continuous` pre-release never reaches it:
+`publish-continuous.sh` publishes with `GITHUB_TOKEN`, which starts no
+workflow, and the job runs only for `v*` tags. A release published before the
+secret existed, or a run that failed, is sent again from `ajdailey/packages`:
+
+```sh
+gh workflow run publish.yml --repo ajdailey/packages -f app=ajdailey/qlogg -f tag=v<version> -f channel=<testing|stable>
+```
+
+`-f operation=clear` instead removes every QLogg package from the channel.
+
+### Dispatch token
+
+`PACKAGES_DISPATCH_TOKEN` is a fine-grained personal access token of
+`ajdailey`, repository access `ajdailey/packages` only, with Contents and
+Actions read and write. To recreate it: GitHub Settings, Developer settings,
+Fine-grained tokens, Generate new token with those permissions and an expiry;
+then `gh secret set PACKAGES_DISPATCH_TOKEN --repo ajdailey/qlogg`, and the
+same in `ajdailey/qcaret`, which uses the same token. An expired token fails
+the step with HTTP 401.
+
+### Signing key
+
+The repository's GPG key is RSA 4096, sign-only, fingerprint
+`6EA9DE455823AFCC2A4EA8F34F241394039F600A`, expiring 2028-11-27. The private
+key exists only in the `GPG_PRIVATE_KEY` secret of `ajdailey/packages`. After
+expiry apt and dnf refuse the repository's indexes. Before then, extend the
+key or create a new one and replace the public key and the secret, as the
+`ajdailey/packages` README describes; a new key means every user downloads the
+repository file again.
 
 ## Dependencies
 
