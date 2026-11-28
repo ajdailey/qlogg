@@ -140,12 +140,17 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <!-- launch4j's ld stamps qlogg.exe with the link time and runs inside
        Maven, where SOURCE_DATE_EPOCH cannot be set; PeTimestamp writes the
-       build instant and checksum that ld writes with it set. -->
+       build instant and checksum that ld writes with it set. With
+       qlogg.sign set, that command then signs it, before any archive or
+       setup takes it. -->
   <target name="exe" depends="archives" if="archives">
     <exec executable="${java.home}/bin/java" failonerror="true">
       <arg file="${basedir}/src/build/PeTimestamp.java"/>
       <arg file="${build}/qlogg.exe"/>
       <arg value="${project.build.outputTimestamp}"/>
+    </exec>
+    <exec if:set="qlogg.sign" executable="${qlogg.sign}" failonerror="true">
+      <arg file="${build}/qlogg.exe"/>
     </exec>
   </target>
 
@@ -482,8 +487,8 @@ natives.macos-aarch64=${natives.macos-aarch64}
   </macrodef>
 
   <!-- qlogg-<version>-<target>-setup.exe from the Windows bundle tree, its
-       files listed by NsisFiles in name order. A signed qlogg.exe goes into
-       the tree before this macro. -->
+       files listed by NsisFiles in name order. With qlogg.sign set, makensis
+       runs that command on the uninstaller and then on the setup. -->
   <macrodef name="windows-installer">
     <attribute name="target"/>
     <sequential>
@@ -535,6 +540,8 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg value="-DLICENSE=${work}/LICENSE.txt"/>
         <arg value="-DPORTABLE=${build}/windows/portable.txt"/>
         <arg value="-DOUTFILE=${out}/qlogg-${project.version}-@{target}-setup.exe"/>
+        <arg if:set="qlogg.sign" value="-DSIGN_UNINSTALLER=${qlogg.sign}"/>
+        <arg if:set="qlogg.sign" value="-DSIGN_INSTALLER=${qlogg.sign}"/>
         <arg file="${basedir}/src/windows/qlogg.nsi"/>
       </exec>
     </sequential>

@@ -186,10 +186,11 @@ then all users (the current user for `/S`).
   bitmap, clipping a larger one, and set the control's background to the
   bitmap's, so a smaller one leaves a margin of the same color. Each extracts
   only the chosen bitmap to `$PLUGINSDIR`. The scales add 145 KB to setup.
-- Signing: `qlogg.exe` is in the bundle tree before the macro runs, so a
-  signing step goes between `exe` and the bundles. `-DSIGN_UNINSTALLER=<cmd>`
-  and `-DSIGN_INSTALLER=<cmd>` turn on `!uninstfinalize` and `!finalize`,
-  which run the command on the file; dist.xml passes neither.
+- Signing: with `-Dqlogg.sign=<cmd>`, dist.xml passes the command as
+  `-DSIGN_UNINSTALLER` and `-DSIGN_INSTALLER`, which turn on
+  `!uninstfinalize` and `!finalize`: makensis runs it on the uninstaller
+  before storing it in the setup, then on the finished setup. Without the
+  property neither is defined and the setup is unsigned.
 
 ### Linux packages
 
@@ -221,7 +222,10 @@ release date):
   run, the `date-tree` macro dates the bundle tree and the installer bitmaps
   `project.build.outputTimestamp`; `nfpm.yaml` sets that time and umask 022
   for the files outside the tree. `NsisFiles` sorts the installer's file
-  list, and `nfpm` sorts its own.
+  list, and `nfpm` sorts its own. `nfpm.yaml` gives the `/usr/bin/qlogg`
+  symlink mode `0777`: without it the `.deb` entry takes the mode of
+  `/opt/qlogg/bin/qlogg` on the build host, so a host with QLogg installed
+  writes a different `.deb`.
 - launch4j's `ld` stamps `qlogg.exe` with the link time. `PeTimestamp.java`
   rewrites the COFF time stamp and the PE checksum to the values `ld` writes
   with `SOURCE_DATE_EPOCH` set, which cannot reach `ld` inside the Maven JVM.
@@ -256,7 +260,7 @@ A pushed `v*` tag ends in a draft GitHub Release holding the seven archives, the
 two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
 (`v0.2.0-rc1`); the maintainer reviews and publishes it. A green
 push to `main` replaces the `continuous` pre-release with the same set. Steps and
-recovery are in the root `README.md` under "Continuous integration".
+recovery are in [docs/ci.md](../docs/ci.md).
 
 ## Coverage report
 
@@ -297,6 +301,17 @@ look-alikes, so U+FF41 arrives as `?`.
 
 ### Signing
 
+`-Dqlogg.sign=<command>` signs the Windows executables: the `exe` target runs
+the command on `qlogg.exe` after `PeTimestamp` and before any archive or setup
+takes it, and makensis runs it on each uninstaller and setup. The command
+takes the file as its only argument and signs it in place. CI passes
+`.github/scripts/sign.sh`, which signs with Authenticode through Azure
+Artifact Signing with an RFC 3161 timestamp, on a push to `main` or a `v*` tag
+only ([docs/ci.md](../docs/ci.md#signing)). Without the property nothing is
+signed, so local and container builds match the CI build's unsigned hashes.
+`qlogg.cmd` cannot carry a signature. The runtime keeps Temurin's signatures
+([docs/ci.md](../docs/ci.md#signing)).
+
 `rcodesign` 0.29.0 ad-hoc signs each `QLogg.app` on Linux with
 `src/macos/qlogg.entitlements` (`allow-jit`,
 `allow-unsigned-executable-memory`, `disable-library-validation`), which the
@@ -331,8 +346,9 @@ The same job then checks the installers and packages on that runner:
 | Script | Checks |
 |---|---|
 | `check-linux-packages.sh` | Installs the `.deb` with `apt`: version, `/usr/bin/qlogg` link, no `qlogg.conf` or `portable.txt`, `desktop-file-validate`, `StartupWMClass=QLogg`, every icon. Runs `check-bundle.sh` with `QLOGG_HOME=/opt/qlogg` through `/usr/bin/qlogg`, which also requires a main window with `WM_CLASS` `"QLogg", "QLogg"`. Removes the package and checks the files are gone. Then, in `fedora:44` pinned by digest: `dnf install` of the `.rpm`, `rpm -V`, `qlogg -v`, no `qlogg.conf` or `portable.txt`, `dnf remove` |
+| `check-signatures.ps1` | The setup and the `qlogg.exe` of the portable and universal zips: on a push to `main` or a `v*` tag Valid, signer `CN=Adam Dailey`, timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
 | `installer-screenshots.ps1` | Walks the setup's pages by window message (all-users install with the desktop shortcut ticked, its uninstaller, a portable install, then `/MACHINE /ELEVATED /NOEXPLORERMENU`, which must open on the components page with Back disabled and write no verb) and saves each with `PrintWindow` to `installer-screenshots\`, uploaded as `installer-screenshots-<target>`. After each install an `explorer.exe` must have started `qlogg.exe`, and QLogg must have the shell's token elevation (0 for an unelevated shell; the hosted runners' shell is elevated); the all-users walk must write the common desktop shortcut and the `HKLM` `QLogg.Open` verb and its uninstaller remove both, and the portable walk writes no shortcut. Every page must show a bitmap control, each with `SS_CENTERIMAGE`; the log gives each control's client size and the window DPI |
-| `check-installer.ps1` | 7-Zip extracts `welcome-<scale>.bmp` and `header-<scale>.bmp` from the setup: one of each per scale, with the sizes `InstallerArt` renders. The setup and each installed `uninstall.exe` request `asInvoker`. For `/MACHINE` and then `/USER`: the Installed apps entry, the shortcut target, no desktop shortcut, `QLogg.File` in both `OpenWithProgids` with the default handler unchanged, no `qlogg.conf` or `portable.txt`, ShellExecute runs a `.cmd`, no QLogg process from the folder 5 s after setup exits; `check-bundle.ps1` with `QLOGG_HOME` set to the installed folder; an install over it with `/DESKTOP` removes a stale runtime file, adds no `qlogg.conf`, and writes the shortcut to that scope's desktop only; a silent uninstall removes the folder, shortcuts and keys, keeps `%APPDATA%\QLogg`, and a `.cmd` still runs. Each entry has its scope's key and DisplayName and no other scope's key. Then both scopes side by side, the per-user install over a seeded `HKCU` `QLogg` key: that key is deleted, `HKLM` `QLogg` and `HKCU` `QLogg.User` hold their names and folders, and each uninstaller removes only its own folder and key. A standard local user then runs `/S /USER` with the caller's profile variables, which must exit 3 with its message and write no entry or `\Programs\QLogg`; `/S /USER` with its own, which must run at medium integrity unelevated and install, `/S /MACHINE`, which must exit 5 with its message on standard error and write nothing to Program Files, and the uninstaller. Then `/PORTABLE /DESKTOP`: a one-line `portable.txt` and no `qlogg.conf`, no registry entry, no Start menu or desktop shortcut, no QLogg started, QLogg writes its `-l` log in the folder, and an install over it keeps `portable.txt`, `qlogg.conf` and `logs\`. Exit 2 for `/USER` into the portable folder, into a folder holding only `qlogg.conf`, and for `/PORTABLE` under Program Files. Each regular install and uninstall checks the `QLogg.Open` key, its `Icon` and `command`, and that the default verb of `.log` and `.txt` (`AssocQueryString` `ASSOCSTR_COMMAND`) is no QLogg command and, after an uninstall, the one read before any install; while installed it may also be `OpenWith.exe`: a type with no user choice whose `OpenWithProgids` gains `QLogg.File` resolves to the Windows app picker (measured for `.log` on `windows-2025`). `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open With, and leaves both default verbs as they read with the key. Then `register-associations.cmd` from the portable zip, unpacked into `Q & Logg (zip)`: its keys under `HKCU` only, default verbs unchanged, a `.cmd` still runs, Open in QLogg in the context menu of a `.log`, the verb on a two-file selection (`FolderItems.InvokeVerbEx`) hands both files to the running QLogg, and `/u` removes every key. No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a `Software\Classes\*` or `*\shell` key absent before the first install |
+| `check-installer.ps1` | 7-Zip extracts `welcome-<scale>.bmp` and `header-<scale>.bmp` from the setup: one of each per scale, with the sizes `InstallerArt` renders. The setup and each installed `uninstall.exe` request `asInvoker`, and each installed `uninstall.exe` is signed as `check-signatures.ps1` expects of the setup. For `/MACHINE` and then `/USER`: the Installed apps entry, the shortcut target, no desktop shortcut, `QLogg.File` in both `OpenWithProgids` with the default handler unchanged, no `qlogg.conf` or `portable.txt`, ShellExecute runs a `.cmd`, no QLogg process from the folder 5 s after setup exits; `check-bundle.ps1` with `QLOGG_HOME` set to the installed folder; an install over it with `/DESKTOP` removes a stale runtime file, adds no `qlogg.conf`, and writes the shortcut to that scope's desktop only; a silent uninstall removes the folder, shortcuts and keys, keeps `%APPDATA%\QLogg`, and a `.cmd` still runs. Each entry has its scope's key and DisplayName and no other scope's key. Then both scopes side by side, the per-user install over a seeded `HKCU` `QLogg` key: that key is deleted, `HKLM` `QLogg` and `HKCU` `QLogg.User` hold their names and folders, and each uninstaller removes only its own folder and key. A standard local user then runs `/S /USER` with the caller's profile variables, which must exit 3 with its message and write no entry or `\Programs\QLogg`; `/S /USER` with its own, which must run at medium integrity unelevated and install, `/S /MACHINE`, which must exit 5 with its message on standard error and write nothing to Program Files, and the uninstaller. Then `/PORTABLE /DESKTOP`: a one-line `portable.txt` and no `qlogg.conf`, no registry entry, no Start menu or desktop shortcut, no QLogg started, QLogg writes its `-l` log in the folder, and an install over it keeps `portable.txt`, `qlogg.conf` and `logs\`. Exit 2 for `/USER` into the portable folder, into a folder holding only `qlogg.conf`, and for `/PORTABLE` under Program Files. Each regular install and uninstall checks the `QLogg.Open` key, its `Icon` and `command`, and that the default verb of `.log` and `.txt` (`AssocQueryString` `ASSOCSTR_COMMAND`) is no QLogg command and, after an uninstall, the one read before any install; while installed it may also be `OpenWith.exe`: a type with no user choice whose `OpenWithProgids` gains `QLogg.File` resolves to the Windows app picker (measured for `.log` on `windows-2025`). `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open With, and leaves both default verbs as they read with the key. Then `register-associations.cmd` from the portable zip, unpacked into `Q & Logg (zip)`: its keys under `HKCU` only, default verbs unchanged, a `.cmd` still runs, Open in QLogg in the context menu of a `.log`, the verb on a two-file selection (`FolderItems.InvokeVerbEx`) hands both files to the running QLogg, and `/u` removes every key. No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a `Software\Classes\*` or `*\shell` key absent before the first install |
 
 ## Icons
 

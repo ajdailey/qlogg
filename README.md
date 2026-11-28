@@ -176,118 +176,11 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main`, every pull request and
-every pushed `v*` tag, and on manual dispatch, with Temurin 21.0.13.1+2
-(21.0.12.1+1 on `windows-11-arm`). Actions are pinned by commit SHA, and every
-checkout sets `persist-credentials: false`. Linux jobs install Xvfb, GTK 3 and
-the X11 utilities from the Ubuntu archive when the runner image lacks them, and
-the Linux `test` jobs install WebKitGTK 4.1 so the user guide's `Browser` tests
-run.
-
-| Job | Runners | Does |
-|---|---|---|
-| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
-| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, then `sbom-components.sh`; uploads the seven archives, two Windows installers, four Linux packages and the SBOM as `qlogg-archives`, kept 90 days for a tag and 14 otherwise |
-| `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qlogg.conf`, runs `codesign --verify --deep --strict` on a macOS bundle, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens, failing when its log holds `Unhandled failure` or `UI task failed`; a second launch must hand that instance a file and exit 0, and the instance must log `Handoff of 1 files taken`. On Windows it also finds the `javaw.exe` child running `qlogg.jar` and passes only when its image is the bundle's `runtime\bin\javaw.exe` with the target's PE machine type (`ARM64` on `windows-11-arm`) and its `-l` log shows the main window; then starts the universal zip's launcher with setup-java's JDK as `JAVA_HOME`. Each Windows launch repeats through `qlogg.cmd`, which also runs over a probe jar from folders whose names hold a space, `&` and `%` to check the Java it picks, the JVM options and each argument, then passes unquoted `&`, `^`, `!` and `%` names the way Explorer drops them, and escaped ones from a command prompt, and fails if any name changes or a command in one runs. A CJK file name beside a decoy then goes through both launchers, and the job fails if the decoy opens or the launch neither opens the name nor shows its message. Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space. Linux runners then install the `.deb` with `apt`, check its files, desktop entry and icons, run the same launch against `/opt/qlogg` through `/usr/bin/qlogg` with the main window's `WM_CLASS` checked against `StartupWMClass`, remove it, and install, verify (`rpm -V`), run `qlogg -v` and remove the `.rpm` in a Fedora 44 container. Windows runners walk the setup's pages and upload each as a PNG (`installer-screenshots-<target>`), check that the finish page starts QLogg through Explorer, then install silently for all users and for the current user, check the Installed apps entry, shortcut and Open With, run the same launch checks against the installed folder, install over it, uninstall and check removal; then, as a standard local user, an unelevated per-user install and a refused silent `/MACHINE`; then a portable install, an install over it, and three refused folders; then `/NOEXPLORERMENU`, and `register-associations.cmd` from the zip, where Open in QLogg on two selected files must hand both to the running QLogg |
-| `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
-| `test-gtk4` | `ubuntu-24.04` | The SWT modules' and `qlogg-dist`'s tests with `SWT_GTK4=1`; a test that hits a known GTK 4 failure skips itself |
-| `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, writes `SHA256SUMS` over the `package` job's 13 archives, installers and packages, checks the rebuild against it, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
-| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
-
-CI keeps the JDK archives, `rcodesign`, `nfpm` and NSIS in
-`~/.cache/qlogg-build`, cached by the `package` and `release` jobs and keyed
-on `qlogg-dist/src/build/dist.xml`. The Maven cache (`~/.m2/repository` and
-`~/.m2/wrapper`, no JDK) has one entry per OS and architecture, keyed on every
-`pom.xml` and `maven-wrapper.properties`; a key miss restores the newest entry
-with the same OS and architecture, so a pom change downloads only what changed.
-Only the full `test` jobs save it, and `test linux-x86_64` also resolves the
-CycloneDX plugin for `package`. `package`, `release` and `test-gtk4` only
-restore it: a cache saved by a job that skips `verify` or builds part of the
-reactor would lack plugins and send every later job to Maven Central for them.
-Maven logs each download, so a job log shows what came from Central.
-
-#### Releases
-
-The draft Release carries the archives, installers and packages the `bundle`
-jobs ran, `SHA256SUMS` and `qlogg-<version>-sbom.cdx.json`, with GitHub's generated
-release notes. A tag with a suffix (`v0.2.0-rc1`) drafts a pre-release, which
-never becomes the repository's latest release. Only the `release`,
-`continuous` and `coverage-badge` jobs have `contents: write`.
-
-The [`continuous`](https://github.com/ajdailey/qlogg/releases/tag/continuous)
-pre-release holds the build of the newest `main` commit whose CI run passed,
-never marked Latest; its body names the commit, the run and the date.
-Publishes run one at a time, and `publish-continuous.sh` skips a commit older
-than the one `continuous` holds unless it is the `main` head (a force push), so
-a re-run of an older run never replaces a newer build.
-
-Every module's version is `${revision}`, set once in the parent POM
-(`<revision>0.2.0-SNAPSHOT</revision>`); flatten-maven-plugin writes the
-resolved POM into each jar. The `package` job builds with `-Drevision`: the
-tag's version for a `v*` tag, otherwise `<revision>+<short commit>` (for
-example `0.2.0-SNAPSHOT+60d8d67`), which the archive names,
-`Implementation-Version`, `qlogg.exe`'s version text and `-v` carry. A local
-build without `-Drevision` uses `<revision>`.
-
-To release:
-
-1. Set `project.build.outputTimestamp` to the release date and commit; the tag
-   goes on that commit, whose `<revision>` stays `<version>-SNAPSHOT`. After
-   the release, set `<revision>` to the next `-SNAPSHOT` version.
-2. Check the bundled Temurin build (`jdk.*` in `qlogg-dist/src/build/dist.xml`)
-   against the latest Oracle Critical Patch Update and the OpenJDK advisories;
-   move the pins if a fixed build exists.
-3. Push an annotated tag. A release candidate adds `-rc<N>` to the tag
-   (`v0.2.0-rc1`) on the same `-SNAPSHOT` commit; its archives carry the
-   tag's version.
-
-   ```sh
-   git tag -a v<version> -m "QLogg <version>" && git push origin v<version>
-   ```
-
-4. Review the draft on the repository's Releases page.
-5. Replace the generated notes with the hand-written release notes:
-
-   ```sh
-   gh release edit v<version> --notes-file <notes>.md
-   ```
-
-6. Publish the draft on the Releases page, or with `gh release edit v<version>
-   --draft=false`.
-
-To fix a bad draft, delete the draft and the tag
-(`gh release delete v<version> --cleanup-tag`) and tag again.
-
-#### Dependencies
-
-- `package -Psbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom` writes the CycloneDX SBOM to
-  `dist/`: the shipped modules and every compile and runtime dependency, plus
-  the six SWT fragments `qlogg.jar` carries. It leaves out build-only tools
-  and `qlogg-bench`.
-  `.github/scripts/sbom-components.sh`, run by the `package` job, adds the
-  Temurin releases `dist.xml` downloads and launch4j's header.
-- `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
-  admits only the `central` repository, so a repository a third-party POM
-  declares is never contacted. A settings mirror replaces `central` with its
-  own id; a build through one adds
-  `-Daether.remoteRepositoryFilter.groupId.noInputOutcome.<mirror-id>=true`.
-  It also retries an HTTP 429 or 503 from the repository 8 times, starting 10
-  seconds apart: Maven Central rate-limits GitHub runners.
-- The `bannedDependencies` enforcer rule fails the build when the SWT host
-  artifact `org.eclipse.platform:org.eclipse.swt` reaches a module: its
-  OS-activated profiles add the build host's fragment, a second SWT on the
-  class path.
-- `.github/workflows/dependency-check.yml` scans the dependencies for known
-  vulnerabilities weekly and on demand, failing on CVSS 7 or higher. It reads
-  the NVD API key from the `NVD_API_KEY` repository secret and reviewed false
-  positives from `config/dependency-check-suppressions.xml`.
-- `.github/workflows/sign-check.yml`, run by hand, signs `qlogg.exe` from the
-  `continuous` Windows x86_64 zip through Azure Artifact Signing and checks the
-  signature on a Windows runner; it publishes nothing. It runs in the `signing`
-  environment (branch `main` and tags `v*` only), whose variables name the
-  Azure tenant, client, endpoint, account and certificate profile; the login
-  uses GitHub's OIDC token, so the repository stores no Azure secret.
-- Dependabot proposes Maven, Actions and build image updates.
+CI builds and tests every push, pull request and `v*` tag on all six targets,
+then runs each archive, installer and package on its own target. A push to
+`main` or a `v*` tag signs the Windows executables and setups; a pushed `v*`
+tag drafts a GitHub Release. Jobs, signing, releases and dependency checks are
+in [docs/ci.md](docs/ci.md).
 
 ## Targets
 
@@ -319,8 +212,9 @@ To fix a bad draft, delete the draft and the tag
   Windows code page for non-Unicode programs, which `qlogg.exe` delivers with
   `?` or a look-alike character; limits are in
   [qlogg-dist](qlogg-dist/README.md#launchers).
-- The Windows launchers and the macOS bundles are not signed by a publisher; see
-  [First launch of an unsigned build](#first-launch-of-an-unsigned-build).
+- CI builds sign `qlogg.exe` and the setups with publisher Adam Dailey;
+  `qlogg.cmd`, local builds and the macOS bundles carry no publisher
+  signature. See [First launch](#first-launch).
 
 ### Installing
 
@@ -367,14 +261,17 @@ nothing else is under them.
 Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
 before `0.2.0`.
 
-### First launch of an unsigned build
+### First launch
 
-`qlogg.exe` and the setup carry no Authenticode signature, and `QLogg.app` is
-ad-hoc signed and not notarized. A downloaded copy therefore needs one approval:
+The releases and the `continuous` build sign `qlogg.exe`, the uninstaller and
+the setup with Authenticode, publisher Adam Dailey. A local or container build
+signs nothing. `QLogg.app` is ad-hoc signed and not notarized. A downloaded
+copy needs one approval:
 
 | Platform | First launch |
 |---|---|
-| Windows | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC"; choose More info, then Run anyway. `qlogg.cmd`: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
+| Windows, signed | `qlogg.exe` and the setup: until the signing certificate has reputation, SmartScreen shows "Windows protected your PC" with publisher Adam Dailey under More info; choose Run anyway. Not yet measured on a signed build. `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
+| Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC"; choose More info, then Run anyway. `qlogg.cmd` as above. |
 | macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine QLogg.app` before the first launch. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
@@ -485,4 +382,5 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
 | `qlogg-core/TESTING.md`, `qlogg-app/TESTING.md`, `qlogg-ui-swt/TESTING.md` | Test strategy and coverage by class |
 | `docs/user-guide.md` | The user guide |
+| `docs/ci.md` | CI jobs, signing and its setup, releases, dependency checks |
 | `NOTICE`, `qlogg-dist/src/dist/THIRD-PARTY.txt` | Licenses of shipped components |

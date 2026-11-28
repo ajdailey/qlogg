@@ -13,7 +13,8 @@
 # a folder holding portable.txt or qlogg.conf. /NOEXPLORERMENU over an install removes the verb.
 # register-associations.cmd from the portable zip, in a folder named with a space, & and (,
 # adds Open With and the verb under HKCU, the verb on two selected files hands both to the
-# running QLogg, and /u removes every key. Setup and its uninstaller request asInvoker. A
+# running QLogg, and /u removes every key. Setup and its uninstaller request asInvoker, and the
+# installed uninstaller is Valid and timestamped with $env:EXPECT_SIGNED true, else NotSigned. A
 # standard local user installs for itself silently at medium integrity, is refused /MACHINE
 # with exit 5 and a message, and uninstalls; with its caller's profile variables setup gets no
 # LOCALAPPDATA and refuses a per-user install with exit 3. Both scopes installed side by side
@@ -252,6 +253,10 @@ function Test-Scope([string] $Scope) {
   Assert-Verb $classes "$dir\qlogg.exe" "$Scope install"
   $level = Get-ExecutionLevel (Join-Path $dir 'uninstall.exe')
   if ($level -ne 'asInvoker') { throw "$Scope uninstall.exe requests $level, expected asInvoker" }
+  $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $dir 'uninstall.exe')
+  $expected = if ($env:EXPECT_SIGNED -eq 'true') { 'Valid' } else { 'NotSigned' }
+  if ($signature.Status -ne $expected) { throw "$Scope uninstall.exe signature is $($signature.Status), expected $expected" }
+  if ($expected -eq 'Valid' -and $null -eq $signature.TimeStamperCertificate) { throw "$Scope uninstall.exe signature has no timestamp" }
   Assert-DefaultVerbs "$Scope install" -Picker
   Assert-CmdRuns "$Scope install"
   Write-Output "PASS: $Scope install into $dir with its Installed apps entry, shortcut, Open With and Explorer menu verb, no desktop shortcut, no QLogg default verb, a .cmd that still runs, and no QLogg started"

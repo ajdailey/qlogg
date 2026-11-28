@@ -28,6 +28,9 @@
              and smoke-test qlogg.jar only. -->
         <qlogg.archives>false</qlogg.archives>
         <qlogg.archives.skip>true</qlogg.archives.skip>
+        <!-- -Dqlogg.sign=<command> signs qlogg.exe, each uninstaller and each
+             setup in place, the command taking the file as its argument.
+             Unset, nothing is signed. -->
     </properties>
 
     <dependencies>

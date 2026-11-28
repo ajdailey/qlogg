@@ -36,7 +36,7 @@ gh release list --repo "$repo" --json tagName,isDraft \
 cat > notes.md <<EOF
 Built from \`$branch\` at $sha by [CI run $GITHUB_RUN_ID]($run_url) on $(date -u +%Y-%m-%d). \`qlogg -v\` prints \`qlogg $version\`.
 
-Every test and bundle job in that run passed; the build is not tested by hand. The Windows and macOS builds are unsigned: see [First launch of an unsigned build](https://github.com/$repo#first-launch-of-an-unsigned-build). The next push to \`$branch\` that passes CI replaces this pre-release.
+Every test and bundle job in that run passed; the build is not tested by hand. \`qlogg.exe\` and the setups are signed by Adam Dailey; the macOS bundles are ad-hoc signed and not notarized: see [First launch](https://github.com/$repo#first-launch). The next push to \`$branch\` that passes CI replaces this pre-release.
 EOF
 
 # Assets go up on a draft; the page is missing only between the delete and

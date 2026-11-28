@@ -35,9 +35,13 @@ contents:
   - src: "@HOME@"
     dst: /opt/qlogg
     type: tree
+  # Without a mode the .deb entry takes the mode of /opt/qlogg/bin/qlogg on
+  # the build host, 0 where it is absent.
   - src: /opt/qlogg/bin/qlogg
     dst: /usr/bin/qlogg
     type: symlink
+    file_info:
+      mode: 0o777
   - src: "@SRC@/qlogg.desktop"
     dst: /usr/share/applications/qlogg.desktop
   - src: "@ICONS@/qlogg.svg"
