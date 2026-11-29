@@ -37,7 +37,8 @@ modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 | Debian, Ubuntu | `qlogg-<version>-linux-<arch>.deb` | `sudo apt install ./<file>.deb`: `qlogg` on the path, QLogg in the applications menu and under Open With for text files |
 | Fedora, RHEL | `qlogg-<version>-linux-<arch>.rpm` | `sudo dnf install ./<file>.rpm`, the same |
 | Windows, Linux, no install | `qlogg-<version>-windows-<arch>-portable.zip`, `qlogg-<version>-linux-<arch>-portable.tar.gz` | Extract it and run `qlogg.exe` or `bin/qlogg`. The folder holds `portable.txt`, so QLogg keeps its settings, logs and cache there; extracting a newer version over it keeps the settings. On Windows, `register-associations.cmd` in the folder adds Open With and Open in QLogg for your account, and `register-associations /u` removes them |
-| macOS | `qlogg-<version>-macos-<arch>.zip` | Extract it and run `QLogg.app`; settings are per user |
+| macOS | `qlogg-<version>-macos-<arch>.dmg` | Open it and drag QLogg onto the Applications folder beside it; settings are per user. Delete QLogg from Applications to remove it |
+| macOS, no install | `qlogg-<version>-macos-<arch>.zip` | Extract it and run `QLogg.app`; settings are per user |
 
 On Debian, Ubuntu, Fedora and RHEL, QLogg also installs from a signed
 package repository, which the system's updates then keep current; the

@@ -7,10 +7,11 @@
 # run follows with the universal zip's bin/qlogg, which has no runtime, on
 # $JAVA_HOME. Linux uses a private Xvfb display.
 #
-# With QLOGG_HOME set (an installed /opt/qlogg), the checks run against that
-# tree through the launcher $QLOGG_LAUNCHER instead, the main window's
-# WM_CLASS must be QLogg (the desktop entry's StartupWMClass), and the
-# universal zip is skipped.
+# With QLOGG_HOME set, the checks run against that tree instead and the
+# universal zip is skipped: on Linux an installed /opt/qlogg through the
+# launcher $QLOGG_LAUNCHER, whose main window's WM_CLASS must be QLogg (the
+# desktop entry's StartupWMClass); on macOS a QLogg.app, such as the one on a
+# mounted disk image.
 set -euo pipefail
 
 work="$PWD/bundle-run"
@@ -28,10 +29,16 @@ case "${QLOGG_HOME:+installed-}$TARGET" in
     launcher="$work/qlogg/bin/qlogg"
     runtime="$work/qlogg/runtime"
     ;;
+  installed-macos-*)
+    app="$QLOGG_HOME"
+    launcher="$app/Contents/MacOS/QLogg"
+    runtime="$app/Contents/runtime/Contents/Home"
+    ;;
   macos-*)
     unzip -q dist/qlogg-*-"$TARGET".zip -d "$work"
-    launcher="$work/QLogg.app/Contents/MacOS/QLogg"
-    runtime="$work/QLogg.app/Contents/runtime/Contents/Home"
+    app="$work/QLogg.app"
+    launcher="$app/Contents/MacOS/QLogg"
+    runtime="$app/Contents/runtime/Contents/Home"
     ;;
   *)
     echo "unsupported target $TARGET" >&2
@@ -41,7 +48,7 @@ esac
 runtime="$(cd "$runtime" && pwd -P)"
 
 if [ "$(uname -s)" = Darwin ]; then
-  codesign --verify --deep --strict --verbose=2 "$work/QLogg.app"
+  codesign --verify --deep --strict --verbose=2 "$app"
 fi
 "$runtime/bin/java" --list-modules | grep '^jdk\.charsets@' >/dev/null \
   || { echo "FAIL: runtime lacks jdk.charsets" >&2; exit 1; }
@@ -94,7 +101,7 @@ check_launcher() {
   "$1" -d 1 --settings "$settings" "$work/app.log" >"$out" 2>&1 &
   local app=$!
   await_line "$out" 'Main window open' "$app"
-  if [ -n "${QLOGG_HOME:-}" ]; then
+  if [ -n "${QLOGG_HOME:-}" ] && [ "$(uname -s)" = Linux ]; then
     check_wm_class
   fi
 

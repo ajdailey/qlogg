@@ -549,7 +549,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <!-- QLogg.app: the jpackage launcher from the target JDK's jdk.jpackage
        module reads Contents/app/QLogg.cfg and runs Contents/runtime. The
-       bundle is ad-hoc signed with rcodesign. It carries no lib/swt: signing
+       bundle is ad-hoc signed with rcodesign; with qlogg.macsign set, that
+       command then runs on it, before the zip and disk image take it. It
+       carries no lib/swt: signing
        would rewrite the jnilibs and break their digests, so the bootstrap
        extracts them from the jar into the user cache. -->
   <macrodef name="macos-bundle">
@@ -597,6 +599,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
       <copy file="${basedir}/src/icons/QLogg.icns" todir="${contents}/Resources"/>
       <copy todir="${contents}/Resources"><fileset refid="notices"/></copy>
       <copy file="${basedir}/src/dist/THIRD-PARTY.txt" todir="${contents}/Resources"/>
+      <!-- The zip sets its own modes; DmgImage takes them from the tree. -->
+      <chmod perm="755" type="dir"><dirset dir="${app}"/></chmod>
+      <chmod perm="644" type="file"><fileset dir="${app}"/></chmod>
       <chmod perm="755" type="file">
         <fileset dir="${contents}" includes="MacOS/QLogg,runtime/Contents/Home/bin/*,runtime/Contents/Home/lib/jspawnhelper"/>
       </chmod>
@@ -618,6 +623,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg file="${basedir}/src/macos/qlogg.entitlements"/>
         <arg file="${app}"/>
       </exec>
+      <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
+        <arg file="${app}"/>
+      </exec>
 
       <mkdir dir="${out}"/>
       <zip destfile="${out}/qlogg-${project.version}-@{target}.zip" modificationtime="${archive.time}">
@@ -626,6 +634,47 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <zipfileset dir="${build}/bundles/@{target}"
             excludes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
       </zip>
+      <macos-dmg target="@{target}"/>
+    </sequential>
+  </macrodef>
+
+  <!-- qlogg-<version>-<target>.dmg: the bundle tree's QLogg.app, an
+       Applications link to /Applications and QLogg.icns as the volume icon in
+       an HFS+ volume named QLogg, which DmgImage (src/build/java, compiled
+       once per build) writes with every date at
+       project.build.outputTimestamp. With qlogg.macsign set, that command then
+       runs on the image. -->
+  <macrodef name="macos-dmg">
+    <attribute name="target"/>
+    <sequential>
+      <local name="dmg"/>
+      <property name="dmg" location="${out}/qlogg-${project.version}-@{target}.dmg"/>
+      <local name="classes"/>
+      <property name="classes" location="${build}/dmg-classes"/>
+      <exec unless:set="dmg.compiled" executable="${java.home}/bin/javac" failonerror="true">
+        <arg value="-d"/>
+        <arg file="${classes}"/>
+        <arg value="-sourcepath"/>
+        <arg file="${basedir}/src/build/java"/>
+        <arg file="${basedir}/src/build/java/io/github/ajdailey/qlogg/dist/dmg/DmgImage.java"/>
+      </exec>
+      <property name="dmg.compiled" value="true"/>
+      <exec executable="${java.home}/bin/java" failonerror="true">
+        <arg value="-cp"/>
+        <arg file="${classes}"/>
+        <arg value="io.github.ajdailey.qlogg.dist.dmg.DmgImage"/>
+        <arg value="--link"/>
+        <arg value="Applications=/Applications"/>
+        <arg value="--volume-icon"/>
+        <arg file="${basedir}/src/icons/QLogg.icns"/>
+        <arg value="QLogg"/>
+        <arg value="${project.build.outputTimestamp}"/>
+        <arg file="${build}/bundles/@{target}"/>
+        <arg file="${dmg}"/>
+      </exec>
+      <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
+        <arg file="${dmg}"/>
+      </exec>
     </sequential>
   </macrodef>
 </project>

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds `clean package -Pall-targets -DskipTests` twice and compares the
-# SHA-256 of every archive, qlogg.jar, qlogg.exe and every module jar. The
+# SHA-256 of every file in dist/ (archives, disk images, installers and
+# packages), qlogg.jar, qlogg.exe and every module jar. The
 # second build runs under another time zone, umask and locale (C, against
 # the caller's). Prints one line per
 # file and exits 1 if any differs. Run from the repository root on an x86-64

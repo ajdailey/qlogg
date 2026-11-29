@@ -30,7 +30,9 @@
         <qlogg.archives.skip>true</qlogg.archives.skip>
         <!-- -Dqlogg.sign=<command> signs qlogg.exe, each uninstaller and each
              setup in place, the command taking the file as its argument.
-             Unset, nothing is signed. -->
+             Unset, nothing is signed. -Dqlogg.macsign=<command> runs on each
+             QLogg.app after its ad-hoc signature and on each disk image, the
+             same way. -->
     </properties>
 
     <dependencies>
@@ -66,6 +68,19 @@
                         <goals>
                             <goal>parse-version</goal>
                         </goals>
+                    </execution>
+                    <!-- The disk image writer under src/build/java, for its
+                         unit tests in src/test/java. -->
+                    <execution>
+                        <id>dmg-test-source</id>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>src/build/java</source>
+                            </sources>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

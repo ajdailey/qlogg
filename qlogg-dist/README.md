@@ -1,11 +1,11 @@
 # qlogg-dist
 
 Builds the universal jar and zip, the six per-target bundles, the Windows
-installers, the Linux packages and the launchers. Packaging is
+installers, the macOS disk images, the Linux packages and the launchers. Packaging is
 `src/build/dist.xml`, run by maven-antrun-plugin at `package` after the
 dependency plugin stages the jars and launch4j builds `qlogg.exe`. Archives go to the top-level `dist/`, which no build step deletes.
 
-`qlogg.exe`, the archives, installers and packages need an x86-64 Linux build
+`qlogg.exe`, the archives, disk images, installers and packages need an x86-64 Linux build
 host; the `archive-host` profile (`os.name` Linux, `os.arch` amd64) turns them on. On
 any other host the module builds `target/qlogg.jar` only, and `SmokeTest`
 runs against it.
@@ -81,7 +81,7 @@ match what unzips.
 ## Installers and packages
 
 Each is built from its target's bundle tree after the bundle archive, by the
-`windows-installer` and `linux-packages` macros. `InstallerArt.java`, run with
+`windows-installer`, `macos-dmg` and `linux-packages` macros. `InstallerArt.java`, run with
 jsvg at build time, renders the hicolor PNGs (16 to 512 px) and the NSIS
 bitmaps from `src/icons/qlogg.svg` into `target/installer/art`; the images
 hold no text, so host fonts do not change them. The NSIS bitmaps are
@@ -203,6 +203,38 @@ GNOME dock shows the QLogg icon. Its `MimeType` lists `text/plain` and
 `text/x-log` for Open With. The package scripts are empty: the icon cache and
 desktop database update through the distributions' file triggers.
 
+### macOS disk images
+
+`qlogg-<version>-macos-<arch>.dmg` is a zlib-compressed (UDZO) disk image
+holding one HFS+ volume named `QLogg`, with no partition map: the bundle
+tree's `QLogg.app`, an `Applications` link to `/Applications`, for drag
+install, and `src/icons/QLogg.icns` as `.VolumeIcon.icns`, Finder-invisible,
+with the root folder's custom-icon flag set. The writer is plain Java in
+`src/build/java` (package `io.github.ajdailey.qlogg.dist.dmg`): `DmgImage`
+(entry point and tree walk), `HfsPlusVolume` (layout, volume header, catalog
+records), `BTree` (catalog and extents B-tree nodes) and `Udif` (chunks, the
+`blkx` table, the property list and the `koly` trailer). `macos-dmg` compiles
+it once per build with the build JDK's `javac` and runs it. It uses no
+`hdiutil`, `mkfs.hfsplus` or libdmg-hfsplus: libdmg-hfsplus dates every catalog
+record with the current time and adds files in `readdir` order, so its images
+differ between builds. The volume has no journal and no extended attributes;
+names must be printable ASCII without `:`. Every owner is 99, which macOS maps
+to the user viewing the volume, and every mode is 755 or 644 from the tree's
+owner-execute bit, so `macos-bundle` sets the tree's modes to the zip's before
+signing. The image has no background picture or icon layout (`.DS_Store`), so
+Finder opens it with its default window.
+
+The unit tests are in `src/test/java/io/github/ajdailey/qlogg/dist/dmg/`;
+`build-helper` adds `src/build/java` to the test sources, and the module's
+`verify` runs them on every host, untagged, so the headless gate half takes
+them. `HfsPlusVolumeTest` checks the volume header fields, the allocation
+bitmap, the catalog's key order, thread records, node and index record layout,
+file and link records and the volume icon flags; `UdifTest` the `koly` fields
+and checksums and the chunk table, with a zlib and a raw chunk inflated or
+compared against the device; `DmgImageTest` that the same tree, listed in any
+order, gives the same bytes. `HfsReader` is their parser. On macOS CI,
+`check-dmg.sh` checks the mounted image (below).
+
 ## Reproducible output
 
 Every archive entry, and every entry of `qlogg.jar`, is dated
@@ -226,6 +258,9 @@ release date):
   symlink mode `0777`: without it the `.deb` entry takes the mode of
   `/opt/qlogg/bin/qlogg` on the build host, so a host with QLogg installed
   writes a different `.deb`.
+- `DmgImage` sorts the volume's entries by name, dates every record and the
+  volume `project.build.outputTimestamp`, and derives the HFS+ volume UUID and
+  the UDIF segment ID from the SHA-256 of the volume.
 - launch4j's `ld` stamps `qlogg.exe` with the link time. `PeTimestamp.java`
   rewrites the COFF time stamp and the PE checksum to the values `ld` writes
   with `SOURCE_DATE_EPOCH` set, which cannot reach `ld` inside the Maven JVM.
@@ -236,8 +271,8 @@ or with another CDS archive in the build JDK, it writes a different
 `lib/modules`. The CDS archive decides whether the classes jlink generates
 carry a `SourceFile` attribute, and the Temurin container image's
 `classes.jsa` differs from the release archive's. `.github/scripts/check-reproducible.sh` builds twice,
-the second time under another time zone, umask and locale, and compares the SHA-256 of every archive,
-`qlogg.exe` and module jar. The version is part of the output: two builds
+the second time under another time zone, umask and locale, and compares the SHA-256 of every file in
+`dist/`, `qlogg.exe` and module jar. The version is part of the output: two builds
 compare equal only with the same `-Drevision`, so the `release` job passes the
 tag's.
 
@@ -257,7 +292,7 @@ releases `dist.xml` downloads, launch4j's header and NSIS.
 The archive and SBOM names carry the version `-Drevision` sets: the tag's
 version for a `v*` tag, `<revision>+<short commit>` for any other CI build.
 A pushed `v*` tag ends in a draft GitHub Release holding the seven archives, the
-two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
+two disk images, the two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
 (`v0.2.0-rc1`); the maintainer reviews and publishes it. A green
 push to `main` replaces the `continuous` pre-release with the same set. Steps and
 recovery are in [docs/ci.md](../docs/ci.md).
@@ -317,7 +352,9 @@ signed, so local and container builds match the CI build's unsigned hashes.
 `allow-unsigned-executable-memory`, `disable-library-validation`), which the
 JVM needs under the hardened runtime. rcodesign cannot sign a shell script as
 the main executable, so the macOS launcher is the jpackage binary.
-The bundles are not notarized.
+The bundles are not notarized. `-Dqlogg.macsign=<command>` runs the command on
+each `QLogg.app` after the ad-hoc signature, before the zip and disk image take
+it, and on each disk image; unset, nothing more is signed.
 
 ### CI bundle check
 
@@ -341,10 +378,12 @@ setup-java's JDK as `JAVA_HOME`:
 A failed handoff opens its own window and does not exit, so each script bounds
 the second launch at 60 s.
 
-The same job then checks the installers and packages on that runner:
+The same job then checks the installers, disk images and packages on that
+runner:
 
 | Script | Checks |
 |---|---|
+| `check-dmg.sh` | `hdiutil verify`, then `hdiutil attach -readonly -nobrowse`: the volume is named `QLogg`, is `hfs` and passes `fsck_hfs -n`, and holds only `QLogg.app`, `Applications`, a link to `/Applications`, and `.VolumeIcon.icns`, identical to `QLogg.app`'s `QLogg.icns`, with Finder flags `0x4000` (invisible) and `0x0400` (custom icon) on the root folder (`xattr -px com.apple.FinderInfo`). Every entry of `QLogg.app` has the zip's type, mode and link target (`stat`) and every file its SHA-256. Runs `check-bundle.sh` with `QLOGG_HOME` set to the mounted `QLogg.app`, then detaches |
 | `check-linux-packages.sh` | Installs the `.deb` with `apt`: version, `/usr/bin/qlogg` link, no `qlogg.conf` or `portable.txt`, `desktop-file-validate`, `StartupWMClass=QLogg`, every icon. Runs `check-bundle.sh` with `QLOGG_HOME=/opt/qlogg` through `/usr/bin/qlogg`, which also requires a main window with `WM_CLASS` `"QLogg", "QLogg"`. Removes the package and checks the files are gone. Then, in `fedora:44` pinned by digest: `dnf install` of the `.rpm`, `rpm -V`, `qlogg -v`, no `qlogg.conf` or `portable.txt`, `dnf remove` |
 | `check-signatures.ps1` | The setup and the `qlogg.exe` of the portable and universal zips: on a push to `main` or a `v*` tag Valid, signer `CN=Adam Dailey`, timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
 | `installer-screenshots.ps1` | Walks the setup's pages by window message (all-users install with the desktop shortcut ticked, its uninstaller, a portable install, then `/MACHINE /ELEVATED /NOEXPLORERMENU`, which must open on the components page with Back disabled and write no verb) and saves each with `PrintWindow` to `installer-screenshots\`, uploaded as `installer-screenshots-<target>`. After each install an `explorer.exe` must have started `qlogg.exe`, and QLogg must have the shell's token elevation (0 for an unelevated shell; the hosted runners' shell is elevated); the all-users walk must write the common desktop shortcut and the `HKLM` `QLogg.Open` verb and its uninstaller remove both, and the portable walk writes no shortcut. Every page must show a bitmap control, each with `SS_CENTERIMAGE`; the log gives each control's client size and the window DPI |

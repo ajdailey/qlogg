@@ -140,8 +140,9 @@ jobs:
       - name: Verify the SWT modules and the distribution
         run: xvfb-run -a ./mvnw -B verify -pl qlogg-ui-swt,qlogg-launcher,qlogg-dist -am
 
-  # The seven archives, the two Windows installers, the four Linux packages
-  # and the SBOM; qlogg-dist builds them on x86-64 Linux only. The JDK
+  # The seven archives, the two macOS disk images, the two Windows
+  # installers, the four Linux packages and the SBOM; qlogg-dist builds them
+  # on x86-64 Linux only. The JDK
   # archives, rcodesign, nfpm and NSIS have their own cache, keyed on
   # dist.xml, which pins them. Every run builds unsigned and keeps the
   # hashes; a push to main or a v* tag then rebuilds signed in the signing
@@ -201,9 +202,9 @@ jobs:
       - name: Unsigned SHA256SUMS
         run: |
           mkdir unsigned
-          (cd dist && sha256sum -- *.zip *.tar.gz *.exe *.deb *.rpm) > unsigned/SHA256SUMS
+          (cd dist && sha256sum -- *.zip *.tar.gz *.dmg *.exe *.deb *.rpm) > unsigned/SHA256SUMS
           cat unsigned/SHA256SUMS
-          test "$(wc -l < unsigned/SHA256SUMS)" -eq 13
+          test "$(wc -l < unsigned/SHA256SUMS)" -eq 15
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qlogg-unsigned-sha256
@@ -254,6 +255,8 @@ jobs:
   # Each bundle on its own target: the runtime reports the target's os.arch,
   # and the bundle's launcher opens the main window with that runtime. The
   # universal zip, which has no runtime, then starts with setup-java's JDK.
+  # macOS then attaches the disk image and runs the same check against its
+  # QLogg.app, after checking it against the zip's copy (check-dmg.sh).
   # Linux then installs the .deb and runs the same check against /opt/qlogg,
   # and installs the .rpm in a Fedora container. Windows checks the
   # Authenticode signatures (signed on main and v* only), installs the setup
@@ -302,6 +305,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: .github/scripts/check-bundle.ps1
+      - name: Disk image (macOS)
+        if: runner.os == 'macOS'
+        run: .github/scripts/check-dmg.sh
       - name: Signatures
         if: runner.os == 'Windows'
         shell: pwsh
@@ -395,9 +401,9 @@ jobs:
       - name: SHA256SUMS
         run: |
           cd release
-          sha256sum -- *.zip *.tar.gz *.exe *.deb *.rpm > SHA256SUMS
+          sha256sum -- *.zip *.tar.gz *.dmg *.exe *.deb *.rpm > SHA256SUMS
           cat SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 13
+          test "$(wc -l < SHA256SUMS)" -eq 15
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -447,9 +453,9 @@ jobs:
       - name: SHA256SUMS
         run: |
           cd release
-          sha256sum -- *.zip *.tar.gz *.exe *.deb *.rpm > SHA256SUMS
+          sha256sum -- *.zip *.tar.gz *.dmg *.exe *.deb *.rpm > SHA256SUMS
           cat SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 13
+          test "$(wc -l < SHA256SUMS)" -eq 15
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
