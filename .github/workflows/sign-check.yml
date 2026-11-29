@@ -27,6 +27,13 @@ jobs:
         run: |
           gh release download continuous --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x86_64*.zip'
           unzip -q -j ./*-windows-x86_64*.zip '*/qlogg.exe' -d out
+      - name: jsign cache key
+        id: jsign
+        run: echo "key=$(.github/scripts/sign.sh cache-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/jsign
+          key: ${{ steps.jsign.outputs.key }}
       - name: Signing login
         env:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}

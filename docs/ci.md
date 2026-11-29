@@ -48,8 +48,14 @@ Authenticode through Azure Artifact Signing; pull requests, other branches and
 manual runs stay unsigned. The `package` job's `environment` key is an
 expression that names `signing` only on those refs and is empty, meaning no
 environment, on every other run, so no other run can obtain the Azure token.
-`.github/scripts/sign.sh login` fetches jsign 7.6 from Maven Central, checks
-its SHA-256 and logs in; `sign.sh <file>` signs a file in place.
+`.github/scripts/sign.sh login` fetches jsign 7.6, checks its SHA-256 and logs
+in; `sign.sh <file>` signs a file in place. The jar comes from
+`~/.cache/jsign`, restored by `actions/cache` under the key `sign.sh
+cache-key` prints (`jsign-<version>-<sha256>`), and is downloaded only on a
+miss: from Maven Central, or from jsign's GitHub release (`ebourg/jsign`) when
+Central fails, as it does with HTTP 429. Both sources serve the same bytes
+(verified for 7.6), so `sign.sh` pins one SHA-256 and checks it on every use,
+cache hit included.
 `-Dqlogg.sign=<command>` turns signing on in `qlogg-dist/src/build/dist.xml`:
 
 ```text
