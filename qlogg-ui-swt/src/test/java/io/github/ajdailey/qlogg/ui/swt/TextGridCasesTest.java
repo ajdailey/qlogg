@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -214,7 +215,9 @@ class TextGridCasesTest {
     controller.execute(CommandId.TOGGLE_WRAP);
     assertWrapGeometry();
     final int before = document().viewport().columns();
-    window.shell().setSize(560, 400);
+    // Relative to the shell's size, so the client area narrows by 240 px whatever trim SWT assumes.
+    Point size = window.shell().getSize();
+    window.shell().setSize(size.x - 240, size.y);
     assertTrue(
         runUntil(
             new BooleanSupplier() {

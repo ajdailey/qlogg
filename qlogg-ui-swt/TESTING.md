@@ -72,11 +72,14 @@ a display; the untagged classes run without one. Module overview:
 - SWT GTK caches window trim in `~/.swt/trims.prefs` (the test home under
   surefire: `target/test-home`, or `target/test-home-gtk4` with
   `SWT_GTK4=1`): each new `Display` reads it and each dispose writes it, so a
-  trim one test records sizes every later shell. Opening `WindowStackingTest`'s
-  shell under Xvfb records a 94 px trim width, which narrows later client
-  areas by 94 px; that test restores the file. A test that needs a canvas
-  width grows the shell until the canvas reaches it (`LogViewTest`), since a
-  shell size does not fix it.
+  trim one test records sizes every later shell. Under Xvfb,
+  `WindowStackingTest`'s shell records a 94 px trim width and
+  `ScreenProbeTest`'s 114 x 40 px, which shrink later client areas by as much.
+  `TrimCacheRestore`, registered for every test like `HangWatchdog`, restores
+  the file the test JVM started with before and after each test. A test that
+  needs a canvas width grows the shell until the canvas reaches it
+  (`LogViewTest`), since a shell size does not fix it; one that narrows a
+  view resizes relative to the shell's size (`TextGridCasesTest`).
 - `HangWatchdog`, registered for every test in the module through
   `META-INF/services` and `junit-platform.properties`, prints every thread's
   stack to stderr when a test, its `@BeforeEach` and `@AfterEach` included,
@@ -211,4 +214,5 @@ them.
 | `TabWheelTest` | `TabWheel` with no display: a notch stepping one tab, small counts adding up, a large count stepping several, a reversal restarting the sum, the first and last tab stopping the selection and clearing the sum |
 | `SwtUiDispatcherTest` | A canceled timer not running; cancel after dispose doing nothing |
 | `HangWatchdogTest` | The dump naming the test and showing the calling thread's stack |
+| `TrimCacheRestoreTest` | A trim cache a test overwrote put back to the test JVM's starting file, or deleted when it started with none |
 | `GuideScreenshotsTest` | Writes the user guide's images; runs only with `-Dqlogg.guide.shots=<dir>` |

@@ -9,11 +9,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.ajdailey.qlogg.ui.swt.EventLoop;
 import io.github.ajdailey.qlogg.ui.swt.Gtk4;
 import io.github.ajdailey.qlogg.ui.swt.XWindows;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
@@ -36,16 +33,11 @@ import org.junit.jupiter.api.condition.OS;
 class WindowStackingTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
 
-  /** SWT GTK's window trim cache, restored after each test: this shell records a 94 px width. */
-  private static final Path TRIMS = Path.of(System.getProperty("user.home"), ".swt", "trims.prefs");
-
   private Display display;
   private Shell shell;
-  private byte[] trims;
 
   @BeforeEach
-  void open() throws IOException {
-    trims = Files.isRegularFile(TRIMS) ? Files.readAllBytes(TRIMS) : null;
+  void open() {
     display = new Display();
     shell = new Shell(display, SWT.SHELL_TRIM);
     shell.setText("qlogg-stacking-" + System.nanoTime());
@@ -53,13 +45,8 @@ class WindowStackingTest {
   }
 
   @AfterEach
-  void close() throws IOException {
+  void close() {
     display.dispose();
-    if (trims == null) {
-      Files.deleteIfExists(TRIMS);
-    } else {
-      Files.write(TRIMS, trims);
-    }
   }
 
   private static boolean x11() {
