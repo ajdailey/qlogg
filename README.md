@@ -227,9 +227,9 @@ are in [docs/ci.md](docs/ci.md).
   Windows code page for non-Unicode programs, which `qlogg.exe` delivers with
   `?` or a look-alike character; limits are in
   [qlogg-dist](qlogg-dist/README.md#launchers).
-- CI builds sign `qlogg.exe` and the setups with publisher Adam Dailey;
-  `qlogg.cmd`, local builds and the macOS bundles carry no publisher
-  signature. See [First launch](#first-launch).
+- Releases, release candidates and `continuous` sign `qlogg.exe` and the
+  setups with publisher Adam Dailey; `qlogg.cmd` and local builds carry no
+  publisher signature. See [First launch](#first-launch).
 
 ### Installing
 
@@ -314,11 +314,12 @@ before `0.2.0`.
 
 ### First launch
 
-The releases and the `continuous` build sign `qlogg.exe`, the uninstaller and
-the setup with Authenticode, publisher Adam Dailey, and sign `QLogg.app` and
-the disk image with Developer ID, notarized by
-Apple with the ticket stapled. A local or container build signs no Windows
-file and ad-hoc signs `QLogg.app`. A downloaded copy shows these prompts:
+Releases, release candidates and the `continuous` build (every push to
+`main`) sign `qlogg.exe`, the uninstaller and the setup with Authenticode,
+publisher Adam Dailey, and sign `QLogg.app` and the disk image with Developer
+ID, notarized by Apple with the ticket stapled. A
+local, container or probe-branch build signs no Windows file and ad-hoc signs
+`QLogg.app`. A downloaded copy shows these prompts:
 
 | Platform | First launch |
 |---|---|
