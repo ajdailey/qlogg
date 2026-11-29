@@ -233,9 +233,10 @@ the step with HTTP 401.
 
 ### Signing key
 
-The repository's GPG key is RSA 4096, sign-only, fingerprint
-`6EA9DE455823AFCC2A4EA8F34F241394039F600A`, expiring 2028-11-27. The private
-key exists only in the `GPG_PRIVATE_KEY` secret of `ajdailey/packages`. After
+The repository's GPG key is RSA 4096, fingerprint
+`CDFE1E1FA4D163623C3FDEAEF9EF0192786877D9`, expiring 2036-11-26. The private
+key is in the `GPG_PRIVATE_KEY` secret of `ajdailey/packages` and in the
+owner's offline backup. After
 expiry apt and dnf refuse the repository's indexes. Before then, extend the
 key or create a new one and replace the public key and the secret, as the
 `ajdailey/packages` README describes; a new key means every user downloads the
