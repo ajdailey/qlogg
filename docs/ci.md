@@ -21,8 +21,8 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | Job | Runners | Does |
 |---|---|---|
 | `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
-| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qlogg-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows set kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qlogg-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
-| `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qlogg.conf`, runs `codesign --verify --deep --strict` on a macOS bundle, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens, failing when its log holds `Unhandled failure` or `UI task failed`; a second launch must hand that instance a file and exit 0, and the instance must log `Handoff of 1 files taken`. On Windows `check-signatures.ps1` checks the setup and both zips' `qlogg.exe`: Valid, signer `CN=Adam Dailey` and timestamped on a signed run, `NotSigned` otherwise; it then lists the signatures in the runtime's `bin`. It also finds the `javaw.exe` child running `qlogg.jar` and passes only when its image is the bundle's `runtime\bin\javaw.exe` with the target's PE machine type (`ARM64` on `windows-11-arm`) and its `-l` log shows the main window; then starts the universal zip's launcher with setup-java's JDK as `JAVA_HOME`. Each Windows launch repeats through `qlogg.cmd`, which also runs over a probe jar from folders whose names hold a space, `&` and `%` to check the Java it picks, the JVM options and each argument, then passes unquoted `&`, `^`, `!` and `%` names the way Explorer drops them, and escaped ones from a command prompt, and fails if any name changes or a command in one runs. A CJK file name beside a decoy then goes through both launchers, and the job fails if the decoy opens or the launch neither opens the name nor shows its message. Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause. macOS runners then run `check-dmg.sh`: `hdiutil verify`, a read-only attach, the volume's name `QLogg`, type `hfs`, `fsck_hfs -n`, its entries `QLogg.app`, the `Applications` link to `/Applications` and `.VolumeIcon.icns` with the custom-icon flag on the volume, `QLogg.app` against the zip's copy by type, mode and SHA-256, and the same launch, `codesign` included, against the mounted `QLogg.app`. Linux runners then install the `.deb` with `apt`, check its files, desktop entry and icons, run the same launch against `/opt/qlogg` through `/usr/bin/qlogg` with the main window's `WM_CLASS` checked against `StartupWMClass`, remove it, and install, verify (`rpm -V`), run `qlogg -v` and remove the `.rpm` in a Fedora 44 container. Windows runners walk the setup's pages and upload each as a PNG (`installer-screenshots-<target>`), check that the finish page starts QLogg through Explorer, then install silently for all users and for the current user, check the Installed apps entry, shortcut and Open With, run the same launch checks against the installed folder, check that each installed `uninstall.exe` is signed or not as the setup is, install over it, uninstall and check removal; then, as a standard local user, an unelevated per-user install and a refused silent `/MACHINE`; then a portable install, an install over it, and three refused folders; then `/NOEXPLORERMENU`, and `register-associations.cmd` from the zip, where Open in QLogg on two selected files must hand both to the running QLogg |
+| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qlogg-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows and macOS sets kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qlogg-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
+| `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qlogg.conf`, runs `codesign --verify --deep --strict` on a macOS bundle, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens, failing when its log holds `Unhandled failure` or `UI task failed`; a second launch must hand that instance a file and exit 0, and the instance must log `Handoff of 1 files taken`. On Windows `check-signatures.ps1` checks the setup and both zips' `qlogg.exe`: Valid, signer `CN=Adam Dailey` and timestamped on a signed run, `NotSigned` otherwise; it then lists the signatures in the runtime's `bin`. It also finds the `javaw.exe` child running `qlogg.jar` and passes only when its image is the bundle's `runtime\bin\javaw.exe` with the target's PE machine type (`ARM64` on `windows-11-arm`) and its `-l` log shows the main window; then starts the universal zip's launcher with setup-java's JDK as `JAVA_HOME`. Each Windows launch repeats through `qlogg.cmd`, which also runs over a probe jar from folders whose names hold a space, `&` and `%` to check the Java it picks, the JVM options and each argument, then passes unquoted `&`, `^`, `!` and `%` names the way Explorer drops them, and escaped ones from a command prompt, and fails if any name changes or a command in one runs. A CJK file name beside a decoy then goes through both launchers, and the job fails if the decoy opens or the launch neither opens the name nor shows its message. Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause. macOS runners then run `check-dmg.sh`: `hdiutil verify`, a read-only attach, the volume's name `QLogg`, type `hfs`, `fsck_hfs -n`, its entries `QLogg.app`, the `Applications` link to `/Applications` and `.VolumeIcon.icns` with the custom-icon flag on the volume, `QLogg.app` against the zip's copy by type, mode and SHA-256, and the same launch, `codesign` included, against the mounted `QLogg.app`; then `check-notarized.sh`, on a signed run only, checks the Developer ID signature, Gatekeeper's `Notarized Developer ID` verdict (`spctl -a -vv`) and the stapled ticket (`xcrun stapler validate`) of the zip's `QLogg.app` and the disk image, and other runs print the skip reason. Linux runners then install the `.deb` with `apt`, check its files, desktop entry and icons, run the same launch against `/opt/qlogg` through `/usr/bin/qlogg` with the main window's `WM_CLASS` checked against `StartupWMClass`, remove it, and install, verify (`rpm -V`), run `qlogg -v` and remove the `.rpm` in a Fedora 44 container. Windows runners walk the setup's pages and upload each as a PNG (`installer-screenshots-<target>`), check that the finish page starts QLogg through Explorer, then install silently for all users and for the current user, check the Installed apps entry, shortcut and Open With, run the same launch checks against the installed folder, check that each installed `uninstall.exe` is signed or not as the setup is, install over it, uninstall and check removal; then, as a standard local user, an unelevated per-user install and a refused silent `/MACHINE`; then a portable install, an install over it, and three refused folders; then `/NOEXPLORERMENU`, and `register-associations.cmd` from the zip, where Open in QLogg on two selected files must hand both to the running QLogg |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `test-gtk4` | `ubuntu-24.04` | The SWT modules' and `qlogg-dist`'s tests with `SWT_GTK4=1`; a test that hits a known GTK 4 failure skips itself |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
@@ -45,10 +45,13 @@ Maven logs each download, so a job log shows what came from Central.
 ## Signing
 
 A push to `main` or a `v*` tag signs every Windows executable with
-Authenticode through Azure Artifact Signing; pull requests, other branches and
-manual runs stay unsigned. The `package` job's `environment` key is an
+Authenticode through Azure Artifact Signing, and each `QLogg.app` and disk
+image with an Apple Developer ID certificate ([macOS signing](#macos-signing));
+pull requests, other branches and manual runs stay unsigned, with the macOS
+bundles ad-hoc signed. The `package` job's `environment` key is an
 expression that names `signing` only on those refs and is empty, meaning no
-environment, on every other run, so no other run can obtain the Azure token.
+environment, on every other run, so no other run can obtain the Azure token
+or the Apple secrets.
 `.github/scripts/sign.sh login` fetches jsign 7.6, checks its SHA-256 and logs
 in; `sign.sh <file>` signs a file in place. The jar comes from
 `~/.cache/jsign`, restored by `actions/cache` under the key `sign.sh
@@ -63,18 +66,23 @@ cache hit included.
 package job on main or v*
  1. unsigned build ------------------------> qlogg-unsigned-sha256
  2. sign.sh login
- 3. clean build with -Dqlogg.sign=sign.sh
+ 3. macsign.sh setup
+ 4. clean build with -Dqlogg.sign=sign.sh -Dqlogg.macsign=macsign.sh
       launch4j -> PeTimestamp -> sign qlogg.exe
       universal zip, Windows portable zips      take the signed qlogg.exe
       makensis, each Windows target:
         !uninstfinalize -> sign the uninstaller  stored in the setup
         !finalize       -> sign <target>-setup.exe
- 4. files outside the Windows set match step 1
- 5. dist/ ---------------------------------> qlogg-archives
+      each macOS target:
+        ad-hoc sign -> macsign.sh QLogg.app      sign, notarize, staple
+        macOS zip, DmgImage                      take the stapled QLogg.app
+        macsign.sh <target>.dmg                  sign, notarize, staple
+ 5. remove the Apple signing files (always)
+ 6. files outside the Windows and macOS sets match step 1
+ 7. dist/ ---------------------------------> qlogg-archives
 ```
 
-`qlogg.cmd` cannot carry an Authenticode signature. The macOS bundles stay
-ad-hoc signed by rcodesign and are not notarized. The runtime's `java.exe`,
+`qlogg.cmd` cannot carry an Authenticode signature. The runtime's `java.exe`,
 `javaw.exe` and DLLs keep Temurin's signatures (Eclipse Foundation, and
 Microsoft on the Visual C++ runtime DLLs): jlink copies them byte for byte
 from the jmods, and QLogg does not sign them again. `check-signatures.ps1`
@@ -107,11 +115,40 @@ signed file, timestamped by timestamp.acs.microsoft.com
 from the `continuous` Windows x86_64 zip with `sign.sh` and checks the
 signature on a Windows runner; it publishes nothing.
 
+### macOS signing
+
+`.github/scripts/macsign.sh` signs with the Developer ID Application
+certificate of team `66629G7K4U`.
+`macsign.sh setup` writes the certificate, its password and the App Store
+Connect API key from the `signing` environment's secrets into
+`$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh <path>`
+runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
+and on a `QLogg.app` the bundle's entitlements), then `rcodesign notary-submit
+--staple`, which uploads the file to Apple's notary service, waits for the
+verdict and staples the ticket; a rejection fails the build. A run makes four
+submissions: each `QLogg.app`, then each disk image.
+
+| Secret | Holds |
+|---|---|
+| `MACOS_SIGNING_P12` | The certificate and its key as a `.p12`, base64 |
+| `MACOS_SIGNING_P12_PASSWORD` | The `.p12` password |
+| `MACOS_NOTARY_KEY` | The App Store Connect API key, the `.p8` PEM text |
+| `MACOS_NOTARY_KEY_ID` | The API key's ID |
+| `MACOS_NOTARY_ISSUER_ID` | The API key's issuer ID |
+
+The certificate is valid to 2027-12-29 and lasts about a year. Renew it, and
+the Apple Developer Program membership, every year before expiry, then
+replace `MACOS_SIGNING_P12` and `MACOS_SIGNING_P12_PASSWORD`. Signatures and
+tickets issued while the certificate was valid stay valid after it expires.
+The API key does not expire; replace the `MACOS_NOTARY_*` secrets if it is
+revoked.
+
 ### Rebuild and compare
 
-Signing changes only `qlogg.exe`, the uninstallers and the setups, so the
-unsigned output of a commit is reproducible anywhere. A local or container
-`package` with the same `-Drevision` must match `qlogg-unsigned-sha256`:
+Signing changes only `qlogg.exe`, the uninstallers, the setups and the macOS
+zips and disk images, so the unsigned output of a commit is reproducible
+anywhere. A local or container `package` with the same `-Drevision` must
+match `qlogg-unsigned-sha256`:
 
 ```sh
 ./mvnw -B clean package -Pall-targets -DskipTests "-Drevision=<revision>+<short commit>"

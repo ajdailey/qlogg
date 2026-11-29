@@ -315,15 +315,16 @@ before `0.2.0`.
 ### First launch
 
 The releases and the `continuous` build sign `qlogg.exe`, the uninstaller and
-the setup with Authenticode, publisher Adam Dailey. A local or container build
-signs nothing. `QLogg.app` is ad-hoc signed and not notarized. A downloaded
-copy shows these prompts:
+the setup with Authenticode, publisher Adam Dailey, and sign `QLogg.app` and
+the disk image with Developer ID, notarized by
+Apple with the ticket stapled. A local or container build signs no Windows
+file and ad-hoc signs `QLogg.app`. A downloaded copy shows these prompts:
 
 | Platform | First launch |
 |---|---|
 | Windows, signed | `qlogg.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300). `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
 | Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher; choose More info, then Run anyway. `qlogg.cmd` as above. |
-| macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
+| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
 Unblock, or `Unblock-File`): nothing extracted from it then carries the

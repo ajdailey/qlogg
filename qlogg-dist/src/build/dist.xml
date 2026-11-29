@@ -35,6 +35,8 @@
   <property name="rcodesign.sha256" value="dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002"/>
   <property name="rcodesign.url"
       value="https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0"/>
+  <property name="rcodesign"
+      location="${build}/tools/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"/>
   <!-- nfpm writes the .deb and .rpm; makensis, from Ubuntu 24.04's nsis and
        nsis-common packages, the Windows installers. -->
   <property name="nfpm.archive" value="nfpm_2.48.0_Linux_x86_64.tar.gz"/>
@@ -550,7 +552,8 @@ natives.macos-aarch64=${natives.macos-aarch64}
   <!-- QLogg.app: the jpackage launcher from the target JDK's jdk.jpackage
        module reads Contents/app/QLogg.cfg and runs Contents/runtime. The
        bundle is ad-hoc signed with rcodesign; with qlogg.macsign set, that
-       command then runs on it, before the zip and disk image take it. It
+       command then runs on it, with RCODESIGN naming rcodesign, before the
+       zip and disk image take it. It
        carries no lib/swt: signing
        would rewrite the jnilibs and break their digests, so the bootstrap
        extracts them from the jar into the user cache. -->
@@ -607,9 +610,6 @@ natives.macos-aarch64=${natives.macos-aarch64}
       </chmod>
 
       <fetch url="${rcodesign.url}" name="${rcodesign.archive}" sha256="${rcodesign.sha256}"/>
-      <local name="rcodesign"/>
-      <property name="rcodesign"
-          location="${build}/tools/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"/>
       <mkdir dir="${build}/tools"/>
       <exec executable="tar" failonerror="true">
         <arg value="-xzf"/>
@@ -624,6 +624,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg file="${app}"/>
       </exec>
       <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
+        <env key="RCODESIGN" file="${rcodesign}"/>
         <arg file="${app}"/>
       </exec>
 
@@ -643,7 +644,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
        an HFS+ volume named QLogg, which DmgImage (src/build/java, compiled
        once per build) writes with every date at
        project.build.outputTimestamp. With qlogg.macsign set, that command then
-       runs on the image. -->
+       runs on the image, with RCODESIGN naming rcodesign. -->
   <macrodef name="macos-dmg">
     <attribute name="target"/>
     <sequential>
@@ -673,6 +674,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg file="${dmg}"/>
       </exec>
       <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
+        <env key="RCODESIGN" file="${rcodesign}"/>
         <arg file="${dmg}"/>
       </exec>
     </sequential>

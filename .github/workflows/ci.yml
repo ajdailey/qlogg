@@ -147,10 +147,10 @@ jobs:
   # dist.xml, which pins them. Every run builds unsigned and keeps the
   # hashes; a push to main or a v* tag then rebuilds signed in the signing
   # environment, whose deployment refs are main and v*. Other runs name no
-  # environment and get no Azure token.
+  # environment and get no Azure token or Apple credentials.
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     environment: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'signing' || '' }}
     permissions:
       contents: read
@@ -230,19 +230,37 @@ jobs:
           SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
           SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
         run: .github/scripts/sign.sh login
+      - name: Apple signing files
+        if: env.SIGN == 'true'
+        env:
+          MACSIGN_DIR: ${{ runner.temp }}/macsign
+          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: .github/scripts/macsign.sh setup
       # dist.xml signs qlogg.exe before the zips and setups take it; makensis
-      # signs each uninstaller, then each setup.
+      # signs each uninstaller, then each setup. dist.xml signs, notarizes and
+      # staples each QLogg.app before the zip and disk image take it, then
+      # each disk image.
       - name: Signed build
         if: env.SIGN == 'true'
+        env:
+          MACSIGN_DIR: ${{ runner.temp }}/macsign
         run: >-
           rm -rf dist &&
           ./mvnw -B clean package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
           "-Drevision=$REVISION" "-Dqlogg.sign=$GITHUB_WORKSPACE/.github/scripts/sign.sh"
-      - name: Signing changed only the Windows files
+          "-Dqlogg.macsign=$GITHUB_WORKSPACE/.github/scripts/macsign.sh"
+      - name: Remove the Apple signing files
+        if: always() && env.SIGN == 'true'
+        run: rm -rf "$RUNNER_TEMP/macsign"
+      - name: Signing changed only the Windows and macOS files
         if: env.SIGN == 'true'
         run: |
           cd dist
-          grep -v -F -e -windows- -e "qlogg-$REVISION.zip" ../unsigned/SHA256SUMS | sha256sum -c -
+          grep -v -F -e -windows- -e -macos- -e "qlogg-$REVISION.zip" ../unsigned/SHA256SUMS | sha256sum -c -
       - name: SBOM runtime and launcher components
         run: .github/scripts/sbom-components.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -256,7 +274,9 @@ jobs:
   # and the bundle's launcher opens the main window with that runtime. The
   # universal zip, which has no runtime, then starts with setup-java's JDK.
   # macOS then attaches the disk image and runs the same check against its
-  # QLogg.app, after checking it against the zip's copy (check-dmg.sh).
+  # QLogg.app, after checking it against the zip's copy (check-dmg.sh), and
+  # on main and v* checks the Developer ID signatures, Gatekeeper and the
+  # stapled tickets (check-notarized.sh).
   # Linux then installs the .deb and runs the same check against /opt/qlogg,
   # and installs the .rpm in a Fedora container. Windows checks the
   # Authenticode signatures (signed on main and v* only), installs the setup
@@ -308,6 +328,9 @@ jobs:
       - name: Disk image (macOS)
         if: runner.os == 'macOS'
         run: .github/scripts/check-dmg.sh
+      - name: Notarization (macOS)
+        if: runner.os == 'macOS'
+        run: .github/scripts/check-notarized.sh
       - name: Signatures
         if: runner.os == 'Windows'
         shell: pwsh
