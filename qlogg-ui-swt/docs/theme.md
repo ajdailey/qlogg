@@ -246,23 +246,25 @@ field is colored again on the `SWT.Modify` that empties it or gives it text.
 
 A window built light takes the dark colors only while it waits for its rebuild
 behind Preferences or a modal dialog. SWT reads the setting when it creates a
-control, so that window's push buttons, check boxes and field borders keep the
-light drawing (the quick find Previous face reads luminance 0.98 on
+control, so that window's push buttons, check boxes, field borders and combos
+keep the light drawing (the quick find Previous face reads luminance 0.98 on
 `windows-2025` without the calls below; QCaret measured white boxes and light
 borders on OBERON); a bordered
 `Text` created under the dark setting has `WS_BORDER`, under the light one
-`WS_EX_CLIENTEDGE` (SWT 3.135.0 source). While such a window is dark under the
-dark setting, `Win32ChromeColors.followTheme` calls `Win32FieldTheme.dark` on
-each `Text`, push button, check box and radio button: `AllowDarkModeForWindow`
-true and `SetWindowTheme` `Explorer`, as SWT does at creation, and for a
-bordered field the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all through
-`Win32ListBox`'s members. When the window returns to light before the rebuild,
-`Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow` false and
-`SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`. The tool bar
-items read the current setting at each paint and need neither call; the
-search row's combos keep the theme of the setting they were created under
-(`Combo.createHandle`), and nothing themes them again (both SWT 3.135.0
-source).
+`WS_EX_CLIENTEDGE` (SWT 3.135.0 source). A `Combo` created under the dark
+setting gets `SetWindowTheme` `CFD` (`Combo.createHandle`) and the same frame
+as under the light one. While such a window is dark under the dark setting,
+`Win32ChromeColors.followTheme` calls `Win32FieldTheme.dark` on each `Text`,
+`Combo`, push button, check box and radio button: `AllowDarkModeForWindow` true
+and `SetWindowTheme` `Explorer`, `CFD` for a combo, as SWT does at creation,
+and for a bordered `Text` the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all
+through `Win32ListBox`'s members. When the window returns to light before the
+rebuild, `Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow`
+false and `SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`. The
+tool bar items read the current setting at each paint and need neither call. A
+combo's open list takes `DarkMode_Explorer` from SWT at each drop-down under
+the dark setting (`Combo.updateDropDownTheme`) whatever theme the combo has, so
+the combo's theme does not change it (SWT 3.135.0 source).
 
 `MainWindow` registers the top row, the search row, the quick find bar, the
 status bar and each sash of the split. The fields are the path field (read-only),

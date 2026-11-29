@@ -48,7 +48,7 @@ through `PlatformTraits` ([main window](docs/main-window.md#platform-traits)).
 `GtkWindowPlacement` and `Gtk3Traits` read the GDK backend system property, an
 internal name that fails safe when absent. View > Always on Top, Window >
 Minimize of a tool window on cocoa, GTK 4 tool item sizing and the dark win32
-combo list, list selection and the field and button themes of a window waiting
+combo list, list selection and the field, combo and button themes of a window waiting
 for its rebuild are the exceptions:
 `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `Gtk4ToolItemSizing`,
 `Win32ListBox` and `Win32FieldTheme` reach SWT internals by reflection, and `ArchitectureTest` allows reflection

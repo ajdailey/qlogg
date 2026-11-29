@@ -348,7 +348,7 @@ Display exists (GTK reads the backend the Display records). SWT has no public ca
 reaches SWT internals by reflection and the product compiles against every
 platform's SWT jar. `ArchitectureTest.reflectionOnlyInExceptionClasses` allows
 reflection in these three classes, `Gtk4ToolItemSizing`,
-`Win32ListBox` (the combo list and list selection), `Win32FieldTheme` (field and
+`Win32ListBox` (the combo list and list selection), `Win32FieldTheme` (field, combo and
 button themes in a window waiting for its rebuild), and the two
 foreign-function callers `Win32MenuThemes` and `WindowsForegroundRights` only;
 `noSwtInternals` is unchanged.

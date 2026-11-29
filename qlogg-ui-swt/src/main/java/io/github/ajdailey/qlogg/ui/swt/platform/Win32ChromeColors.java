@@ -48,11 +48,11 @@ import org.eclipse.swt.widgets.Tree;
  *
  * <p>A window built under the light native setting and colored dark under the dark one waits for
  * its rebuild, behind Preferences or a modal dialog among other holds. SWT drew its push buttons
- * light, its check boxes white and its field borders light at creation, so {@link
- * Win32FieldTheme#dark} gives each {@link Text}, push button, check box and radio button the dark
- * theme, and a bordered field the dark setting's frame. When the window returns to light before the
- * rebuild, {@link Win32FieldTheme#clear} removes them, since a themed field draws {@code #212121}
- * under light colors.
+ * light, its check boxes white, its field borders light and its combos light at creation, so {@link
+ * Win32FieldTheme#dark} gives each {@link Text}, {@link Combo}, push button, check box and radio
+ * button the dark theme, and a bordered {@code Text} the dark setting's frame. When the window
+ * returns to light before the rebuild, {@link Win32FieldTheme#clear} removes them, since a themed
+ * field draws {@code #212121} under light colors.
  *
  * <p>Push and arrow buttons, lists, tables, trees, spinners, progress bars, a {@link StyledText}, a
  * {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
@@ -205,6 +205,7 @@ final class Win32ChromeColors implements ChromeColors {
     }
     // Read-only combo list.
     if (control instanceof Combo && !field(control)) {
+      followTheme(control);
       control.setBackground(dark ? FACE : null);
       control.setForeground(dark ? TEXT : null);
       return;
@@ -238,9 +239,7 @@ final class Win32ChromeColors implements ChromeColors {
     Color lightText = listColors ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
     field.setBackground(darkField ? FIELD : light);
     field.setForeground(darkField ? TEXT : lightText);
-    if (field instanceof Text) {
-      followTheme(field);
-    }
+    followTheme(field);
     if (field.getData(FOLLOWED) != null) {
       return;
     }
@@ -265,8 +264,8 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   /**
-   * In a light-built window, themes a field or button dark while the window is dark under the dark
-   * setting, and clears the theme once both are light again.
+   * In a light-built window, themes a field, combo or button dark while the window is dark under
+   * the dark setting, and clears the theme once both are light again.
    */
   private void followTheme(Control control) {
     if (nativeDark()) {

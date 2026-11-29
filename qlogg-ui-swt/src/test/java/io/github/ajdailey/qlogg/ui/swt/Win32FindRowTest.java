@@ -23,24 +23,26 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
-import org.eclipse.swt.widgets.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * On win32, from screen pixels: the quick find row of a main window behind Preferences under Dark.
- * After a light start and a switch to Dark the window waits for its rebuild; after a dark start it
- * needs none. Either way the Previous button's face, the Match Case box and each of the field's top
- * three rows, its border included, read dark. Pins against the light-built window's light faces,
- * white boxes and light field borders (QCaret G1 FIELDTHEME, OBERON). After the switch back to
- * Light the face and box read light again. Skipped where the screen does not show the row's label
- * in its own background.
+ * On win32, from screen pixels: the quick find row and the search row's combos of a main window
+ * behind Preferences under Dark. After a light start and a switch to Dark the window waits for its
+ * rebuild; after a dark start it needs none. Either way the Previous button's face, the Match Case
+ * box and each of the top three rows of the find field and of the pattern, range end and visibility
+ * combos, borders included, read dark. Pins against the light-built window's light faces, white
+ * boxes, light field borders (QCaret G1 FIELDTHEME, OBERON) and light combos. After the switch back
+ * to Light the face, box and combos read light again. Skipped where the screen does not show the
+ * row's label in its own background.
  */
 @Tag("swt")
 class Win32FindRowTest {
@@ -94,6 +96,28 @@ class Win32FindRowTest {
   }
 
   @Test
+  void aLightBuiltWindowsSearchCombosReadDarkBehindPreferences() throws IOException {
+    assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
+    open(ThemeMode.LIGHT);
+    switchTo(ThemeMode.DARK);
+    assertSame(window, slot.window(), "the rebuild waits for Preferences");
+    assertCombosDark();
+    switchTo(ThemeMode.LIGHT);
+    assertSame(window, slot.window(), "no rebuild after the switch back");
+    for (Combo combo : combos()) {
+      double field = Pixels.luminance(mode(combo, whole(combo)));
+      assertTrue(field > LIGHT, name(combo) + " under light, luminance " + field);
+    }
+  }
+
+  @Test
+  void aDarkBuiltWindowsSearchCombosReadDarkBehindPreferences() throws IOException {
+    assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
+    open(ThemeMode.DARK);
+    assertCombosDark();
+  }
+
+  @Test
   void aDarkBuiltWindowsFindRowReadsDarkBehindPreferences() throws IOException {
     assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
     open(ThemeMode.DARK);
@@ -112,6 +136,9 @@ class Win32FindRowTest {
     window = slot.window();
     controller.quickFind().open(true);
     controller.quickFind().setText("0");
+    SearchBar bar = window.searchBar();
+    bar.rangeToggle().setSelection(true);
+    bar.rangeToggle().notifyListeners(SWT.Selection, new Event());
     windows.settle();
     window.showPreferences();
     for (Shell owned : window.shell().getShells()) {
@@ -127,11 +154,7 @@ class Win32FindRowTest {
   }
 
   private void assertFindRowDark() {
-    Label label = label();
-    RGB ground = mode(label, whole(label));
-    assumeTrue(
-        ground.equals(label.getBackground().getRGB()),
-        "the screen shows the quick find label; ground " + ground);
+    assumeLabelShown();
     double face = Pixels.luminance(mode(previous(), whole(previous())));
     assertTrue(face < DARK, "Previous face under dark, luminance " + face);
     double box = Pixels.luminance(mode(matchCase(), box(matchCase())));
@@ -143,8 +166,43 @@ class Win32FindRowTest {
     }
   }
 
+  private void assertCombosDark() {
+    assumeLabelShown();
+    for (Combo combo : combos()) {
+      assertTrue(combo.isVisible(), name(combo) + " shown");
+      List<RGB> rows = rows(combo);
+      for (int y = 0; y < rows.size(); y++) {
+        double row = Pixels.luminance(rows.get(y));
+        assertTrue(
+            row < DARK, name(combo) + " row " + y + " under dark, " + rows + ", luminance " + row);
+      }
+    }
+  }
+
+  private void assumeLabelShown() {
+    Label label = label();
+    RGB ground = mode(label, whole(label));
+    assumeTrue(
+        ground.equals(label.getBackground().getRGB()),
+        "the screen shows the quick find label; ground " + ground);
+  }
+
+  /** Returns the search row's pattern, range end and visibility combos. */
+  private List<Combo> combos() {
+    SearchBar bar = window.searchBar();
+    return List.of(bar.pattern(), bar.rangeEnd(), bar.visibility());
+  }
+
+  private String name(Combo combo) {
+    SearchBar bar = window.searchBar();
+    if (combo == bar.pattern()) {
+      return "pattern combo";
+    }
+    return combo == bar.rangeEnd() ? "range end combo" : "visibility combo";
+  }
+
   /** Returns the modes of a field's top three rows over the middle half of its width. */
-  private List<RGB> rows(Text field) {
+  private List<RGB> rows(Control field) {
     Point size = field.getSize();
     List<RGB> modes = new ArrayList<RGB>();
     for (int y = 0; y < 3; y++) {

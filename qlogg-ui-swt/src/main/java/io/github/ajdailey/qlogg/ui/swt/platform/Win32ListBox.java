@@ -44,6 +44,9 @@ final class Win32ListBox {
   /** The theme name SWT passes to {@code SetWindowTheme} under the dark native setting. */
   private static final char[] EXPLORER = "Explorer\0".toCharArray();
 
+  /** The theme name SWT passes to {@code SetWindowTheme} for a combo under the dark setting. */
+  private static final char[] CFD = "CFD\0".toCharArray();
+
   private static final int TRANSPARENT = 1;
 
   /** {@code DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX}. */
@@ -204,6 +207,15 @@ final class Win32ListBox {
     void darkTheme(long hwnd) throws ReflectiveOperationException {
       os(allowDark, hwnd, true);
       os(setTheme, hwnd, EXPLORER, null);
+    }
+
+    /**
+     * Gives a combo window the theme SWT gives it when created under the dark native setting:
+     * {@code AllowDarkModeForWindow} true and {@code SetWindowTheme} {@code CFD}.
+     */
+    void darkComboTheme(long hwnd) throws ReflectiveOperationException {
+      os(allowDark, hwnd, true);
+      os(setTheme, hwnd, CFD, null);
     }
 
     /**
