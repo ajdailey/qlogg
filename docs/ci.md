@@ -28,6 +28,7 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 13 signed archives, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qlogg-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
+| `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
 CI keeps the JDK archives, `rcodesign`, `nfpm` and NSIS in
 `~/.cache/qlogg-build`, cached by the `package` and `release` jobs and keyed
@@ -362,6 +363,25 @@ GitHub emails before the token expires. An expired or revoked token fails the
 invalid" (wording from its 1.28.1.0 resources, not observed). To rotate, use
 Regenerate token on the token's page, which keeps the scope, and set the secret
 again in each repository.
+
+## Code scanning
+
+`.github/workflows/codeql.yml` runs GitHub CodeQL on every push to `main`,
+every pull request to `main`, weekly and on manual dispatch. Job `analyze`
+runs once per language: `java-kotlin` with `build-mode: none`, which compiles
+nothing, and `actions`, which checks the workflows.
+`.github/codeql/codeql-config.yml`, passed to `init` as `config-file`, selects
+the `security-extended` query suite and skips `**/src/test/**` and
+`qlogg-bench/**`, because test and bench code is not shipped. Alerts appear on
+the repository's Security tab under Code scanning, for the ref the run
+analyzed. CodeQL runs only in CI, so the container build has no counterpart.
+
+For the Java dependency graph, CodeQL runs its own Maven plugin from the file
+repository `codeql-depgraph-plugin-repo`. The `analyze` step admits that
+repository through `MAVEN_ARGS`
+(`-Daether.remoteRepositoryFilter.groupId.noInputOutcome.codeql-depgraph-plugin-repo=true`);
+without it the central-only filter in `.mvn/maven.config` fails the plugin, and
+CodeQL guesses dependencies from package names.
 
 ## Dependencies
 

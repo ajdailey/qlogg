@@ -347,8 +347,8 @@ final class RowPainter {
       PaletteColors colors, TokenSpans tokens, HighlightSpans spans, Rectangle rowClip) {
     int j = 0;
     for (int i = 0; i < tokens.count(); i++) {
-      long a = tokens.start(i);
-      long end = tokens.end(i);
+      int a = tokens.start(i);
+      int end = tokens.end(i);
       while (j < spans.count() && spans.end(j) <= a) {
         j++;
       }

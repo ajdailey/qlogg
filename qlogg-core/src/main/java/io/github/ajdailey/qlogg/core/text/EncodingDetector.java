@@ -123,7 +123,7 @@ public final class EncodingDetector {
 
   private static TextEncoding utf16Pattern(ByteBuffer sample) {
     int at = sample.position();
-    long units = sample.remaining() / 2;
+    int units = sample.remaining() / 2;
     if (units == 0) {
       return null;
     }
@@ -137,12 +137,12 @@ public final class EncodingDetector {
         oddZeros++;
       }
     }
-    if (oddZeros * 100 >= units * UTF16_ZERO_PERCENT
-        && evenZeros * 100 < units * UTF16_OTHER_PERCENT) {
+    if (oddZeros * 100 >= (long) units * UTF16_ZERO_PERCENT
+        && evenZeros * 100 < (long) units * UTF16_OTHER_PERCENT) {
       return TextEncoding.of(StandardCharsets.UTF_16LE, 0);
     }
-    if (evenZeros * 100 >= units * UTF16_ZERO_PERCENT
-        && oddZeros * 100 < units * UTF16_OTHER_PERCENT) {
+    if (evenZeros * 100 >= (long) units * UTF16_ZERO_PERCENT
+        && oddZeros * 100 < (long) units * UTF16_OTHER_PERCENT) {
       return TextEncoding.of(StandardCharsets.UTF_16BE, 0);
     }
     return null;
