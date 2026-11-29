@@ -454,6 +454,20 @@ class FilterTabTest {
     second.viewportResized(10, 80);
     waitForRows(first, matching("hit"));
     waitForRows(second, matching("hit", "5"));
+    // A tab's watch settles on its first state showing indexing ended and the tab caught up. That
+    // refresh can still be queued once the root's state shows the end; an append indexed before it
+    // runs grows the rows the watch settles on, and no NEW_LINES follows.
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !first.state().indexing()
+                && !second.state().indexing()
+                && !first.deriving()
+                && !second.deriving();
+          }
+        });
+    fixture.ui.runPending();
     fixture.runUntilIdle();
     assertEquals(TabDataState.NONE, fixture.application.tabData().state(first));
     assertEquals(TabDataState.NONE, fixture.application.tabData().state(second));
@@ -473,7 +487,7 @@ class FilterTabTest {
   @Test
   void rangeGrowthAtTheSecondLevelMatchesADerivationFromScratch() throws Exception {
     DocumentController root = open(100);
-    DocumentController first = derive(root, "hit");
+    final DocumentController first = derive(root, "hit");
     SearchOptions range =
         new SearchOptions(
             MatchMode.LITERAL, true, false, false, false, false, true, false, true, "5", 0, 0);
@@ -492,13 +506,24 @@ class FilterTabTest {
                 && ControllerFixture.rows(shown).equals(ranged);
           }
         });
-    DocumentController second = fixture.application.activeDocument();
-    StringBuilder more = new StringBuilder();
-    for (int i = 100; i < 400; i++) {
-      more.append(i % 7 == 3 ? "hit " : "line ").append(i).append('\n');
+    final DocumentController second = fixture.application.activeDocument();
+    // Appends of 10 lines grow both levels in steps, so a growth starts after a last row that
+    // closes a range above the last searched line.
+    for (int start = 100; start < 400; start += 10) {
+      StringBuilder more = new StringBuilder();
+      for (int i = start; i < start + 10; i++) {
+        more.append(i % 7 == 3 ? "hit " : "line ").append(i).append('\n');
+      }
+      append(more.toString());
+      waitForRows(first, matching("hit"));
     }
-    append(more.toString());
-    waitForRows(first, matching("hit"));
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !first.deriving() && !second.deriving();
+          }
+        });
     // From scratch: the same range search over the grown first level.
     first.search().run("1", range);
     fixture.runUntilEnded(first.search());

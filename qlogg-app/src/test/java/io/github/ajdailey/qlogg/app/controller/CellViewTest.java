@@ -128,6 +128,8 @@ class CellViewTest {
   void copyTakesShownCellsRawLinesOrOneCell() throws Exception {
     DocumentController document = open("copy.csv", CSV);
     scanned(document);
+    // Copy Cell maps the caret column through the fitted widths, which the block then shows.
+    rowsWith(document, 0, "1  INFO  first");
     document.select(rows(0, 1));
     assertEquals("1\tINFO\tfirst\\nsecond" + NL + "2\tWARN\tplain", copied(CommandId.COPY));
     assertEquals(

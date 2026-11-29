@@ -554,8 +554,10 @@ class RotatedSetTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
+            // A block fetched while following in a 1-row viewport, before the resize, starts at 2.
             LineBlock lines = set.lines();
             return lines.cellView()
+                && lines.contains(0)
                 && lines.contains(2)
                 && lines.text(2).contains("plain")
                 && lines.header(1);

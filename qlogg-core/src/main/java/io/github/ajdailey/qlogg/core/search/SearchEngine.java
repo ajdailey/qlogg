@@ -312,7 +312,8 @@ public final class SearchEngine {
               && limit == SearchLimit.NONE
               && query.range()
               && end > first) {
-            listener.rangeOpenBeforeLast(openBeforeLast);
+            // A scope's last line past the last tested line is preceded by the final state.
+            listener.rangeOpenBeforeLast(last < end - 1 ? open : openBeforeLast);
           }
           listener.finished(
               outcome,

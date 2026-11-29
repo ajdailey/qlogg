@@ -41,6 +41,7 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.DeviceData;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -73,6 +74,7 @@ class LiveThemeGuiTest {
   private static final int SWITCHES = 10;
   private static final long LARGE_LINES = 200_000;
   private static final boolean WIN32 = "win32".equals(SWT.getPlatform());
+  private static final boolean GTK = "gtk".equals(SWT.getPlatform());
   private static final Path DIAGNOSTICS = Path.of("target", "diagnostics", "livew");
 
   @TempDir Path temp;
@@ -129,7 +131,9 @@ class LiveThemeGuiTest {
     for (int tabs : new int[] {1, 5, 20}) {
       DeviceData data = new DeviceData();
       data.tracking = true;
-      start(new Display(data), "tabs-" + tabs, 1100, 700);
+      // Fits the 1024 x 768 macOS runner screen: cocoa shrinks or zooms a larger window after it
+      // opens, sometimes after the first state capture.
+      start(new Display(data), "tabs-" + tabs, 960, 600);
       try {
         scenario(large, tabs, mismatches, growth);
       } finally {
@@ -331,7 +335,9 @@ class LiveThemeGuiTest {
   private String counts() {
     Map<String, Integer> kinds = new TreeMap<String, Integer>();
     for (Object object : display.getDeviceData().objects) {
-      if (object != null) {
+      // GTK SWT moves its cached system cursors to Display.resources at each GTK theme change
+      // (saveResources) and disposes them with the Display.
+      if (object != null && !(GTK && object instanceof Cursor)) {
         String kind = object.getClass().getSimpleName();
         Integer n = kinds.get(kind);
         kinds.put(kind, n == null ? 1 : n + 1);

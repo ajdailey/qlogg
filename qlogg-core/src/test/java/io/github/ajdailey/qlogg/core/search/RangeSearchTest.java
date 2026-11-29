@@ -225,6 +225,19 @@ class RangeSearchTest {
                   document, range(false, new LineRange(0, 2), false), new MutableLineSet(), opening)
               .await(SearchFixture.BOUND.toMillis()));
       assertEquals(Boolean.FALSE, opening.openBeforeLast, "the last line opens the range");
+      MutableLineSet members = new MutableLineSet();
+      members.add(1);
+      RangeRecording restricted = new RangeRecording();
+      assertTrue(
+          engine
+              .search(
+                  document,
+                  range(false, null, false).restrictedTo(members),
+                  new MutableLineSet(),
+                  restricted)
+              .await(SearchFixture.BOUND.toMillis()));
+      assertEquals(
+          Boolean.TRUE, restricted.openBeforeLast, "the last member opens, the last line follows");
       RangeRecording plain = new RangeRecording();
       assertTrue(
           engine

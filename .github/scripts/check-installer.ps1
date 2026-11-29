@@ -427,6 +427,9 @@ public static class TokenInfo {
   $deadline = (Get-Date).AddSeconds(120)
   while ((Test-Path $installed) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
   $result.removed = -not (Test-Path $installed)
+  if (-not $result.removed) {
+    $result.left = @(Get-ChildItem -LiteralPath $installed -Recurse -Force -Name -ErrorAction SilentlyContinue)
+  }
   $result.entryAfter = Test-Path $uninstallKey
   $result.starAfter = @($stars | Where-Object { Test-Path -LiteralPath $_ })
 } catch {
@@ -469,7 +472,8 @@ try {
   if ($result.machineExit -ne 5) { throw "standard user setup /S /MACHINE exited $($result.machineExit), expected 5" }
   if ("$($result.machineError)" -notlike '*/MACHINE needs an elevated caller*') { throw "standard user setup /S /MACHINE wrote [$($result.machineError)] to standard error" }
   if ($result.programFiles) { throw 'standard user setup /S /MACHINE wrote into Program Files' }
-  if (-not $result.removed -or $result.entryAfter) { throw 'standard user uninstall left the folder or the Installed apps entry' }
+  if (-not $result.removed) { throw "standard user uninstall left the folder, holding [$(@($result.left) -join ', ')]" }
+  if ($result.entryAfter) { throw 'standard user uninstall left the Installed apps entry' }
   foreach ($key in @($result.starAfter)) {
     if (@($result.starBefore) -notcontains $key) { throw "standard user uninstall left $key, absent before the install" }
   }

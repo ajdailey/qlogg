@@ -18,8 +18,9 @@ public interface SearchListener {
 
   /**
    * Called before {@link #finished} when a range search ends {@code COMPLETED} with no limit and a
-   * non-empty range: whether a range was open before the range's last line. A search of the lines
-   * from that line on continues from this state ({@link SearchQuery#rangeOpen}).
+   * non-empty range: whether a range was open before the range's last line, which a restricted
+   * search need not test. A search of the lines from that line on continues from this state ({@link
+   * SearchQuery#rangeOpen}).
    *
    * @param open true when the last line continues an open range
    */
