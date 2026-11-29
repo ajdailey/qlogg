@@ -237,20 +237,37 @@ The installers, packages and disk images hold the same tree as the target's
 bundle.
 
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
-repository, amd64 or arm64, and upgrade with the system's updates:
+repository, amd64 or arm64, and upgrade with the system's updates.
+
+Releases, Debian and Ubuntu:
 
 ```sh
 sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qlogg
 ```
 
+Releases, Fedora and RHEL:
+
 ```sh
 sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qlogg
 ```
 
-Release candidates come from `ajdailey-testing.sources` or
-`ajdailey-testing.repo`, saved under the same local name; the testing file
-also lists the final releases. To remove the repository, remove `qlogg`, then
-delete `/etc/apt/sources.list.d/ajdailey.sources` or
+Release candidates and releases, Debian and Ubuntu:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qlogg
+```
+
+Release candidates and releases, Fedora and RHEL:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qlogg
+```
+
+Each testing file is saved under the release file's local name, so running
+one command replaces the other's repository. After a switch back to
+releases, an installed release candidate stays until the next release
+upgrades it. To remove the repository, remove `qlogg`,
+then delete `/etc/apt/sources.list.d/ajdailey.sources` or
 `/etc/yum.repos.d/ajdailey.repo`.
 
 | Download | Installs |
