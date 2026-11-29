@@ -143,7 +143,7 @@ the system's standard prompt:
 
 | Platform | First launch |
 |---|---|
-| Windows | No SmartScreen prompt. `qlogg.cmd` carries no signature: choose Run at "The publisher could not be verified". |
+| Windows | No SmartScreen prompt. `qlogg.cmd` cannot be signed: from a zip extracted without unblocking it first (Properties, Unblock), choose Run at "The publisher could not be verified". |
 | macOS | macOS asks once whether to open an app downloaded from the Internet; choose Open. |
 
 A local or container build is not signed. On Windows, choose More info, then
