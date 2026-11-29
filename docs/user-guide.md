@@ -41,8 +41,11 @@ modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 | macOS, no install | `qlogg-<version>-macos-<arch>.zip` | Extract it and run `QLogg.app`; settings are per user |
 
 On Debian, Ubuntu, Fedora and RHEL, QLogg also installs from a signed
-package repository, which the system's updates then keep current; the
-commands are under Installing in the README at `github.com/ajdailey/qlogg`.
+package repository, which the system's updates then keep current. On macOS,
+`brew install --cask ajdailey/tap/qlogg` installs QLogg from Homebrew, puts
+`qlogg` on the path and upgrades with `brew upgrade`; `qlogg@beta` adds the
+release candidates. The commands are under Installing in the README at
+`github.com/ajdailey/qlogg`.
 
 Running a newer setup or package upgrades QLogg in place. On Windows,
 Installed apps lists an install for all users as QLogg and one for you only

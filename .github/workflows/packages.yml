@@ -2,8 +2,9 @@ name: Packages
 
 # A published v* release: ask ajdailey/packages to add its .deb and .rpm
 # files to the apt and yum repository, a -rc<N> tag to the testing channel and
-# any other tag to stable. The continuous pre-release is published by
-# GITHUB_TOKEN, which starts no workflow, and is skipped here as well.
+# any other tag to stable, and write the Homebrew casks in ajdailey/homebrew-tap.
+# The continuous pre-release is published by GITHUB_TOKEN, which starts no
+# workflow, and is skipped here as well.
 on:
   release:
     types: [published]
@@ -36,3 +37,27 @@ jobs:
             -f "client_payload[app]=$GITHUB_REPOSITORY" -f "client_payload[tag]=$TAG" \
             -f "client_payload[channel]=$channel"
           echo "Sent $TAG to the $channel channel"
+
+  # A final tag writes the qlogg and qlogg@beta casks, an -rc<N> tag qlogg@beta
+  # (homebrew-tap.sh).
+  homebrew-tap:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: homebrew-tap
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Push the casks
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::notice::No HOMEBREW_TAP_TOKEN secret; $TAG not sent to ajdailey/homebrew-tap"
+            exit 0
+          fi
+          .github/scripts/homebrew-tap.sh "$TAG"

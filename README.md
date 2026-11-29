@@ -91,6 +91,21 @@ upgrades it. To remove the repository, remove `qlogg`,
 then delete `/etc/apt/sources.list.d/ajdailey.sources` or
 `/etc/yum.repos.d/ajdailey.repo`.
 
+Releases, macOS:
+
+```sh
+brew install --cask ajdailey/tap/qlogg
+```
+
+Release candidates and releases, macOS:
+
+```sh
+brew install --cask ajdailey/tap/qlogg@beta
+```
+
+The two casks conflict, and `brew uninstall --zap --cask qlogg` (or
+`qlogg@beta`) removes the app and its settings.
+
 | Download | Installs |
 |---|---|
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and Open With for text and log files. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qlogg` |
