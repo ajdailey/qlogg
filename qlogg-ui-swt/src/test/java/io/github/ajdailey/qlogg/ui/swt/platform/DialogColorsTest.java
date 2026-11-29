@@ -376,6 +376,60 @@ class DialogColorsTest {
     assertEquals(Win32DialogColors.WINDOW.getRGB(), colors.background(owner).getRGB());
   }
 
+  /**
+   * A live switch recolors an open dialog in place both ways, and a color the application set stays
+   * through the round trip.
+   */
+  @Test
+  void win32SwitchedRecolorsAnOpenDialogBothWays() {
+    Win32DialogColors colors = Win32DialogColors.INSTANCE;
+    Shell shell = new Shell(owner, SWT.DIALOG_TRIM);
+    colors.apply(shell);
+    Label label = new Label(shell, SWT.NONE);
+    Text text = new Text(shell, SWT.BORDER);
+    Label own = new Label(shell, SWT.NONE);
+    own.setForeground(new Color(OWN));
+    RGB labelText = new Label(owner, SWT.NONE).getForeground().getRGB();
+    RGB field = new Text(owner, SWT.BORDER).getBackground().getRGB();
+    shell.open();
+    display.setData(DialogColors.NATIVE_DARK, null);
+    colors.switched(display);
+    assertFalse(colors.colored(shell));
+    assertEquals(labelText, label.getForeground().getRGB());
+    assertEquals(field, text.getBackground().getRGB());
+    assertEquals(OWN, own.getForeground().getRGB());
+    display.setData(DialogColors.NATIVE_DARK, Boolean.TRUE);
+    colors.switched(display);
+    assertTrue(colors.colored(shell));
+    assertEquals(Win32DialogColors.WINDOW.getRGB(), shell.getBackground().getRGB());
+    assertEquals(Win32DialogColors.TEXT.getRGB(), label.getForeground().getRGB());
+    assertEquals(Win32DialogColors.FIELD.getRGB(), text.getBackground().getRGB());
+    assertEquals(OWN, own.getForeground().getRGB());
+  }
+
+  /** A dialog with a replacement registered runs it at a change of side and is left uncolored. */
+  @Test
+  void win32SwitchedRunsARegisteredReplacementOnlyAtAChangeOfSide() {
+    Win32DialogColors colors = Win32DialogColors.INSTANCE;
+    Shell shell = new Shell(owner, SWT.DIALOG_TRIM);
+    colors.apply(shell);
+    final int[] runs = {0};
+    colors.replaceOnSwitch(
+        shell,
+        new Runnable() {
+          @Override
+          public void run() {
+            runs[0]++;
+          }
+        });
+    colors.switched(display);
+    assertEquals(0, runs[0], "no change of side");
+    display.setData(DialogColors.NATIVE_DARK, null);
+    colors.switched(display);
+    assertEquals(1, runs[0]);
+    assertTrue(colors.colored(shell), "the replacement, not a restyle, brings it to light");
+  }
+
   @Test
   void nativeSetsNothing() {
     NativeDialogColors colors = NativeDialogColors.INSTANCE;

@@ -49,7 +49,7 @@ public interface DialogColors {
    * Reports whether a control sits in a shell {@link #apply} colored.
    *
    * @param control the control
-   * @return true for a control of a dialog created under a dark win32 start
+   * @return true for a control of a dialog colored for the dark win32 native setting
    */
   boolean colored(Control control);
 
@@ -77,4 +77,14 @@ public interface DialogColors {
    * @return the color
    */
   Color disabledText(Display display);
+
+  /**
+   * Has a dialog replaced after a live theme switch it cannot follow. win32 runs {@code replace}
+   * inside the switch when the native setting leaves the side the dialog was colored for, since
+   * controls read the setting only when created; GTK and cocoa recolor live and never run it.
+   *
+   * @param dialog a shell {@link #apply} ran on
+   * @param replace replaces the dialog on a later UI turn, never inside the switch
+   */
+  void replaceOnSwitch(Shell dialog, Runnable replace);
 }

@@ -19,9 +19,9 @@ import org.junit.jupiter.api.condition.OS;
  * {@link Win32ListSelection} and {@link Win32ListBox}: every SWT internal {@link Win32ListBox}
  * reflects on still exists in this SWT, a single-selection list's window in a dark-created dialog
  * takes another window procedure until the list is disposed, which restores the native one, and a
- * {@code SWT.MULTI} list's, or one in a light-created dialog, keeps its own. A failing resolution
- * test after an SWT upgrade names the member that went away. The painted row is checked on the
- * screen by {@code Win32ListTest}.
+ * {@code SWT.MULTI} list's, or one outside a dialog, keeps its own. A failing resolution test after
+ * an SWT upgrade names the member that went away. The painted row is checked on the screen by
+ * {@code Win32ListTest}.
  */
 @Tag("swt")
 @EnabledOnOs(OS.WINDOWS)
@@ -80,11 +80,10 @@ class Win32ListSelectionTest {
   }
 
   @Test
-  void aListInALightCreatedDialogIsLeftAsItIs() throws ReflectiveOperationException {
+  void aListOutsideADialogIsLeftAsItIs() throws ReflectiveOperationException {
     Display display = new Display();
     try {
       Shell shell = new Shell(display);
-      Win32DialogColors.INSTANCE.apply(shell);
       List list = new List(shell, SWT.SINGLE | SWT.BORDER);
       long window = Control.class.getField("handle").getLong(list);
       long nativeProc = proc(window);

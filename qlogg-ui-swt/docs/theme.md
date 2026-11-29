@@ -34,7 +34,7 @@ platform as below, so a light scheme can sit in dark chrome and the reverse.
 | Platform | `Display.setDarkThemePreferred` | System appearance change |
 |---|---|---|
 | GTK | `SwtThemeService.open` calls it for Light and Dark and `preferDark` at each switch; the GTK theme's dark variant applies at once | SWT reads the system setting once at Display creation, so a change made while QLogg runs applies at the next start |
-| win32 | Widgets read it only when created, so `SwtThemeService.open` sets it before the first Shell, for system from the system setting at that moment; at a switch `showOnWindows` sets the new side, flushes the pop-up menu theme and rebuilds every main window ([Window rebuild](#window-rebuild)) | The service reads `Display.isSystemDarkTheme()` every 500 ms, because SWT sends `SWT.Settings` only 2 s after `WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`); under System a change rebuilds the windows like a switch |
+| win32 | Widgets read it only when created, so `SwtThemeService.open` sets it before the first Shell, for system from the system setting at that moment; at a switch `showOnWindows` sets the new side, flushes the pop-up menu theme, themes the main windows' scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([Live switch](#live-switch), [Window rebuild](#window-rebuild)) | The service reads `Display.isSystemDarkTheme()` every 500 ms, because SWT sends `SWT.Settings` only 2 s after `WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`); under System a change rebuilds the windows like a switch |
 | cocoa | `start` pins the application appearance to the side `ui.theme` resolves to in every mode, System from the system setting at that moment; at a switch `showOnWindows` pins the new side and `CocoaChrome` recolors every shell ([Cocoa chrome](#cocoa-chrome)); no rebuild | No `SWT.Settings` is sent (measured, macOS 15), so the service reads `Display.isSystemDarkTheme()` every 500 ms; under System a change re-pins like a switch, since SWT has no call that unpins |
 
 `SwtThemeService` reads the system setting through `NativeTheme.systemDark`
@@ -59,7 +59,9 @@ when created: a forced repaint, `setMenuBar`, a resize or a minimize and
 restore leaves the menu bar `#ffffff` after `setDarkThemePreferred(true)`
 (measured, `windows-2025`). `Win32ThemeFollow.showOnWindows` therefore sets the
 preference and `DialogColors.NATIVE_DARK` when the side differs from the
-recorded one, calls `Win32MenuThemes.flush`, and calls `WindowRebuild.rebuild`.
+recorded one, calls `Win32MenuThemes.flush`, brings the scroll bars and open
+dialogs to the new side ([Live switch](#live-switch)), and calls
+`WindowRebuild.rebuild`.
 
 The pop-up menu theme (menu bar menus, cascades, context menus) is
 process-wide: `setDarkThemePreferred` reaches `SetPreferredAppMode`, and
@@ -135,6 +137,56 @@ scroll position within a section is not kept.
   cocoa SWT caches its widget colors under the system appearance at Display
   creation, and a pinned appearance that differs draws native text over the
   cached backgrounds (white on light gray).
+
+### Live switch
+
+At a change of side on win32, `Win32ThemeFollow.showOnWindows` sets the native
+theme, then, before `WindowRebuild.rebuild`, brings the open windows to the new
+side while a main window waits for its rebuild behind Preferences.
+`Win32FieldTheme.follow` gives a control the window theme SWT 3.135.0 gives it
+at creation on that side, then redraws its frame (`SWP_FRAMECHANGED`), where
+its scroll bars draw:
+
+| Control | Dark | Light |
+|---|---|---|
+| `Tree`, `Table` | `Explorer`, `AllowDarkModeForWindow` true | `Explorer`, `AllowDarkModeForWindow` false |
+| A table's header (`LVM_GETHEADER`), a tree's scrolling parent window (a tree with columns) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| `Combo` | `CFD`, `AllowDarkModeForWindow` true | No theme |
+| `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (the log views) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
+
+All through `Win32ListBox`'s existing members. Reasoned from SWT 3.135.0
+source (`Scrollable`, `Tree`, `Table`, `Combo` and `Slider` `createHandle`,
+`OS.setTheme`); not yet measured on Windows. Unthemed, a scroll bar keeps the
+side of its creation: the light log view track `#f0f0f0` until the rebuild,
+`#171717` after (G1, OBERON).
+
+- Main windows: every `Slider`, `Tree`, `Table` and scrolled `Canvas` follows,
+  so the log view's and filtered view's scroll bars change at once, either way.
+- Dialogs: `Win32DialogColors.switched` brings each open dialog of the other
+  side over. Preferences registers through `DialogColors.replaceOnSwitch`
+  (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
+  native `TabFolder` by the side it was created on, and an unreplaced one reads
+  light after a switch to dark (G1, page `#f9f9f9`). On a later UI turn a new
+  dialog opens at the old bounds with the old one's boxes, applied or not, its
+  shortcut overrides, Shortcuts filter, tab and messages, and the old one is
+  disposed; it waits, checked every 250 ms, while a native chooser
+  (`NativeDialogs`) or a child shell runs over it. The new dialog holds the
+  window's rebuild from its constructor (`WindowViews.holdWhile`), as the old
+  one did. Not carried: focus, the Shortcuts tab's selected command and a
+  captured key not yet added. Every other dialog and tool window is recolored
+  in place (`restyle`), keeping what it holds: each control follows, takes the
+  `style` colors or has `unstyle` clear the ones `style` set, so a color the
+  dialog set stays, and the grid rules, the unfocused selection, the
+  empty-field hint and the list and combo selection hooks read whether the
+  dialog is colored at each paint or message. `NativeDialogColors` never runs
+  either.
+
+Not followed until the window is rebuilt or the dialog reopened: the menu bar,
+a known limit (no public SWT API redraws it in the other side); About's logo,
+picked at creation; a `Spinner`'s arrows; a colored push button's corner
+radius, which SWT reads at creation (`Button.useDarkModeExplorerTheme`); the
+user guide's page, which its HTML colors.
 
 ## Cocoa chrome
 
@@ -335,11 +387,11 @@ and into the `WM_PRINTCLIENT` DC. The opening slide renders the list through
 on build 26300), so the hook also posts the list a private message
 (`WM_APP + 0xf42`) when it shows and invalidates the list when that arrives; a
 combo `SWT.Selection` on the open list (a keyboard move) invalidates it too.
-A dialog combo's side is fixed when it is created, as its dialog's colors are
-and as a `List`'s is: in a dialog `DialogColors.apply` colored, `dark()` is
-true for the combo's life, so the row stays dark after a live switch to light.
-In a dialog created light, the native list takes the white-on-white row at a
-live switch to dark (OBERON, 150% and 100%), so under the dark native setting
+A dialog combo reads its side at each message, so it follows a dialog
+recolored at a live switch ([Live switch](#live-switch)): while the dialog is
+colored, `dark()` is true. In a dialog not colored, the native list takes the
+white-on-white row at a live switch to dark (OBERON, 150% and 100%), so under
+the dark native setting
 the hook paints the row in `SWT.COLOR_LIST_SELECTION` and
 `COLOR_LIST_SELECTION_TEXT`, the selection the light list draws (`#0078d7`
 with white text on Windows 11, `#0078d4` on `windows-2025`); under light it
@@ -370,15 +422,15 @@ solid `#ffffff` below the dialog's white text, focused or not (OBERON, 150% and
 `ListSelection.PLATFORM.draw`; `ArchitectureTest.listsOnlyThroughDialogs`
 rejects `new List` elsewhere. `Win32ListSelection` subclasses the ListBox
 window through `Win32ListBox`, the subclass and row painting it shares with
-`Win32ComboListSelection`, and paints the selected row `#626262` with focus
-and `Win32UnfocusedSelection.BACKGROUND` (`#747474`) without, white text, as a
-dark dialog tree draws its rows. It paints after each `WM_PAINT`, into the
-`WM_PRINTCLIENT` DC, and after any message that moves the selection or the
-focus. The side is fixed when the list is created, as its dialog's colors are:
-only a list in a dialog `DialogColors.apply` colored is subclassed, and it
-keeps the painted row after a live switch to light; a list in a dialog created
-light stays native after a switch to dark. A dialog combo takes its side the
-same way ("Combo list selection"). The painted row covers the native focus outline. Disposing the list restores
+`Win32ComboListSelection`, for every single-selection list in a dialog and,
+while `Win32DialogColors` colors the dialog, paints the selected row `#626262`
+with focus and `Win32UnfocusedSelection.BACKGROUND` (`#747474`) without, white
+text, as a dark dialog tree draws its rows. It paints after each `WM_PAINT`,
+into the `WM_PRINTCLIENT` DC, and after any message that moves the selection
+or the focus. The hook reads at each message whether the dialog is colored, so
+it follows a dialog recolored at a live switch; unpainted, a native `List`
+keeps its light selection after a switch to dark (OBERON). A list outside a
+dialog is never subclassed. The painted row covers the native focus outline. Disposing the list restores
 the window procedure; a `SWT.MULTI` list is left native. If an SWT upgrade
 drops a member, one WARN is logged, the native selection stays and
 `Win32ListSelectionTest` fails on win32. `NativeListSelection` does nothing on
@@ -393,7 +445,7 @@ platform:
 
 | Class | When | Colors |
 |---|---|---|
-| `Win32DialogColors` | win32; colors a dialog created while `DialogColors.nativeDark` holds | `WINDOW` `#202020`, fields and lists `#2b2b2b`, read-only combos `#333333`, text `#ffffff`, links the system link color raised to 4.5:1 on the body under the dark side; none set under the light one |
+| `Win32DialogColors` | win32; colors a dialog while `DialogColors.nativeDark` holds, from its creation or from a live switch ([Live switch](#live-switch)) | `WINDOW` `#202020`, fields and lists `#2b2b2b`, read-only combos `#333333`, text `#ffffff`, links the system link color raised to 4.5:1 on the body under the dark side; none set under the light one |
 | `NativeDialogColors` | GTK, cocoa | None set |
 
 A dark win32 start draws the title bar (`#202020`), push buttons (`#333333`
@@ -423,16 +475,14 @@ checked item with a shade of the bar's own color, `#d8d8d8` from the default
 A table with grid lines calls `Dialogs.gridLines` in place of
 `setLinesVisible(true)`. The win32 list view draws its native grid lines in
 `COLOR_3DFACE`, `#f0f0f0` under the dark side (measured, Windows 11 at 150%),
-and no public API colors them. In a dialog `Win32DialogColors` colored,
-`gridLines` turns the native lines off and `Win32GridLines`, an `SWT.Paint`
-listener, draws `#404040` rules (1.37:1 on `#2b2b2b`; light lines are 1.14:1
+and no public API colors them. While `Win32DialogColors` colors the dialog,
+the native lines are off and `Win32GridLines`, an `SWT.Paint` listener, draws `#404040` rules (1.37:1 on `#2b2b2b`; light lines are 1.14:1
 on white) one point above each shown item's top after the first, from
 `TableItem.getBounds`, and the last pixel column of each column. Below the last
 item the rules step by the difference of the last two tops. A multiple of
 `getItemHeight` drifts: at 150% a 29 px row is 19.33 pt, rounded to 19, so the
 rules fall half a pixel behind per row and cross the text by row 12 (measured,
-Windows 11). Elsewhere the native lines show. A
-dialog keeps its lines when the theme switches, as it keeps its colors.
+Windows 11). Elsewhere the native lines show, a live switch included.
 Predefined Filters, the Preferences Shortcuts table and Keyboard Shortcuts
 show grid lines.
 
@@ -489,9 +539,9 @@ row and the folder's edge read `#202020` and the selected tab, with focus in a
 page, `#2b2b2b` (measured, `windows-2025`).
 
 The colors follow `DialogColors.NATIVE_DARK`, which a switch sets: a dialog
-opened after a switch takes the new side. A window with a modal dialog open
-waits for its rebuild until the dialog closes, and the dialog keeps the colors
-it was created with.
+opened after a switch takes the new side, and an open one is recolored or
+replaced at the switch ([Live switch](#live-switch)). A window with a modal
+dialog open waits for its rebuild until the dialog closes.
 `Dialogs.background` reports a new dialog's background, from which About picks
 its logo, and `Dialogs.disabledText` the gray of a disabled table row.
 

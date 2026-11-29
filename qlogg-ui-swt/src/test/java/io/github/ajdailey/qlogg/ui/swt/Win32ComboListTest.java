@@ -40,13 +40,13 @@ import org.junit.jupiter.api.Test;
  * On win32 the open list of a read-only or editable {@link Combo}, drawn through {@link
  * ComboListSelection}, shows its selected row on a ground of its own with text at 4.5 contrast,
  * read from the screen below the combo, under the host's system theme setting. In a {@link
- * Dialogs#shell} dialog the row keeps the side the dialog was created on: {@link Palette#DARK}'s
- * selection when created dark, before and after a live switch to light; the system list selection
- * ({@code SWT.COLOR_LIST_SELECTION}) when created light, before and after a live switch to dark,
- * never the white row the native list takes at that switch, and the native row after a switch back.
- * A main window combo follows a live switch either way. Each case saves the list and its row
- * readings to {@code target/diagnostics/win32-combo-list/}. Skipped where the screen does not show
- * the open list.
+ * Dialogs#shell} dialog the row takes the side of the dialog, which a live switch recolors: {@link
+ * Palette#DARK}'s selection under dark, created dark or switched there from light, never the white
+ * row the native list takes at that switch; the system list selection ({@code
+ * SWT.COLOR_LIST_SELECTION}) under light, created light or switched there from dark, and after a
+ * round trip. A main window combo follows a live switch either way. Each case saves the list and
+ * its row readings to {@code target/diagnostics/win32-combo-list/}. Skipped where the screen does
+ * not show the open list.
  */
 @Tag("swt")
 class Win32ComboListTest {
@@ -116,21 +116,22 @@ class Win32ComboListTest {
   }
 
   @Test
-  void aDarkCreatedDialogComboStaysDarkAfterASwitchToLight() {
+  void aDarkCreatedDialogComboTakesTheLightSelectionAfterASwitchToLight() {
+    RGB fill = check(SWT.READ_ONLY, ThemeMode.DARK, false, true, 0, "dark-created-light");
+    assertEquals(lightSelection(), fill);
+  }
+
+  @Test
+  void aLightCreatedDialogComboTakesTheDarkSelectionAfterASwitchToDark() {
     assertEquals(
-        DARK_SELECTION, check(SWT.READ_ONLY, ThemeMode.DARK, false, true, 0, "dark-created-light"));
+        DARK_SELECTION, check(SWT.READ_ONLY, ThemeMode.LIGHT, true, true, 0, "light-created-dark"));
   }
 
   @Test
-  void aLightCreatedDialogComboKeepsTheLightSelectionAfterASwitchToDark() {
-    RGB fill = check(SWT.READ_ONLY, ThemeMode.LIGHT, true, true, 0, "light-created-dark");
-    assertEquals(lightSelection(), fill);
-  }
-
-  @Test
-  void anEditableLightCreatedDialogComboKeepsTheLightSelectionAfterASwitchToDark() {
-    RGB fill = check(SWT.DROP_DOWN, ThemeMode.LIGHT, true, true, 0, "editable-light-created-dark");
-    assertEquals(lightSelection(), fill);
+  void anEditableLightCreatedDialogComboTakesTheDarkSelectionAfterASwitchToDark() {
+    assertEquals(
+        DARK_SELECTION,
+        check(SWT.DROP_DOWN, ThemeMode.LIGHT, true, true, 0, "editable-light-created-dark"));
   }
 
   @Test
@@ -155,7 +156,7 @@ class Win32ComboListTest {
     check(SWT.DROP_DOWN, ThemeMode.LIGHT, true, true, 0, "editable-light-created-round-trip", true);
   }
 
-  /** Returns the system list selection, which a light-created dialog's combo keeps under dark. */
+  /** Returns the system list selection, which a dialog combo draws under light. */
   private RGB lightSelection() {
     return display.getSystemColor(SWT.COLOR_LIST_SELECTION).getRGB();
   }
@@ -241,8 +242,7 @@ class Win32ComboListTest {
         "the screen does not show the open list below the combo; body " + hex(body));
     report.setLength(0);
     int[] band = selectedBand(list, mostRows(list));
-    boolean dark =
-        inDialog || switchTo == null || back ? mode == ThemeMode.DARK : switchTo.booleanValue();
+    boolean dark = switchTo == null || back ? mode == ThemeMode.DARK : switchTo.booleanValue();
     double minimum = dark ? TEXT_CONTRAST : NATIVE_CONTRAST;
     RGB fill = readable(list, band, name, minimum);
     if (downs == 0) {

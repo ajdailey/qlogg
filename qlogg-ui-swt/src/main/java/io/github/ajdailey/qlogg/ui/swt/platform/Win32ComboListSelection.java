@@ -26,13 +26,12 @@ import org.slf4j.LoggerFactory;
  * posts itself {@code SHOWN} and invalidates the list when it arrives, after the slide; a combo
  * {@code SWT.Selection} on the open list (a keyboard move) invalidates it too.
  *
- * <p>A dialog combo's side is fixed when {@link #draw} runs, as its dialog's colors are: in a
- * dialog {@link Win32DialogColors} colored it draws the row for its life; in a dialog created light
- * it draws the row in the system list selection colors ({@code SWT.COLOR_LIST_SELECTION}, {@code
- * #0078d7} with white text on Windows 11) while the native setting is dark, because the native list
- * takes the dark white-on-white row at a live switch. A main window combo follows the dark native
- * setting live, as the main window follows a theme switch. Under the light setting a combo outside
- * a colored dialog keeps the native drawing.
+ * <p>A dialog combo reads its side at each message: while {@link Win32DialogColors} colors the
+ * dialog it draws the dark row; in a dialog not colored it draws the row in the system list
+ * selection colors ({@code SWT.COLOR_LIST_SELECTION}, {@code #0078d7} with white text on Windows
+ * 11) while the native setting is dark, because the native list takes the dark white-on-white row
+ * at a live switch. A main window combo follows the dark native setting live. Under the light
+ * setting a combo outside a colored dialog keeps the native drawing.
  *
  * <p>SWT gives the list the {@code DarkMode_Explorer} theme at each drop-down under the dark native
  * setting and never removes it, and the themed list draws its selected row white on white under
@@ -52,16 +51,13 @@ final class Win32ComboListSelection implements ComboListSelection {
     if ((combo.getStyle() & SWT.SIMPLE) != 0) {
       return;
     }
-    Side side = Side.LIVE;
-    if (Win32DialogColors.INSTANCE.dialog(combo)) {
-      side = Win32DialogColors.INSTANCE.colored(combo) ? Side.DARK : Side.LIGHT;
-    }
+    boolean dialog = Win32DialogColors.INSTANCE.dialog(combo);
     Win32ListBox.Members found = members.get();
     if (found == null) {
       return;
     }
     try {
-      new ListHook(combo, found, side).install();
+      new ListHook(combo, found, dialog).install();
     } catch (ReflectiveOperationException | IllegalArgumentException e) {
       members.failed(e);
     }
@@ -69,9 +65,9 @@ final class Win32ComboListSelection implements ComboListSelection {
 
   /** The side a combo's list draws its selected row on. */
   private enum Side {
-    /** Created in a colored dialog: {@link Palette#DARK}'s selection for life. */
+    /** In a colored dialog: {@link Palette#DARK}'s selection. */
     DARK,
-    /** Created in a light dialog: the system list selection under the dark native setting. */
+    /** In a dialog not colored: the system list selection under the dark native setting. */
     LIGHT,
     /** In the main window: {@link Palette#DARK}'s selection under the dark native setting. */
     LIVE
@@ -81,7 +77,7 @@ final class Win32ComboListSelection implements ComboListSelection {
   private static final class ListHook extends Win32ListBox.Hook {
     private final Combo combo;
 
-    private final Side side;
+    private final boolean dialog;
 
     private long painted = -1;
     private boolean shown;
@@ -89,10 +85,18 @@ final class Win32ComboListSelection implements ComboListSelection {
     /** True once the list took a message under the dark native setting. */
     private boolean themed;
 
-    ListHook(Combo combo, Win32ListBox.Members os, Side side) {
+    ListHook(Combo combo, Win32ListBox.Members os, boolean dialog) {
       super(combo, os);
       this.combo = combo;
-      this.side = side;
+      this.dialog = dialog;
+    }
+
+    /** Returns the side, read at each message, so a dialog recolored at a live switch follows. */
+    private Side side() {
+      if (!dialog) {
+        return Side.LIVE;
+      }
+      return Win32DialogColors.INSTANCE.colored(combo) ? Side.DARK : Side.LIGHT;
     }
 
     void install() throws ReflectiveOperationException {
@@ -119,7 +123,8 @@ final class Win32ComboListSelection implements ComboListSelection {
     /** True for a colored dialog's combo; otherwise the native setting, read live. */
     @Override
     boolean dark() {
-      return side == Side.DARK || DialogColors.nativeDark(combo.getDisplay());
+      return !combo.isDisposed()
+          && (side() == Side.DARK || DialogColors.nativeDark(combo.getDisplay()));
     }
 
     /**
@@ -128,12 +133,12 @@ final class Win32ComboListSelection implements ComboListSelection {
      */
     @Override
     void before(long hwnd) throws ReflectiveOperationException {
-      if (side == Side.DARK) {
+      if (combo.isDisposed()) {
         return;
       }
       if (DialogColors.nativeDark(combo.getDisplay())) {
         themed = true;
-      } else if (themed) {
+      } else if (themed && side() != Side.DARK) {
         themed = false;
         os.clearTheme(hwnd);
       }
@@ -172,7 +177,7 @@ final class Win32ComboListSelection implements ComboListSelection {
      */
     @Override
     RGB[] colors(long hwnd) {
-      if (side == Side.LIGHT) {
+      if (side() == Side.LIGHT) {
         Display display = combo.getDisplay();
         return new RGB[] {
           display.getSystemColor(SWT.COLOR_LIST_SELECTION).getRGB(),

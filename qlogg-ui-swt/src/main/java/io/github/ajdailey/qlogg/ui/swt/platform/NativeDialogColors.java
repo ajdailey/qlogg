@@ -38,4 +38,9 @@ final class NativeDialogColors implements DialogColors {
   public Color disabledText(Display display) {
     return display.getSystemColor(SWT.COLOR_WIDGET_DISABLED_FOREGROUND);
   }
+
+  @Override
+  public void replaceOnSwitch(Shell dialog, Runnable replace) {
+    // The native theme recolors the dialog live.
+  }
 }

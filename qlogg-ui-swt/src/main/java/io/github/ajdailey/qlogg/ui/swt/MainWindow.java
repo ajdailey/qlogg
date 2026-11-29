@@ -7,7 +7,6 @@ import io.github.ajdailey.qlogg.app.command.Keymap;
 import io.github.ajdailey.qlogg.app.command.MenuTable;
 import io.github.ajdailey.qlogg.app.config.FontSettings;
 import io.github.ajdailey.qlogg.app.config.Preferences;
-import io.github.ajdailey.qlogg.app.config.UiState;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.ApplicationListener;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
@@ -173,6 +172,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   // Command palette.
   private CommandPaletteWindow paletteWindow;
   private ApplicationController controller;
+  private WindowDialogs dialogs;
   private QuickFindBar quickFindBar;
   private LogCanvas canvas;
   private ResultsPane results;
@@ -732,6 +732,7 @@ public final class MainWindow implements MainView, ApplicationListener {
    */
   public void attach(ApplicationController application) {
     this.controller = application;
+    dialogs = new WindowDialogs(shell, dispatcher, application);
     this.keymap = application.keymap();
     application.addListener(this);
     searchBar.attach(application);
@@ -1626,7 +1627,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   public void showHighlightersDialog() {
     HighlightersDialog dialog = new HighlightersDialog(shell, controller);
     dialog.open();
-    remember(dialog.shell(), "highlighters");
+    dialogs.rememberSize(dialog.shell(), "highlighters");
   }
 
   @Override
@@ -1735,7 +1736,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     }
     scratchpad.open();
     if (created) {
-      remember(scratchpad.shell(), "scratchpad");
+      dialogs.rememberSize(scratchpad.shell(), "scratchpad");
     }
   }
 
@@ -1756,7 +1757,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     }
     multiSearch.open();
     if (created) {
-      remember(multiSearch.shell(), "multiSearch");
+      dialogs.rememberSize(multiSearch.shell(), "multiSearch");
     }
   }
 
@@ -1781,7 +1782,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     }
     folderSearch.open();
     if (created) {
-      remember(folderSearch.shell(), "folderSearch");
+      dialogs.rememberSize(folderSearch.shell(), "folderSearch");
     }
   }
 
@@ -1821,7 +1822,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     }
     marks.open();
     if (created) {
-      remember(marks.shell(), "marks");
+      dialogs.rememberSize(marks.shell(), "marks");
     }
   }
 
@@ -1838,14 +1839,14 @@ public final class MainWindow implements MainView, ApplicationListener {
   public void showHistoryDialog() {
     HistoryDialog dialog = new HistoryDialog(shell, controller);
     dialog.open();
-    remember(dialog.shell(), "history");
+    dialogs.rememberSize(dialog.shell(), "history");
   }
 
   @Override
   public void showFiltersDialog() {
     FiltersDialog dialog = new FiltersDialog(shell, controller);
     dialog.open();
-    remember(dialog.shell(), "filters");
+    dialogs.rememberSize(dialog.shell(), "filters");
   }
 
   @Override
@@ -1875,7 +1876,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     if (shortcuts == null || shortcuts.shell().isDisposed()) {
       shortcuts = new ShortcutsWindow(shell, keymap, this);
       shortcuts.open();
-      remember(shortcuts.shell(), "shortcuts");
+      dialogs.rememberSize(shortcuts.shell(), "shortcuts");
     } else {
       shortcuts.shell().setActive();
     }
@@ -1886,7 +1887,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     Shell owner = modalOwner();
     TextWindow window = new TextWindow(owner, title, text, this, owner != shell);
     window.open();
-    remember(window.shell(), "text");
+    dialogs.rememberSize(window.shell(), "text");
   }
 
   /** Returns the innermost visible modal dialog over the main window, or the main window. */
@@ -2106,7 +2107,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     if (logWindow == null || logWindow.shell().isDisposed()) {
       logWindow = new TextWindow(shell, UiText.SHOW_LOG_TITLE.text(), text, this);
       logWindow.open();
-      remember(logWindow.shell(), "log");
+      dialogs.rememberSize(logWindow.shell(), "log");
       logWindow.showStart();
     } else {
       logWindow.setContent(text);
@@ -2228,36 +2229,16 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void showPreferences() {
-    PreferencesDialog dialog = new PreferencesDialog(shell, controller);
-    dialog.open();
-    remember(dialog.shell(), "preferences");
+    dialogs.showPreferences();
+  }
+
+  PreferencesDialog preferencesDialog() {
+    return dialogs.preferencesDialog();
   }
 
   @Override
   public int platformFontSize() {
     return Dialogs.monospaceSize();
-  }
-
-  /**
-   * Gives a dialog its remembered size, inside the work area, and remembers its size when it
-   * closes.
-   */
-  private void remember(final Shell dialog, final String name) {
-    UiState.Size size = controller.rememberedState().dialogSize(name);
-    if (size != null) {
-      Dialogs.center(dialog, size.width(), size.height());
-    }
-    dialog.addListener(
-        SWT.Dispose,
-        new Listener() {
-          @Override
-          public void handleEvent(Event event) {
-            if (controller != null && !controller.isShuttingDown()) {
-              Point current = dialog.getSize();
-              controller.rememberedState().rememberDialogSize(name, current.x, current.y);
-            }
-          }
-        });
   }
 
   /**
@@ -2332,7 +2313,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     guide = created;
     created.open();
     if (!created.shell().isDisposed()) {
-      remember(created.shell(), "guide");
+      dialogs.rememberSize(created.shell(), "guide");
     }
     return true;
   }

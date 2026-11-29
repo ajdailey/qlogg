@@ -770,6 +770,66 @@ final class PreferencesDialog {
     Dialogs.open(shell, Math.max(640, shell.computeSize(SWT.DEFAULT, SWT.DEFAULT).x), 520);
   }
 
+  /**
+   * Opens the dialog at another one's bounds with its boxes, applied or not, shortcut overrides,
+   * Shortcuts filter, selected tab and messages, to replace it; the caller disposes the other one.
+   *
+   * @param old the open dialog this one replaces
+   */
+  void openOver(PreferencesDialog old) {
+    Button[] checks = checks();
+    Button[] oldChecks = old.checks();
+    for (int i = 0; i < checks.length; i++) {
+      checks[i].setSelection(oldChecks[i].getSelection());
+    }
+    Spinner[] spinners = spinners();
+    Spinner[] oldSpinners = old.spinners();
+    for (int i = 0; i < spinners.length; i++) {
+      spinners[i].setSelection(oldSpinners[i].getSelection());
+    }
+    fontFamily.setText(old.fontFamily.getText());
+    encoding.setItems(old.encoding.getItems());
+    encoding.select(old.encoding.getSelectionIndex());
+    colorIds.clear();
+    colorIds.addAll(old.colorIds);
+    viewColors.setItems(old.viewColors.getItems());
+    viewColors.select(old.viewColors.getSelectionIndex());
+    foldStart.setText(old.foldStart.getText());
+    foldContinuation.setText(old.foldContinuation.getText());
+    foldError.setText(old.foldError.getText());
+    applied = old.applied;
+    overrides = old.overrides;
+    filter.setText(old.filter.getText());
+    fill();
+    message.setText(old.message.getText());
+    folder.select(old.folder.selection());
+    shell.setBounds(old.shell.getBounds());
+    shell.layout(true, true);
+    shell.open();
+  }
+
+  private Button[] checks() {
+    return new Button[] {
+      loadSession,
+      runOnAdd,
+      quickIncremental,
+      quickRegex,
+      followOnLoad,
+      followOnOverscroll,
+      closeWindowWithLastTab,
+      closeShowsLastUsed,
+      bold,
+      antialias,
+      columnsAuto,
+      watch,
+      keepClosed
+    };
+  }
+
+  private Spinner[] spinners() {
+    return new Spinner[] {recentCount, historySize, fontSize, poll, maxResults};
+  }
+
   Shell shell() {
     return shell;
   }

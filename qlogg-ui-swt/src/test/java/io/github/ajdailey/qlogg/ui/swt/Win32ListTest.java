@@ -38,12 +38,13 @@ import org.junit.jupiter.api.Test;
 /**
  * On win32 the selected row of a {@link Dialogs#list} in a {@link Dialogs#shell} dialog, drawn
  * through {@link ListSelection}, reads on the screen: {@code #626262} with focus and {@code
- * #747474} without, text at 4.5 contrast, in a dialog created dark, before and after a live switch
- * to light; natively in a dialog created light, before and after a live switch to dark. The row is
- * read 2 px in from each edge, its fill at its middle pixel row. A selection or focus change
- * repaints it without a {@code redraw}; after a live switch the test repaints the list with one, so
- * the read shows a paint made under the new setting. Each case saves the list and its readings to
- * {@code target/diagnostics/win32-list/}. Skipped where the screen does not show the list.
+ * #747474} without, text at 4.5 contrast, under a dark start and after a live switch to dark;
+ * natively under a light start and after a live switch to light, as the switch recolors the dialog.
+ * The row is read 2 px in from each edge, its fill at its middle pixel row. A selection or focus
+ * change repaints it without a {@code redraw}; after a live switch the test repaints the list with
+ * one, so the read shows a paint made under the new setting. Each case saves the list and its
+ * readings to {@code target/diagnostics/win32-list/}. Skipped where the screen does not show the
+ * list.
  */
 @Tag("swt")
 class Win32ListTest {
@@ -103,23 +104,27 @@ class Win32ListTest {
   }
 
   @Test
-  void aDarkCreatedListStaysDarkAfterASwitchToLight() {
+  void aDarkCreatedListTakesTheNativeRowAfterASwitchToLight() {
     open(ThemeMode.DARK);
     focus(list);
     switchTo(false);
-    assertEquals(FOCUSED, read(1, true, "dark-created-focused-light"));
+    assertNative(read(1, false, "dark-created-focused-light"));
     focus(other);
-    assertEquals(UNFOCUSED, read(1, true, "dark-created-unfocused-light"));
+    assertNative(read(1, false, "dark-created-unfocused-light"));
   }
 
+  /**
+   * The row matches the recolored dialog: unpainted, the native list keeps its light selection
+   * after a switch to dark (OBERON).
+   */
   @Test
-  void aLightCreatedListStaysNativeAfterASwitchToDark() {
+  void aLightCreatedListTakesTheDarkRowAfterASwitchToDark() {
     open(ThemeMode.LIGHT);
     focus(list);
     switchTo(true);
-    assertNative(read(1, false, "light-created-focused-dark"));
+    assertEquals(FOCUSED, read(1, true, "light-created-focused-dark"));
     focus(other);
-    assertNative(read(1, false, "light-created-unfocused-dark"));
+    assertEquals(UNFOCUSED, read(1, true, "light-created-unfocused-dark"));
   }
 
   private static void assertNative(RGB fill) {

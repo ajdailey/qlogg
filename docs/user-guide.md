@@ -790,7 +790,10 @@ scroll bars, lists and dialogs turn dark, and so do the toolbar, search row,
 quick find bar, status bar, splitter and their text fields. On Windows each
 window is rebuilt for a switch, which pauses it for about a third of a second;
 open tabs, searches, marks, tool windows and running work stay. A window with a
-dialog open switches when the dialog closes. With no file open, the log and
+dialog open switches when the dialog closes; its log view scroll bars change at
+once, open dialogs change in place, Preferences reopening in place with its
+settings and tab, and the menu bar changes once Preferences closes. With no
+file open, the log and
 results areas show the log views' background. On Linux the
 GTK theme must have a dark variant, and the system theme takes the desktop
 setting at start; a change applies at the next start. On macOS every theme applies to windows,

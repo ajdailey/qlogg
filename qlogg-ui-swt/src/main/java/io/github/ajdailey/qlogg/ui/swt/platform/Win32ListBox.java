@@ -44,8 +44,11 @@ final class Win32ListBox {
   /** The theme name SWT passes to {@code SetWindowTheme} under the dark native setting. */
   private static final char[] EXPLORER = "Explorer\0".toCharArray();
 
-  /** The theme name SWT passes to {@code SetWindowTheme} for a combo under the dark setting. */
+  /** The theme SWT gives a combo under the dark native setting. */
   private static final char[] CFD = "CFD\0".toCharArray();
+
+  private static final int GWLP_HWNDPARENT = -8;
+  private static final int LVM_GETHEADER = 0x101f;
 
   private static final int TRANSPARENT = 1;
 
@@ -210,15 +213,6 @@ final class Win32ListBox {
     }
 
     /**
-     * Gives a combo window the theme SWT gives it when created under the dark native setting:
-     * {@code AllowDarkModeForWindow} true and {@code SetWindowTheme} {@code CFD}.
-     */
-    void darkComboTheme(long hwnd) throws ReflectiveOperationException {
-      os(allowDark, hwnd, true);
-      os(setTheme, hwnd, CFD, null);
-    }
-
-    /**
      * Sets a bordered window's frame: {@code WS_BORDER}, as SWT creates a bordered {@code Text}
      * under the dark native setting, or {@code WS_EX_CLIENTEDGE}, as under the light one; then
      * redraws the frame ({@code SWP_FRAMECHANGED}).
@@ -236,6 +230,36 @@ final class Win32ListBox {
       os(setProc, hwnd, GWL_STYLE, nextStyle);
       os(setProc, hwnd, GWL_EXSTYLE, nextExtended);
       os(setPos, hwnd, 0L, 0, 0, 0, 0, SWP_FRAME);
+    }
+
+    /** Redraws a window's frame and its scroll bars ({@code SWP_FRAMECHANGED}). */
+    void redrawFrame(long hwnd) throws ReflectiveOperationException {
+      os(setPos, hwnd, 0L, 0, 0, 0, 0, SWP_FRAME);
+    }
+
+    /**
+     * Gives a tree or list view the theme SWT gives it at creation: {@code Explorer} on either
+     * side, with {@code AllowDarkModeForWindow} true under the dark setting only.
+     */
+    void listTheme(long hwnd, boolean dark) throws ReflectiveOperationException {
+      os(allowDark, hwnd, dark);
+      os(setTheme, hwnd, EXPLORER, null);
+    }
+
+    /** Gives a combo the theme SWT gives it under the dark setting: {@code CFD}. */
+    void comboTheme(long hwnd) throws ReflectiveOperationException {
+      os(allowDark, hwnd, true);
+      os(setTheme, hwnd, CFD, null);
+    }
+
+    /** Returns a child window's parent window ({@code GWLP_HWNDPARENT}). */
+    long parentWindow(long hwnd) throws ReflectiveOperationException {
+      return os(getProc, hwnd, GWLP_HWNDPARENT);
+    }
+
+    /** Returns a list view's header window ({@code LVM_GETHEADER}), or 0. */
+    long header(long hwnd) throws ReflectiveOperationException {
+      return os(send, hwnd, LVM_GETHEADER, 0L, 0L);
     }
 
     long os(Method method, Object... args) throws ReflectiveOperationException {

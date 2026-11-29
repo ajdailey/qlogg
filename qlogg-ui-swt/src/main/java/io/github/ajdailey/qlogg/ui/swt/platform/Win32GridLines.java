@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
@@ -30,25 +31,31 @@ final class Win32GridLines implements Listener {
 
   private final Table table;
   private final Color color;
+  private final BooleanSupplier on;
 
-  private Win32GridLines(Table table, Color color) {
+  private Win32GridLines(Table table, Color color, BooleanSupplier on) {
     this.table = table;
     this.color = color;
+    this.on = on;
   }
 
   /**
-   * Turns a table's native grid lines off and draws them in a color.
+   * Draws a table's grid lines in a color at each paint while {@code on} holds; the caller turns
+   * the native lines off for that time.
    *
    * @param table the table
    * @param color the line color, which must outlive the table
+   * @param on true while the rules draw
    */
-  static void draw(Table table, Color color) {
-    table.setLinesVisible(false);
-    table.addListener(SWT.Paint, new Win32GridLines(table, color));
+  static void draw(Table table, Color color, BooleanSupplier on) {
+    table.addListener(SWT.Paint, new Win32GridLines(table, color, on));
   }
 
   @Override
   public void handleEvent(Event event) {
+    if (!on.getAsBoolean()) {
+      return;
+    }
     GC gc = event.gc;
     Rectangle area = table.getClientArea();
     int top = table.getHeaderVisible() ? table.getHeaderHeight() : 0;
