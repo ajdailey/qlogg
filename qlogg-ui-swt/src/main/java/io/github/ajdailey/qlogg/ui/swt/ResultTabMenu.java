@@ -5,6 +5,8 @@ import io.github.ajdailey.qlogg.app.command.MenuTable;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -20,7 +22,8 @@ import org.eclipse.swt.widgets.MenuItem;
  * All act on the closable tabs as each tab's close button does ({@link ResultsPane#closeTab}), Keep
  * Results runs {@link CommandId#TOGGLE_KEEP_RESULTS}, and Filter to Tab shows the tab's set and
  * runs {@link CommandId#FILTER_TO_TAB}. One menu serves every tab; each show replaces its items,
- * and the pane's disposal disposes it. Created and used on the UI thread.
+ * and the pane's disposal disposes it. A right click opens it for the tab under the pointer, a
+ * keyboard request for the selected tab, below it. Created and used on the UI thread.
  */
 final class ResultTabMenu {
   private final ResultsPane pane;
@@ -38,13 +41,22 @@ final class ResultTabMenu {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            CTabItem item = sets.getItem(sets.toControl(event.x, event.y));
+            CTabItem item;
+            if (event.detail == SWT.MENU_KEYBOARD) {
+              item = sets.getSelection();
+              if (item != null) {
+                KeyboardMenu.place(event, KeyboardMenu.below(sets, item));
+              }
+            } else {
+              item = sets.getItem(sets.toControl(event.x, event.y));
+            }
             if (item != null && !item.isDisposed()) {
               event.doit = false;
               show(item, event.x, event.y);
             }
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(sets);
     sets.addListener(
         SWT.Dispose,
         new Listener() {

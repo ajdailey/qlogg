@@ -217,7 +217,9 @@ Scratchpad, Replace Scratchpad with Selection; the Columns cascade (as View >
 Columns); Open Path at Caret, Toggle
 Fold, Wrap Line, Scroll All Tabs to This Time and the Time Sync cascade; then the Highlighters (None and the sets)
 and Color Label (None and the label names) cascades. A right click outside the
-selection first moves the caret to that row. Each `SWT.Show` applies
+selection first moves the caret to that row. Shift+F10 and the Menu key open
+the menu at `LogCanvas.belowCaret` and leave the caret
+([main-window.md](main-window.md#keyboard-context-menus)). Each `SWT.Show` applies
 `CommandStates.enabled` to every command item and `checked` to the check and
 radio items (`CommandItems`), as the menu bar does.
 

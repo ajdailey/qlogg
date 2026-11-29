@@ -11,6 +11,8 @@ import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.core.model.Rgb;
 import io.github.ajdailey.qlogg.ui.swt.platform.ChromeColors;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabFolder2Adapter;
@@ -32,7 +34,8 @@ import org.eclipse.swt.widgets.Shell;
  * exists. Selection, close buttons, middle clicks, the context menu and drags go to the {@link
  * ApplicationController}; a drag moves a tab within the row or, released off it, to another main
  * window or a new one ({@link #dropTab}). Each tab shows its {@link TabDataState} as a dot from
- * {@link TabDots} and in its tool tip. Created and used on the UI thread.
+ * {@link TabDots} and in its tool tip. A right click opens the context menu for the tab under the
+ * pointer, a keyboard request for the selected tab, below it. Created and used on the UI thread.
  */
 final class TabStrip {
   /** Shell data key holding the shell's {@code TabStrip}. */
@@ -123,13 +126,22 @@ final class TabStrip {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            CTabItem item = tabs.getItem(tabs.toControl(event.x, event.y));
+            CTabItem item;
+            if (event.detail == SWT.MENU_KEYBOARD) {
+              item = tabs.getSelection();
+              if (item != null) {
+                KeyboardMenu.place(event, KeyboardMenu.below(tabs, item));
+              }
+            } else {
+              item = tabs.getItem(tabs.toControl(event.x, event.y));
+            }
             if (item != null && !item.isDisposed()) {
               event.doit = false;
               showTabMenu((DocumentController) item.getData(), event.x, event.y);
             }
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(tabs);
     tabs.addListener(
         SWT.MouseUp,
         new Listener() {

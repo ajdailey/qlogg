@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.command.CommandId;
@@ -43,6 +44,7 @@ import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Canvas;
@@ -283,6 +285,25 @@ class TabsTest {
     assertTrue(items[0].isDisposed(), "the previous items are disposed");
     controller.setTabName(first, "renamed");
     assertEquals("renamed", tabs.getItem(0).getText());
+  }
+
+  @Test
+  void aKeyboardMenuRequestOpensBelowTheSelectedTabWithThePointerOverAnother() {
+    assumeFalse("cocoa".equals(SWT.getPlatform()), "cocoa runs the tab menu in a modal loop");
+    CTabFolder tabs = window.tabStrip().tabs();
+    tabs.setSelection(1);
+    Rectangle other = tabs.getItem(0).getBounds();
+    Point pointer = tabs.toDisplay(other.x + other.width / 2, other.y + other.height / 2);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    tabs.notifyListeners(SWT.MenuDetect, event);
+    // The strip's one menu, hidden before any dispatch.
+    window.tabStrip().showTabMenu(documentOf(tabs.getItem(1)), 0, 0).setVisible(false);
+    assertFalse(event.doit);
+    Point at = tabs.toControl(event.x, event.y);
+    assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 
   @Test

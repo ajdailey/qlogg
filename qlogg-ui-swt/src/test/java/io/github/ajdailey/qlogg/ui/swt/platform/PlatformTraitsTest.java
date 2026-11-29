@@ -35,6 +35,7 @@ class PlatformTraitsTest {
     "themeFollow",
     "fullScreen",
     "menus",
+    "keys",
     "launchDocuments",
     "accessibleLabels",
     "windowPlacement",
@@ -51,6 +52,7 @@ class PlatformTraitsTest {
     answers.add(traits.themeFollow(null).getClass());
     answers.add(traits.fullScreen(null, null).getClass());
     answers.add(traits.menuBehavior().getClass());
+    answers.add(traits.keyBehavior().getClass());
     answers.add(traits.launchDocuments().getClass());
     answers.add(traits.accessibleLabels().getClass());
     answers.add(traits.windowPlacement().getClass());
@@ -77,6 +79,7 @@ class PlatformTraitsTest {
         Win32ThemeFollow.class,
         NativeFullScreen.class,
         Win32MenuBehavior.class,
+        Win32KeyBehavior.class,
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         Win32WindowPlacement.class,
@@ -95,6 +98,7 @@ class PlatformTraitsTest {
         CocoaThemeFollow.class,
         CocoaFullScreen.class,
         CocoaMenuBehavior.class,
+        CocoaKeyBehavior.class,
         CocoaLaunchDocuments.class,
         CocoaAccessibleLabels.class,
         NativeWindowPlacement.class,
@@ -113,6 +117,7 @@ class PlatformTraitsTest {
         GtkThemeFollow.class,
         NativeFullScreen.class,
         Gtk3MenuBehavior.class,
+        Gtk3KeyBehavior.class,
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         GtkWindowPlacement.class,
@@ -132,6 +137,7 @@ class PlatformTraitsTest {
         GtkThemeFollow.class,
         NativeFullScreen.class,
         Gtk4MenuBehavior.class,
+        Gtk4KeyBehavior.class,
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         Gtk4WindowPlacement.class,

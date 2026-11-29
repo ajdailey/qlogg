@@ -169,6 +169,7 @@ file shows a notice in the status bar.
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |
+| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key |
 | `F11` (macOS: `Ctrl+Cmd+F`) | Full screen |
 | `Cmd+M` (macOS) | Minimize the window in front, a tool window included |
 

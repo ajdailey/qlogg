@@ -90,6 +90,7 @@ document's controllers, which hold the viewport, selection and rows.
 | Drag onto another tab of the strip | Recreates the item at that position (a `CTabItem` cannot move) and calls `moveDocument` |
 | Release off every tab of the strip | `dropTab`; see [Tab drag between windows](#tab-drag-between-windows) |
 | Right click | `showTabMenu` |
+| Shift+F10, Menu key | `showTabMenu` for the selected tab, below it ([Keyboard context menus](#keyboard-context-menus)) |
 
 Disposing the selected item makes `CTabFolder` select a neighbor and send
 `SWT.Selection`; the tab listener ignores it during a move, so the dragged
@@ -146,7 +147,8 @@ searches of short patterns overflow it at 1100 px. Its context menu
 show a close button, each through `ResultsPane.closeTab` (kept sets by identity
 first, then the current search's tab), Keep Results
 (`TOGGLE_KEEP_RESULTS`), checked as the toggle is, and Filter to Tab, which
-shows the tab's set and runs `ApplicationController.filterToTab`.
+shows the tab's set and runs `ApplicationController.filterToTab`. A keyboard
+request opens it below the selected tab.
 
 ### Tab strip height
 
@@ -340,6 +342,22 @@ call replaces its text and activates it.
   GTK drag of folders shows Copy and the drop shows the notice. Neither is
   measured: no posted drag between processes runs under Xvfb.
 
+### Keyboard context menus
+
+Shift+F10 and the Menu key send `MenuDetect` with `SWT.MENU_KEYBOARD`, and each
+listener sets `event.x` and `event.y` from `KeyboardMenu`:
+
+| Site | Opens | GTK 3 without it (measured) |
+|---|---|---|
+| `LogCanvas` | `belowCaret`: the text's left edge on the bottom edge of the caret's row; the caret stays | at the pointer |
+| `TabStrip`, `ResultTabMenu` | below the selected tab, for that tab | inside the selected tab (`CTabFolder`) |
+
+GTK 4 SWT sends no keyboard `MenuDetect` and delivers no key for the Menu key
+(measured), so each site calls `KeyBehavior.hookMenuKey`, which on GTK 4 turns
+Shift+F10 into that event and shows the control's menu. `ColumnHeader` takes
+no focus, by click or Tab (measured on GTK 3 and GTK 4), so its menu opens
+from the pointer only. cocoa has no menu key.
+
 ## Always on Top
 
 `MainWindow.onTopSupported` and `setOnTop` pass to `WindowStacking.PLATFORM`,
@@ -447,7 +465,7 @@ GTK 3 fails to load, and QLogg uses the GTK 4 traits with no WARN. When neither
 loads, `LoadedToolkit` logs the failure at DEBUG and chooses the GTK 3 traits,
 and `Gui` exits 3.
 
-`MenuBehavior`, `WindowPlacement`, `LaunchDocuments`, `ToolItemSizing`,
+`MenuBehavior`, `KeyBehavior`, `WindowPlacement`, `LaunchDocuments`, `ToolItemSizing`,
 `ComboListSelection`, `ListSelection` and `WindowStacking` hold the running platform's instance as `PLATFORM`.
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest` checks
@@ -492,6 +510,7 @@ would choose platform code calls a seam instead.
 | `ThemeFollow` (`themeFollow`) | `Win32ThemeFollow`: sets the native theme at startup in every mode; polls the system setting every 500 ms; `showOnWindows` sets a changed side and rebuilds the windows | `CocoaThemeFollow`: pins the theme at startup in every mode; polls; `showOnWindows` pins a changed side and `CocoaChrome` recolors shells | `GtkThemeFollow`: sets the theme at startup for Light and Dark and again at each switch; `showOnWindows` does nothing; `colorLink` and `settingsChanged` raise links to 4.5:1 | as GTK 3 | `SwtThemeService` ([theme.md](theme.md#native-widget-theme)) |
 | `FullScreen` (`fullScreen`) | `NativeFullScreen` | `CocoaFullScreen` | `NativeFullScreen` | `NativeFullScreen` | `MainWindow` ([Full Screen](#full-screen)) |
 | `MenuBehavior` (`menuBehavior`) | `Win32MenuBehavior`: icons, fixed ink of the native side the Display started with | `CocoaMenuBehavior`: no icons; the application menu; the owner's menus on tool windows | `Gtk3MenuBehavior`: icons, blank images, live ink, faded disabled copy | `Gtk4MenuBehavior`: no icons | `MenuIcons`, `ToolIcons`, `MainMenuBar`, `AppMenu`, `Dialogs.shell` ([menus.md](menus.md)) |
+| `KeyBehavior` (`keyBehavior`) | `Win32KeyBehavior`: nothing, SWT sends the keyboard menu | `CocoaKeyBehavior`: nothing | `Gtk3KeyBehavior`: nothing, as win32 | `Gtk4KeyBehavior`: `hookMenuKey` turns Shift+F10 into a keyboard `MenuDetect` | `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: runs the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
 | `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description and group role | nothing | nothing | `AccessibleName.attach` |
 | `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: places again with the measured trim, then fits the shell into its monitor's work area (`WindowGeometry.fit`), since a placement without a location keeps the position Windows chose | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: as GTK 3; `afterOpen` maximizes a shell that should be maximized and opened restored | `MainWindow.place`, `MainWindow.open` |

@@ -387,6 +387,25 @@ class FilteredPaneTest {
     assertSame(built, mainCanvas().getMenu());
   }
 
+  @Test
+  void aKeyboardMenuOpensBelowTheCaretRowWithoutMovingTheCaret() {
+    LogCanvas view = window.canvas();
+    Selection caret = Selection.caretAt(new TextPosition(2, 1));
+    document().select(caret);
+    Point pointer = mainCanvas().toDisplay(view.gutterWidth() + 5, 1);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    mainCanvas().notifyListeners(SWT.MenuDetect, event);
+    assertNotNull(mainCanvas().getMenu());
+    assertEquals(caret, document().selection());
+    Point at = mainCanvas().toControl(event.x, event.y);
+    assertEquals(view.gutterWidth(), at.x);
+    assertEquals(2, view.hit(at.x, at.y - 1).line(), "menu at " + at);
+    assertEquals(3, view.hit(at.x, at.y).line(), "menu at " + at);
+  }
+
   private static void menuDetect(Canvas canvas) {
     Event event = new Event();
     Point at = canvas.toDisplay(10, 1);

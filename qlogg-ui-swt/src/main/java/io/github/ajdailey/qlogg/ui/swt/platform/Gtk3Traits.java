@@ -21,6 +21,11 @@ final class Gtk3Traits extends GtkTraits {
   }
 
   @Override
+  public KeyBehavior keyBehavior() {
+    return new Gtk3KeyBehavior();
+  }
+
+  @Override
   public WindowPlacement windowPlacement() {
     return new GtkWindowPlacement();
   }

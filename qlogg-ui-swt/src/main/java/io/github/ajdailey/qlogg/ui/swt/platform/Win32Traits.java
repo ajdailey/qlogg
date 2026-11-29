@@ -89,6 +89,11 @@ final class Win32Traits implements PlatformTraits {
   }
 
   @Override
+  public KeyBehavior keyBehavior() {
+    return new Win32KeyBehavior();
+  }
+
+  @Override
   public LaunchDocuments launchDocuments() {
     return new NativeLaunchDocuments();
   }

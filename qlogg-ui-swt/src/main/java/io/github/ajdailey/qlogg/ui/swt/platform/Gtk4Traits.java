@@ -19,6 +19,11 @@ final class Gtk4Traits extends GtkTraits {
   }
 
   @Override
+  public KeyBehavior keyBehavior() {
+    return new Gtk4KeyBehavior();
+  }
+
+  @Override
   public WindowPlacement windowPlacement() {
     return new Gtk4WindowPlacement();
   }

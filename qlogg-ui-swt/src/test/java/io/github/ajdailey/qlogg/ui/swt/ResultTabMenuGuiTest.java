@@ -2,7 +2,9 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.command.CommandId;
@@ -19,7 +21,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Menu;
@@ -31,7 +36,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A results tab's context menu: its items and their enabled states, Close Others and Close All on
- * the current search's tab and the kept sets, and Keep Results checked as the toggle is.
+ * the current search's tab and the kept sets, Keep Results checked as the toggle is, and a keyboard
+ * request opening below the selected tab.
  */
 @Tag("swt")
 class ResultTabMenuGuiTest {
@@ -138,6 +144,48 @@ class ResultTabMenuGuiTest {
               }
             }),
         "filter tab of the kept set");
+  }
+
+  @Test
+  void aKeyboardMenuRequestOpensBelowTheSelectedResultsTab() throws IOException {
+    assumeFalse("cocoa".equals(SWT.getPlatform()), "cocoa runs the tab menu in a modal loop");
+    display = new Display();
+    windows = new SlotWindows(display, temp.resolve("config"), ThemeMode.LIGHT, null);
+    final ApplicationController controller = windows.open(40, 40, 1000, 640);
+    final MainWindowSlot slot = windows.slots.get(0);
+    Path file = Files.writeString(temp.resolve("results.log"), "mock line a\nmock line b\n");
+    controller.open(List.of(new FileRequest(file, 0)));
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return controller.activeDocument() != null
+                    && !controller.activeDocument().state().indexing()
+                    && slot.window().results() != null;
+              }
+            }),
+        "document open");
+    document = controller.activeDocument();
+    search("line a");
+    controller.execute(CommandId.TOGGLE_KEEP_RESULTS);
+    search("mock");
+    ResultsPane pane = slot.window().results();
+    CTabFolder sets = pane.sets();
+    assertEquals(2, sets.getItemCount());
+    sets.setSelection(1);
+    Rectangle other = sets.getItem(0).getBounds();
+    Point pointer = sets.toDisplay(other.x + other.width / 2, other.y + other.height / 2);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    sets.notifyListeners(SWT.MenuDetect, event);
+    // The pane's one menu, hidden before any dispatch.
+    pane.tabMenu().show(sets.getItem(1), 0, 0).setVisible(false);
+    assertFalse(event.doit);
+    Point at = sets.toControl(event.x, event.y);
+    assertSame(sets.getItem(1), sets.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 
   /** Shows the menu for a tab and hides it before any dispatch. */

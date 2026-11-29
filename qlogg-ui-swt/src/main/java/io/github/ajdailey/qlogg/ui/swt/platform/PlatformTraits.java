@@ -174,6 +174,14 @@ public interface PlatformTraits {
   MenuBehavior menuBehavior();
 
   /**
+   * Returns the key behavior.
+   *
+   * @return {@link Win32KeyBehavior}, {@link CocoaKeyBehavior}, {@link Gtk3KeyBehavior} or {@link
+   *     Gtk4KeyBehavior}
+   */
+  KeyBehavior keyBehavior();
+
+  /**
    * Returns how a launch receives its files.
    *
    * @return {@link CocoaLaunchDocuments} on cocoa, else {@link NativeLaunchDocuments}

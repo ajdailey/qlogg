@@ -87,6 +87,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public KeyBehavior keyBehavior() {
+    return new CocoaKeyBehavior();
+  }
+
+  @Override
   public LaunchDocuments launchDocuments() {
     return new CocoaLaunchDocuments();
   }

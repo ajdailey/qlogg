@@ -19,6 +19,8 @@ import io.github.ajdailey.qlogg.core.model.LineBlock;
 import io.github.ajdailey.qlogg.core.model.Selection;
 import io.github.ajdailey.qlogg.core.model.TextPosition;
 import io.github.ajdailey.qlogg.core.model.Viewport;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,7 +50,8 @@ import org.slf4j.LoggerFactory;
  * line and the selection, and forwards keys, mouse, scroll bars and the context menu to it. It
  * reads only the controller's snapshot ({@link LineBlock}); rows the block does not hold yet stay
  * blank until the next read arrives. Focus, a click or a key makes it the view that commands go to;
- * a double click selects the word under the pointer within the decoded column window.
+ * a double click selects the word under the pointer within the decoded column window. A keyboard
+ * request opens the context menu at {@link #belowCaret} without moving the caret.
  *
  * <p>Column geometry and hit testing are a {@link TextGrid} measured from the font; each screen row
  * is painted by the {@link RowPainter}, one row per line or, with text wrap on, one per segment of
@@ -618,10 +621,16 @@ public final class LogCanvas {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
+            if (event.detail == SWT.MENU_KEYBOARD) {
+              prepareMenu();
+              KeyboardMenu.place(event, belowCaret());
+              return;
+            }
             Point point = canvas.toControl(event.x, event.y);
             menuAt(point.x, point.y);
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(canvas);
     canvas.addListener(
         SWT.FocusIn,
         new Listener() {
@@ -897,10 +906,7 @@ public final class LogCanvas {
    * @param y the pointer's y in the canvas
    */
   void menuAt(int x, int y) {
-    if (canvas.getMenu() == null) {
-      canvas.setMenu(contextMenu(keymapRef));
-    }
-    application.setFocusedView(document);
+    prepareMenu();
     TextPosition position = hit(x, y);
     Selection current = document.selection();
     boolean inside =
@@ -908,6 +914,40 @@ public final class LogCanvas {
     if (current.isEmpty() || !inside) {
       document.select(Selection.caretAt(position));
     }
+  }
+
+  /** Builds the context menu on the first request and makes the view the focused one. */
+  private void prepareMenu() {
+    if (canvas.getMenu() == null) {
+      canvas.setMenu(contextMenu(keymapRef));
+    }
+    application.setFocusedView(document);
+  }
+
+  /**
+   * Returns where a keyboard context menu opens: the text's left edge on the bottom edge of the
+   * caret's row (its wrapped segment with wrap on), clamped into the canvas.
+   *
+   * @return the point, in display coordinates
+   */
+  Point belowCaret() {
+    Viewport viewport = document.viewport();
+    TextPosition caret = document.selection().caret();
+    TextGrid.WrappedRows rows = rowsPerLine();
+    int lineHeight = grid.lineHeight();
+    int height = canvas.getClientArea().height;
+    int y = 0;
+    if (caret.line() >= viewport.topLine()) {
+      for (long line = viewport.topLine(); line < caret.line() && y < height; line++) {
+        y += rows.rows(line) * lineHeight;
+      }
+      int segment = 0;
+      if (document.wrap() || caret.line() == wrappedRow()) {
+        segment = (int) Math.min(caret.column() / wrapColumns(), rows.rows(caret.line()) - 1);
+      }
+      y += (segment + 1) * lineHeight;
+    }
+    return KeyboardMenu.clamped(canvas, gutterWidth(), y);
   }
 
   /** Maps a point to a line and column on the grid. */
