@@ -291,11 +291,14 @@ repository file again.
 | Other suffix | Nothing, with a notice |
 
 Each cask installs `QLogg.app` from the release's `.dmg` for the Mac's
-architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links
-`QLogg.app/Contents/MacOS/QLogg` onto the PATH as `qlogg`, conflicts with its
-sibling, and zaps `~/Library/Application Support/QLogg`,
+architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links a
+shim that runs `QLogg.app/Contents/MacOS/QLogg` onto the PATH as `qlogg`,
+conflicts with its sibling, and zaps `~/Library/Application Support/QLogg`,
 `~/Library/Caches/io.github.ajdailey.qlogg` and AppKit's preferences and saved
-state for `io.github.ajdailey.qlogg`. `qlogg` follows GitHub's latest release;
+state for `io.github.ajdailey.qlogg`. The cask writes the shim, a `sh` script
+that `exec`s the launcher, because a launcher started through a symlink has no
+bundle identity and keeps its preferences in a separate `qlogg` domain.
+`qlogg` follows GitHub's latest release;
 `qlogg@beta` follows every release tag, pre-releases included. A cask already
 at a later version is left as it is, so publishing an older release never
 downgrades either. The script clones the tap, writes only QLogg's two files,
