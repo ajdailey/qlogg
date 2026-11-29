@@ -169,149 +169,16 @@ lists the SHA-256 of every archive in `SHA256SUMS`.
 
 ## Building
 
-Build with JDK 21 and the Maven wrapper:
+Build with JDK 21 and the Maven wrapper. On Linux the GUI tests need GTK 3
+and a display; `xvfb-run` gives them one:
 
 ```sh
 xvfb-run -a ./mvnw clean verify
 ```
 
-`verify` runs Spotless, Checkstyle, SpotBugs with find-sec-bugs, the ArchUnit
-rules and every test, and builds the universal jar and the bundle for the build
-host. Fix formatting with `./mvnw spotless:apply`.
-
-| Command | Builds |
-|---|---|
-| `./mvnw clean verify` | Universal zip and the host target's bundle |
-| `./mvnw clean verify -Dqlogg.target=<target>` | Universal zip and that target's bundle; compiles the UI against that target's SWT fragment and skips the `swt` tests |
-| `./mvnw clean verify -Pall-targets` | Universal zip and all six bundles |
-
-### GUI tests
-
-Tests tagged `swt` open windows.
-
-| Host | `swt` tests |
-|---|---|
-| Linux | Run when `DISPLAY` is set, skipped otherwise. Surefire sets `GDK_BACKEND=x11`, so under `xvfb-run` the windows go to Xvfb even in a Wayland session |
-| Windows | Always run |
-| macOS | Always run, with `-XstartOnFirstThread` |
-
-### Split gate
-
-`-Dqlogg.gate` splits `verify` into a half that needs no display and a half
-that needs one, so builds sharing one Xvfb host serialize only the second.
-Run the halves in this order in one tree; together they run every test and
-check of a plain `verify` (`-Dqlogg.gate=all`, the default).
-
-| Command | Runs |
-|---|---|
-| `./mvnw -B clean verify -Dqlogg.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
-| `xvfb-run -a ./mvnw -B verify -Dqlogg.gate=gui` | Only the `swt` tests, including the `qlogg-dist` smoke test, over the headless half's build |
-
-### Coverage
-
-`-Pcoverage` runs every test under the JaCoCo agent and writes the line and
-branch coverage of the shipped modules (`qlogg-core`, `qlogg-app`,
-`qlogg-ui-swt`, `qlogg-launcher`, `qlogg-bootstrap`) to
-`qlogg-dist/target/site/jacoco-aggregate/` (`index.html`, `jacoco.xml`).
-`qlogg-bench` is left out. Each module's tests append to its
-`target/jacoco.exec`, so the split gate's halves both take the profile and the
-gui half's report covers both:
-
-```sh
-./mvnw -B clean verify -Pcoverage -Dqlogg.gate=headless
-xvfb-run -a ./mvnw -B verify -Pcoverage -Dqlogg.gate=gui
-```
-
-A run on Linux leaves the Windows and macOS classes partly uncovered. The
-profile's `prepare-agent` sets `qlogg.test.agent`, which every surefire
-`argLine` reads as `@{qlogg.test.agent}`; an execution whose `argLine` drops it
-runs unmeasured.
-
-### Archives
-
-Archives, disk images, installers and packages are written to `dist/`, which no build step
-deletes. They are built on Linux x86_64 only, because packaging runs `tar`,
-`jlink`, `jmod`, launch4j's x86-64 Linux linker, `rcodesign`, `nfpm`, and
-`makensis` unpacked from Ubuntu's `nsis` packages with `dpkg-deb`. On any other
-host `qlogg-dist` builds and smoke-tests `qlogg.jar` and writes no archive.
-
-The Temurin JDK archives, `rcodesign`, `nfpm` and the `nsis` packages are
-downloaded once into `~/.cache/qlogg-build/`, outside the Maven cache and the
-app's own `~/.cache/qlogg` (`-Dqlogg.cache.dir` overrides it), and checked
-against pinned SHA-256 digests.
-
-Builds are reproducible: with the same JDK (CI's Temurin 21.0.13.1+2), two
-builds of one commit write byte-identical jars, `qlogg.exe`, archives, disk
-images, installers and packages, every entry dated
-`project.build.outputTimestamp` from the parent POM. The container build writes
-the same 15 files as CI's
-`package` job for the same `-Drevision`. `.github/scripts/check-reproducible.sh` builds twice and
-compares SHA-256.
-
-### Container build
-
-A host with Docker (or Podman with compose) and no JDK builds in the image
-`docker/Dockerfile` defines: Temurin 21, git, jq, Xvfb, the X11 utilities,
-GTK 3 and 4 and WebKitGTK 4.1. `compose.yaml` holds the mounts and environment
-and runs the same `./mvnw`. The default command runs CI's `package` job, and
-`check` its Linux `test` job.
-
-```sh
-scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
-scripts/container.sh check         # xvfb-run ./mvnw clean verify, SWT and user guide tests included
-scripts/container.sh check -Pcoverage  # the same, plus the coverage report
-scripts/container.sh clean         # ./mvnw clean, and empty dist/
-scripts/container.sh shell         # a shell in the build image
-scripts/container.sh --rebuild     # rebuild the build image first
-scripts/container.sh --out DIR     # write the archives to DIR
-scripts/container.sh ./mvnw -B spotless:check
-scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-swt,qlogg-launcher,qlogg-dist -am
-```
-
-- Any other command runs verbatim in the image at the repository root.
-- Windows uses `scripts\container.bat` with the same arguments, from cmd or
-  PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
-  uses the Linux script. A double-clicked `container.bat` waits for a key
-  before its window closes; a run from cmd or PowerShell never waits.
-  `container.bat` turns `%Q` inside an argument into `1` and drops a `!` from
-  an `--out` path.
-- `QLOGG_CONTAINER_DRYRUN=1` prints the output directory and the
-  `docker compose run` line, and runs nothing.
-- Both scripts stamp the image's `io.github.ajdailey.qlogg.dockerfile-sha256`
-  label with the SHA-256 of `docker/Dockerfile` when they build it, and print
-  a note when the label differs or is missing, as on an image a plain
-  `docker compose build` made. `--rebuild` refreshes it; nothing rebuilds on
-  its own.
-- The output directory is bind-mounted over `dist/`, so `clean` empties it and
-  never removes it.
-- The Maven repository and the wrapper's Maven live in the named volume
-  `qlogg-maven-repo`; the JDK archives and tools `dist.xml` downloads live in
-  `qlogg-build-tools`.
-- The `env SWT_GTK4=1` line runs CI's `test-gtk4` job on the experimental
-  GTK 4 backend. Its tests use `target/test-home-gtk4` as `user.home`, apart
-  from GTK 3's `target/test-home`: SWT caches shell trims there, and GTK 3's
-  values misplace GTK 4 shells.
-- `check` passes its arguments to `mvnw`. The container builds the coverage
-  report but publishes no badge: publishing needs the workflow's
-  `contents: write` token.
-- On Linux the container runs as the calling user, so files in `dist/` and
-  `target/` belong to that user. `container.sh` first runs
-  `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
-  older image left root-owned stays writable.
-- The service is `linux/amd64`, because packaging runs launch4j's x86-64
-  linker; an arm64 host runs it under its engine's emulation.
-
-### Continuous integration
-
-CI builds and tests every push, pull request and `v*` tag on all six targets,
-then runs each archive, installer and package on its own target. A push to
-`main` or a `v*` tag signs the Windows executables and setups and signs,
-notarizes and staples the macOS bundles and disk images; a pushed `v*`
-tag drafts a GitHub Release, and publishing it adds the Linux packages to the
-package repository. CodeQL scans the Java sources and the workflows on every
-push to `main`, every pull request and weekly; it runs only in CI. Jobs,
-signing, releases, the package repository, code scanning and dependency checks
-are in [docs/ci.md](docs/ci.md).
+[docs/building.md](docs/building.md) covers target builds, the GUI tests,
+the split gate, coverage, archives and the container build;
+[docs/ci.md](docs/ci.md) covers CI, signing, releases and dependency checks.
 
 ## Targets
 
@@ -338,11 +205,9 @@ are in [docs/ci.md](docs/ci.md).
   Under GTK 4 Help > User Guide shows no guide window; a notice names the
   guide's file instead.
 - On Windows, `qlogg.cmd` is a second launcher beside `qlogg.exe`. It passes
-  file names dropped on it or typed after it to QLogg as given, `&`, `^`, `%`
-  and `!` included, and runs nothing in them. It also passes names outside the
-  Windows code page for non-Unicode programs, which `qlogg.exe` delivers with
-  `?` or a look-alike character; limits are in
-  [qlogg-dist](qlogg-dist/README.md#launchers).
+  file names as given, also names outside the Windows code page for
+  non-Unicode programs, which `qlogg.exe` changes; rules and limits are in the
+  user guide's [Command line](docs/user-guide.md#command-line).
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
   setups with publisher Adam Dailey; `qlogg.cmd` and local builds carry no
   publisher signature. See [First launch](#first-launch).
@@ -356,67 +221,27 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 
 | Option | Effect |
 |---|---|
-| `-h`, `--help`, `--help-all` | Print usage and exit 0 |
-| `-v`, `--version` | Print `qlogg <version>` and exit 0 |
-| `-d`, `--debug <level>` | stderr log level: `1` INFO, `2` DEBUG, `3` and above TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN when absent. Show Log (INFO) and the `-l` file (DEBUG) take it when finer. It applies to QLogg's own loggers; the Java runtime's stay at INFO |
-| `-l`, `--log` | Also write the log at DEBUG to `logs/qlogg.log` in the settings directory, for this run; a process that is not the running instance (`-m`, or a failed handoff) writes `logs/qlogg-<pid>.log` |
-| `-m`, `--multi` | Run as an independent instance: no handoff, and it never replaces the saved session |
-| `-s`, `--load-session` / `-n`, `--new-session` | Restore the last session's tabs / start without them. Without either, the session is restored when no file is given and `session.loadLast` is on. A run that does not restore the session does not save its tabs |
 | `-f`, `--follow` | Follow the files given |
-| `--rotated` | Open each file with its rotated files (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first; without it a file opens alone |
-| `--window-width <px>`, `--window-height <px>` | Client-area size, each independently; without them, the size at the last exit, else 1024 x 768 |
-| `--window-x <px>`, `--window-y <px>` | Window position; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
-| `--settings <dir>` | Settings directory, created owner-only when missing; holds `qlogg.conf` and QLogg's SWT native cache |
-| `+line:N` | Open the next file at line N, once indexing reaches it; a line past the end goes to the last line |
-| `--gtk4` | `bin/qlogg` only: sets `SWT_GTK4=1` for the experimental GTK 4 backend and is not passed to Java, so `qlogg.jar`, `qlogg.exe` and `qlogg.cmd` reject it |
-| `--` | End of options |
-| `file` | Files to open, a tab each; the last one is shown. Without `-m`, they go to the running instance for the same settings directory, with `-f`, `--rotated` and `+line:N`; a running instance without rotated sets refuses `--rotated`, and the launch opens its own window |
+| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QLogg as tabs |
+| `-s`, `--load-session` / `-n`, `--new-session` | Restore the last session's tabs / start without them |
+| `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
+| `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the size at the last exit, else 1024 x 768 |
+| `--settings <dir>` | Settings directory |
+| `+line:N` | Open the next file at line N |
 
-Options combine: `-mf`, `--opt=value`, `-d2`. A command-line error prints a
-message to stderr. Exit statuses:
-
-| Status | Meaning |
-|---|---|
-| `0` | Normal exit, or the files went to the running instance |
-| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, unusable `--settings` |
-| `2` | Unsupported platform or Java, not started from `qlogg.jar`, or the macOS main-thread relaunch failed |
-| `3` | The SWT natives could not be prepared or the display could not start, for example without the GTK libraries |
-| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; the session is saved unless that quit failed too |
+`qlogg --help` prints every option. The user guide's
+[Command line](docs/user-guide.md#command-line) has the full table, the exit
+statuses and the Windows launchers' rules.
 
 ## Settings directory
 
-QLogg keeps its files in the first directory that applies:
-
-| Mode | When | Directory |
-|---|---|---|
-| Explicit | `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` or `qlogg.conf` exists in the installation directory, the parent of `lib/` | The installation directory |
-| Portable (Linux) | `portable.txt` or `qlogg.conf` exists beside the `bin/qlogg` script, and neither in the installation directory | `bin/` |
-| Per-user | Otherwise | Linux `$XDG_CONFIG_HOME/qlogg` (default `~/.config/qlogg`), Windows `%APPDATA%\QLogg`, macOS `~/Library/Application Support/QLogg` |
-
-Either file selects portable mode whatever it holds, so an empty `qlogg.conf`
-does too. QLogg writes `qlogg.conf` at its first save; an archive never holds
-one, so unpacking a newer archive over a portable folder keeps the settings.
-In a macOS bundle the installation directory is `QLogg.app/Contents/app`,
-inside the signed bundle; portable use there goes through `--settings`.
-
-| File | Contents |
-|---|---|
-| `qlogg.conf` | Settings (Java properties, `version=1`); the keys are in [qlogg-app settings](qlogg-app/docs/settings.md#keys) |
-| `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and Always on Top |
-| `positions.conf` | Position, encoding override, timestamp and column choices of the last 500 files |
-| `qlogg_error.flag` | Present after a run quit for UI-thread failures, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
-| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
-| `logs/` | Debug log files |
-| `colors/` | User color schemes, `<id>.properties` ([format](qlogg-app/docs/settings.md#color-scheme-files)) |
-| `cache/` | The user guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
-| `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |
-
-- In explicit and portable mode on Linux, `user.home` is the settings
-  directory, so GTK's `.swt/trims.prefs` lands there too.
-- On Linux and macOS a launch hands its files over only when the settings
-  directory belongs to the current user and no one else can write it; otherwise
-  every launch opens its own window.
+QLogg keeps its settings, session, logs and cache per user (Linux
+`~/.config/qlogg`, Windows `%APPDATA%\QLogg`, macOS
+`~/Library/Application Support/QLogg`), in the installation directory or on
+Linux beside `bin/qlogg` when `portable.txt` or `qlogg.conf` is there, or in
+`--settings <dir>`. The user guide's
+[Settings directory](docs/user-guide.md#settings-directory) has the rules and
+the files.
 
 ## Layout
 
@@ -433,6 +258,7 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
 | `.github/` | CI, CodeQL and dependency-check workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qlogg-dist/src/icons/*.svg` |
+| `docs/building.md`, `docs/ci.md` | Building, CI and releases |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide Help > User Guide shows, and its screenshots |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock logs (Linux). `tools/screenshots.sh installer [<run-id>]` runs separately: it needs `gh` and network, and copies the user guide's Windows setup pages from the `installer-screenshots-windows-x86_64` artifact of a CI run, by default the latest successful one on `main` |
 
@@ -443,5 +269,6 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
 | `qlogg-core/TESTING.md`, `qlogg-app/TESTING.md`, `qlogg-ui-swt/TESTING.md` | Test strategy and coverage by class |
 | `docs/user-guide.md` | The user guide |
-| `docs/ci.md` | CI jobs, signing and its setup, releases, dependency checks |
+| `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build |
+| `docs/ci.md` | CI jobs, signing and its setup, releases, package repository, Homebrew tap, WinGet, code scanning, dependency checks |
 | `NOTICE`, `qlogg-dist/src/dist/THIRD-PARTY.txt` | Licenses of shipped components |

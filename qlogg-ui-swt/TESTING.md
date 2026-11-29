@@ -6,12 +6,10 @@ a display; the untagged classes run without one. Module overview:
 
 ## Running
 
-- Linux runs the `swt` tests when `DISPLAY` is set and skips them otherwise;
-  run them under `xvfb-run -a`. Surefire sets `GDK_BACKEND=x11`, so the windows
-  go to Xvfb even in a Wayland session. Windows and macOS always run them, and
-  macOS runs them with `-XstartOnFirstThread`. A build with
-  `-Dqlogg.target=<target>` compiles against that target's fragment and skips
-  them.
+- Each host runs or skips the `swt` tests as in
+  [GUI tests](../docs/building.md#gui-tests); on Linux run them under
+  `xvfb-run -a`. A build with `-Dqlogg.target=<target>` compiles against that
+  target's fragment and skips them.
 - The module POM runs `TableFitSurfaceTest` and `CellImagePlacementTest` a
   second time in their own surefire execution with `-Dswt.autoScale=150
   -Dswt.autoScale.updateOnRuntime=false`, which rounds between points and pixels on win32 at any monitor scale; win32
@@ -23,7 +21,7 @@ a display; the untagged classes run without one. Module overview:
   other execution. `-Dqlogg.pseudo.shots=<dir>` saves each window it reads as a
   PNG.
 - Both executions keep `@{qlogg.test.agent}` in their `argLine`, so
-  `-Pcoverage` measures them (root README, "Coverage").
+  `-Pcoverage` measures them ([Coverage](../docs/building.md#coverage)).
 - The `test-gtk4` CI job runs them with `SWT_GTK4=1`. A test that hits a known
   GTK 4 failure skips itself there through the test class `Gtk4`.
 - On GTK 3 the user guide tests need WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`);

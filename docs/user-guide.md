@@ -1034,15 +1034,38 @@ Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) has these tabs:
 
 ### Settings directory
 
-Settings are in `qlogg.conf`, in the first of these that applies;
-`portable.txt` and `qlogg.conf` select portable mode whatever they hold:
+QLogg keeps its files in the first of these that applies:
 
 | Mode | When | Directory |
 |---|---|---|
 | Explicit | `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` or `qlogg.conf` exists in the installation directory | The installation directory |
+| Portable | `portable.txt` or `qlogg.conf` exists in the installation directory, the parent of `lib/` | The installation directory |
 | Portable (Linux) | `portable.txt` or `qlogg.conf` exists in `bin/`, beside the `qlogg` script, and neither in the installation directory | `bin/` |
 | Per-user | Otherwise | Linux `$XDG_CONFIG_HOME/qlogg` (default `~/.config/qlogg`), Windows `%APPDATA%\QLogg`, macOS `~/Library/Application Support/QLogg` |
+
+Either file selects portable mode whatever it holds, so an empty `qlogg.conf`
+does too. QLogg writes `qlogg.conf` at its first save; an archive never holds
+one, so unpacking a newer archive over a portable folder keeps the settings.
+In a macOS bundle the installation directory is `QLogg.app/Contents/app`,
+inside the signed bundle; portable use there goes through `--settings`.
+
+| File | Contents |
+|---|---|
+| `qlogg.conf` | Settings (Java properties, `version=1`) |
+| `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and Always on Top |
+| `positions.conf` | Position, encoding override, timestamp and column choices of the last 500 files |
+| `qlogg_error.flag` | Present after a run quit for UI-thread failures, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
+| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
+| `logs/` | Debug log files |
+| `colors/` | User color schemes, `<id>.properties` ([View colors](#view-colors)) |
+| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
+| `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |
+
+On Linux and macOS a launch hands its files over only when the settings
+directory belongs to the current user and no one else can write it; otherwise
+every launch opens its own window. In explicit and portable mode on Linux,
+QLogg uses the settings directory as its home folder, so GTK's
+`.swt/trims.prefs` lands there too.
 
 In explicit and portable mode, QLogg saves a file or folder path inside the
 installation directory relative to it: tabs, Recent Files, Recently Closed,
@@ -1077,30 +1100,40 @@ driver writes its shader cache to `~/.cache/mesa_shader_cache` on every run.
 
 ```text
 qlogg [options] [[+line:N] file]...
+java -jar qlogg.jar [options] [[+line:N] file]...
 ```
 
 | Option | Effect |
 |---|---|
-| `-h`, `--help`, `--help-all` | Print usage and exit |
-| `-v`, `--version` | Print the version and exit |
-| `-d`, `--debug <level>` | Log level on stderr: `1` INFO, `2` DEBUG, `3` or more TRACE, or a level name; WARN by default |
-| `-l`, `--log` | Also write the debug log file for this run |
+| `-h`, `--help`, `--help-all` | Print usage and exit 0 |
+| `-v`, `--version` | Print `qlogg <version>` and exit 0 |
+| `-d`, `--debug <level>` | Log level on stderr: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. Show Log (INFO) and the `-l` file (DEBUG) take it when it is finer. It applies to QLogg's own loggers; the Java runtime's stay at INFO |
+| `-l`, `--log` | Also write the log at DEBUG to `logs/qlogg.log` in the settings directory for this run; a QLogg that is not the running instance (`-m`, or a failed handoff) writes `logs/qlogg-<pid>.log` |
 | `-m`, `--multi` | Run as an independent instance: no handoff, and the saved session and window size stay as they are |
 | `-s`, `--load-session` | Restore the last session |
 | `-n`, `--new-session` | Start without the last session and leave it saved as it was |
 | `-f`, `--follow` | Follow the files given |
-| `--rotated` | Open each file with its [rotated files](#rotated-files) as one tab |
-| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, not saved; without them, the size at the last exit, else 1024 x 768 |
-| `--window-x <px>`, `--window-y <px>` | Window position; ignored on Wayland and under GTK 4 |
-| `--settings <dir>` | [Settings directory](#settings-directory) |
-| `+line:N` | Open the next file at line N |
-| `--gtk4` | Linux, `bin/qlogg` only: use the experimental GTK 4 backend (linux-x86_64); without the GTK 4 libraries QLogg runs on GTK 3 and logs a warning |
+| `--rotated` | Open each file with its [rotated files](#rotated-files) (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first; without it a file opens alone |
+| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each independently, not saved; without them, the size at the last exit, else 1024 x 768 |
+| `--window-x <px>`, `--window-y <px>` | Window position; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
+| `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing |
+| `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
+| `--gtk4` | Linux, `bin/qlogg` only: use the experimental GTK 4 backend (linux-x86_64) by setting `SWT_GTK4=1`; without the GTK 4 libraries QLogg runs on GTK 3 and logs a warning. It is not passed to Java, so `qlogg.jar`, `qlogg.exe` and `qlogg.cmd` reject it |
 | `--` | End of options; the remaining arguments are files |
+| `file` | Files to open, a tab each; the last one is shown. Without `-m` they go, with `-f`, `--rotated` and `+line:N`, to the [running instance](#launching-qlogg-again) for the same settings directory; a running instance without rotated sets refuses `--rotated`, and the launch opens its own window |
 
-A command-line error, such as an unknown option, a bad value, `-s` with `-n`,
-`+line:N` without a file or an unusable `--settings`, exits 1; an unsupported
-platform or Java exits 2; an SWT start failure, such as missing GTK libraries,
-exits 3; a quit after an internal error exits 4.
+Without `-s` or `-n`, the session is restored when no file is given and
+Load the last session at startup is on. A run that does not restore the
+session does not save its tabs. Options combine: `-mf`, `--opt=value`, `-d2`.
+A command-line error prints a message to stderr.
+
+| Exit status | Meaning |
+|---|---|
+| `0` | Normal exit, or the files went to the running instance |
+| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, unusable `--settings` |
+| `2` | Unsupported platform or Java, not started from `qlogg.jar`, or the macOS main-thread relaunch failed |
+| `3` | The SWT natives could not be prepared or the display could not start, for example without the GTK libraries |
+| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; the session is saved unless that quit failed too |
 
 On Windows `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
 `.exe`. Both exit 0 once Java starts, so the exit statuses above reach only

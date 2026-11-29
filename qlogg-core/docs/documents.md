@@ -31,7 +31,7 @@ sequence.
 | `stopIndexing()` | Cancels indexing; later growth stays unindexed while the document is open |
 | `index()`, `status()` | Published state, read without I/O. `status()` carries the file size, modification time and the missing flag |
 | `timeFormat()` | The detected format, null for none |
-| `columns()`, `head()` | The column format `ColumnDetector` found in the same head, null for none, and the head itself, for a schema the owner builds from a chosen format ([columns](columns.md#format-detection)) |
+| `columns()`, `head()` | The column format `ColumnDetector` found in the same head, null for none, and the head itself, for a schema the owner builds from a chosen format ([columns](columns.md#detection)) |
 | `scanRecords(scan, index, token)`, `memberStarts(index)` | Extends a `RecordScan` through the indexing buffers; a rotated set's member starts, which `memberStarts` returns (null for one file), start records ([columns](columns.md#records)) |
 | `files()`, `memberBases(closing)` | A rotated set's `SetFiles` and the first line of each member, counted before indexing; null and `{0}` for one file ([Rotated sets](rotated-sets.md#rotated-documents)) |
 | `newTimeReader(parser)` | A `TimeReader` over the document through the shared `BlockCache` |

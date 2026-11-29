@@ -8,7 +8,8 @@ The command line (`app.cli`), the view contracts (`app.view`), key bindings
 `CommandLineParser` is hand-written. It accepts `--opt value`, `--opt=value`,
 `-o value`, compacted flags (`-mf`, `-md2`) and `--` ending the options.
 Options added beyond the base set are long-only, so no short flag changes
-meaning. The option table is in the root `README.md`.
+meaning. The option table is in the user guide's
+[Command line](../../docs/user-guide.md#command-line).
 
 - `+line:N` (N >= 1) applies to the next positional file only. `+line:` with a
   bad number, with no file after it, or followed by another `+line:` is an
@@ -116,12 +117,9 @@ is the client area plus the trim.
 
 ### Test dispatcher
 
-`ManualUiDispatcher` (test sources, published in the test jar) queues
-submissions until a test runs them on its own thread. `runUntil` drives the
-queue to a condition with a bound, rechecking it at least every 10 ms, so
-controller tests need no sleeps. Draining from another thread throws.
-`confined(type, listener)` wraps a listener so a call off the UI thread is
-recorded, and the next drain throws it.
+`ManualUiDispatcher` (test sources, published in the test jar) is the
+controller tests' dispatcher; its contract is in
+[TESTING.md](../TESTING.md#test-harness).
 
 ## Key bindings
 

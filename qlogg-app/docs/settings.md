@@ -2,8 +2,9 @@
 
 The settings directory, `qlogg.conf`, the color scheme files and the position
 and session stores in `app.config` of [qlogg-app](../README.md). The directory
-modes are in the root `README.md`; the settings saves are in [Windows and
-tabs](windows-and-tabs.md#settings-saves).
+modes and files are in the user guide's
+[Settings directory](../../docs/user-guide.md#settings-directory); the
+settings saves are in [Windows and tabs](windows-and-tabs.md#settings-saves).
 
 ## Settings directory
 

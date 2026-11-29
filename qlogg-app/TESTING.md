@@ -11,7 +11,9 @@ Tests run without a display. Controller tests run over `FakeView` and
   worker sets ends the wait without a UI task. `holdTimers` holds `timerExec`
   waits of one delay, or of every delay (`EVERY_DELAY`), until the test releases
   them; `heldDelays` lists the delays held. `timerExec` off the test thread
-  throws, as SWT does, and fails the next drain.
+  throws, as SWT does, and fails the next drain; draining from another thread
+  throws. `confined(type, listener)` wraps a listener so a call off the UI
+  thread is recorded, and the next drain throws it.
 - `FakeView` records any `MainView` call other than `setActive` and `setIdle`
   made off the test thread or after its `dispose`, and the teardown throws it,
   so a worker path that touches the view, or a result that reaches a closed

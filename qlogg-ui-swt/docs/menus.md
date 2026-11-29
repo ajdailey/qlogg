@@ -34,8 +34,8 @@ Favorites, Search > Search Options, View > Folding).
   The default second strokes that are also window keys: `Ctrl+,` (Preferences)
   on every platform and `Cmd+M` (Minimize) on macOS.
 - A `check()` command is a check item, or a radio item when it is in
-  `MenuTable.RADIO`: View > Theme, View > Filtered View's modes, Encoding >
-  Auto, Time Spread and the View > Columns formats.
+  `MenuTable.RADIO` ([qlogg-app](../../qlogg-app/docs/views-and-commands.md#commands-and-menus)
+  lists them).
 - View > Syntax Colors is a check item without a shortcut; it sets
   `view.syntaxColors` for both views of every open file.
 - Every item of a menu, cascade or context menu has a mnemonic of its own;

@@ -1,7 +1,7 @@
 # Runs scripts/container.bat (Windows, from cmd.exe as typed at a prompt) or scripts/container.sh
 # (Linux) with QLOGG_CONTAINER_DRYRUN=1, and fails unless each case prints the expected output
 # directory and docker compose run line: named commands, check -Pcoverage, --out with a space,
-# the README's GTK 4 route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in
+# docs/building.md's GTK 4 route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in
 # arguments. On Windows it then checks that container.bat pauses before exit only when
 # double-clicked, not when run from PowerShell with output redirected or from cmd /c.
 $ErrorActionPreference = 'Stop'

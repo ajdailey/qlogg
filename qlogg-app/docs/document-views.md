@@ -491,8 +491,8 @@ shows it and the main view goes to the record's first row.
 `DerivedTabs` (one per `WindowSet`) holds each filter tab's `Derivation`, whose
 parent is a controller in any window.
 
-- A new filter tab opens right of its parent, after the parent's filter tabs
-  in that window (`WindowTabs`, `documentOpened` with the index).
+- A new filter tab's place is in [Tabs](windows-and-tabs.md#tabs)
+  (`WindowTabs`, `documentOpened` with the index).
 - Closing a file tab closes its filter tabs at every depth in every window.
   Closing a filter tab moves its children under its parent. Closing a window
   does both for its tabs.

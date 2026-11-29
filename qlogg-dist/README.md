@@ -289,13 +289,9 @@ lists them; `stage-lib` excludes `org.eclipse.platform`, so the archives are
 unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
 releases `dist.xml` downloads, launch4j's header and NSIS.
 
-The archive and SBOM names carry the version `-Drevision` sets: the tag's
-version for a `v*` tag, `<revision>+<short commit>` for any other CI build.
-A pushed `v*` tag ends in a draft GitHub Release holding the seven archives, the
-two disk images, the two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
-(`v0.2.0-rc1`); the maintainer reviews and publishes it. A green
-push to `main` replaces the `continuous` pre-release with the same set. Steps and
-recovery are in [docs/ci.md](../docs/ci.md).
+The archive and SBOM names carry the version `-Drevision` sets. The CI
+values, the draft Release, `continuous` and the release steps are in
+[docs/ci.md](../docs/ci.md#releases).
 
 ## Coverage report
 
@@ -305,8 +301,8 @@ over the shipped modules' `target/jacoco.exec` files and writes
 direct dependencies, so the `coverage` profile here declares `qlogg-core`,
 `qlogg-app` and `qlogg-ui-swt`, which `qlogg-launcher` already brings in; the
 resolved set and the archives are unchanged. A module missing from that list
-drops out of the report without an error. Running the profile is in the root
-`README.md` under "Coverage".
+drops out of the report without an error. Running the profile is in
+[Coverage](../docs/building.md#coverage).
 
 ## Launchers
 
