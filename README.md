@@ -52,6 +52,115 @@ plugins.
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
 and Help > Keyboard Shortcuts every key binding.
 
+## Installing
+
+The installers, packages and disk images hold the same tree as the target's
+bundle ([Targets](#targets)).
+
+On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
+repository, amd64 or arm64, and upgrade with the system's updates.
+
+Releases, Debian and Ubuntu:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qlogg
+```
+
+Releases, Fedora and RHEL:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qlogg
+```
+
+Release candidates and releases, Debian and Ubuntu:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qlogg
+```
+
+Release candidates and releases, Fedora and RHEL:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qlogg
+```
+
+Each testing file is saved under the release file's local name, so running
+one command replaces the other's repository. After a switch back to
+releases, an installed release candidate stays until the next release
+upgrades it. To remove the repository, remove `qlogg`,
+then delete `/etc/apt/sources.list.d/ajdailey.sources` or
+`/etc/yum.repos.d/ajdailey.repo`.
+
+| Download | Installs |
+|---|---|
+| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and Open With for text and log files. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qlogg` |
+| `-setup.exe`, for all users | `C:\Program Files\QLogg`; Windows asks for administrator approval when Next leaves the type page |
+| `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
+| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
+| `.dmg` (macOS) | Open it and drag `QLogg.app` onto the `Applications` link beside it. Delete `/Applications/QLogg.app` to remove it; the settings stay in `~/Library/Application Support/QLogg` |
+
+The all-users and current-user installs add a Start menu shortcut, Open With
+for `.log` and `.txt` (never the default program) and an Installed apps entry,
+Open in QLogg on the Explorer right-click menu of every file unless the
+components page clears it (on Windows 11 under Show more options), and a
+desktop shortcut when chosen on the finish page. Installed apps lists an
+all-users install as QLogg and a current-user install as QLogg (current
+user). Uninstalling removes them and keeps the settings in `%APPDATA%\QLogg`.
+Running setup again upgrades
+in place, release candidates included; over a portable folder it keeps
+`portable.txt` and the settings. A regular install refuses a folder holding
+`portable.txt` or `qlogg.conf`. Setup starts without administrator rights, and
+per-user and portable installs never ask for them. The finish page starts
+QLogg as the signed-in user, without administrator rights. The pages are shown
+in the
+[user guide](docs/user-guide.md#installing).
+
+Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
+for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
+Open in QLogg, and `/D=<folder>` last and
+unquoted; `/S` alone installs for the current user. It never starts QLogg. It
+exits 2 when the folder is refused, and 3 for the current user when Windows
+gives the account no `%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such
+as an administrator command prompt; otherwise setup exits 5 and writes the
+reason to standard error, without a UAC prompt. `"<folder>\uninstall.exe" /S`
+uninstalls silently, with the same rule for an all-users install.
+
+The Windows zips hold `register-associations.cmd`: it adds Open With for
+`.log` and `.txt` and Open in QLogg for the current user (`HKCU` only), and
+`register-associations /u` removes them, with the `*\shell` and `*` keys when
+nothing else is under them.
+
+Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
+before `0.2.0`.
+
+### First launch
+
+Releases, release candidates and the `continuous` build (every push to
+`main`) sign `qlogg.exe`, the uninstaller and the setup with Authenticode,
+publisher Adam Dailey, and sign `QLogg.app` and the disk image with Developer
+ID, notarized by Apple with the ticket stapled. A
+local, container or probe-branch build signs no Windows file and ad-hoc signs
+`QLogg.app`. A downloaded copy shows these prompts:
+
+| Platform | First launch |
+|---|---|
+| Windows, signed | `qlogg.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300). `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
+| Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher; choose More info, then Run anyway. `qlogg.cmd` as above. |
+| macOS, signed | `QLogg.app` from the zip or the disk image: macOS asks once whether to open an app downloaded from the Internet; choose Open. No Open Anyway step (measured on one host, macOS 27.2.1 on Apple Silicon). |
+| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
+
+On Windows, unblock the downloaded zip before extracting it (Properties,
+Unblock, or `Unblock-File`): nothing extracted from it then carries the
+internet mark, and neither launcher prompts. Neither leaves a console window
+open. Measured on Windows 11 26H2 with SmartScreen at its default and Smart App
+Control off.
+
+The prompt follows the download mark (the Windows Mark of the Web, the macOS
+quarantine attribute), so a copy without it, such as one from removable media,
+shows none. The universal jar needs none:
+`java -jar lib/qlogg.jar` runs under an installed, signed Java 21. Each release
+lists the SHA-256 of every archive in `SHA256SUMS`.
+
 ## Building
 
 Build with JDK 21 and the Maven wrapper:
@@ -190,7 +299,8 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 
 CI builds and tests every push, pull request and `v*` tag on all six targets,
 then runs each archive, installer and package on its own target. A push to
-`main` or a `v*` tag signs the Windows executables and setups; a pushed `v*`
+`main` or a `v*` tag signs the Windows executables and setups and signs,
+notarizes and staples the macOS bundles and disk images; a pushed `v*`
 tag drafts a GitHub Release, and publishing it adds the Linux packages to the
 package repository. CodeQL scans the Java sources and the workflows on every
 push to `main`, every pull request and weekly; it runs only in CI. Jobs,
@@ -230,115 +340,6 @@ are in [docs/ci.md](docs/ci.md).
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
   setups with publisher Adam Dailey; `qlogg.cmd` and local builds carry no
   publisher signature. See [First launch](#first-launch).
-
-### Installing
-
-The installers, packages and disk images hold the same tree as the target's
-bundle.
-
-On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
-repository, amd64 or arm64, and upgrade with the system's updates.
-
-Releases, Debian and Ubuntu:
-
-```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qlogg
-```
-
-Releases, Fedora and RHEL:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qlogg
-```
-
-Release candidates and releases, Debian and Ubuntu:
-
-```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qlogg
-```
-
-Release candidates and releases, Fedora and RHEL:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qlogg
-```
-
-Each testing file is saved under the release file's local name, so running
-one command replaces the other's repository. After a switch back to
-releases, an installed release candidate stays until the next release
-upgrades it. To remove the repository, remove `qlogg`,
-then delete `/etc/apt/sources.list.d/ajdailey.sources` or
-`/etc/yum.repos.d/ajdailey.repo`.
-
-| Download | Installs |
-|---|---|
-| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and Open With for text and log files. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qlogg` |
-| `-setup.exe`, for all users | `C:\Program Files\QLogg`; Windows asks for administrator approval when Next leaves the type page |
-| `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
-| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
-| `.dmg` (macOS) | Open it and drag `QLogg.app` onto the `Applications` link beside it. Delete `/Applications/QLogg.app` to remove it; the settings stay in `~/Library/Application Support/QLogg` |
-
-The all-users and current-user installs add a Start menu shortcut, Open With
-for `.log` and `.txt` (never the default program) and an Installed apps entry,
-Open in QLogg on the Explorer right-click menu of every file unless the
-components page clears it (on Windows 11 under Show more options), and a
-desktop shortcut when chosen on the finish page. Installed apps lists an
-all-users install as QLogg and a current-user install as QLogg (current
-user). Uninstalling removes them and keeps the settings in `%APPDATA%\QLogg`.
-Running setup again upgrades
-in place, release candidates included; over a portable folder it keeps
-`portable.txt` and the settings. A regular install refuses a folder holding
-`portable.txt` or `qlogg.conf`. Setup starts without administrator rights, and
-per-user and portable installs never ask for them. The finish page starts
-QLogg as the signed-in user, without administrator rights. The pages are shown
-in the
-[user guide](docs/user-guide.md#installing).
-
-Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
-for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Open in QLogg, and `/D=<folder>` last and
-unquoted; `/S` alone installs for the current user. It never starts QLogg. It
-exits 2 when the folder is refused, and 3 for the current user when Windows
-gives the account no `%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such
-as an administrator command prompt; otherwise setup exits 5 and writes the
-reason to standard error, without a UAC prompt. `"<folder>\uninstall.exe" /S`
-uninstalls silently, with the same rule for an all-users install.
-
-The Windows zips hold `register-associations.cmd`: it adds Open With for
-`.log` and `.txt` and Open in QLogg for the current user (`HKCU` only), and
-`register-associations /u` removes them, with the `*\shell` and `*` keys when
-nothing else is under them.
-
-Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
-before `0.2.0`.
-
-### First launch
-
-Releases, release candidates and the `continuous` build (every push to
-`main`) sign `qlogg.exe`, the uninstaller and the setup with Authenticode,
-publisher Adam Dailey, and sign `QLogg.app` and the disk image with Developer
-ID, notarized by Apple with the ticket stapled. A
-local, container or probe-branch build signs no Windows file and ad-hoc signs
-`QLogg.app`. A downloaded copy shows these prompts:
-
-| Platform | First launch |
-|---|---|
-| Windows, signed | `qlogg.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300). `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
-| Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher; choose More info, then Run anyway. `qlogg.cmd` as above. |
-| macOS, signed | `QLogg.app` from the zip or the disk image: macOS asks once whether to open an app downloaded from the Internet; choose Open. No Open Anyway step (measured on one host, macOS 27.2.1 on Apple Silicon). |
-| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
-
-On Windows, unblock the downloaded zip before extracting it (Properties,
-Unblock, or `Unblock-File`): nothing extracted from it then carries the
-internet mark, and neither launcher prompts. Neither leaves a console window
-open. Measured on Windows 11 26H2 with SmartScreen at its default and Smart App
-Control off.
-
-The prompt follows the download mark (the Windows Mark of the Web, the macOS
-quarantine attribute), so a copy without it, such as one from removable media,
-shows none. The universal jar needs none:
-`java -jar lib/qlogg.jar` runs under an installed, signed Java 21. Each release
-lists the SHA-256 of every archive in `SHA256SUMS`.
 
 ## Command line
 
