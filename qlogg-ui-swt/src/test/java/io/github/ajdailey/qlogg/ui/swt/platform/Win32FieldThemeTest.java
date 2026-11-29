@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
@@ -12,9 +13,9 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 /**
- * {@link Win32FieldTheme}: clearing a field themed dark under the dark setting resolves and calls
- * every member it uses; fails after an SWT upgrade that removes one. {@code Win32ContextFieldTest}
- * reads the cleared field from the screen.
+ * {@link Win32FieldTheme}: theming and clearing a field and a button resolves and calls every
+ * member it uses; fails after an SWT upgrade that removes one. {@code Win32ContextFieldTest} and
+ * {@code Win32FindRowTest} read the result from the screen.
  */
 @Tag("swt")
 @EnabledOnOs(OS.WINDOWS)
@@ -31,6 +32,29 @@ class Win32FieldThemeTest {
       display.setDarkThemePreferred(false);
       text.setBackground(null);
       assertTrue(Win32FieldTheme.clear(text));
+      shell.dispose();
+    } finally {
+      display.setDarkThemePreferred(false);
+      display.dispose();
+    }
+  }
+
+  @Test
+  void lightBuiltControlsAreThemedDarkAndCleared() {
+    Display display = new Display();
+    try {
+      Shell shell = new Shell(display);
+      Text text = new Text(shell, SWT.SINGLE | SWT.BORDER);
+      Button push = new Button(shell, SWT.PUSH);
+      Button check = new Button(shell, SWT.CHECK);
+      display.setDarkThemePreferred(true);
+      assertTrue(Win32FieldTheme.dark(text));
+      assertTrue(Win32FieldTheme.dark(push));
+      assertTrue(Win32FieldTheme.dark(check));
+      display.setDarkThemePreferred(false);
+      assertTrue(Win32FieldTheme.clear(text));
+      assertTrue(Win32FieldTheme.clear(push));
+      assertTrue(Win32FieldTheme.clear(check));
       shell.dispose();
     } finally {
       display.setDarkThemePreferred(false);

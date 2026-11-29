@@ -1,16 +1,21 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Text;
 import org.slf4j.LoggerFactory;
 
 /**
- * win32: removes the dark theme from a {@link Text} in a window built under the light native
- * setting. SWT 3.135 gives a text field {@code DarkMode_Explorer} whenever a color is set on it
- * under the dark setting and never removes it; unfocused and holding text, the themed field draws
- * {@code #212121} under light colors or none (measured on Windows 11). {@link Win32ChromeColors}
- * calls {@link #clear} on such a field when the window, waiting for its rebuild, returns to light.
- * The members come from {@link Win32ListBox#resolve}; one that does not resolve logs one WARN and
- * leaves the theme. Confined to the UI thread.
+ * win32: the theme of a {@link Text} or {@code Button} in a window built under the light native
+ * setting while it waits for its rebuild. SWT 3.135 reads the setting when it creates a control:
+ * under the dark one it gives a button and a colored field {@code DarkMode_Explorer} and a bordered
+ * field {@code WS_BORDER}, under the light one no theme and {@code WS_EX_CLIENTEDGE}. A colored
+ * field also takes {@code DarkMode_Explorer} from SWT when colored later under the dark setting,
+ * and SWT never removes it; unfocused and holding text, the themed field draws {@code #212121}
+ * under light colors or none (measured on Windows 11). {@link Win32ChromeColors} calls {@link
+ * #dark} on each such control when the window turns dark under the dark setting, and {@link #clear}
+ * when it returns to light. The members come from {@link Win32ListBox#resolve}; one that does not
+ * resolve logs one WARN and leaves the theme. Confined to the UI thread.
  */
 final class Win32FieldTheme {
   private static final Win32ListBox.Lazy MEMBERS =
@@ -19,23 +24,47 @@ final class Win32FieldTheme {
   private Win32FieldTheme() {}
 
   /**
-   * Clears the field's window theme and redraws it.
+   * Gives the control the dark theme, and a bordered field the {@code WS_BORDER} frame, and redraws
+   * it.
    *
-   * @param text the field
+   * @param control the field or button
+   * @return true when the theme was set, false when a member did not resolve
+   */
+  static boolean dark(Control control) {
+    return set(control, true);
+  }
+
+  /**
+   * Clears the control's window theme, gives a bordered field the {@code WS_EX_CLIENTEDGE} frame,
+   * and redraws it.
+   *
+   * @param control the field or button
    * @return true when the theme was cleared, false when a member did not resolve
    */
-  static boolean clear(Text text) {
+  static boolean clear(Control control) {
+    return set(control, false);
+  }
+
+  private static boolean set(Control control, boolean dark) {
     Win32ListBox.Members os = MEMBERS.get();
     if (os == null) {
       return false;
     }
     try {
-      os.clearTheme(os.handle.getLong(text));
+      long hwnd = os.handle.getLong(control);
+      if (dark) {
+        os.darkTheme(hwnd);
+      } else {
+        os.clearTheme(hwnd);
+      }
+      if (control instanceof Text && (control.getStyle() & SWT.BORDER) != 0) {
+        os.frame(hwnd, dark);
+      }
     } catch (ReflectiveOperationException | IllegalArgumentException e) {
       MEMBERS.failed(e);
       return false;
     }
-    text.redraw();
+    control.redraw();
     return true;
   }
 }

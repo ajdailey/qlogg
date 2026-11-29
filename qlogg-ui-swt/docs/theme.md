@@ -234,12 +234,7 @@ dark native field draws near-black under any light colors. A switch rebuilds
 the window, so this holds only under a fixed `view.colors` scheme. SWT 3.135
 gives a `Text` the `DarkMode_Explorer` theme when a color is set on it under
 the dark setting and never removes it, and the themed field draws `#212121`
-under light colors (OBERON, the context fields). In a window built light, which
-takes the dark colors only while it waits for its rebuild with a dialog open,
-`Win32ChromeColors` marks each text field it colors under the dark setting;
-when the window returns to light before the rebuild, `Win32FieldTheme.clear`
-removes the theme (`AllowDarkModeForWindow` false and `SetWindowTheme` with no
-theme, through `Win32ListBox`'s members) and redraws the field. An empty
+under light colors (OBERON, the context fields). An empty
 `Text` takes the system list colors, set explicitly, because a field with no
 colors draws the dark native field. While a `Text` is empty and unfocused,
 `Win32EmptyField` fills it in its background on either side, the system one
@@ -248,6 +243,26 @@ under light and `FIELD` under dark, with any hint in `Win32DialogColors.HINT`
 `#212121` there under any colors (measured in QCaret on Windows 11; not yet
 measured in QLogg). An empty editable `Combo` takes the system colors. A
 field is colored again on the `SWT.Modify` that empties it or gives it text.
+
+A window built light takes the dark colors only while it waits for its rebuild
+behind Preferences or a modal dialog. SWT reads the setting when it creates a
+control, so that window's push buttons, check boxes and field borders keep the
+light drawing (the quick find Previous face reads luminance 0.98 on
+`windows-2025` without the calls below; QCaret measured white boxes and light
+borders on OBERON); a bordered
+`Text` created under the dark setting has `WS_BORDER`, under the light one
+`WS_EX_CLIENTEDGE` (SWT 3.135.0 source). While such a window is dark under the
+dark setting, `Win32ChromeColors.followTheme` calls `Win32FieldTheme.dark` on
+each `Text`, push button, check box and radio button: `AllowDarkModeForWindow`
+true and `SetWindowTheme` `Explorer`, as SWT does at creation, and for a
+bordered field the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all through
+`Win32ListBox`'s members. When the window returns to light before the rebuild,
+`Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow` false and
+`SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`. The tool bar
+items read the current setting at each paint and need neither call; the
+search row's combos keep the theme of the setting they were created under
+(`Combo.createHandle`), and nothing themes them again (both SWT 3.135.0
+source).
 
 `MainWindow` registers the top row, the search row, the quick find bar, the
 status bar and each sash of the split. The fields are the path field (read-only),

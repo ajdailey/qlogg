@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * {@code Control.handle}, {@code internal.Callback} and the {@code internal.win32.OS} calls and
  * structs in the running SWT; a {@link Hook} subclasses one ListBox window through them and paints
  * its selected row over the native drawing while {@link Hook#dark} holds, read per message. {@link
- * Win32FieldTheme} clears a text field's theme through the same members. Confined to the UI thread.
+ * Win32FieldTheme} sets and clears a control's theme and frame through the same members. Confined
+ * to the UI thread.
  */
 final class Win32ListBox {
   static final int WM_PAINT = 0x000f;
@@ -32,6 +33,17 @@ final class Win32ListBox {
   private static final int LB_GETTEXTLEN = 0x018a;
   private static final int LB_GETITEMRECT = 0x0198;
   private static final int GWLP_WNDPROC = -4;
+  private static final int GWL_STYLE = -16;
+  private static final int GWL_EXSTYLE = -20;
+  private static final long WS_BORDER = 0x00800000L;
+  private static final long WS_EX_CLIENTEDGE = 0x0200L;
+
+  /** {@code SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED}. */
+  private static final int SWP_FRAME = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+
+  /** The theme name SWT passes to {@code SetWindowTheme} under the dark native setting. */
+  private static final char[] EXPLORER = "Explorer\0".toCharArray();
+
   private static final int TRANSPARENT = 1;
 
   /** {@code DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX}. */
@@ -125,6 +137,16 @@ final class Win32ListBox {
     found.post = os.getMethod("PostMessage", long.class, int.class, long.class, long.class);
     found.allowDark = os.getMethod("AllowDarkModeForWindow", long.class, boolean.class);
     found.setTheme = os.getMethod("SetWindowTheme", long.class, char[].class, char[].class);
+    found.setPos =
+        os.getMethod(
+            "SetWindowPos",
+            long.class,
+            long.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class);
     return found;
   }
 
@@ -164,6 +186,7 @@ final class Win32ListBox {
     Method post;
     Method allowDark;
     Method setTheme;
+    Method setPos;
 
     /**
      * Removes the {@code DarkMode_Explorer} theme SWT gives a window under the dark native setting:
@@ -172,6 +195,35 @@ final class Win32ListBox {
     void clearTheme(long hwnd) throws ReflectiveOperationException {
       os(allowDark, hwnd, false);
       os(setTheme, hwnd, null, null);
+    }
+
+    /**
+     * Gives a window the theme SWT gives it when created under the dark native setting: {@code
+     * AllowDarkModeForWindow} true and {@code SetWindowTheme} {@code Explorer}.
+     */
+    void darkTheme(long hwnd) throws ReflectiveOperationException {
+      os(allowDark, hwnd, true);
+      os(setTheme, hwnd, EXPLORER, null);
+    }
+
+    /**
+     * Sets a bordered window's frame: {@code WS_BORDER}, as SWT creates a bordered {@code Text}
+     * under the dark native setting, or {@code WS_EX_CLIENTEDGE}, as under the light one; then
+     * redraws the frame ({@code SWP_FRAMECHANGED}).
+     *
+     * @param thin true for {@code WS_BORDER}
+     */
+    void frame(long hwnd, boolean thin) throws ReflectiveOperationException {
+      long style = os(getProc, hwnd, GWL_STYLE);
+      long extended = os(getProc, hwnd, GWL_EXSTYLE);
+      long nextStyle = thin ? style | WS_BORDER : style & ~WS_BORDER;
+      long nextExtended = thin ? extended & ~WS_EX_CLIENTEDGE : extended | WS_EX_CLIENTEDGE;
+      if (nextStyle == style && nextExtended == extended) {
+        return;
+      }
+      os(setProc, hwnd, GWL_STYLE, nextStyle);
+      os(setProc, hwnd, GWL_EXSTYLE, nextExtended);
+      os(setPos, hwnd, 0L, 0, 0, 0, 0, SWP_FRAME);
     }
 
     long os(Method method, Object... args) throws ReflectiveOperationException {
