@@ -44,6 +44,10 @@ final class FakeView implements MainView {
   AboutInfo about;
   boolean shortcuts;
   int searchFocused;
+
+  /** Each {@code cycleFocus} direction, {@code next} or {@code previous}. */
+  final List<String> focusCycles = new ArrayList<String>();
+
   List<Path> chosen = List.of();
   long askedLineCount = -1;
   LineNumberListener lineListener;
@@ -155,6 +159,12 @@ final class FakeView implements MainView {
   /** Returns the last notice, or null. */
   String lastNotice() {
     return notices.isEmpty() ? null : notices.get(notices.size() - 1);
+  }
+
+  @Override
+  public void cycleFocus(boolean forward) {
+    check("cycleFocus");
+    focusCycles.add(forward ? "next" : "previous");
   }
 
   @Override

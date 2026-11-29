@@ -169,6 +169,7 @@ file shows a notice in the status bar.
 | `Alt+Left`, `Alt+Right` (macOS: `Ctrl+Cmd+Left`, `Ctrl+Cmd+Right`) | Go back to the line before a jump, and forward again |
 | `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab |
 | `Space` | Switch between the main and the filtered view |
+| `F6`, `Shift+F6` | Move the keyboard focus to the next or previous region: main view, filtered view, tab row, result tabs, search field. On a tab row the arrow keys select a tab and `Shift+F10` opens its menu |
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |
@@ -984,7 +985,7 @@ parentheses. Help > Keyboard Shortcuts lists the keys.
 | Highlighters | Configure Highlighters, Automatic Highlighters; None and the highlighter sets; Highlight Search Matches; Next Color Label, Clear Color Labels, Color Label (None and the nine labels) |
 | Encoding | Auto; the common encodings, Other |
 | Tools | Predefined Filters, Save as Filter; Scratchpad; Preferences |
-| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window; Move to New Window; Next Tab, Previous Tab, Switch to File, Opened Files |
+| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window; Move to New Window; Next Tab, Previous Tab, Switch to File, Opened Files; Focus Next Region, Focus Previous Region |
 | Help | User Guide, Keyboard Shortcuts, Command-Line Options; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QLogg |
 
 On macOS, About QLogg, Preferences and Exit (as Quit) are in the QLogg menu.

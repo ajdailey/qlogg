@@ -332,6 +332,13 @@ class SearchControllerTest {
   }
 
   @Test
+  void focusRegionCommandsReachTheView() {
+    application.execute(CommandId.FOCUS_NEXT_REGION);
+    application.execute(CommandId.FOCUS_PREVIOUS_REGION);
+    assertEquals(List.of("next", "previous"), view.focusCycles);
+  }
+
+  @Test
   void spaceSwitchesBetweenTheMainAndFilteredView() {
     application.execute(CommandId.RELEASE_FOCUS);
     assertEquals(0, view.searchFocused);

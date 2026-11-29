@@ -447,6 +447,23 @@ class KeymapTest {
     assertEquals("Shift+F4", defaults(true).keysText(CommandId.PREVIOUS_FOLDER_MATCH, true));
   }
 
+  // Focus regions.
+
+  @Test
+  void focusRegionsTakeF6AndShiftF6AndCollideWithNothing() {
+    for (boolean mac : new boolean[] {false, true}) {
+      Keymap map = defaults(mac);
+      assertEquals(new KeyStroke(0, KeyStroke.F6), map.accelerator(CommandId.FOCUS_NEXT_REGION));
+      assertEquals("Shift+F6", map.keysText(CommandId.FOCUS_PREVIOUS_REGION, mac));
+      for (CommandId command :
+          List.of(CommandId.FOCUS_NEXT_REGION, CommandId.FOCUS_PREVIOUS_REGION)) {
+        for (Binding binding : map.bindingsFor(command)) {
+          assertEquals(List.of(), map.conflicts(binding), binding.text(mac));
+        }
+      }
+    }
+  }
+
   // Full Screen.
 
   @Test

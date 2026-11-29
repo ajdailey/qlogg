@@ -378,6 +378,10 @@ public enum CommandId {
   PREVIOUS_TAB(CommandGroup.WINDOW, UiText.COMMAND_PREVIOUS_TAB, false, false),
   /** Choose an open file from a filtered list and show its tab. */
   SWITCH_FILE(CommandGroup.WINDOW, UiText.COMMAND_SWITCH_FILE, false, false),
+  /** Move keyboard focus to the window's next region: log views, tab rows, search field. */
+  FOCUS_NEXT_REGION(CommandGroup.WINDOW, UiText.COMMAND_FOCUS_NEXT_REGION, true, false),
+  /** Move keyboard focus to the window's previous region. */
+  FOCUS_PREVIOUS_REGION(CommandGroup.WINDOW, UiText.COMMAND_FOCUS_PREVIOUS_REGION, false, false),
   // Help menu.
   /** Open the user guide shipped in the jar. */
   USER_GUIDE(CommandGroup.HELP, UiText.COMMAND_USER_GUIDE, false, false),

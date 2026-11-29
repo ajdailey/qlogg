@@ -73,6 +73,8 @@ public final class Keymap {
     window(b, CommandId.SWITCH_FILE, P, 'O');
     window(b, CommandId.NEXT_TAB, P, KeyStroke.PAGE_DOWN);
     window(b, CommandId.PREVIOUS_TAB, P, KeyStroke.PAGE_UP);
+    window(b, CommandId.FOCUS_NEXT_REGION, 0, KeyStroke.F6);
+    window(b, CommandId.FOCUS_PREVIOUS_REGION, S, KeyStroke.F6);
     sequence(b, CommandId.TOGGLE_LINE_NUMBERS, 't');
     view(b, CommandId.SHOW_MARKS_AND_MATCHES, 0, '1');
     view(b, CommandId.SHOW_MARKS, 0, '2');

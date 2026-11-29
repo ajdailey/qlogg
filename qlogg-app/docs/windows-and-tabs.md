@@ -327,6 +327,8 @@ and key; without one, the main view is focused.
   while its bar is open, otherwise the search's matches.
 - `Space` (`RELEASE_FOCUS`) moves focus from the main view to the filtered view
   and back (`MainView.focusView`).
+- `FOCUS_NEXT_REGION` and `FOCUS_PREVIOUS_REGION` (`F6`, `Shift+F6`) call
+  `MainView.cycleFocus`; the window chooses the regions and their order.
 - Go Back and Go Forward move the shown document's main view whichever view has
   focus.
 

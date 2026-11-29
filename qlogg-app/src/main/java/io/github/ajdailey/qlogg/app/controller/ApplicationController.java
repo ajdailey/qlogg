@@ -1546,6 +1546,8 @@ public final class ApplicationController
       case QUIT -> shutdown();
       case GO_TO_LINE -> askLine();
       case FOCUS_SEARCH -> view.focusSearch();
+      case FOCUS_NEXT_REGION -> view.cycleFocus(true);
+      case FOCUS_PREVIOUS_REGION -> view.cycleFocus(false);
       case RELEASE_FOCUS -> view.focusView(focusedView() == active);
       case THEME_LIGHT -> setTheme(ThemeMode.LIGHT);
       case THEME_DARK -> setTheme(ThemeMode.DARK);

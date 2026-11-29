@@ -91,6 +91,8 @@ document's controllers, which hold the viewport, selection and rows.
 | Release off every tab of the strip | `dropTab`; see [Tab drag between windows](#tab-drag-between-windows) |
 | Right click | `showTabMenu` |
 | Shift+F10, Menu key | `showTabMenu` for the selected tab, below it ([Keyboard context menus](#keyboard-context-menus)) |
+| F6, Shift+F6 | Focus on the row, from the next or previous region ([Focus regions](#focus-regions)) |
+| Left, Right on the focused row | Selects the neighbor (`CTabFolder`); `showViews` leaves the focus on the row |
 
 Disposing the selected item makes `CTabFolder` select a neighbor and send
 `SWT.Selection`; the tab listener ignores it during a move, so the dragged
@@ -357,6 +359,29 @@ GTK 4 SWT sends no keyboard `MenuDetect` and delivers no key for the Menu key
 Shift+F10 into that event and shows the control's menu. `ColumnHeader` takes
 no focus, by click or Tab (measured on GTK 3 and GTK 4), so its menu opens
 from the pointer only. cocoa has no menu key.
+
+### Focus regions
+
+Window > Focus Next Region (`F6`) and Focus Previous Region (`Shift+F6`) call
+`MainView.cycleFocus`, because Tab and Shift+Tab stay in a log view and no
+other key reaches a tab row. `MainWindow.cycleFocus` builds a
+`WindowFocusCycle` (interface `FocusCycle`) from what the window shows, in this
+order: main view, filtered view, file tab row, results tab row, search field.
+`move` goes to the region after or before the one holding focus and wraps;
+from outside every region it goes to the first or the last.
+
+- A region is skipped while its control is disposed, hidden or disabled, or
+  has zero size itself or in a parent (the bottom pane behind
+  `SashForm.setMaximizedControl`), and a tab row while it has no tab. With no
+  file no region qualifies, since the search row is disabled.
+- A tab row takes focus through `forceFocus`, since `CTabFolder.setFocus`
+  passes it to a child such as the chevron's tool bar. The focused folder marks
+  its selected tab, so Shift+F10 opens that tab's menu
+  ([Keyboard context menus](#keyboard-context-menus)).
+- The search field region is the whole search row; a move into it focuses the
+  pattern field.
+- `move` does nothing while focus is in another shell: on macOS a tool window
+  in front keeps the main window's menu bar and its `F6`.
 
 ## Always on Top
 

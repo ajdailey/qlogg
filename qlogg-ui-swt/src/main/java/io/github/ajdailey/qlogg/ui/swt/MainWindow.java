@@ -1302,7 +1302,10 @@ public final class MainWindow implements MainView, ApplicationListener {
     resultsHolder.layout(true);
     // Filtered view minimum.
     fitSplit();
-    canvas.control().setFocus();
+    // Arrow keys on a focused tab row show the neighbor and keep the focus there.
+    if (!tabStrip.tabs().isFocusControl()) {
+      canvas.control().setFocus();
+    }
   }
 
   @Override
@@ -1562,6 +1565,24 @@ public final class MainWindow implements MainView, ApplicationListener {
   @Override
   public void focusSearch() {
     searchBar.focus();
+  }
+
+  /** Regions in order: main view, filtered view, file tab row, results tab row, search field. */
+  @Override
+  public void cycleFocus(boolean forward) {
+    FocusCycle cycle = new WindowFocusCycle(shell);
+    if (canvas != null) {
+      cycle.addRegion(canvas.control(), canvas.control());
+    }
+    if (results != null) {
+      cycle.addRegion(results.canvas().control(), results.canvas().control());
+    }
+    cycle.addTabRow(tabStrip.tabs());
+    if (results != null) {
+      cycle.addTabRow(results.sets());
+    }
+    cycle.addRegion(searchBar.control(), searchBar.pattern());
+    cycle.move(forward);
   }
 
   @Override

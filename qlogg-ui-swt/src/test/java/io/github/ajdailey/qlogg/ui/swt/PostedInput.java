@@ -13,9 +13,9 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 
 /**
- * Posts key chords as a user's input on GTK: through {@link Display#post} on GTK 3, and through
- * XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code Display.post} fails. Skips
- * the test where neither reaches the display. Callers run on GTK only.
+ * Posts Shift+F10, F6 and Shift+F6 as a user's input on GTK: through {@link Display#post} on GTK 3,
+ * and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code Display.post}
+ * fails. Skips the test where neither reaches the display. Callers run on GTK only.
  */
 final class PostedInput {
   private static final Duration SETTLE = Duration.ofMillis(20);
@@ -49,14 +49,37 @@ final class PostedInput {
    * @param display the Display
    */
   static void shiftF10(Display display) {
-    if (!Gtk4.active()) {
-      post(display, key(SWT.KeyDown, SWT.SHIFT));
-      post(display, key(SWT.KeyDown, SWT.F10));
-      post(display, key(SWT.KeyUp, SWT.F10));
-      post(display, key(SWT.KeyUp, SWT.SHIFT));
+    press(display, true, SWT.F10, "ffc7");
+  }
+
+  /**
+   * Presses F6, with Shift when asked, then releases the keys.
+   *
+   * @param display the Display
+   * @param shift true for Shift+F6
+   */
+  static void f6(Display display, boolean shift) {
+    press(display, shift, SWT.F6, "ffc3");
+  }
+
+  /** Presses a key, with Shift when asked; {@code keysym} is the key's X keysym in hex. */
+  private static void press(Display display, boolean shift, int keyCode, String keysym) {
+    if (Gtk4.active()) {
+      if (shift) {
+        xtest(display, "ffe1", keysym);
+      } else {
+        xtest(display, keysym);
+      }
       return;
     }
-    xtest(display, "ffe1", "ffc7");
+    if (shift) {
+      post(display, key(SWT.KeyDown, SWT.SHIFT));
+    }
+    post(display, key(SWT.KeyDown, keyCode));
+    post(display, key(SWT.KeyUp, keyCode));
+    if (shift) {
+      post(display, key(SWT.KeyUp, SWT.SHIFT));
+    }
   }
 
   private static Event key(int type, int keyCode) {

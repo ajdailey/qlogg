@@ -663,7 +663,10 @@ class LogViewTest {
             "Next Tab",
             "Previous Tab",
             "Switch to File",
-            "Opened Files"));
+            "Opened Files",
+            "-",
+            "Focus Next Region",
+            "Focus Previous Region"));
     assertEquals(windowMenu, labels(bar.getItem(8).getMenu()));
     assertEquals(
         onThisPlatform(

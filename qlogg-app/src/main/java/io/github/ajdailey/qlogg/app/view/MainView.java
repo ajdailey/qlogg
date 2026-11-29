@@ -61,6 +61,14 @@ public interface MainView
   /** Moves keyboard focus to the search field. */
   void focusSearch();
 
+  /**
+   * Moves keyboard focus to the window's next or previous region that is shown and can take focus,
+   * wrapping at the ends. A window builds the region order from what it shows.
+   *
+   * @param forward true for the next region, false for the previous one
+   */
+  void cycleFocus(boolean forward);
+
   /** Shows the quick find bar, if hidden, and focuses its field. */
   void focusQuickFind();
 

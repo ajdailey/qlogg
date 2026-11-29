@@ -36,6 +36,9 @@ public record KeyStroke(int modifiers, int key) {
   /** F5. */
   public static final int F5 = F1 + 4;
 
+  /** F6. */
+  public static final int F6 = F1 + 5;
+
   /** F10. */
   public static final int F10 = F1 + 9;
 

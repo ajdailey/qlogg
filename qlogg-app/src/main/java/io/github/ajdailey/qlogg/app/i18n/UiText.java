@@ -634,6 +634,10 @@ public enum UiText {
   OPEN_PATH_REFUSED,
   /** Command label. */
   COMMAND_SWITCH_FILE,
+  /** Command label. */
+  COMMAND_FOCUS_NEXT_REGION,
+  /** Command label. */
+  COMMAND_FOCUS_PREVIOUS_REGION,
   /** Name of a tab opened from the clipboard: its number in the session. */
   CLIPBOARD_TAB,
   /** Notice. */
