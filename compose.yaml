@@ -12,6 +12,10 @@ services:
     build:
       context: docker
       dockerfile: Dockerfile
+      # The SHA-256 of docker/Dockerfile, set by the container scripts, which
+      # print a note when the image's value differs.
+      labels:
+        io.github.ajdailey.qlogg.dockerfile-sha256: "${QLOGG_DOCKERFILE_SHA256:-}"
     image: qlogg-build:local
     # Packaging runs launch4j's x86-64 Linux linker; an arm64 host runs the
     # image under its engine's emulation.

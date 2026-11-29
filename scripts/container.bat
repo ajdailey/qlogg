@@ -103,9 +103,25 @@ rem A mount source must exist before the engine mounts it.
 if not exist "dist" md "dist"
 if defined QLOGG_OUT if not exist "!QLOGG_OUT!" md "!QLOGG_OUT!"
 
+rem compose.yaml stamps the image with this hash of docker\Dockerfile; a
+rem different or missing label means the image predates the Dockerfile.
+rem certutil prints a heading line, the hash (spaced on older Windows), and a
+rem status line.
+set "QLOGG_DOCKERFILE_SHA256="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "docker\Dockerfile" SHA256') do (
+  if not defined QLOGG_DOCKERFILE_SHA256 set "QLOGG_DOCKERFILE_SHA256=%%h"
+)
+if defined QLOGG_DOCKERFILE_SHA256 set "QLOGG_DOCKERFILE_SHA256=!QLOGG_DOCKERFILE_SHA256: =!"
+if defined QLOGG_DOCKERFILE_SHA256 if not "!QLOGG_DOCKERFILE_SHA256:~64!"=="" set "QLOGG_DOCKERFILE_SHA256="
+if defined QLOGG_DOCKERFILE_SHA256 if "!QLOGG_DOCKERFILE_SHA256:~63!"=="" set "QLOGG_DOCKERFILE_SHA256="
+
 if defined REBUILD goto build
 docker image inspect %IMAGE% >nul 2>&1
 if errorlevel 1 goto build
+if not defined QLOGG_DOCKERFILE_SHA256 goto run
+rem A pipe runs each side without delayed expansion: the hash is expanded early.
+docker image inspect -f "{{range $k, $v := .Config.Labels}}{{println $k $v}}{{end}}" %IMAGE% | findstr /i /b /c:"io.github.ajdailey.qlogg.dockerfile-sha256 %QLOGG_DOCKERFILE_SHA256%" >nul
+if errorlevel 1 echo ==^> Note: %IMAGE% was not built from this docker\Dockerfile; --rebuild refreshes it
 goto run
 
 :build

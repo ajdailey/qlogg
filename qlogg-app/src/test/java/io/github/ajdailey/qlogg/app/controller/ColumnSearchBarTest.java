@@ -155,7 +155,7 @@ class ColumnSearchBarTest {
     fixture.view.saveTarget = tsv;
     fixture.view.saveOriginal = false;
     fixture.application.execute(CommandId.SAVE_SELECTION);
-    assertEquals("levels.csv.tsv", fixture.view.columnSaveName);
+    assertEquals("levels.tsv", fixture.view.columnSaveName);
     assertEquals("1\tINFO\tstart" + NL + "2\tWARN\tINFO seen", written(tsv));
     final Path lines = temp.resolve("lines.txt");
     fixture.view.saveTarget = lines;

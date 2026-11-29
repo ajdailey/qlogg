@@ -189,7 +189,8 @@ View > Command Palette lists every menu command with its group (the menu
 path) and keys, Window > Minimize and Zoom included on every platform. Type
 letters of the command's name in order, such as `gtl` for Go to Line. The first
 row is selected and the arrow keys move the selection; `Enter` or a double
-click runs the command. Commands that cannot run now are gray and do not run.
+click runs the command. Commands that cannot run now are gray, do not run, and
+list below the commands that can run with an equally good match.
 
 ![Command palette filtered by gtl](images/guide/palette.png)
 
@@ -680,7 +681,8 @@ choice for the file:
   detected or last chosen format.
 - First Line Is Header, for CSV and TSV: on, the first line names the
   columns and is not a row; off, the columns are numbered and the first line
-  is a row.
+  is a row. The view keeps its top row, or shows the first line at the top
+  when it was at the top.
 - A filter tab and a [rotated set](#rotated-files) use the format of the file
   they show, and a choice in either applies to that file.
 
@@ -749,8 +751,10 @@ Text view ignores the field.
 | View > Columns > Copy Cell | The current cell's full value |
 
 Save Selection and Save Filtered Results ask for the form as the file type:
-Columns, tab-separated, or Original lines. View > Columns > Show Record opens
-the current row as one `Name: value` line per column, full values included.
+Columns, tab-separated, or Original lines. The proposed name is the file's
+with a `.tsv` extension in place of its own, such as `orders.tsv` for
+`orders.csv`. View > Columns > Show Record opens the current row as one
+`Name: value` line per column, full values included.
 The log view's context menu has the same Columns cascade.
 
 ## Selecting, copying and saving

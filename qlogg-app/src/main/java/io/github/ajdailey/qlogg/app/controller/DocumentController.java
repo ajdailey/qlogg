@@ -611,12 +611,13 @@ public final class DocumentController extends LineViewController {
 
   /**
    * Applies a change to the row map, such as a fold or a new record snapshot, keeping the top line
-   * and the selection on their lines.
+   * and the selection on their lines. A view at row 0 stays at row 0, so a header the change shows
+   * as a row is not above the top.
    *
    * @param change mutates the map
    */
   void changeRows(Runnable change) {
-    long topLine = sourceLine(viewport().topLine());
+    long topLine = viewport().topLine() == 0 ? -1 : sourceLine(viewport().topLine());
     Selection current = selection();
     long anchor = sourceLine(current.anchor().line());
     long caret = sourceLine(current.caret().line());

@@ -339,9 +339,13 @@ final class DocumentOpener {
                   });
             } catch (IOException e) {
               final String message = LogText.oneLine(e.getMessage());
-              // A failed reopen runs again at every check; the run logs one warning.
-              if (old.document().reopenWaiting()) {
-                LOG.debug("Cannot reload {}: {}", LogText.oneLine(path), message);
+              // A reopen a check started runs again at the next check while the tab is open; a
+              // reload runs again only when the file changes, so its failure warns.
+              if (change != null && !closed && !old.document().status().closed()) {
+                LOG.debug(
+                    "Cannot reload {} yet, retrying at the next check: {}",
+                    LogText.oneLine(path),
+                    message);
               } else {
                 LOG.warn("Cannot reload {}: {}", LogText.oneLine(path), message);
               }

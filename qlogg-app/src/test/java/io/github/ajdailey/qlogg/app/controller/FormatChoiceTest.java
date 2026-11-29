@@ -191,6 +191,30 @@ class FormatChoiceTest {
     assertFalse(states.checked(CommandId.FIRST_LINE_HEADER));
   }
 
+  /** Regression: header off at the top kept line 1 at the top, so the new row 0 sat above it. */
+  @Test
+  void headerOffAtTheTopShowsRowZeroAndBelowKeepsTheTopRecord() throws Exception {
+    StringBuilder text = new StringBuilder("id,level,message\n");
+    for (int i = 1; i <= 60; i++) {
+      text.append(i).append(",INFO,m").append(i).append('\n');
+    }
+    DocumentController document = open("rows.csv", text.toString());
+    scanned(document);
+    document.viewport().resize(20, 80);
+    assertEquals(0, document.viewport().topLine());
+    fixture.application.execute(CommandId.FIRST_LINE_HEADER);
+    scanned(document);
+    assertEquals(0, document.viewport().topLine());
+    assertEquals(0, document.sourceLine(0));
+    fixture.application.execute(CommandId.FIRST_LINE_HEADER);
+    scanned(document);
+    document.viewport().scrollToLine(10);
+    assertEquals(11, document.sourceLine(document.viewport().topLine()));
+    fixture.application.execute(CommandId.FIRST_LINE_HEADER);
+    scanned(document);
+    assertEquals(11, document.sourceLine(document.viewport().topLine()));
+  }
+
   @Test
   void toggleColumnsSwitchesBetweenTextAndTheLastChoice() throws Exception {
     DocumentController document = open("toggle.log", STAMPED);

@@ -74,6 +74,30 @@ class CommandPaletteTest {
     assertEquals(-1, CommandPalette.score("ba", "ab"));
   }
 
+  private static int effectiveScore(String query, CommandPalette.Entry entry) {
+    int score = CommandPalette.score(query, entry.title());
+    return score >= 0 ? score : CommandPalette.score(query, entry.menu() + " " + entry.title());
+  }
+
+  /**
+   * Regression: with no document, "o" listed the disabled Open in Editor above Open Path at Caret.
+   */
+  @Test
+  void anEnabledCommandRanksAboveADisabledOneWithAnEqualMatch() {
+    for (String query : List.of("o", "open", "fil", "close", "s")) {
+      List<CommandPalette.Entry> entries = palette.filter(query);
+      for (int i = 1; i < entries.size(); i++) {
+        CommandPalette.Entry above = entries.get(i - 1);
+        CommandPalette.Entry below = entries.get(i);
+        if (effectiveScore(query, above) == effectiveScore(query, below)) {
+          assertTrue(
+              above.enabled() || !below.enabled(),
+              query + ": " + above.title() + " above " + below.title());
+        }
+      }
+    }
+  }
+
   @Test
   void aChosenCommandRunsAndADisabledOneDoesNot() {
     CommandPalette.Entry add = find(palette.filter("favorite"), CommandId.ADD_FAVORITE);

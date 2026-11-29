@@ -275,9 +275,13 @@ interval and following resumes when the file opens.
 
 - While no file is at the path, the check reports `MISSING` once and no reopen
   runs.
-- A run of failures shows one notice and logs one WARN; each failed `F5` shows
-  its own notice. The status note reads Waiting to reopen in place of Following
-  until the run ends.
+- A run of failures shows one notice; each failed `F5` shows its own notice.
+  The status note reads Waiting to reopen in place of Following until the run
+  ends.
+- A failed reopen that a check started logs `Cannot reload <path> yet,
+  retrying at the next check` at DEBUG. A failed `F5`, or a reopen whose tab
+  closed or whose window is closing, logs `Cannot reload` at WARN: no retry
+  follows it.
 - `Esc` leaves the retries running, as it leaves a first reopen.
 - Closing the tab ends them: the watch stops, and `reopened` or `reopenFailed`
   drops the result of a worker still running.
@@ -333,8 +337,8 @@ View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette` over
 Minimize and Zoom included on every platform, with its menu path (`Search > Search Options`) and `CommandStates.enabled`. A
 query matches when its non-blank chars appear in order in the title, ignoring
 case, else in the menu path and title; a char scores 1, 3 more right after the
-previous match and 5 more at a word start, and rows sort by score, then menu
-order. `run` passes an enabled command to `execute` and ignores a disabled one.
+previous match and 5 more at a word start, and rows sort by score, then
+enabled before disabled, then menu order. `run` passes an enabled command to `execute` and ignores a disabled one.
 
 ### Menu state
 

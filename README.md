@@ -158,8 +158,15 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
   uses the Linux script. A double-clicked `container.bat` waits for a key
   before its window closes; a run from cmd or PowerShell never waits.
+  `container.bat` turns `%Q` inside an argument into `1` and drops a `!` from
+  an `--out` path.
 - `QLOGG_CONTAINER_DRYRUN=1` prints the output directory and the
   `docker compose run` line, and runs nothing.
+- Both scripts stamp the image's `io.github.ajdailey.qlogg.dockerfile-sha256`
+  label with the SHA-256 of `docker/Dockerfile` when they build it, and print
+  a note when the label differs or is missing, as on an image a plain
+  `docker compose build` made. `--rebuild` refreshes it; nothing rebuilds on
+  its own.
 - The output directory is bind-mounted over `dist/`, so `clean` empties it and
   never removes it.
 - The Maven repository and the wrapper's Maven live in the named volume
@@ -173,7 +180,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   report but publishes no badge: publishing needs the workflow's
   `contents: write` token.
 - On Linux the container runs as the calling user, so files in `dist/` and
-  `target/` belong to that user.
+  `target/` belong to that user. `container.sh` first runs
+  `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
+  older image left root-owned stays writable.
 - The service is `linux/amd64`, because packaging runs launch4j's x86-64
   linker; an arm64 host runs it under its engine's emulation.
 

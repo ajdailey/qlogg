@@ -223,12 +223,14 @@ final class ViewFeatures {
     }
     Path chosen;
     final boolean original;
+    String title = document.state().title();
+    Path file = document.document().path();
     if (document.columns().shown()) {
-      SaveTarget answer = view.chooseColumnSaveFile(document.state().title() + ".tsv");
+      SaveTarget answer = view.chooseColumnSaveFile(SaveNames.proposed(title, file, ".tsv"));
       chosen = answer == null ? null : answer.path();
       original = answer != null && answer.original();
     } else {
-      chosen = view.chooseSaveFile(document.state().title() + ".txt");
+      chosen = view.chooseSaveFile(SaveNames.proposed(title, file, ".txt"));
       original = false;
     }
     if (chosen == null) {

@@ -12,8 +12,8 @@ import java.util.Set;
  * View > Command Palette: every menu command with its menu path, filtered by a typed query and run
  * through {@link ApplicationController#execute}. A query matches when its non-blank chars appear in
  * order in the command's title, ignoring case, else in its menu path and title; rows sort by {@link
- * #score}, then in menu order. A disabled command is listed with {@code enabled} false and does not
- * run. Confined to the UI thread.
+ * #score}, then enabled before disabled, then in menu order. A disabled command is listed with
+ * {@code enabled} false and does not run. Confined to the UI thread.
  */
 public final class CommandPalette {
   /**
@@ -59,15 +59,22 @@ public final class CommandPalette {
         if (score < 0) {
           continue;
         }
+        boolean enabled = states.enabled(command);
         int at = 0;
-        while (at < scores.size() && scores.get(at) >= score) {
+        while (at < entries.size()
+            && before(scores.get(at), entries.get(at).enabled(), score, enabled)) {
           at++;
         }
         scores.add(at, score);
-        entries.add(at, new Entry(command, command.title(), menu, states.enabled(command)));
+        entries.add(at, new Entry(command, command.title(), menu, enabled));
       }
     }
     return entries;
+  }
+
+  /** True when a listed row with {@code score} and {@code enabled} sorts before a new one. */
+  private static boolean before(int score, boolean enabled, int newScore, boolean newEnabled) {
+    return score > newScore || (score == newScore && (enabled || !newEnabled));
   }
 
   /**

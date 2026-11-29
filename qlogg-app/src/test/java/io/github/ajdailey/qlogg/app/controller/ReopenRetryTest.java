@@ -16,9 +16,15 @@ import io.github.ajdailey.qlogg.core.watch.FileChange;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -179,6 +185,76 @@ class ReopenRetryTest {
       }
     }
     return count;
+  }
+
+  /** Records what {@code DocumentOpener} logs at DEBUG and above while open. */
+  private static final class OpenerLog extends Handler implements AutoCloseable {
+    private final List<LogRecord> records = new ArrayList<LogRecord>();
+    private final Logger logger = Logger.getLogger(DocumentOpener.class.getName());
+
+    OpenerLog() {
+      logger.addHandler(this);
+      logger.setLevel(Level.FINE);
+    }
+
+    @Override
+    public void publish(LogRecord record) {
+      synchronized (records) {
+        records.add(record);
+      }
+    }
+
+    @Override
+    public void flush() {
+      // Nothing is buffered.
+    }
+
+    /** Counts the records at {@code level} whose message holds {@code text}. */
+    int count(Level level, String text) {
+      int count = 0;
+      synchronized (records) {
+        for (LogRecord record : records) {
+          if (record.getLevel() == level && record.getMessage().contains(text)) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    @Override
+    public void close() {
+      logger.removeHandler(this);
+      logger.setLevel(null);
+    }
+  }
+
+  /**
+   * Regression: the first failed reopen of a rotation gap logged a WARN, though a retry follows.
+   */
+  @Test
+  void aRotationGapLogsItsRetriesAtDebug() throws Exception {
+    try (OpenerLog log = new OpenerLog()) {
+      DocumentController document = open(40);
+      holdIndexShare();
+      rotate(3);
+      awaitReopens(document, 3);
+      fixture.runUntil(reopenIdle(document));
+      assertEquals(0, log.count(Level.WARNING, "Cannot reload"));
+      assertTrue(log.count(Level.FINE, LOG + " yet, retrying at the next check") >= 2);
+    }
+  }
+
+  @Test
+  void aFailedReloadWithNoChangeOnDiskWarns() throws Exception {
+    try (OpenerLog log = new OpenerLog()) {
+      DocumentController document = open(40);
+      holdIndexShare();
+      fixture.application.reload(document);
+      fixture.runUntil(noticeShown(RELOAD_FAILED));
+      assertEquals(1, log.count(Level.WARNING, "Cannot reload"));
+      assertEquals(0, log.count(Level.FINE, "Cannot reload"));
+    }
   }
 
   /** Regression: one failed reopen stopped the checks, so the tab never showed the file again. */

@@ -22,7 +22,7 @@ RUN apt-get update \
 # World-writable so the container can run as the caller's uid. MAVEN_USER_HOME
 # holds the wrapper's Maven and the repository, .cache/qlogg-build the JDK
 # archives and tools dist.xml downloads; compose.yaml backs each with a named
-# volume, which takes the directory's mode when created.
+# volume, which takes the directory's mode on any mount while empty.
 ENV HOME=/opt/qlogg \
     MAVEN_USER_HOME=/opt/qlogg/.m2
 

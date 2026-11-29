@@ -128,9 +128,12 @@ Copy holds the `ActivityIndicator` active until it ends.
 ### Saving to a file
 
 Save Selection writes the selected lines, or the block's columns; Save Filtered
-Results writes every filtered row. Both write UTF-8 through
-`AtomicFiles.writeUserFile` on a `qlogg-read-` worker, so a new file takes the
-default mode and a replaced one keeps its group and mode. The rows are decoded
+Results writes every filtered row. The chooser proposes the tab title with the
+file's extension replaced by `.tsv` in column view or `.txt` in text view, so
+`orders.csv` proposes `orders.tsv`; a title that does not end with the file's
+extension, such as a filter tab's, gets the extension appended. Both write
+UTF-8 through `AtomicFiles.writeUserFile` on a `qlogg-read-` worker, so a new
+file takes the default mode and a replaced one keeps its group and mode. The rows are decoded
 4,096 at a time and the text encoded on the CPU pool (`CpuSteps`), as a copy's
 rows are. A line over
 `LineReader.MAX_LINE_BYTES` is saved cut, and the saved notice counts those
@@ -369,8 +372,9 @@ record (`RecordRows(records, true)`): row 0 is the first data record, a line of
 the header maps to row 0, and the cursor never returns a header line. Text
 view and the filter tabs keep line 0. Each flush takes the newest snapshot
 through `changeRows`, which keeps the top line and the selection on their
-lines, as a fold change does. Folding is off while records show; the fold
-rules and collapsed entries stay for text view. A filter tab keeps its
+lines, as a fold change does; a view at row 0 stays at row 0, so turning the
+header off at the top shows the header line as the first row. Folding is off
+while records show; the fold rules and collapsed entries stay for text view. A filter tab keeps its
 `DerivedRows` and reads its parent's records for its searches.
 
 ### Rows and commands
