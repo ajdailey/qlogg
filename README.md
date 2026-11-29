@@ -324,6 +324,7 @@ file and ad-hoc signs `QLogg.app`. A downloaded copy shows these prompts:
 |---|---|
 | Windows, signed | `qlogg.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300). `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
 | Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher; choose More info, then Run anyway. `qlogg.cmd` as above. |
+| macOS, signed | `QLogg.app` from the zip or the disk image: macOS asks once whether to open an app downloaded from the Internet; choose Open. No Open Anyway step (measured on one host, macOS 27.2.1 on Apple Silicon). |
 | macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
