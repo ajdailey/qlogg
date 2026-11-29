@@ -41,7 +41,6 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
@@ -49,7 +48,6 @@ import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -79,7 +77,6 @@ import org.junit.jupiter.api.io.TempDir;
 @Tag("swt")
 class Win32DarkDialogsTest {
   private static final Duration BOUND = Duration.ofSeconds(20);
-  private static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
 
   /** {@code Win32DialogColors.WINDOW}. */
   private static final RGB DARK_WINDOW = new RGB(0x20, 0x20, 0x20);
@@ -529,32 +526,11 @@ class Win32DarkDialogsTest {
     }
   }
 
-  /** Returns whether a screen read shows the dialog: a probe of a known color reads back. */
+  /** Returns whether a screen read shows the dialog, from a probe at its top-left corner. */
   private boolean shows(Shell dialog) {
-    Composite probe = new Composite(dialog, SWT.NONE);
-    GridData excluded = new GridData();
-    excluded.exclude = true;
-    probe.setLayoutData(excluded);
-    try {
-      probe.setBackground(new Color(PROBE));
-      probe.setBounds(0, 0, 8, 8);
-      probe.moveAbove(null);
-      final Point corner = probe.toDisplay(4, 4);
-      return EventLoop.runUntil(
-          display,
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              display.update();
-              ImageData data = capture(new Rectangle(corner.x, corner.y, 1, 1));
-              return near(data.palette.getRGB(data.getPixel(0, 0)), PROBE);
-            }
-          },
-          Duration.ofSeconds(2));
-    } finally {
-      probe.dispose();
-      settle();
-    }
+    boolean shown = ScreenProbe.shows(dialog, 0, 0);
+    settle();
+    return shown;
   }
 
   /**

@@ -149,7 +149,7 @@ class Win32FindRowTest {
     assertNotNull(preferences, "Preferences open");
     Rectangle bounds = window.shell().getBounds();
     preferences.setLocation(bounds.x, bounds.y + bounds.height + 10);
-    parkPointer(window.shell());
+    ScreenProbe.parkPointer(window.shell());
     windows.settle();
   }
 
@@ -245,17 +245,6 @@ class Win32FindRowTest {
   /** Returns a 3 by 3 square inside the check box, 6 pixels in from its left edge. */
   private static Rectangle box(Control control) {
     return new Rectangle(5, control.getSize().y / 2 - 1, 3, 3);
-  }
-
-  /** Moves the pointer to a corner of the work area the window does not cover. */
-  private static void parkPointer(Shell shell) {
-    Rectangle bounds = shell.getBounds();
-    Rectangle work = shell.getMonitor().getClientArea();
-    Point corner = new Point(work.x + work.width - 1, work.y);
-    if (bounds.contains(corner)) {
-      corner = new Point(work.x, work.y);
-    }
-    shell.getDisplay().setCursorLocation(corner);
   }
 
   private void switchTo(ThemeMode mode) {

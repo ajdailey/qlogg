@@ -74,7 +74,6 @@ class LiveThemeGuiTest {
   private static final long LARGE_LINES = 200_000;
   private static final boolean WIN32 = "win32".equals(SWT.getPlatform());
   private static final Path DIAGNOSTICS = Path.of("target", "diagnostics", "livew");
-  private static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
 
   @TempDir Path temp;
 
@@ -652,8 +651,10 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * Reports whether a screen read shows the main window, from a child of a known color above its
-   * other children: the windows-11-arm runner's desktop lies under a full-screen first-run page.
+   * Reports whether a screen read shows the main window: the windows-11-arm runner's desktop lies
+   * under a full-screen first-run page. Drains events between reads without {@code Display.sleep},
+   * unlike {@link ScreenProbe#shows}: with a sleep here a later rebuild allocates a new system
+   * {@code CURSOR_HAND} and the flat-count check fails (GTK 3 under Xvfb, every run).
    */
   private boolean screenShowsWindow() {
     Shell shell = slot.window().shell();
@@ -662,17 +663,17 @@ class LiveThemeGuiTest {
     excluded.exclude = true;
     probe.setLayoutData(excluded);
     try {
-      probe.setBackground(new Color(PROBE));
+      probe.setBackground(new Color(ScreenProbe.PROBE));
       // The bottom-left corner, clear of the Marks window.
       probe.setBounds(8, shell.getClientArea().height - 72, 64, 64);
       probe.moveAbove(null);
       Point center = probe.toDisplay(32, 32);
       for (int i = 0; i < 5; i++) {
         windows.settle();
-        RGB seen = Pixels.mode(capture(new Rectangle(center.x, center.y, 4, 4)));
-        if (Math.abs(seen.red - PROBE.red) <= 8
-            && Math.abs(seen.green - PROBE.green) <= 8
-            && Math.abs(seen.blue - PROBE.blue) <= 8) {
+        RGB seen = ScreenProbe.pixel(shell, center.x, center.y);
+        if (Math.abs(seen.red - ScreenProbe.PROBE.red) <= 8
+            && Math.abs(seen.green - ScreenProbe.PROBE.green) <= 8
+            && Math.abs(seen.blue - ScreenProbe.PROBE.blue) <= 8) {
           return true;
         }
       }

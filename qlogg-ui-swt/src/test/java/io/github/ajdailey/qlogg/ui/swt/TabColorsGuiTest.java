@@ -41,7 +41,6 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
@@ -49,9 +48,7 @@ import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Canvas;
-import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
@@ -77,9 +74,6 @@ class TabColorsGuiTest {
   private static final double DARK_LUMINANCE = 0.2;
   private static final double LIGHT_LUMINANCE = 0.5;
   private static final boolean WIN32 = "win32".equals(SWT.getPlatform());
-  private static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
-  private static final int PROBE_TOLERANCE = 8;
-  private static final int PROBE_READS = 6;
   private static final String NO_SCREEN = "A screen read does not show the main window";
   // The neutral grays of the dark win32 chrome.
   private static final RGB PANEL = new RGB(0x20, 0x20, 0x20);
@@ -174,38 +168,13 @@ class TabColorsGuiTest {
   }
 
   /**
-   * Reports whether a screen read shows the main window, from a child of a known color above its
-   * other children, so that no window stacking decides the answer. The windows-11-arm runner's
-   * desktop lies under a full-screen first-run page, so a read there returns that page.
+   * Reports whether a screen read shows the main window. The windows-11-arm runner's desktop lies
+   * under a full-screen first-run page, so a read there returns that page.
    */
   private boolean screenShowsWindows() {
-    Composite probe = new Composite(window.shell(), SWT.NONE);
-    GridData excluded = new GridData();
-    excluded.exclude = true;
-    probe.setLayoutData(excluded);
-    try {
-      probe.setBackground(new Color(PROBE));
-      probe.setBounds(100, 100, 64, 64);
-      probe.moveAbove(null);
-      window.shell().forceActive();
-      Point center = probe.toDisplay(32, 32);
-      for (int i = 0; i < PROBE_READS; i++) {
-        settle();
-        ImageData data = capture(new Rectangle(center.x, center.y, 4, 4));
-        if (near(data.palette.getRGB(data.getPixel(2, 2)))) {
-          return true;
-        }
-      }
-      return false;
-    } finally {
-      probe.dispose();
-    }
-  }
-
-  private static boolean near(RGB seen) {
-    return Math.abs(seen.red - PROBE.red) <= PROBE_TOLERANCE
-        && Math.abs(seen.green - PROBE.green) <= PROBE_TOLERANCE
-        && Math.abs(seen.blue - PROBE.blue) <= PROBE_TOLERANCE;
+    window.shell().forceActive();
+    settle();
+    return ScreenProbe.shows(window.shell());
   }
 
   @AfterEach
