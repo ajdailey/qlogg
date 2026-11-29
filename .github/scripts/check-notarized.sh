@@ -19,15 +19,18 @@ app="$work/QLogg.app"
 dmg="$(ls dist/qlogg-*-"$TARGET".dmg)"
 
 # spctl prints its verdict on stderr; the source must be Notarized Developer ID.
+# The log omits spctl's origin line, which names the certificate subject.
 assess() {
-  spctl -a -vv "$@" 2>&1 | tee "$work/spctl.txt"
-  grep -q '^source=Notarized Developer ID$' "$work/spctl.txt" \
+  local status=0
+  spctl -a -vv "$@" >"$work/spctl.txt" 2>&1 || status=$?
+  grep -v '^origin=' "$work/spctl.txt" || true
+  [ "$status" -eq 0 ] && grep -q '^source=Notarized Developer ID$' "$work/spctl.txt" \
     || { echo "FAIL: spctl $* did not accept a notarized Developer ID signature" >&2; exit 1; }
 }
 
 codesign --verify --deep --strict --verbose=2 "$app"
 codesign -dvv "$app" >"$work/codesign.txt" 2>&1
-grep -E '^(Authority|TeamIdentifier|Timestamp|CodeDirectory)' "$work/codesign.txt"
+grep -E '^(TeamIdentifier|Timestamp|CodeDirectory)' "$work/codesign.txt"
 grep -Eq '^Authority=Developer ID Application: .* \(66629G7K4U\)$' "$work/codesign.txt" \
   || { echo "FAIL: QLogg.app is not signed by the Developer ID identity" >&2; exit 1; }
 assess -t exec "$app"

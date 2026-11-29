@@ -37,7 +37,10 @@ for path in "$@"; do
   if [ -d "$path" ]; then
     args+=(--entitlements-xml-file "$entitlements")
   fi
-  "$rcodesign" "${args[@]}" "$path"
+  # rcodesign names the certificate subject on each file; the log keeps only
+  # the team ID.
+  "$rcodesign" "${args[@]}" "$path" 2>&1 \
+    | sed -E 's/with certificate .*\((66629G7K4U)\)$/with the Developer ID certificate of team \1/'
   "$rcodesign" notary-submit --api-key-file "$dir/notary-key.json" --staple "$path"
   echo "Signed, notarized and stapled $path"
 done
