@@ -135,30 +135,21 @@ before `0.2.0`.
 
 ### First launch
 
-Releases, release candidates and the `continuous` build (every push to
-`main`) sign `qlogg.exe`, the uninstaller and the setup with Authenticode,
-publisher Adam Dailey, and sign `QLogg.app` and the disk image with Developer
-ID, notarized by Apple with the ticket stapled. A
-local, container or probe-branch build signs no Windows file and ad-hoc signs
-`QLogg.app`. A downloaded copy shows these prompts:
+Releases, release candidates and the `continuous` build are signed: the
+Windows executables and setups with Authenticode, the macOS apps and disk
+images with Developer ID and notarized by Apple, and the Linux packages
+through the signed package repository. A downloaded copy opens with at most
+the system's standard prompt:
 
 | Platform | First launch |
 |---|---|
-| Windows, signed | `qlogg.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300). `qlogg.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
-| Windows, local build | `qlogg.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher; choose More info, then Run anyway. `qlogg.cmd` as above. |
-| macOS, signed | `QLogg.app` from the zip or the disk image: macOS asks once whether to open an app downloaded from the Internet; choose Open. No Open Anyway step (measured on one host, macOS 27.2.1 on Apple Silicon). |
-| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QLogg, or run `xattr -dr com.apple.quarantine /Applications/QLogg.app` (or the extracted `QLogg.app`) before the first launch. A `QLogg.app` copied from the disk image keeps the disk image's download mark. |
+| Windows | No SmartScreen prompt. `qlogg.cmd` carries no signature: choose Run at "The publisher could not be verified". |
+| macOS | macOS asks once whether to open an app downloaded from the Internet; choose Open. |
 
-On Windows, unblock the downloaded zip before extracting it (Properties,
-Unblock, or `Unblock-File`): nothing extracted from it then carries the
-internet mark, and neither launcher prompts. Neither leaves a console window
-open. Measured on Windows 11 26H2 with SmartScreen at its default and Smart App
-Control off.
-
-The prompt follows the download mark (the Windows Mark of the Web, the macOS
-quarantine attribute), so a copy without it, such as one from removable media,
-shows none. The universal jar needs none:
-`java -jar lib/qlogg.jar` runs under an installed, signed Java 21. Each release
+A local or container build is not signed. On Windows, choose More info, then
+Run anyway at SmartScreen; on macOS, choose Open Anyway in System Settings >
+Privacy & Security, or run `xattr -dr com.apple.quarantine QLogg.app` before
+the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
 lists the SHA-256 of every archive in `SHA256SUMS`.
 
 ## Building
