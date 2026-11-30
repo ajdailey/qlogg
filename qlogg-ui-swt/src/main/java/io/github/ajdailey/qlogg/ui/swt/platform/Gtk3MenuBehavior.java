@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import java.util.List;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.MenuItem;
 
@@ -22,5 +23,10 @@ final class Gtk3MenuBehavior extends ImageMenuBehavior {
   @Override
   public Image disabledOnDark(Image plain, FadedImage faded) {
     return faded.get();
+  }
+
+  @Override
+  public Point popupLocation(Point top) {
+    return top;
   }
 }

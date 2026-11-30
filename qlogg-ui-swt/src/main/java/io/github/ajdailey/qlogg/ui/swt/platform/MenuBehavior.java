@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.app.command.CommandId;
 import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
@@ -11,8 +12,8 @@ import org.eclipse.swt.widgets.Shell;
 
 /**
  * Menu bar differences, one implementation per platform from {@link PlatformTraits#menuBehavior}:
- * item icons, their ink and disabled image, tool window menus, and the commands and items the
- * system supplies. Confined to the UI thread.
+ * item icons, their ink and disabled image, tool window menus, the commands and items the system
+ * supplies, and the point a pop-up menu is requested at. Confined to the UI thread.
  */
 public interface MenuBehavior {
   /** The running platform's menu behavior. */
@@ -88,6 +89,17 @@ public interface MenuBehavior {
    * @param actions runs what the menu and the system request
    */
   void hookAppMenu(Display display, AppMenuActions actions);
+
+  /**
+   * Returns the point to pass {@code Menu.setLocation} so a pop-up menu's top left shows at a
+   * point. AppKit shows a pop-up menu's top {@link CocoaMenuBehavior#POPUP_RISE} pt above the
+   * requested point, so on cocoa the point moves down by that much; elsewhere it is the point
+   * itself. The difference is a translation, the same for every point.
+   *
+   * @param top where the menu's top left shows, in display coordinates
+   * @return the point to request
+   */
+  Point popupLocation(Point top);
 
   /** Runs what the application menu and the system request. */
   interface AppMenuActions {

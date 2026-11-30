@@ -39,6 +39,7 @@ import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
 import io.github.ajdailey.qlogg.ui.swt.platform.AccessibleLabels;
+import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -400,7 +401,8 @@ class FilteredPaneTest {
     mainCanvas().notifyListeners(SWT.MenuDetect, event);
     assertNotNull(mainCanvas().getMenu());
     assertEquals(caret, document().selection());
-    Point at = mainCanvas().toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = mainCanvas().toControl(event.x - shift.x, event.y - shift.y);
     assertEquals(view.gutterWidth(), at.x);
     assertEquals(2, view.hit(at.x, at.y - 1).line(), "menu at " + at);
     assertEquals(3, view.hit(at.x, at.y).line(), "menu at " + at);

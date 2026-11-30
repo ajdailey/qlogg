@@ -29,9 +29,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link KeyboardMenu}'s points on a table and a tree with a header, and Shift+F10 through {@link
- * KeyBehavior#hookMenuKey}: one keyboard {@code MenuDetect} per press on GTK 3 and GTK 4. GTK 4
- * sends none of its own and leaves a header out of {@code getBounds}.
+ * {@link KeyboardMenu}'s points on a table and a tree with a header, the point {@link
+ * KeyboardMenu#place} requests, and Shift+F10 through {@link KeyBehavior#hookMenuKey}: one keyboard
+ * {@code MenuDetect} per press on GTK 3 and GTK 4. GTK 4 sends none of its own and leaves a header
+ * out of {@code getBounds}.
  */
 @Tag("swt")
 class KeyboardMenuTest {
@@ -84,6 +85,14 @@ class KeyboardMenuTest {
     while (display.readAndDispatch()) {
       // Runs queued work.
     }
+  }
+
+  @Test
+  void placeRequestsAPointSixPointsLowerOnCocoaOnly() {
+    Event event = new Event();
+    KeyboardMenu.place(event, new Point(40, 70));
+    int rise = "cocoa".equals(SWT.getPlatform()) ? 6 : 0;
+    assertEquals(new Point(40, 70 + rise), new Point(event.x, event.y));
   }
 
   @Test

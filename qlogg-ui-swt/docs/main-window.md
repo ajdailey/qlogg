@@ -354,7 +354,8 @@ call replaces its text and activates it.
 ### Keyboard context menus
 
 Shift+F10 and the Menu key send `MenuDetect` with `SWT.MENU_KEYBOARD`, and each
-listener sets `event.x` and `event.y` from `KeyboardMenu`:
+listener sets `event.x` and `event.y` through `KeyboardMenu.place` to the point
+the menu's top left belongs at:
 
 | Site | Opens | GTK 3 without it (measured) |
 |---|---|---|
@@ -365,7 +366,14 @@ GTK 4 SWT sends no keyboard `MenuDetect` and delivers no key for the Menu key
 (measured), so each site calls `KeyBehavior.hookMenuKey`, which on GTK 4 turns
 Shift+F10 into that event and shows the control's menu. `ColumnHeader` takes
 no focus, by click or Tab (measured on GTK 3 and GTK 4), so its menu opens
-from the pointer only. cocoa has no menu key.
+from the pointer only. cocoa has no menu key; VoiceOver's show-menu action
+(`AXShowMenu`, VO+Shift+M) sends a keyboard `MenuDetect` (read in the SWT
+3.135 source).
+
+`KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point, since
+AppKit shows a pop-up menu's top above the requested point (6 pt on the macOS
+15 runners). `CocoaMenuBehavior` moves the point down by `POPUP_RISE` (6 pt);
+the other platforms return it unchanged.
 
 ### Focus regions
 

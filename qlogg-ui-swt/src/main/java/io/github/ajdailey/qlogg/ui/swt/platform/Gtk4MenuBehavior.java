@@ -5,6 +5,7 @@ import io.github.ajdailey.qlogg.app.command.MenuTable;
 import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
@@ -40,4 +41,9 @@ final class Gtk4MenuBehavior implements MenuBehavior {
 
   @Override
   public void hookAppMenu(Display display, AppMenuActions actions) {}
+
+  @Override
+  public Point popupLocation(Point top) {
+    return top;
+  }
 }

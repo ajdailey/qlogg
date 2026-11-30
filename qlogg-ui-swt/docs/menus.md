@@ -90,6 +90,7 @@ view's context menu. `MenuIcons.icon` maps each command to a `ToolIcons` name:
 | `systemCommands` | Minimize, Zoom | Minimize, Zoom | Minimize, Zoom | About, Preferences, Quit |
 | `hookAppMenu` | nothing | nothing | nothing | connects the system application menu |
 | `applicationMenuItems` | none | none | none | the system menu's items (Preferences `Cmd+,`, Hide, Quit) |
+| `popupLocation` | the point | the point | the point | the point moved down by `POPUP_RISE` (6 pt) |
 
 `Win32MenuBehavior` and `Gtk3MenuBehavior` extend `ImageMenuBehavior`, which
 decorates the menus and leaves the cocoa-only methods empty; each subclass

@@ -14,6 +14,7 @@ import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.ThemeMode;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
+import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -184,7 +185,8 @@ class ResultTabMenuGuiTest {
     // The pane's one menu, hidden before any dispatch.
     pane.tabMenu().show(sets.getItem(1), 0, 0).setVisible(false);
     assertFalse(event.doit);
-    Point at = sets.toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = sets.toControl(event.x - shift.x, event.y - shift.y);
     assertSame(sets.getItem(1), sets.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 

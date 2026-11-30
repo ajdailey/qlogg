@@ -16,24 +16,26 @@ import org.eclipse.swt.widgets.TreeItem;
  * Where a context menu opened from the keyboard (Shift+F10, the Menu key) shows: below the focused
  * row, tab or caret. SWT reports the pointer for a {@code Table}, {@code Tree} or {@code Canvas} on
  * GTK 3 and for a {@code Tree} or {@code Canvas} on win32, so a {@code MenuDetect} listener with
- * detail {@link SWT#MENU_KEYBOARD} sets {@code event.x} and {@code event.y} from here; SWT then
- * shows a control's {@code setMenu} menu at that point. Each point is in display coordinates and
- * clamped into the control. A row's bottom is found with {@code getItem(Point)}, which counts a
- * header the way the pointer does: GTK 4 leaves the header out of {@code getBounds}. Call on the UI
- * thread.
+ * detail {@link SWT#MENU_KEYBOARD} sets {@code event.x} and {@code event.y} through {@link #place};
+ * SWT then shows a control's {@code setMenu} menu at that point. Each point is in display
+ * coordinates and clamped into the control. A row's bottom is found with {@code getItem(Point)},
+ * which counts a header the way the pointer does: GTK 4 leaves the header out of {@code getBounds}.
+ * Call on the UI thread.
  */
 public final class KeyboardMenu {
   private KeyboardMenu() {}
 
   /**
-   * Places a keyboard menu event at a point.
+   * Places a keyboard menu event so the menu's top left shows at a point: the event takes {@link
+   * MenuBehavior#popupLocation}, which on cocoa lies below the point.
    *
    * @param event the {@code MenuDetect} event
-   * @param at the point, in display coordinates
+   * @param at where the menu's top left shows, in display coordinates
    */
   public static void place(Event event, Point at) {
-    event.x = at.x;
-    event.y = at.y;
+    Point requested = MenuBehavior.PLATFORM.popupLocation(at);
+    event.x = requested.x;
+    event.y = requested.y;
   }
 
   /**

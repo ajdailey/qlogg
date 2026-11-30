@@ -29,6 +29,7 @@ import io.github.ajdailey.qlogg.core.model.TextPosition;
 import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
+import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -302,7 +303,8 @@ class TabsTest {
     // The strip's one menu, hidden before any dispatch.
     window.tabStrip().showTabMenu(documentOf(tabs.getItem(1)), 0, 0).setVisible(false);
     assertFalse(event.doit);
-    Point at = tabs.toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = tabs.toControl(event.x - shift.x, event.y - shift.y);
     assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 
