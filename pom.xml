@@ -11,7 +11,7 @@
     <packaging>pom</packaging>
 
     <name>QLogg</name>
-    <description>Desktop viewer and analyzer for large and growing log files</description>
+    <description>Cross-platform desktop viewer and analyzer for large and growing log files</description>
 
     <licenses>
         <license>

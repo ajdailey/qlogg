@@ -108,7 +108,7 @@ PackageUrl: https://github.com/$repo
 License: Apache-2.0
 LicenseUrl: https://github.com/$repo/blob/main/LICENSE
 Copyright: Copyright 2026 Adam Dailey
-ShortDescription: Desktop viewer and analyzer for large and growing log files
+ShortDescription: Cross-platform desktop viewer and analyzer for large and growing log files
 Description: QLogg is a free, open-source log viewer for Windows, macOS and Linux. It opens multi-gigabyte files without loading them into memory, follows growing files through rotation, and searches with regular and boolean expressions into filtered views. It splits CSV, TSV, Apache access, Serilog CLEF and log4j XML logs into columns, highlights lines by rule, folds multi-line entries, and lines up several files by timestamp. It runs locally, with no account, no telemetry and no automatic network calls.
 Moniker: $app
 Tags:

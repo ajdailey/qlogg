@@ -13,7 +13,7 @@ vendor: QLogg
 homepage: https://github.com/ajdailey/qlogg
 license: Apache-2.0
 description: |-
-  Desktop viewer and analyzer for large and growing log files
+  Cross-platform desktop viewer and analyzer for large and growing log files
   QLogg is a free, open-source log viewer for Windows, macOS and Linux. It
   opens multi-gigabyte files without loading them into memory, follows growing
   files through rotation, and searches with regular and boolean expressions
