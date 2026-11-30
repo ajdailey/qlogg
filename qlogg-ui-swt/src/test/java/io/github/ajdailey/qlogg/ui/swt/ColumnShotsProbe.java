@@ -40,7 +40,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Writes the main window in column view over a generated CSV file and a generated CLEF file, in
  * Light and Dark, as {@code columns-csv-light.png} and so on into the directory {@code
- * -Dqlogg.column.shots} names. Not part of the gate.
+ * -Dqlogg.column.shots} names. The files are written to {@code -Dqlogg.screenshots.logs=<dir>} when
+ * given, so the path field shows that path. Not part of the gate.
  */
 @Tag("swt")
 @EnabledIfSystemProperty(named = "qlogg.column.shots", matches = ".+")
@@ -55,8 +56,10 @@ class ColumnShotsProbe {
   void shoot() throws Exception {
     Path out = Path.of(System.getProperty("qlogg.column.shots"));
     Files.createDirectories(out);
-    Path csv = temp.resolve("orders.csv");
-    Path clef = temp.resolve("service.clef");
+    String logs = System.getProperty("qlogg.screenshots.logs", "");
+    Path dir = logs.isEmpty() ? temp : Files.createDirectories(Path.of(logs));
+    Path csv = dir.resolve("orders.csv");
+    Path clef = dir.resolve("service.clef");
     StringBuilder rows = new StringBuilder("time,level,user,order,amount,note\n");
     StringBuilder events = new StringBuilder();
     String[] levels = {"INFO", "INFO", "WARN", "INFO", "ERROR"};

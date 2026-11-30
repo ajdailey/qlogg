@@ -95,11 +95,11 @@ a display; the untagged classes run without one. Module overview:
 ## Screenshots
 
 Some tests write PNGs when a property names a directory. `GuideScreenshotsTest`
-runs only with one; the others run either way.
+and `ColumnShotsProbe` run only with one; the others run either way.
 
 | Property | Class | Files |
 |---|---|---|
-| `-Dqlogg.guide.shots=<dir>` | `GuideScreenshotsTest` (`tools/screenshots.sh`) | The user guide's images |
+| `-Dqlogg.guide.shots=<dir>` | `GuideScreenshotsTest` (`tools/screenshots.sh`) | The user guide's images except column view |
 | `-Dqlogg.shots=<dir>` | `TabMoveGuiTest` | `tabmove-source.png`, `tabmove-target.png` |
 | `-Dqlogg.shots=<dir>` | `PreferencesAndMenusTest` | `options.png`, `main.png` |
 | `-Dqlogg.shots=<dir>` | `NavigationGuiTest` | `palette.png`, `palette-filtered.png`, the palette over a 1100x700 window |
@@ -107,7 +107,7 @@ runs only with one; the others run either way.
 | `-Dqlogg.shots=<dir>` | `MarkCommentsGuiTest` | `gutter.png`, `mark-comment.png`, `marks-list.png` |
 | `-Dqlogg.shots=<dir>` | `RowPixelsTest` | `rows-plain.png`, `rows-cjk.png`, `rows-wrapped.png`, `rows-wrapped-selection.png` at 1100x700 |
 | `-Dqlogg.shots=<dir>` | `ControlBoxPixelsTest` | `controls-light.png`, `controls-dark.png` at 1100x700 |
-| `-Dqlogg.column.shots=<dir>` | `ColumnShotsProbe` | `columns-csv-light.png`, `-dark.png`, `columns-clef-light.png`, `-dark.png` at 1100x600, over generated mock files; the guide shows `columns-csv-light.png` and `columns-clef-dark.png` |
+| `-Dqlogg.column.shots=<dir>` | `ColumnShotsProbe` (`tools/screenshots.sh`) | `columns-csv-light.png`, `-dark.png`, `columns-clef-light.png`, `-dark.png` at 1100x600, over generated mock files written to `-Dqlogg.screenshots.logs=<dir>` when given; the guide shows `columns-csv-light.png` and `columns-clef-dark.png` |
 | `-Dqlogg.qc.shots=<dir>` | `TabColorsGuiTest` | Each step of the theme sequence |
 | `-Dqlogg.tabstrip.shots=<dir>` | `TabStripButtonsTest` | `tab-list-gtk3-light.png`, `-dark.png` (or `gtk4`), the screen with the tab list open; GTK 4 reads the X root window through `import` |
 
@@ -215,4 +215,4 @@ them.
 | `SwtUiDispatcherTest` | A canceled timer not running; cancel after dispose doing nothing |
 | `HangWatchdogTest` | The dump naming the test and showing the calling thread's stack |
 | `TrimCacheRestoreTest` | A trim cache a test overwrote put back to the test JVM's starting file, or deleted when it started with none |
-| `GuideScreenshotsTest` | Writes the user guide's images; runs only with `-Dqlogg.guide.shots=<dir>` |
+| `GuideScreenshotsTest` | Writes the user guide's images except column view; runs only with `-Dqlogg.guide.shots=<dir>` |
