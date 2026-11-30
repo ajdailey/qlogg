@@ -1540,6 +1540,8 @@ public enum UiText {
   ACCESSIBLE_FILTERED_VIEW_COUNT,
   /** Accessible name of the overview bar. */
   ACCESSIBLE_OVERVIEW,
+  /** Accessible description of a context menu's show-menu action, as VoiceOver reads it. */
+  ACCESSIBLE_SHOW_MENU,
   // Clear Recent Files.
   /** Command label. */
   COMMAND_CLEAR_RECENT,

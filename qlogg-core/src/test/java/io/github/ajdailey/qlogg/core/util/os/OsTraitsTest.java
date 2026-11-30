@@ -69,6 +69,7 @@ class OsTraitsTest {
     assertTrue(os.deviceNames().opensDevice("CON"));
     assertTrue(os.confinement().embedsGuide(false));
     assertFalse(os.macKeymap());
+    assertEquals(0, os.macMajorVersion());
     assertTrue(os.takesCtrlShiftZero());
     assertTrue(os.keepFileClosedByDefault());
     assertTrue(os.watchServiceByDefault());
@@ -87,6 +88,7 @@ class OsTraitsTest {
     assertFalse(os.deviceNames().opensDevice("CON"));
     assertTrue(os.confinement().embedsGuide(false));
     assertTrue(os.macKeymap());
+    assertEquals(MacTraits.majorVersion(System.getProperty("os.version")), os.macMajorVersion());
     assertFalse(os.takesCtrlShiftZero());
     assertFalse(os.keepFileClosedByDefault());
     assertFalse(os.watchServiceByDefault());
@@ -103,6 +105,7 @@ class OsTraitsTest {
     assertFalse(os.confinement().embedsGuide(false));
     assertTrue(os.confinement().embedsGuide(true));
     assertFalse(os.macKeymap());
+    assertEquals(0, os.macMajorVersion());
     assertFalse(os.takesCtrlShiftZero());
     assertFalse(os.keepFileClosedByDefault());
     assertTrue(os.watchServiceByDefault());
@@ -111,6 +114,18 @@ class OsTraitsTest {
     assertEquals(
         xdg.resolve("qlogg"), os.userSettings(Map.of("XDG_CONFIG_HOME", xdg.toString()), temp));
     assertEquals(temp.resolve(".config").resolve("qlogg"), os.userSettings(Map.of(), temp));
+  }
+
+  @Test
+  void theMacMajorVersionIsTheDigitsBeforeTheFirstDot() {
+    assertEquals(15, MacTraits.majorVersion("15.8.2"));
+    assertEquals(27, MacTraits.majorVersion("27.2.1"));
+    assertEquals(26, MacTraits.majorVersion("26"));
+    assertEquals(16, MacTraits.majorVersion("16.0"));
+    assertEquals(10, MacTraits.majorVersion("10.16"));
+    assertEquals(0, MacTraits.majorVersion(""));
+    assertEquals(0, MacTraits.majorVersion("unknown"));
+    assertEquals(0, MacTraits.majorVersion(null));
   }
 
   @Test

@@ -8,7 +8,26 @@ import java.util.Map;
 final class MacTraits implements OsTraits {
   static final MacTraits INSTANCE = new MacTraits();
 
+  private static final int MAJOR_VERSION = majorVersion(System.getProperty("os.version"));
+
   private MacTraits() {}
+
+  /**
+   * Returns the digits before the first dot of an {@code os.version} value.
+   *
+   * @param osVersion the value, or null
+   * @return the major version, or 0 for null or a value without leading digits
+   */
+  static int majorVersion(String osVersion) {
+    if (osVersion == null) {
+      return 0;
+    }
+    int end = 0;
+    while (end < osVersion.length() && end < 4 && Character.isDigit(osVersion.charAt(end))) {
+      end++;
+    }
+    return end == 0 ? 0 : Integer.parseInt(osVersion.substring(0, end));
+  }
 
   @Override
   public DeviceNames deviceNames() {
@@ -33,6 +52,11 @@ final class MacTraits implements OsTraits {
   @Override
   public Path launcherDirectory(Path home) {
     return null;
+  }
+
+  @Override
+  public int macMajorVersion() {
+    return MAJOR_VERSION;
   }
 
   @Override

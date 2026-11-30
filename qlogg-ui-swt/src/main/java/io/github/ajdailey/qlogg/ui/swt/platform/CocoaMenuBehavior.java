@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.command.MenuTable;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.SWT;
@@ -16,15 +17,24 @@ import org.eclipse.swt.widgets.Shell;
 
 /**
  * cocoa menus: no item icons, the system application menu, and the owner's menus on each tool
- * window. A pop-up menu's requested point moves down by {@link #POPUP_RISE}.
+ * window. A pop-up menu's requested point moves down by {@link #POPUP_RISE}, chosen once by macOS
+ * version.
  */
 final class CocoaMenuBehavior implements MenuBehavior {
   /**
-   * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's top, in
-   * points: 6 on the macOS 15 runners for a plain shell's canvas, measured from the menu's window
-   * frame.
+   * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's first item
+   * through macOS 15, in points: 6 on the macOS 15 runners, measured from the menu's window frame.
    */
-  static final int POPUP_RISE = 6;
+  static final int RISE_THROUGH_15 = 6;
+
+  /**
+   * The rise from macOS 26, in points: 1 to 1.5 on macOS 27, measured to the first item below
+   * AppKit's Ask Siri row. macOS 26 is not measured.
+   */
+  static final int RISE_FROM_26 = 1;
+
+  /** This system's rise, from {@link #riseFor} of the OS seam's macOS major version. */
+  static final int POPUP_RISE = riseFor(OsTraits.current().macMajorVersion());
 
   @Override
   public void decorate(Menu menu, ItemImages images) {}
@@ -93,6 +103,18 @@ final class CocoaMenuBehavior implements MenuBehavior {
             }
           }
         });
+  }
+
+  /**
+   * Returns the rise for a macOS major version: {@link #RISE_THROUGH_15} through 15, else {@link
+   * #RISE_FROM_26}. 16 to 25 are the versions an older SDK reads on macOS 26 and later, and 0, a
+   * version that did not parse, takes the newest value.
+   *
+   * @param macMajorVersion the major version, or 0
+   * @return the rise in points
+   */
+  static int riseFor(int macMajorVersion) {
+    return macMajorVersion > 0 && macMajorVersion <= 15 ? RISE_THROUGH_15 : RISE_FROM_26;
   }
 
   @Override

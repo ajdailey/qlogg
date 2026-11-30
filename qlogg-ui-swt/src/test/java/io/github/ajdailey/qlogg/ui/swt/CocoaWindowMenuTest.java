@@ -1,5 +1,7 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -39,15 +41,19 @@ import org.junit.jupiter.api.io.TempDir;
  * caret row's or the selected tab's bottom left. A menu taller than the room below that point shows
  * moved up to fit the screen instead, its top above the point: the log view's menu (659 pt on the
  * 768 pt runner screen). The menu's place is read from its window in {@code NSApp.windows} while it
- * tracks. Each case records the requested point, AppKit's rise above it and every window frame to
- * {@code target/diagnostics/cocoa-accessible/}. Pins {@link MenuBehavior#popupLocation} against
- * AppKit's rise above the requested point.
+ * tracks. On the log and filtered views, with the pointer moved off the window, the action is
+ * listed and three calls in a row each open the menu. Each case records the requested point,
+ * AppKit's rise above it and every window frame to {@code target/diagnostics/cocoa-accessible/}.
+ * Pins {@link MenuBehavior#popupLocation} against AppKit's rise above the requested point, and
+ * against a log view menu that opened on some calls only with the pointer off the window (macOS 27,
+ * G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
   private static final String SHOW_MENU = "AXShowMenu";
   private static final int TOP_SLACK = 2;
   private static final int LEFT_SLACK = 8;
+  private static final int CALLS = 3;
 
   @TempDir Path temp;
 
@@ -127,6 +133,24 @@ class CocoaWindowMenuTest {
   }
 
   @Test
+  void theLogViewsShowMenuActionOpensWithThePointerOffTheWindow() {
+    document.select(Selection.caretAt(new TextPosition(2, 1)));
+    Control view = window.canvas().control();
+    view.setFocus();
+    settle(300);
+    opensOnEachCallWithThePointerOff("log-view", view);
+  }
+
+  @Test
+  void theFilteredViewsShowMenuActionOpensWithThePointerOffTheWindow() {
+    document.filtered().select(Selection.caretAt(new TextPosition(1, 1)));
+    Control view = window.results().canvas().control();
+    view.setFocus();
+    settle(300);
+    opensOnEachCallWithThePointerOff("filtered-view", view);
+  }
+
+  @Test
   void theFileTabsKeyboardMenuShowsAtTheTabsBottom() {
     CTabFolder tabs = window.tabStrip().tabs();
     tabs.forceFocus();
@@ -181,6 +205,53 @@ class CocoaWindowMenuTest {
     report.append(near ? "" : " FAR").append('\n');
     CocoaObjc.save("window-" + label + "-menu-place", report);
     assertTrue(near, report.toString());
+  }
+
+  /**
+   * Shrinks the window to 600 x 400, which the 1000 x 640 setup fills the runner screen with, moves
+   * the pointer off it, then performs {@code AXShowMenu} on a control {@link #CALLS} times and
+   * checks that the action is listed and each call shows a menu.
+   */
+  private void opensOnEachCallWithThePointerOff(String label, Control control) {
+    Rectangle area = display.getPrimaryMonitor().getClientArea();
+    window.shell().setBounds(area.x + 40, area.y + 40, 600, 400);
+    settle(300);
+    Point off = offWindow();
+    display.setCursorLocation(off);
+    settle(300);
+    long view = CocoaObjc.view(control);
+    List<String> actions = CocoaObjc.actionNames(view);
+    report.append("actions ").append(actions).append(", pointer at ").append(off).append('\n');
+    int opened = 0;
+    for (int i = 0; i < CALLS; i++) {
+      Point pointer = display.getCursorLocation();
+      report.append("call ").append(i + 1).append(", pointer ").append(pointer).append('\n');
+      assertFalse(window.shell().getBounds().contains(pointer), report.toString());
+      Rectangle frame = showMenu(view);
+      report.append("  menu window ").append(frame).append('\n');
+      opened += frame != null ? 1 : 0;
+    }
+    CocoaObjc.save("window-" + label + "-show-menu-pointer-off", report);
+    assertTrue(actions.contains(SHOW_MENU), report.toString());
+    assertEquals(CALLS, opened, report.toString());
+  }
+
+  /** Returns a point on the primary monitor outside the main window, beside, below or above it. */
+  private Point offWindow() {
+    Rectangle screen = display.getPrimaryMonitor().getClientArea();
+    Rectangle shell = window.shell().getBounds();
+    Point[] candidates = {
+      new Point(shell.x + shell.width + 40, shell.y + 40),
+      new Point(shell.x + 40, shell.y + shell.height + 40),
+      new Point(shell.x - 40, shell.y + 40),
+      new Point(shell.x + 40, shell.y - 40)
+    };
+    for (Point candidate : candidates) {
+      if (screen.contains(candidate)) {
+        return candidate;
+      }
+    }
+    return new Point(screen.x + screen.width - 2, screen.y + screen.height - 2);
   }
 
   /**

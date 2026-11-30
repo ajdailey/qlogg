@@ -279,6 +279,9 @@ class FilteredPaneTest {
               public void describe(Control control, AccessibleListener listener) {
                 description[0] = listener;
               }
+
+              @Override
+              public void openMenuOnAction(Control control) {}
             });
     AccessibleEvent event = new AccessibleEvent(plain.getAccessible());
     event.childID = ACC.CHILDID_SELF;

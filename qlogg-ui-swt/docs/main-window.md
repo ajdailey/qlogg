@@ -368,12 +368,29 @@ Shift+F10 into that event and shows the control's menu. `ColumnHeader` takes
 no focus, by click or Tab (measured on GTK 3 and GTK 4), so its menu opens
 from the pointer only. cocoa has no menu key; VoiceOver's show-menu action
 (`AXShowMenu`, VO+Shift+M) sends a keyboard `MenuDetect` (read in the SWT
-3.135 source).
+3.135 source). SWT's own action opened the log and filtered views' menu on
+some calls only while the pointer was off the window (macOS 27, G2), so
+`AccessibleLabels.openMenuOnAction` gives both canvases an accessible action
+answering `AXShowMenu`, described as "show menu", that opens the menu through
+`KeyboardMenu.open`: a keyboard `MenuDetect`, then the control's menu at the
+event's point. SWT adds its own `AXShowMenu` after it, so the action list
+names it twice.
 
 `KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point, since
-AppKit shows a pop-up menu's top above the requested point (6 pt on the macOS
-15 runners). `CocoaMenuBehavior` moves the point down by `POPUP_RISE` (6 pt);
-the other platforms return it unchanged.
+AppKit shows a pop-up menu's first item above the requested point.
+`CocoaMenuBehavior` moves the point down by `POPUP_RISE`, chosen once from
+`OsTraits.macMajorVersion`; the other platforms return it unchanged:
+
+| macOS | `POPUP_RISE` | Measured |
+|---|---|---|
+| through 15 (`RISE_THROUGH_15`) | 6 pt | 6 pt on the macOS 15 runners |
+| 26 and later (`RISE_FROM_26`) | 1 pt | 1.5 pt for the tab menus on macOS 27; macOS 26 not measured |
+
+A major version from 16 to 25, which a JVM built against an older SDK reads
+on macOS 26 and later, and one that does not parse take 1 pt. On macOS 27
+AppKit adds a native Ask Siri row, about 33 pt tall, above the items of the
+log and filtered views' menus; the rise is measured to the first QLogg item,
+not the panel's top.
 
 ### Focus regions
 

@@ -19,6 +19,7 @@ import io.github.ajdailey.qlogg.core.model.LineBlock;
 import io.github.ajdailey.qlogg.core.model.Selection;
 import io.github.ajdailey.qlogg.core.model.TextPosition;
 import io.github.ajdailey.qlogg.core.model.Viewport;
+import io.github.ajdailey.qlogg.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
@@ -212,6 +213,7 @@ public final class LogCanvas {
     // stays visible and the rows fit above it.
     canvas.setScrollbarsMode(SWT.NONE);
     accessibleName = AccessibleName.attach(canvas, UiText.ACCESSIBLE_LOG_VIEW.text());
+    AccessibleLabels.PLATFORM.openMenuOnAction(canvas);
     vertical = new Slider(frame, SWT.VERTICAL);
     vertical.setLayoutData(new GridData(SWT.FILL, SWT.FILL, false, true));
     FontSettings settings = application.preferences().options().font();
