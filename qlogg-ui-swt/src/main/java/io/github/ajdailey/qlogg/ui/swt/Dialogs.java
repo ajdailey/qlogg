@@ -298,6 +298,23 @@ final class Dialogs {
   }
 
   /**
+   * Sets the folder's width hint to its widest page plus the folder's trim, so the dialog's
+   * preferred width follows the pages' layouts. Under GTK 4 a {@code TabFolder} reports a wrapping
+   * label's one-line width as its own (974 px over pages of at most 696 px, measured on
+   * Preferences).
+   *
+   * @param tabs a folder from {@link #tabs}, with its pages filled
+   */
+  static void fitWidestPage(DialogTabs tabs) {
+    int widest = 0;
+    for (int i = 0; i < tabs.count(); i++) {
+      widest = Math.max(widest, tabs.page(i).computeSize(SWT.DEFAULT, SWT.DEFAULT).x);
+    }
+    Composite folder = tabs.control();
+    ((GridData) folder.getLayoutData()).widthHint = folder.computeTrim(0, 0, widest, 0).width;
+  }
+
+  /**
    * Returns the platform's monospace font family.
    *
    * @return Consolas on Windows, Menlo on macOS, Monospace on Linux

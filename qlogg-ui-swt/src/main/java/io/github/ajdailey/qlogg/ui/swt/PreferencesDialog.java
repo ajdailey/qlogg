@@ -57,6 +57,12 @@ import org.eclipse.swt.widgets.Text;
  * drops every override. Modeless; it returns at once.
  */
 final class PreferencesDialog {
+  /**
+   * Preferred width of a wrapping label, inside the 640 px minimum, so a long note wraps instead of
+   * widening the dialog; the other controls set the width.
+   */
+  private static final int WRAP_WIDTH = 560;
+
   private final Shell shell;
   private final ApplicationController controller;
   private final Keymap defaults = Keymap.defaults();
@@ -197,9 +203,16 @@ final class PreferencesDialog {
   }
 
   private static void note(Composite page, UiText text) {
+    wrapping(page, 2).setText(text.text());
+  }
+
+  /** A label that wraps at the page width and asks for no more than {@link #WRAP_WIDTH}. */
+  private static Label wrapping(Composite page, int span) {
     Label label = new Label(page, SWT.WRAP);
-    label.setText(text.text());
-    label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
+    GridData data = new GridData(SWT.FILL, SWT.CENTER, true, false, span, 1);
+    data.widthHint = WRAP_WIDTH;
+    label.setLayoutData(data);
+    return label;
   }
 
   private void general(Composite page, Preferences preferences) {
@@ -384,8 +397,7 @@ final class PreferencesDialog {
               }
             })
         .setLayoutData(new GridData(SWT.FILL, SWT.CENTER, false, false, 3, 1));
-    message = new Label(page, SWT.WRAP);
-    message.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+    message = wrapping(page, 1);
     capture.addListener(
         SWT.KeyDown,
         new Listener() {
@@ -550,13 +562,10 @@ final class PreferencesDialog {
     new Label(page, SWT.NONE).setText(UiText.PREFERENCES_FOLD_START.text());
     foldStart = new Text(page, SWT.SINGLE | SWT.BORDER);
     foldStart.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-    Label label = new Label(page, SWT.WRAP);
-    label.setText(UiText.PREFERENCES_FOLD_CONTINUATION.text());
-    label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
+    wrapping(page, 2).setText(UiText.PREFERENCES_FOLD_CONTINUATION.text());
     foldContinuation = new Text(page, SWT.MULTI | SWT.BORDER | SWT.V_SCROLL | SWT.H_SCROLL);
     foldContinuation.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true, 2, 1));
-    foldError = new Label(page, SWT.WRAP);
-    foldError.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
+    foldError = wrapping(page, 2);
     Composite row = Dialogs.buttonRow(page, 2);
     Dialogs.button(
         row,
@@ -766,8 +775,9 @@ final class PreferencesDialog {
     return columnsAuto;
   }
 
-  /** Opens the dialog 640 wide, or wider where a page's labels need it. */
+  /** Opens the dialog 640 wide, or wider where a page's controls need it. */
   void open() {
+    Dialogs.fitWidestPage(folder);
     Dialogs.open(shell, Math.max(640, shell.computeSize(SWT.DEFAULT, SWT.DEFAULT).x), 520);
   }
 

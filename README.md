@@ -270,7 +270,7 @@ the files.
 | `qlogg-bench/` | Benchmark harness, JMH probes and comparison scripts; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
-| `.github/` | CI, CodeQL and dependency-check workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
+| `.github/` | The `ci`, `codeql`, `dependency-check`, `packages`, `sign-check` and `winget` workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qlogg-dist/src/icons/*.svg` |
 | `docs/building.md`, `docs/ci.md` | Building, CI and releases |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide Help > User Guide shows, and its screenshots |

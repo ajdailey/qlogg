@@ -94,7 +94,8 @@ class KeyboardMenuTest {
     KeyboardMenu.place(event, new Point(40, 70));
     int rise = 0;
     if ("cocoa".equals(SWT.getPlatform())) {
-      rise = OsTraits.current().macMajorVersion() <= 15 ? 6 : 1;
+      int version = OsTraits.current().macMajorVersion();
+      rise = version > 0 && version <= 15 ? 6 : 1;
     }
     assertEquals(new Point(40, 70 + rise), new Point(event.x, event.y));
   }

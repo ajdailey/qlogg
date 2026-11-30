@@ -95,7 +95,11 @@ Shortcuts, Advanced and Folding tabs. OK and Apply call `setOptions`,
 `setPreferences` and `setViewOptions`, writing only the settings whose box
 changed since the dialog opened or last applied, onto the settings as they
 stand. A zoom, a quick find bar toggle, a menu toggle or another window's
-Preferences made while the dialog is open survive Apply.
+Preferences made while the dialog is open survive Apply. The dialog opens 640 px
+wide, or as wide as its widest page; a wrapping note or message asks for 560 px
+and wraps there, so the other controls set the width. `Dialogs.fitWidestPage`
+gives the folder that width as its hint, because a GTK 4 `TabFolder` measures a
+wrapping label on one line.
 
 | Tab | Behavior |
 |---|---|

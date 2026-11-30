@@ -506,6 +506,22 @@ class PreferencesAndMenusTest {
     dialog.shell().dispose();
   }
 
+  // Regression: the wrapping notes were measured on one line, so the Advanced page's note opened
+  // the dialog 1030 px wide on Xvfb at 100% (1064 px under GTK 4 in CI, where the folder's own
+  // measure keeps the one-line width); the Shortcuts page sets the width (736 px).
+  @Test
+  void preferencesOpensNarrowerThanItsLongestNote() {
+    PreferencesDialog dialog = new PreferencesDialog(window.shell(), controller);
+    dialog.open();
+    int width = dialog.shell().getSize().x;
+    assertTrue(width < 1024, "width " + width);
+    for (int i = 0; i < dialog.folder().count(); i++) {
+      int page = dialog.folder().page(i).computeSize(SWT.DEFAULT, SWT.DEFAULT).x;
+      assertTrue(page < 1024, "page " + i + " width " + page);
+    }
+    dialog.shell().dispose();
+  }
+
   @Test
   void theAdvancedTabSetsKeepFileClosed() {
     final PreferencesDialog dialog = new PreferencesDialog(window.shell(), controller);

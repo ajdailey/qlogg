@@ -8,11 +8,15 @@ with `./mvnw spotless:apply`. CI jobs, signing and releases are in
 
 ## Build commands
 
+Archives and bundles are built on Linux x86_64 only; on any other host each
+command builds and smoke-tests `qlogg.jar` ([Archives](#archives)).
+
 | Command | Builds |
 |---|---|
 | `./mvnw clean verify` | Universal zip and the host target's bundle |
 | `./mvnw clean verify -Dqlogg.target=<target>` | Universal zip and that target's bundle; compiles the UI against that target's SWT fragment and skips the `swt` tests |
 | `./mvnw clean verify -Pall-targets` | Universal zip and all six bundles |
+| `./mvnw clean verify -Dqlogg.archives.skip=true` | `qlogg.jar` only, on any host, with no packaging toolchain |
 
 ## GUI tests
 
@@ -78,7 +82,7 @@ last.
 
 With the same JDK (CI's Temurin 21.0.13.1+2), two builds of one commit write
 byte-identical jars, both `qlogg.exe` builds, archives, disk images, installers and
-packages. The container build writes the same 15 files as CI's `package` job
+packages. The container build writes the same 15 files as CI's unsigned `package` build
 for the same `-Drevision`. How each format is made reproducible is in
 [qlogg-dist](../qlogg-dist/README.md#reproducible-output); checking a build
 against a CI run's hashes is in [ci.md](ci.md#rebuild-and-compare).
