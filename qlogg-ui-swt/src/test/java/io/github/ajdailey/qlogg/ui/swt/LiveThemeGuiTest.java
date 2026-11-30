@@ -61,6 +61,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * View > Theme rebuilding each main window over its controllers. On win32 the switch goes through
@@ -119,8 +121,24 @@ class LiveThemeGuiTest {
     windows.settle();
   }
 
-  @Test
-  void stateAndCountsHoldOverTenSwitches() throws IOException {
+  /** One invocation per tab count, so each stays under the {@link HangWatchdog} bound. */
+  @ParameterizedTest(name = "{0} tabs")
+  @ValueSource(ints = {1, 5, 20})
+  void stateAndCountsHoldOverTenSwitches(int tabs) throws IOException {
+    Path large = writeLarge();
+    List<String> mismatches = new ArrayList<String>();
+    List<String> growth = new ArrayList<String>();
+    DeviceData data = new DeviceData();
+    data.tracking = true;
+    // Fits the 1024 x 768 macOS runner screen: cocoa shrinks or zooms a larger window after it
+    // opens, sometimes after the first state capture.
+    start(new Display(data), "tabs-" + tabs, 960, 600);
+    scenario(large, tabs, mismatches, growth);
+    assertTrue(mismatches.isEmpty(), "state not carried " + mismatches + "\n" + report);
+    assertTrue(growth.isEmpty(), "counts grew " + growth + "\n" + report);
+  }
+
+  private Path writeLarge() throws IOException {
     Path large = temp.resolve("large.log");
     try (BufferedWriter out = Files.newBufferedWriter(large, StandardCharsets.UTF_8)) {
       for (long i = 0; i < LARGE_LINES; i++) {
@@ -129,22 +147,7 @@ class LiveThemeGuiTest {
         out.write(" flagword payload\n");
       }
     }
-    List<String> mismatches = new ArrayList<String>();
-    List<String> growth = new ArrayList<String>();
-    for (int tabs : new int[] {1, 5, 20}) {
-      DeviceData data = new DeviceData();
-      data.tracking = true;
-      // Fits the 1024 x 768 macOS runner screen: cocoa shrinks or zooms a larger window after it
-      // opens, sometimes after the first state capture.
-      start(new Display(data), "tabs-" + tabs, 960, 600);
-      try {
-        scenario(large, tabs, mismatches, growth);
-      } finally {
-        closeWindows();
-      }
-    }
-    assertTrue(mismatches.isEmpty(), "state not carried " + mismatches + "\n" + report);
-    assertTrue(growth.isEmpty(), "counts grew " + growth + "\n" + report);
+    return large;
   }
 
   private void scenario(Path large, int tabs, List<String> mismatches, List<String> growth)
