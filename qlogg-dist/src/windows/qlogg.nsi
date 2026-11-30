@@ -728,9 +728,10 @@ Function un.onInit
   ${EndIf}
 FunctionEnd
 
-; Deletes the shortcut named on the stack, retrying for up to 10 s: a desktop
-; link can be open for a moment without delete sharing, and Delete then fails.
-Function un.DeleteShortcut
+; Deletes the file named on the stack, retrying for up to 10 s: a desktop
+; link can be open for a moment without delete sharing, and uninstall.exe stays
+; mapped until the process that started this temporary copy exits.
+Function un.DeleteWithRetry
   Exch $0
   Push $1
   StrCpy $1 0
@@ -747,15 +748,63 @@ Function un.DeleteShortcut
   Pop $0
 FunctionEnd
 
+; Removes the folder named on the stack, retrying for up to 10 s while a
+; deleted file in it is still held open. It stops at once when the folder
+; holds an entry the install did not write (portable.txt, qlogg.conf, the
+; user's files), which the uninstall keeps.
+Function un.RMDirWithRetry
+  Exch $0
+  Push $1
+  Push $2
+  Push $3
+  Push $R0
+  Push $R1
+  StrCpy $1 0
+  ${Do}
+    RMDir "$0"
+    ${IfNot} ${FileExists} "$0\*.*"
+    ${OrIf} $1 >= 50
+      ${Break}
+    ${EndIf}
+    StrCpy $3 0
+    FindFirst $2 $R0 "$0\*.*"
+    ${DoWhile} $R0 != ""
+      ${If} $R0 != "."
+      ${AndIf} $R0 != ".."
+      ${AndIf} $R0 != "uninstall.exe"
+        !insertmacro QLOGG_OWNED_NAME
+        ${If} $R1 == 0
+          StrCpy $3 1
+        ${EndIf}
+      ${EndIf}
+      FindNext $2 $R0
+    ${Loop}
+    FindClose $2
+    ${If} $3 == 1
+      ${Break}
+    ${EndIf}
+    IntOp $1 $1 + 1
+    Sleep 200
+  ${Loop}
+  Pop $R1
+  Pop $R0
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
 ; Removes what the install wrote. Settings live outside $INSTDIR and stay.
 Section "Uninstall"
   !insertmacro QLOGG_UNINSTALL_FILES
-  Delete "$INSTDIR\uninstall.exe"
-  RMDir "$INSTDIR"
+  Push "$INSTDIR\uninstall.exe"
+  Call un.DeleteWithRetry
+  Push "$INSTDIR"
+  Call un.RMDirWithRetry
   Push "$SMPROGRAMS\QLogg.lnk"
-  Call un.DeleteShortcut
+  Call un.DeleteWithRetry
   Push "$DESKTOP\QLogg.lnk"
-  Call un.DeleteShortcut
+  Call un.DeleteWithRetry
 
   DeleteRegKey SHCTX "Software\Classes\${PROGID}"
   DeleteRegKey SHCTX "${APPKEY}"

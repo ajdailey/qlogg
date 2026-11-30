@@ -9,10 +9,12 @@ import java.util.List;
 
 /**
  * Writes an NSIS include defining {@code QLOGG_INSTALL_FILES}, a {@code File} command for every
- * file under a directory, and {@code QLOGG_UNINSTALL_FILES}, a {@code Delete} for each of those
- * files and an {@code RMDir} for each directory, deepest first. Entries are sorted by path, so the
- * installer does not depend on the order the host file system lists a directory. Run at build time
- * with the source launcher: {@code java NsisFiles.java <dir> <out.nsh>}.
+ * file under a directory; {@code QLOGG_UNINSTALL_FILES}, a {@code Delete} for each of those files
+ * and an {@code RMDir} for each directory, deepest first; and {@code QLOGG_OWNED_NAME}, which sets
+ * {@code $R1} to 1 when {@code $R0} names an entry directly under the directory, else to 0. Entries
+ * are sorted by path, so the installer does not depend on the order the host file system lists a
+ * directory. Run at build time with the source launcher: {@code java NsisFiles.java <dir>
+ * <out.nsh>}.
  */
 public final class NsisFiles {
   private NsisFiles() {}
@@ -50,8 +52,34 @@ public final class NsisFiles {
     for (int i = dirs.size() - 1; i >= 0; i--) {
       out.append("  RMDir \"").append(target(dirs.get(i))).append("\"\n");
     }
+    out.append("!macroend\n\n");
+
+    out.append("!macro QLOGG_OWNED_NAME\n");
+    out.append("  StrCpy $R1 0\n");
+    for (String name : topLevel(dirs, files)) {
+      out.append("  ${If} $R0 == \"").append(escape(name)).append("\"\n");
+      out.append("    StrCpy $R1 1\n");
+      out.append("  ${EndIf}\n");
+    }
     out.append("!macroend\n");
     Files.writeString(Path.of(args[1]), out.toString(), StandardCharsets.UTF_8);
+  }
+
+  /** The entries directly under the root, sorted. */
+  private static List<String> topLevel(List<String> dirs, List<String> files) {
+    List<String> names = new ArrayList<>();
+    for (String dir : dirs) {
+      if (dir.indexOf('/') < 0) {
+        names.add(dir);
+      }
+    }
+    for (String file : files) {
+      if (file.indexOf('/') < 0) {
+        names.add(file);
+      }
+    }
+    Collections.sort(names);
+    return names;
   }
 
   private static void collect(Path root, String prefix, List<String> dirs, List<String> files)
