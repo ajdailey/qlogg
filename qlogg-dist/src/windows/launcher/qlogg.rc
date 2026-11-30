@@ -1,0 +1,35 @@
+/* version.h, which dist.xml writes, defines QLOGG_VERSION and QLOGG_VERSION_NUMBERS. */
+#include <winver.h>
+#include "version.h"
+
+1 ICON "qlogg.ico"
+1 24 "qlogg.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION QLOGG_VERSION_NUMBERS
+PRODUCTVERSION QLOGG_VERSION_NUMBERS
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "QLogg"
+      VALUE "FileDescription", "QLogg log viewer"
+      VALUE "FileVersion", QLOGG_VERSION
+      VALUE "InternalName", "qlogg"
+      VALUE "LegalCopyright", "Copyright 2026 Adam Dailey"
+      VALUE "OriginalFilename", "qlogg.exe"
+      VALUE "ProductName", "QLogg"
+      VALUE "ProductVersion", QLOGG_VERSION
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

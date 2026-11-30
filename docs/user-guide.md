@@ -1139,9 +1139,11 @@ A command-line error prints a message to stderr.
 | `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; the session is saved unless that quit failed too |
 
 On Windows `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
-`.exe`. Both exit 0 once Java starts, so the exit statuses above reach only
-`java -jar` and `bin/qlogg`, and both print `-h`, `-v` and error messages only
-when the output is redirected or piped, as in `qlogg.cmd -v | more`.
+`.exe`. `qlogg.exe` runs QLogg in its own process and exits with the statuses
+above; a batch file that runs it waits until QLogg closes, unless the launch
+hands its files to a running QLogg, and `start "" qlogg.exe` returns at once.
+`qlogg.cmd` exits 0 once Java starts. Both print `-h`, `-v` and error messages
+only when the output is redirected or piped, as in `qlogg.cmd -v | more`.
 `qlogg.cmd` passes a file name dropped on it or typed after it as given,
 including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
 is safe. A program that passes an unquoted `|`, `<` or `>` to `qlogg.cmd` has
@@ -1157,19 +1159,17 @@ programs, such as a Japanese name on an English system:
 
 | Launch | Result |
 |---|---|
-| Dropped on `qlogg.cmd`, or passed to it by a program or shortcut | Opens |
-| Typed after `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`) |
-| `qlogg.exe`, quoted | Not opened; a message names it with `?` in place of the characters |
-| `qlogg.exe`, unquoted, as a drop passes it | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
+| Dropped on `qlogg.exe` or `qlogg.cmd`, or passed to either by a program or shortcut | Opens |
+| Typed after `qlogg.exe` or `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`) |
+| `java -jar qlogg.jar`, quoted | Not opened; a message names it with `?` in place of the characters |
+| `java -jar qlogg.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
 
-Open such a file from File > Open or through `qlogg.cmd`. A launch with that
-message does not restore the previous session unless `-s` is given, and while
-QLogg runs it opens its own window beside the running one. `qlogg.exe` also
-turns some characters into a look-alike: a fullwidth a (U+FF41) arrives as `a`
-and a dotless i (U+0131) as `i`, so such a name can open a different file, and
-a fullwidth quote (U+FF02) arrives as `"`, which splits the name into several
-arguments. Neither launcher starts from a folder whose path holds `;` or
-characters outside the code page.
+A launch with that message does not restore the previous session unless `-s`
+is given, and while QLogg runs it opens its own window beside the running one.
+Neither launcher starts from a folder whose path holds `;`. `qlogg.cmd` does
+not start from a folder whose path holds characters outside the code page;
+`qlogg.exe` starts there through the folder's 8.3 short name, which a volume
+can have turned off.
 
 ## Known issues
 

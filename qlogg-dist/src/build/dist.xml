@@ -2,8 +2,8 @@
 <!-- Assembles the universal jar and zip and the per-target bundles. Run by
      maven-antrun-plugin from qlogg-dist/pom.xml, which supplies the staged
      jars and every property used here. The archives need a Linux x86_64 build
-     host (tar, jlink, jmod, rcodesign); with qlogg.archives false only
-     qlogg.jar is built. -->
+     host (tar, jlink, jmod, rcodesign, llvm-mingw); with qlogg.archives false
+     or qlogg.archives.skip true only qlogg.jar is built. -->
 <project name="qlogg-dist" default="all" xmlns:if="ant:if" xmlns:unless="ant:unless"
     xmlns:rcmp="antlib:org.apache.tools.ant.types.resources.comparators">
 
@@ -39,6 +39,11 @@
       location="${build}/tools/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"/>
   <!-- nfpm writes the .deb and .rpm; makensis, from Ubuntu 24.04's nsis and
        nsis-common packages, the Windows installers. -->
+  <!-- llvm-mingw cross-compiles qlogg.exe for both Windows targets. -->
+  <property name="llvm-mingw.archive" value="llvm-mingw-20261104-ucrt-ubuntu-22.04-x86_64.tar.xz"/>
+  <property name="llvm-mingw.sha256" value="919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926"/>
+  <property name="llvm-mingw.url" value="https://github.com/mstorsjo/llvm-mingw/releases/download/20261104"/>
+  <property name="llvm-mingw" location="${build}/tools/llvm-mingw"/>
   <property name="nfpm.archive" value="nfpm_2.48.0_Linux_x86_64.tar.gz"/>
   <property name="nfpm.sha256" value="6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750"/>
   <property name="nfpm.url" value="https://github.com/goreleaser/nfpm/releases/download/v2.48.0"/>
@@ -136,35 +141,83 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <target name="archives">
     <condition property="archives">
-      <istrue value="${qlogg.archives}"/>
+      <and>
+        <istrue value="${qlogg.archives}"/>
+        <isfalse value="${qlogg.archives.skip}"/>
+      </and>
     </condition>
   </target>
 
-  <!-- launch4j's ld stamps qlogg.exe with the link time and runs inside
-       Maven, where SOURCE_DATE_EPOCH cannot be set; PeTimestamp writes the
-       build instant and checksum that ld writes with it set. With
-       qlogg.sign set, that command then signs it, before any archive or
-       setup takes it. -->
+  <!-- qlogg.exe for each Windows target in ${build}/launcher/<target>/. -->
   <target name="exe" depends="archives" if="archives">
-    <exec executable="${java.home}/bin/java" failonerror="true">
-      <arg file="${basedir}/src/build/PeTimestamp.java"/>
-      <arg file="${build}/qlogg.exe"/>
-      <arg value="${project.build.outputTimestamp}"/>
+    <fetch url="${llvm-mingw.url}" name="${llvm-mingw.archive}" sha256="${llvm-mingw.sha256}"/>
+    <delete dir="${llvm-mingw}"/>
+    <mkdir dir="${llvm-mingw}"/>
+    <exec executable="tar" failonerror="true">
+      <arg value="-xJf"/>
+      <arg file="${qlogg.cache.dir}/${llvm-mingw.archive}"/>
+      <arg value="-C"/>
+      <arg file="${llvm-mingw}"/>
+      <arg value="--strip-components=1"/>
     </exec>
-    <exec if:set="qlogg.sign" executable="${qlogg.sign}" failonerror="true">
-      <arg file="${build}/qlogg.exe"/>
-    </exec>
+    <echo file="${build}/launcher/version.h" encoding="UTF-8">#define QLOGG_VERSION "${project.version}"
+#define QLOGG_VERSION_NUMBERS ${parsedVersion.majorVersion},${parsedVersion.minorVersion},${parsedVersion.incrementalVersion},0
+</echo>
+    <launcher arch="x86_64" target="windows-x86_64"/>
+    <launcher arch="aarch64" target="windows-aarch64"/>
   </target>
+
+  <!-- Compiles src/windows/launcher with llvm-mingw for one target. jni.h
+       comes from the build JDK and jni_md.h from the launcher source. lld
+       writes no time stamp (no-insert-timestamp); PeTimestamp then writes
+       the build instant and the PE checksum. With qlogg.sign set, that
+       command then signs the exe, before any archive or setup takes it. -->
+  <macrodef name="launcher">
+    <attribute name="arch"/>
+    <attribute name="target"/>
+    <sequential>
+      <local name="dir"/>
+      <property name="dir" location="${build}/launcher/@{target}"/>
+      <mkdir dir="${dir}"/>
+      <exec executable="${llvm-mingw}/bin/@{arch}-w64-mingw32-windres" failonerror="true">
+        <arg value="-I"/>
+        <arg file="${build}/launcher"/>
+        <arg value="-I"/>
+        <arg file="${basedir}/src/icons"/>
+        <arg file="${basedir}/src/windows/launcher/qlogg.rc"/>
+        <arg value="-O"/>
+        <arg value="coff"/>
+        <arg value="-o"/>
+        <arg file="${dir}/qlogg.res.o"/>
+      </exec>
+      <exec executable="${llvm-mingw}/bin/@{arch}-w64-mingw32-clang" failonerror="true">
+        <arg line="-std=c11 -Os -Wall -Wextra -Werror -municode -mwindows -s -Wl,--no-insert-timestamp"/>
+        <arg value="-I"/>
+        <arg file="${basedir}/src/windows/launcher"/>
+        <arg value="-I"/>
+        <arg file="${java.home}/include"/>
+        <arg file="${basedir}/src/windows/launcher/qlogg.c"/>
+        <arg file="${dir}/qlogg.res.o"/>
+        <arg value="-o"/>
+        <arg file="${dir}/qlogg.exe"/>
+      </exec>
+      <exec executable="${java.home}/bin/java" failonerror="true">
+        <arg file="${basedir}/src/build/PeTimestamp.java"/>
+        <arg file="${dir}/qlogg.exe"/>
+        <arg value="${project.build.outputTimestamp}"/>
+      </exec>
+      <exec if:set="qlogg.sign" executable="${qlogg.sign}" failonerror="true">
+        <arg file="${dir}/qlogg.exe"/>
+      </exec>
+    </sequential>
+  </macrodef>
 
   <target name="universal-zip" depends="archives" if="archives">
     <mkdir dir="${out}"/>
     <zip destfile="${out}/qlogg-${project.version}.zip" modificationtime="${archive.time}">
       <zipfileset file="${basedir}/src/bin/qlogg" fullpath="qlogg/bin/qlogg" filemode="755"/>
       <zipfileset file="${universal.jar}" fullpath="qlogg/lib/qlogg.jar"/>
-      <zipfileset file="${build}/qlogg.exe" fullpath="qlogg/qlogg.exe"/>
       <zipfileset file="${basedir}/src/windows/qlogg.cmd" fullpath="qlogg/qlogg.cmd"/>
-      <zipfileset file="${basedir}/src/windows/register-associations.cmd"
-          fullpath="qlogg/register-associations.cmd"/>
       <zipfileset refid="notices" prefix="qlogg"/>
       <zipfileset file="${basedir}/src/dist/THIRD-PARTY.txt" fullpath="qlogg/THIRD-PARTY.txt"/>
     </zip>
@@ -376,7 +429,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
       </delete>
       <copy file="${universal.jar}" todir="${home}/lib"/>
       <swt-dir target="@{target}" dest="${home}/lib/swt"/>
-      <copy file="${build}/qlogg.exe" todir="${home}"/>
+      <copy file="${build}/launcher/@{target}/qlogg.exe" todir="${home}"/>
       <copy file="${basedir}/src/windows/qlogg.cmd" todir="${home}"/>
       <copy file="${basedir}/src/windows/register-associations.cmd" todir="${home}"/>
       <copy todir="${home}"><fileset refid="notices"/></copy>

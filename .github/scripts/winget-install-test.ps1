@@ -66,9 +66,6 @@ while ((Get-Date) -lt $deadline -and -not $text.Contains('Main window open')) {
     try { $text = (New-Object IO.StreamReader($stream)).ReadToEnd() } finally { $stream.Dispose() }
   }
 }
-Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" |
-  Where-Object { $_.ExecutablePath -like "$dir\*" } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $launcher.Id -Force -ErrorAction SilentlyContinue
 Write-Output "--- $Scope log"
 Write-Output $text

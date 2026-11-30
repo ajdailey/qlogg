@@ -547,14 +547,12 @@ foreach ($shortcut in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Men
   if (Test-Path $shortcut) { throw "portable install wrote $shortcut" }
 }
 
-$before = @(Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" | ForEach-Object { [int] $_.ProcessId })
 Start-Process -FilePath (Join-Path $portable 'qlogg.exe') -ArgumentList '-l' | Out-Null
 $log = Join-Path $portable 'logs\qlogg.log'
 try {
   Wait-Until { (Test-Path $log) -and (Get-Content -LiteralPath $log -Raw).Contains('Main window open') } "portable QLogg wrote no 'Main window open' to $log"
 } finally {
-  Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" |
-    Where-Object { $before -notcontains [int] $_.ProcessId } |
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$portable\", [StringComparison]::OrdinalIgnoreCase) } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 Write-Output "PASS: portable install with /DESKTOP wrote portable.txt and no qlogg.conf, registered nothing, wrote no shortcut, and QLogg kept its log in $portable"

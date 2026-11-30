@@ -1,20 +1,65 @@
 # Unpacks the $env:TARGET bundle from dist\, checks that it holds portable.txt and no qlogg.conf
-# and that its runtime reports os.arch $env:EXPECTED_ARCH, has jdk.charsets and no keytool.exe, then starts qlogg.exe and
-# finds the javaw.exe it starts. Passes only when that child runs runtime\bin\javaw.exe from the
-# bundle with --enable-native-access=ALL-UNNAMED, the image's PE machine is $env:EXPECTED_MACHINE,
-# its log shows the main window and no failure, and a second launch hands it a file and exits 0.
-# Two more handoffs through java.exe: with the flag, no restricted-method warning on stderr;
-# without it, the warning.
-# An ARM64 image
-# cannot run under x86 or x64 emulation, so ARM64 proves a native arm64 JVM.
-# qlogg.cmd then runs the same check; it also runs LauncherProbe in place of qlogg.jar to check
-# the Java it picks, the JVM options and the arguments it passes, unquoted names as Explorer
-# drops them and escaped ones typed at a prompt, none of which may run a command, and its -v must
-# print the version. A CJK file name beside a decoy goes through both launchers, by ShellExecute
-# and from a console: the decoy never opens. A batch file calls qlogg.cmd: its echo state holds
-# and its pipe ends while QLogg runs. Both launchers of the universal zip, which has no runtime,
-# then run the first check and pass when the child runs javaw.exe from $env:JAVA_HOME.
+# and that its runtime reports os.arch $env:EXPECTED_ARCH, has jdk.charsets and no keytool.exe.
+# qlogg.exe must run QLogg in its own process: image PE machine $env:EXPECTED_MACHINE, java.home
+# the bundle's runtime, the main window open and owned by that process, no child process. An
+# ARM64 image cannot run under emulation, so ARM64 proves a native arm64 JVM. A second qlogg.exe
+# launch must hand it a file and exit 0 with no restricted-method warning on stderr. Two more
+# handoffs through java.exe: with --enable-native-access, no warning; without it, the warning, so
+# the grant links. Without a runtime, JAVA_HOME or Java on PATH, qlogg.exe shows a dialog naming
+# its architecture and the places searched. qlogg.cmd then runs the launch check through the
+# javaw.exe it starts, whose command line must hold the flag; it also runs LauncherProbe in place
+# of qlogg.jar to check the Java it picks, the JVM options and the arguments it passes, unquoted
+# names as Explorer drops them and escaped ones typed at a prompt, none of which may run a
+# command, and its -v must print the version. A CJK name and a fullwidth a (U+FF41) beside the
+# decoys their lossy forms match go through both launchers, quoted and unquoted, by ShellExecute
+# and from a console: QLogg opens the named file and no decoy, also when qlogg.exe hands the name
+# to a running instance. A batch file calls qlogg.cmd: its echo state holds and its pipe ends
+# while QLogg runs. The universal zip, which has no runtime and no qlogg.exe, then runs the
+# qlogg.cmd launch check with $env:JAVA_HOME.
 $ErrorActionPreference = 'Stop'
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class WindowText {
+  delegate bool EnumProc(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, StringBuilder lParam, uint flags, uint timeout, out IntPtr result);
+
+  static string Text(IntPtr window) {
+    StringBuilder text = new StringBuilder(4096);
+    IntPtr result;
+    // WM_GETTEXT, SMTO_ABORTIFHUNG
+    SendMessageTimeout(window, 0x000D, (IntPtr) 4096, text, 2, 2000, out result);
+    return text.ToString();
+  }
+
+  // The texts of process pid's visible top-level windows and their children.
+  public static string Of(int pid) {
+    List<string> texts = new List<string>();
+    EnumWindows(delegate(IntPtr window, IntPtr data) {
+      int owner;
+      GetWindowThreadProcessId(window, out owner);
+      if (owner == pid && IsWindowVisible(window)) {
+        texts.Add(Text(window));
+        EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) {
+          texts.Add(Text(child));
+          return true;
+        }, IntPtr.Zero);
+      }
+      return true;
+    }, IntPtr.Zero);
+    return string.Join(" | ", texts);
+  }
+}
+'@
 
 function Get-PeMachine([string] $Path) {
   $stream = [System.IO.File]::OpenRead($Path)
@@ -56,17 +101,116 @@ function Wait-LogLine([string] $Path, [string] $Text) {
   }
 }
 
-# Starts $Exe, qlogg.exe or qlogg.cmd, on the mock log and checks the javaw.exe child it starts
-# (for qlogg.cmd, the child of its cmd.exe): its image must be $Javaw with PE machine $env:EXPECTED_MACHINE, and its log
-# (-l) must show the main window and no unhandled or UI task failure. A second launch through
-# $Javaw must hand over a file and exit 0; $Javaw rather than $Exe, because neither launcher
-# reports the child's status. $Name names the run's settings directory.
-function Test-Launcher([string] $Exe, [string] $Javaw, [string] $Name) {
+# Waits up to 60 s for process $Id to own a main window; returns its title, or '' when none.
+function Wait-MainWindow([int] $Id) {
+  $deadline = (Get-Date).AddSeconds(60)
+  while ((Get-Date) -lt $deadline) {
+    $process = Get-Process -Id $Id -ErrorAction SilentlyContinue
+    if (-not $process) { return '' }
+    if ($process.MainWindowHandle -ne [IntPtr]::Zero) { return $process.MainWindowTitle }
+    Start-Sleep -Milliseconds 200
+  }
+  ''
+}
+
+# Starts qlogg.exe on the mock log and checks that QLogg runs in that process: the image's PE
+# machine is $Machine, its log (-l) names $JavaHome as java.home and shows the main window and no
+# unhandled or UI task failure, and the process owns that window and has no child. A second
+# qlogg.exe launch must hand over a file and exit 0 with no restricted-method warning on stderr.
+# $Name names the run's settings directory.
+function Test-Exe([string] $Exe, [string] $JavaHome, [string] $Machine, [string] $Name) {
+  $settings = Join-Path $work "settings-$Name"
+  $jar = Join-Path (Split-Path $Exe) 'lib\qlogg.jar'
+  $java = Join-Path $JavaHome 'bin\java.exe'
+  $image = Get-PeMachine $Exe
+  Write-Output "$Name qlogg.exe image: $image, expected $Machine"
+  $process = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -PassThru
+  $logFile = Join-Path $settings 'logs\qlogg.log'
+  $secondErr = Join-Path $work "$Name-second.err"
+  try {
+    Wait-LogLine $logFile 'Main window open'
+    $title = Wait-MainWindow $process.Id
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)")
+    $second = Start-Process -FilePath $Exe -ArgumentList @('--settings', "`"$settings`"", "`"$handed`"") -RedirectStandardError $secondErr -PassThru
+    # ExitCode reads null unless the handle was taken while the process ran.
+    $null = $second.Handle
+    $ended = $second.WaitForExit(60000)
+    if (-not $ended) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
+    Wait-LogLine $logFile 'Handoff of 1 files'
+    $flagged = Invoke-Handoff $java @('--enable-native-access=ALL-UNNAMED') $jar $settings (Join-Path $work "$Name-flagged.err")
+    $control = Invoke-Handoff $java @() $jar $settings (Join-Path $work "$Name-control.err")
+    $running = -not $process.HasExited
+    $text = Read-Log $logFile
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  $stderr = if (Test-Path -LiteralPath $secondErr) { [IO.File]::ReadAllText($secondErr) } else { '' }
+  Write-Output "--- $Name log"
+  Write-Output $text
+  Write-Output '---'
+
+  if ($image -ne $Machine) { throw "$Name qlogg.exe image machine is $image" }
+  if (-not $text.Contains('Main window open')) { throw "$Name opened no main window within 60 s" }
+  if ($text.IndexOf(" from $JavaHome", [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "$Name log names no java.home $JavaHome" }
+  if (-not $running) { throw "$Name qlogg.exe exited while its window was open" }
+  if (-not $title) { throw "$Name qlogg.exe pid $($process.Id) owns no main window" }
+  if ($children.Count -gt 0) { throw "$Name qlogg.exe started $(($children | ForEach-Object { "$($_.Name) $($_.ProcessId)" }) -join ', ')" }
+  if (-not $ended) { throw "$Name second launch did not exit within 60 s" }
+  if ($second.ExitCode -ne 0) { throw "$Name second launch exited $($second.ExitCode)" }
+  if ($stderr.Contains('restricted method')) { throw "$Name second qlogg.exe printed a restricted-method warning:`n$stderr" }
+  foreach ($launch in @($flagged, $control)) {
+    if (-not $launch.Ended) { throw "$Name $($launch.Label) launch did not exit within 60 s" }
+    if ($launch.ExitCode -ne 0) { throw "$Name $($launch.Label) launch exited $($launch.ExitCode)" }
+  }
+  if ($flagged.Stderr.Contains('restricted method')) { throw "$Name handoff with the flag printed a restricted-method warning:`n$($flagged.Stderr)" }
+  if (-not $control.Stderr.Contains('restricted method')) { throw "$Name handoff without the flag printed no restricted-method warning, so the grant did not link:`n$($control.Stderr)" }
+  if (-not $text.Contains('Handoff of 1 files taken')) { throw "$Name primary took no handoff" }
+  if ($text.Contains('Unhandled failure')) { throw "$Name logged an unhandled failure" }
+  if ($text.Contains('UI task failed')) { throw "$Name logged a UI task failure" }
+  Write-Output "PASS: $Name qlogg.exe ($image) ran Java from $JavaHome in its own process with window [$title] and no child, and took three handoffs, a restricted-method warning only without the flag"
+}
+
+# A copy of $Exe alone in a folder, started with no JAVA_HOME and only System32 on PATH, shows the
+# error dialog naming its architecture $Machine and the places searched.
+function Test-NoJava([string] $Exe, [string] $Machine, [string] $Name) {
+  $folder = Join-Path $work "no-java-$Name"
+  New-Item -ItemType Directory -Path $folder -Force | Out-Null
+  Copy-Item -LiteralPath $Exe -Destination $folder
+  $want = "QLogg needs an $Machine Java 21 or later. None was found in the runtime folder beside qlogg.exe, in JAVA_HOME or on PATH."
+  $savedHome = $env:JAVA_HOME
+  $savedPath = $env:PATH
+  try {
+    Remove-Item Env:JAVA_HOME -ErrorAction SilentlyContinue
+    $env:PATH = Join-Path $env:SystemRoot 'System32'
+    $process = Start-Process -FilePath (Join-Path $folder 'qlogg.exe') -PassThru
+  } finally {
+    $env:JAVA_HOME = $savedHome
+    $env:PATH = $savedPath
+  }
+  $texts = ''
+  try {
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not $texts.Contains($want) -and -not $process.HasExited -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 200
+      $texts = [WindowText]::Of($process.Id)
+    }
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  if (-not $texts.Contains($want)) { throw "$Name qlogg.exe without Java showed [$texts], expected [$want]" }
+  Write-Output "PASS: $Name qlogg.exe without Java showed [$texts]"
+}
+
+# Starts qlogg.cmd on the mock log and checks the javaw.exe child of its cmd.exe: its image must
+# be $Javaw with PE machine $env:EXPECTED_MACHINE and --enable-native-access=ALL-UNNAMED on its
+# command line, and its log (-l) must show the main window and no unhandled or UI task failure. A
+# second launch through $Javaw must hand over a file and exit 0; $Javaw rather than qlogg.cmd,
+# which returns before Java ends. $Name names the run's settings directory.
+function Test-CmdLauncher([string] $Exe, [string] $Javaw, [string] $Name) {
   $settings = Join-Path $work "settings-$Name"
   $jar = Join-Path (Split-Path $Exe) 'lib\qlogg.jar'
   $java = Join-Path (Split-Path $Javaw) 'java.exe'
   $exeName = Split-Path -Leaf $Exe
-  if ($exeName -like '*.exe') { Write-Output "$Name $exeName image: $(Get-PeMachine $Exe)" }
   $launcher = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -PassThru
 
   $child = $null
@@ -345,93 +489,101 @@ function Wait-NewJavaw([int[]] $Before) {
 
 function Get-JavawIds { @(Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" | ForEach-Object { [int] $_.ProcessId }) }
 
-# A name outside the ANSI code page, beside a decoy its ? form matches as a wildcard, through
-# each launcher by ShellExecute and from a console (a UTF-8 batch file under code page 65001).
-# qlogg.exe hands Java ??.txt: unquoted, the Java launcher expands it and QLogg opens no file;
-# quoted, QLogg opens nothing and says so. qlogg.cmd passes the name intact. The decoy never
-# opens, and every case shows its message or opens the file.
+# Stops each qlogg.exe and javaw.exe whose command line holds $Text, or that is $Javaw.
+function Stop-QLogg([string] $Text, $Javaw) {
+  if ($Javaw) { Stop-Process -Id $Javaw.ProcessId -Force -ErrorAction SilentlyContinue }
+  Get-CimInstance Win32_Process -Filter "Name = 'qlogg.exe' OR Name = 'javaw.exe'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Text) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+# Names outside the ANSI code page beside the decoys their lossy forms match: a CJK name beside
+# zz.txt, which ??.txt matches as a wildcard, and a fullwidth a (U+FF41) beside a.txt, its
+# best-fit form. Each goes through each launcher unquoted, as a drop passes it, and quoted, by
+# ShellExecute and from a console (a UTF-8 batch file under code page 65001), with -l -d 2:
+# QLogg logs the named file as a command-line file and no log names a decoy.
 function Test-UnicodeNames([string] $Bundle) {
   $folder = Join-Path $work 'unicode'
   New-Item -ItemType Directory -Path $folder -Force | Out-Null
-  $name = "$([char]0x65E5)$([char]0x672C).txt"
-  $path = Join-Path $folder $name
-  Set-Content -LiteralPath $path -Value 'mock line'
-  Set-Content -LiteralPath (Join-Path $folder 'zz.txt') -Value 'mock line'
-  $lossy = Join-Path $folder '??.txt'
-  $cases = @(
-    @{ Exe = 'qlogg.exe'; Arg = $name; Want = 'No file named at startup was opened: Java expanded ??.txt as a wildcard' },
-    @{ Exe = 'qlogg.exe'; Arg = "`"$path`""; Want = "Not opened: $lossy." },
-    @{ Exe = 'qlogg.cmd'; Arg = $name; Want = "Command-line file: $path" },
-    @{ Exe = 'qlogg.cmd'; Arg = "`"$path`""; Want = "Command-line file: $path" }
-  )
+  $names = @("$([char]0x65E5)$([char]0x672C).txt", "$([char]0xFF41).txt")
+  foreach ($file in ($names + @('zz.txt', 'a.txt'))) { Set-Content -LiteralPath (Join-Path $folder $file) -Value 'mock line' }
+  $decoys = @((Join-Path $folder 'zz.txt'), (Join-Path $folder 'a.txt'))
   $n = 0
-  foreach ($case in $cases) {
-    foreach ($via in @('ShellExecute', 'console')) {
-      $n++
-      $settings = Join-Path $env:LOCALAPPDATA "qlogg-ci\unicode-$n"
-      if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
-      $logFile = Join-Path $settings 'logs\qlogg.log'
-      $exe = Join-Path $Bundle $case.Exe
-      $line = "-l -d 2 --settings `"$settings`" $($case.Arg)"
-      $before = Get-JavawIds
-      if ($via -eq 'ShellExecute') {
-        Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $folder | Out-Null
-      } else {
-        $bat = Join-Path $work "unicode-$n.cmd"
-        [System.IO.File]::WriteAllText($bat, "@chcp 65001 >nul`r`n@`"$exe`" $line`r`n", (New-Object System.Text.UTF8Encoding $false))
-        # Not -Wait: it waits for every descendant, javaw included.
-        $console = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', "`"$bat`"") -WorkingDirectory $folder -NoNewWindow -PassThru
-        if (-not $console.WaitForExit(60000)) { throw "unicode-$n.cmd did not exit within 60 s" }
+  foreach ($exeName in @('qlogg.exe', 'qlogg.cmd')) {
+    foreach ($name in $names) {
+      $path = Join-Path $folder $name
+      foreach ($arg in @($name, "`"$path`"")) {
+        foreach ($via in @('ShellExecute', 'console')) {
+          $n++
+          $settings = Join-Path $env:LOCALAPPDATA "qlogg-ci\unicode-$n"
+          if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
+          $logFile = Join-Path $settings 'logs\qlogg.log'
+          $exe = Join-Path $Bundle $exeName
+          $line = "-l -d 2 --settings `"$settings`" $arg"
+          $before = Get-JavawIds
+          $console = $null
+          $javaw = $null
+          if ($via -eq 'ShellExecute') {
+            Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $folder | Out-Null
+          } else {
+            $bat = Join-Path $work "unicode-$n.cmd"
+            [System.IO.File]::WriteAllText($bat, "@chcp 65001 >nul`r`n@`"$exe`" $line`r`n", (New-Object System.Text.UTF8Encoding $false))
+            # Not -Wait: it waits for every descendant. A batch waits for qlogg.exe until it ends.
+            $console = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', "`"$bat`"") -WorkingDirectory $folder -NoNewWindow -PassThru
+          }
+          try {
+            if ($exeName -eq 'qlogg.cmd') { $javaw = Wait-NewJavaw $before }
+            Wait-LogLine $logFile 'Main window open'
+            Wait-LogLine $logFile "Command-line file: $path"
+            $text = Read-Log $logFile
+          } finally {
+            Stop-QLogg $settings $javaw
+          }
+          if ($console -and -not $console.WaitForExit(60000)) { throw "unicode-$n.cmd did not exit within 60 s" }
+          $label = "$exeName $via $arg"
+          if (-not $text.Contains("Command-line file: $path")) { throw "$label`: the log lacks [Command-line file: $path]:`n$text" }
+          foreach ($decoy in $decoys) {
+            if ($text.Contains($decoy)) { throw "$label named the decoy ${decoy}:`n$text" }
+          }
+          Write-Output "PASS: $label`: Command-line file: $path"
+        }
       }
-      $child = Wait-NewJavaw $before
-      try {
-        Wait-LogLine $logFile 'Main window open'
-        Wait-LogLine $logFile $case.Want
-        $text = Read-Log $logFile
-      } finally {
-        Stop-Process -Id $child.ProcessId -Force -ErrorAction SilentlyContinue
-      }
-      $label = "$($case.Exe) $via $($case.Arg)"
-      if (-not $text.Contains($case.Want)) { throw "$label`: the log lacks [$($case.Want)]:`n$text" }
-      if ($text.Contains('zz.txt')) { throw "$label named the decoy zz.txt:`n$text" }
-      Write-Output "PASS: $label`: $($case.Want)"
     }
   }
 }
 
-# A qlogg.exe launch whose name the Java launcher expanded, while an instance runs: the launch
-# hands nothing over and opens its own window, which shows the message.
+# A qlogg.exe launch with an unquoted CJK name while an instance runs hands the name over: the
+# launch exits 0, the running instance takes one file, and its window title then names the file.
 function Test-UnicodeHandoff([string] $Bundle) {
   $folder = Join-Path $work 'unicode'
   $name = "$([char]0x65E5)$([char]0x672C).txt"
   $settings = Join-Path $env:LOCALAPPDATA 'qlogg-ci\unicode-handoff'
   if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
-  $logs = Join-Path $settings 'logs'
-  $javaw = Join-Path $Bundle 'runtime\bin\javaw.exe'
-  $jar = Join-Path $Bundle 'lib\qlogg.jar'
-  $before = Get-JavawIds
-  Start-Process -FilePath $javaw -ArgumentList @('-jar', "`"$jar`"", '-l', '--settings', "`"$settings`"") | Out-Null
-  $primary = Wait-NewJavaw $before
-  $second = $null
+  $logFile = Join-Path $settings 'logs\qlogg.log'
+  $exe = Join-Path $Bundle 'qlogg.exe'
+  $primary = Start-Process -FilePath $exe -ArgumentList "-l --settings `"$settings`"" -PassThru
+  $title = ''
   try {
-    Wait-LogLine (Join-Path $logs 'qlogg.log') 'Main window open'
-    $before = Get-JavawIds
-    Start-Process -FilePath (Join-Path $Bundle 'qlogg.exe') -ArgumentList "-l -d 2 --settings `"$settings`" $name" -WorkingDirectory $folder | Out-Null
-    $second = Wait-NewJavaw $before
-    $secondLog = Join-Path $logs "qlogg-$($second.ProcessId).log"
-    Wait-LogLine $secondLog 'Main window open'
-    Wait-LogLine $secondLog 'No file named at startup was opened'
-    $text = Read-Log $secondLog
-    $primaryText = Read-Log (Join-Path $logs 'qlogg.log')
+    Wait-LogLine $logFile 'Main window open'
+    $second = Start-Process -FilePath $exe -ArgumentList "--settings `"$settings`" $name" -WorkingDirectory $folder -PassThru
+    $null = $second.Handle
+    $ended = $second.WaitForExit(60000)
+    if (-not $ended) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
+    Wait-LogLine $logFile 'Handoff of 1 files'
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not $title.Contains($name) -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 200
+      $title = (Get-Process -Id $primary.Id).MainWindowTitle
+    }
+    $text = Read-Log $logFile
   } finally {
-    if ($second) { Stop-Process -Id $second.ProcessId -Force -ErrorAction SilentlyContinue }
-    Stop-Process -Id $primary.ProcessId -Force -ErrorAction SilentlyContinue
+    Stop-Process -Id $primary.Id -Force -ErrorAction SilentlyContinue
   }
-  if (-not $text.Contains('No file named at startup was opened')) { throw "the second launch showed no message:`n$text" }
-  if (-not $text.Contains('Main window open')) { throw "the second launch opened no window:`n$text" }
-  if ($primaryText.Contains('Handoff of')) { throw "the second launch handed over to the running instance:`n$primaryText" }
-  if ($text.Contains('zz.txt') -or $primaryText.Contains('zz.txt')) { throw "a launch named the decoy zz.txt:`n$text" }
-  Write-Output 'PASS: a qlogg.exe launch with an expanded name beside a running instance opened its own window with its message and no file'
+  if (-not $ended) { throw 'the second launch did not exit within 60 s' }
+  if ($second.ExitCode -ne 0) { throw "the second launch exited $($second.ExitCode)" }
+  if (-not $text.Contains('Handoff of 1 files taken')) { throw "the running instance took no handoff:`n$text" }
+  if (-not $title.Contains($name)) { throw "the running instance's title is [$title], not naming $name" }
+  Write-Output "PASS: a qlogg.exe launch with an unquoted CJK name handed it to the running instance, titled [$title], and exited 0"
 }
 
 # A batch file calls qlogg.cmd with its output captured through a pipe. The caller's echo state
@@ -507,8 +659,9 @@ $log = Join-Path $work 'app.log'
 Set-Content -Path $log -Value 'mock line'
 $handed = Join-Path $work 'handed.log'
 Set-Content -Path $handed -Value 'mock line'
-Test-Launcher (Join-Path $bundle 'qlogg.exe') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle'
-Test-Launcher (Join-Path $bundle 'qlogg.cmd') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle-cmd'
+Test-Exe (Join-Path $bundle 'qlogg.exe') (Join-Path $bundle 'runtime') $env:EXPECTED_MACHINE 'bundle'
+Test-NoJava (Join-Path $bundle 'qlogg.exe') $env:EXPECTED_MACHINE 'bundle'
+Test-CmdLauncher (Join-Path $bundle 'qlogg.cmd') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle-cmd'
 
 $jdk = (Resolve-Path $env:JAVA_HOME).Path
 $probeClasses = Join-Path $work 'probe-classes'
@@ -540,5 +693,7 @@ $universal = Get-ChildItem dist -Filter 'qlogg-*.zip' |
 if (-not $universal) { throw 'no universal zip in dist' }
 $universalDir = Join-Path $work 'universal'
 Expand-Archive -Path $universal.FullName -DestinationPath $universalDir
-Test-Launcher (Join-Path $universalDir 'qlogg\qlogg.exe') (Join-Path $jdk 'bin\javaw.exe') 'universal'
-Test-Launcher (Join-Path $universalDir 'qlogg\qlogg.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'
+foreach ($name in @('qlogg.exe', 'register-associations.cmd')) {
+  if (Test-Path (Join-Path $universalDir "qlogg\$name")) { throw "the universal zip holds $name" }
+}
+Test-CmdLauncher (Join-Path $universalDir 'qlogg\qlogg.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'

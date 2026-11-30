@@ -1,5 +1,5 @@
 # Checks the Authenticode signature of the $env:TARGET setup from dist\ and of qlogg.exe in the
-# portable zip and the universal zip. With $env:EXPECT_SIGNED true each must be Valid, signed by
+# portable zip. With $env:EXPECT_SIGNED true each must be Valid, signed by
 # CN=Adam Dailey and timestamped; otherwise each must be NotSigned. check-installer.ps1 checks
 # the installed uninstall.exe the same way. Then lists the signature of every .exe and .dll in
 # the bundle's runtime\bin, which jlink copies from the Temurin jmods; that list fails nothing.
@@ -28,11 +28,6 @@ Assert-Signature (Get-Item "dist\qlogg-*-$env:TARGET-setup.exe").FullName 'setup
 $portable = Join-Path $work 'portable'
 Expand-Archive -LiteralPath (Get-Item "dist\qlogg-*-$env:TARGET-portable.zip").FullName -DestinationPath $portable
 Assert-Signature (Join-Path $portable 'qlogg\qlogg.exe') 'portable zip qlogg.exe'
-$universal = Get-ChildItem dist -Filter 'qlogg-*.zip' |
-  Where-Object { $_.Name -notmatch '-(windows|linux|macos)-' } | Select-Object -First 1
-$universalDir = Join-Path $work 'universal'
-Expand-Archive -LiteralPath $universal.FullName -DestinationPath $universalDir
-Assert-Signature (Join-Path $universalDir 'qlogg\qlogg.exe') 'universal zip qlogg.exe'
 
 $runtime = Join-Path $portable 'qlogg\runtime\bin'
 Get-ChildItem -LiteralPath $runtime -File | Where-Object { $_.Extension -in '.exe', '.dll' } |

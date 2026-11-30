@@ -17,8 +17,8 @@ services:
       labels:
         io.github.ajdailey.qlogg.dockerfile-sha256: "${QLOGG_DOCKERFILE_SHA256:-}"
     image: qlogg-build:local
-    # Packaging runs launch4j's x86-64 Linux linker; an arm64 host runs the
-    # image under its engine's emulation.
+    # Packaging runs the x86-64 Linux llvm-mingw toolchain; an arm64 host runs
+    # the image under its engine's emulation.
     platform: linux/amd64
     working_dir: /work
     # An init process as PID 1: xvfb-run as PID 1 never sees Xvfb's ready

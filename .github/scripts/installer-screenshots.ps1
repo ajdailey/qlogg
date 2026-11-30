@@ -302,11 +302,14 @@ function Test-Launched([string] $Dir, [string] $Name) {
     Start-Sleep -Milliseconds 500
   } while ((Get-Date) -lt $deadline)
   if ($running.Count -eq 0) { throw "the finish page started no QLogg from $Dir within 60 s" }
-  # qlogg.exe hands over to javaw.exe; give the child time to appear.
-  Start-Sleep -Seconds 3
-  $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$Dir\", [StringComparison]::OrdinalIgnoreCase) })
   try {
-    $starts = @(Get-Event -SourceIdentifier $Name -ErrorAction SilentlyContinue | ForEach-Object { $_.SourceEventArgs.NewEvent })
+    # The start trace event can arrive after the process is listed.
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+      $starts = @(Get-Event -SourceIdentifier $Name -ErrorAction SilentlyContinue | ForEach-Object { $_.SourceEventArgs.NewEvent })
+      if (@($starts | Where-Object { $_.ProcessName -eq 'qlogg.exe' }).Count -gt 0) { break }
+      Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
     $explorers = @($shellPid)
     foreach ($start in $starts) {
       Write-Host "$($start.ProcessName) $($start.ProcessID) started by $($start.ParentProcessID)"

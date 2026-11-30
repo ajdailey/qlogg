@@ -260,7 +260,7 @@ jobs:
         if: env.SIGN == 'true'
         run: |
           cd dist
-          grep -v -F -e -windows- -e -macos- -e "qlogg-$REVISION.zip" ../unsigned/SHA256SUMS | sha256sum -c -
+          grep -v -F -e -windows- -e -macos- ../unsigned/SHA256SUMS | sha256sum -c -
       - name: SBOM runtime and launcher components
         run: .github/scripts/sbom-components.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

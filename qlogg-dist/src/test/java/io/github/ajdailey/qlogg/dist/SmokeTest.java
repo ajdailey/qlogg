@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.controller.EncodingChoices;
@@ -257,6 +258,7 @@ class SmokeTest {
   private Path unpackLinuxBundle() throws Exception {
     String target = System.getProperty("qlogg.target.name");
     assumeTrue("linux-x86_64".equals(target), "the host bundle is " + target);
+    assumeFalse(Boolean.getBoolean("qlogg.archives.skip"), "-Dqlogg.archives.skip=true");
     Path archive =
         Path.of(System.getProperty("qlogg.dist.dir"))
             .resolve(

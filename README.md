@@ -200,8 +200,9 @@ the split gate, coverage, archives and the container build;
 | macos-aarch64 | `cocoa.macosx.aarch64` | `qlogg-<version>-macos-aarch64.zip` (`QLogg.app`) | `qlogg-<version>-macos-aarch64.dmg` |
 
 - `qlogg-<version>.zip` holds the universal `lib/qlogg.jar`, which runs on all
-  six targets under an installed Java 21, with `bin/qlogg`, `qlogg.exe` and
-  `qlogg.cmd`.
+  six targets under an installed Java 21, with the scripts `bin/qlogg` and
+  `qlogg.cmd`. On Windows the native installs are the setup and the portable
+  zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
   [portable mode](#settings-directory); the universal zip and the macOS
@@ -212,13 +213,15 @@ the split gate, coverage, archives and the container build;
   WARN). Open SWT GTK 4 defects affect scrolling and painting in the log view.
   Under GTK 4 Help > User Guide shows no guide window; a notice names the
   guide's file instead.
-- On Windows, `qlogg.cmd` is a second launcher beside `qlogg.exe`. It passes
-  file names as given, also names outside the Windows code page for
-  non-Unicode programs, which `qlogg.exe` changes; rules and limits are in the
-  user guide's [Command line](docs/user-guide.md#command-line).
+- On Windows, `qlogg.exe` runs QLogg in its own process, one build per
+  architecture, and passes file
+  names as given, also names outside the Windows code page for non-Unicode
+  programs. `qlogg.cmd` beside it does the same where Windows blocks the
+  `.exe`; rules and limits are in the user guide's
+  [Command line](docs/user-guide.md#command-line).
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
-  setups with publisher Adam Dailey; `qlogg.cmd` and local builds carry no
-  publisher signature. See [First launch](#first-launch).
+  setups with Authenticode; `qlogg.cmd` and local builds carry no signature.
+  See [First launch](#first-launch).
 
 ## Command line
 

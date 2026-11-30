@@ -18,17 +18,18 @@
     <properties>
         <!-- Final archives. Packaging writes into it and never deletes it. -->
         <qlogg.dist.dir>${maven.multiModuleProjectDirectory}/dist</qlogg.dist.dir>
-        <!-- JDK archives and rcodesign, downloaded once and verified by SHA-256;
+        <!-- JDK archives and build tools, downloaded once and verified by SHA-256;
              override with -Dqlogg.cache.dir. Kept out of ~/.m2 so a CI Maven
              cache does not carry them. -->
         <qlogg.cache.dir>${user.home}/.cache/qlogg-build</qlogg.cache.dir>
         <qlogg.all-targets>false</qlogg.all-targets>
-        <!-- qlogg.exe, the zip and the bundles need an x86-64 Linux build
-             host; the archive-host profile turns them on. Other hosts build
-             and smoke-test qlogg.jar only. -->
+        <!-- qlogg.exe, the zips and the bundles need an x86-64 Linux build
+             host; the archive-host profile turns them on. Other hosts, and
+             an archive host with -Dqlogg.archives.skip=true, build and
+             smoke-test qlogg.jar only. -->
         <qlogg.archives>false</qlogg.archives>
-        <qlogg.archives.skip>true</qlogg.archives.skip>
-        <!-- -Dqlogg.sign=<command> signs qlogg.exe, each uninstaller and each
+        <qlogg.archives.skip>false</qlogg.archives.skip>
+        <!-- -Dqlogg.sign=<command> signs each qlogg.exe, each uninstaller and each
              setup in place, the command taking the file as its argument.
              Unset, nothing is signed. -Dqlogg.macsign=<command> runs on each
              QLogg.app after its ad-hoc signature and on each disk image, the
@@ -193,61 +194,6 @@
                 </executions>
             </plugin>
 
-            <!-- qlogg.exe for the universal zip and both Windows bundles. It
-                 runs <exe dir>\lib\qlogg.jar with runtime\ when present, else
-                 JAVA_HOME, else the PATH. The launch4j header is 32-bit x86
-                 and is linked by launch4j's x86-64 Linux tools. -->
-            <plugin>
-                <groupId>com.akathist.maven.plugins.launch4j</groupId>
-                <artifactId>launch4j-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>qlogg-exe</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>launch4j</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${qlogg.archives.skip}</skip>
-                            <headerType>gui</headerType>
-                            <outfile>${project.build.directory}/qlogg.exe</outfile>
-                            <dontWrapJar>true</dontWrapJar>
-                            <jar>lib\qlogg.jar</jar>
-                            <errTitle>QLogg</errTitle>
-                            <icon>${project.basedir}/src/icons/qlogg.ico</icon>
-                            <jre>
-                                <path>runtime;%JAVA_HOME%;%PATH%</path>
-                                <minVersion>21.0.0</minVersion>
-                                <requires64Bit>true</requires64Bit>
-                                <opts>
-                                    <opt>--enable-native-access=ALL-UNNAMED</opt>
-                                    <opt>-XX:MaxRAMPercentage=50</opt>
-                                    <opt>-Xms64m</opt>
-                                    <opt>-XX:GCTimeRatio=1</opt>
-                                </opts>
-                            </jre>
-                            <!-- Explicit file properties; the defaults would
-                                 fill company and copyright with placeholders.
-                                 fileVersion and productVersion must have four
-                                 numbers. -->
-                            <disableVersionInfoDefaults>true</disableVersionInfoDefaults>
-                            <versionInfo>
-                                <fileVersion>${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.incrementalVersion}.0</fileVersion>
-                                <productVersion>${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.incrementalVersion}.0</productVersion>
-                                <txtFileVersion>${project.version}</txtFileVersion>
-                                <txtProductVersion>${project.version}</txtProductVersion>
-                                <fileDescription>QLogg log viewer</fileDescription>
-                                <productName>QLogg</productName>
-                                <companyName>QLogg</companyName>
-                                <copyright>Copyright 2026 Adam Dailey</copyright>
-                                <internalName>qlogg</internalName>
-                                <originalFilename>qlogg.exe</originalFilename>
-                            </versionInfo>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
@@ -298,6 +244,7 @@
                                 <qlogg.version>${project.version}</qlogg.version>
                                 <qlogg.dist.dir>${qlogg.dist.dir}</qlogg.dist.dir>
                                 <qlogg.target.name>${qlogg.target.name}</qlogg.target.name>
+                                <qlogg.archives.skip>${qlogg.archives.skip}</qlogg.archives.skip>
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
@@ -355,7 +302,6 @@
             </activation>
             <properties>
                 <qlogg.archives>true</qlogg.archives>
-                <qlogg.archives.skip>false</qlogg.archives.skip>
             </properties>
         </profile>
         <!-- The aggregate coverage report over the shipped modules, in

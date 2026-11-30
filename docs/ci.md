@@ -22,7 +22,7 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 |---|---|---|
 | `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
 | `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qlogg-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows and macOS sets kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qlogg-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
-| `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk images or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures, the Windows launchers' argument and code-page cases, and install, upgrade and uninstall in each scope are checked too; the checks are in [qlogg-dist](../qlogg-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause. |
+| `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk images or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures, the Windows launchers' argument and code-page cases, `qlogg.exe` running Java in its own process with no child, its no-Java dialog, and install, upgrade and uninstall in each scope are checked too; the checks are in [qlogg-dist](../qlogg-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause. |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `test-gtk4` | `ubuntu-24.04` | The SWT modules' and `qlogg-dist`'s tests with `SWT_GTK4=1`; a test that hits a known GTK 4 failure skips itself |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
@@ -68,8 +68,8 @@ package job on main or v*
  2. sign.sh login
  3. macsign.sh setup
  4. clean build with -Dqlogg.sign=sign.sh -Dqlogg.macsign=macsign.sh
-      launch4j -> PeTimestamp -> sign qlogg.exe
-      universal zip, Windows portable zips      take the signed qlogg.exe
+      each Windows target: llvm-mingw -> PeTimestamp -> sign qlogg.exe
+      Windows portable zips                     take the signed qlogg.exe
       makensis, each Windows target:
         !uninstfinalize -> sign the uninstaller  stored in the setup
         !finalize       -> sign <target>-setup.exe
@@ -78,7 +78,7 @@ package job on main or v*
         macOS zip, DmgImage                      take the stapled QLogg.app
         macsign.sh <target>.dmg                  sign, notarize, staple
  5. remove the Apple signing files (always)
- 6. files other than the Windows, macOS and universal zip archives match step 1
+ 6. files other than the Windows and macOS archives match step 1
  7. dist/ ---------------------------------> qlogg-archives
 ```
 
@@ -145,7 +145,7 @@ revoked.
 
 ### Rebuild and compare
 
-Signing changes only `qlogg.exe` and the universal and Windows zips that hold
+Signing changes only both `qlogg.exe` builds and the Windows zips that hold
 it, the uninstallers, the setups and the macOS zips and disk images, so the
 unsigned output of a commit is reproducible anywhere. A local or container `package` with the same `-Drevision` must
 match `qlogg-unsigned-sha256`:
@@ -165,7 +165,7 @@ the same comparison on its reproducibility rebuild.
 | Piece | Value | Recreate |
 |---|---|---|
 | Artifact Signing account | `ajdailey-signing`, endpoint `https://eus.codesigning.azure.net/` | Azure portal, Artifact Signing accounts; the endpoint follows the account's region |
-| Certificate profile | `public-trust`, Public Trust, subject `CN=Adam Dailey` | A new Public Trust profile in the account; it needs a validated identity |
+| Certificate profile | `public-trust`, Public Trust, subject the profile's validated identity | A new Public Trust profile in the account; it needs a validated identity |
 | Entra app | `ci-signing`, single tenant | Entra ID, App registrations, New registration; no secret or certificate |
 | Federated credential | `qlogg-signing`: issuer `https://token.actions.githubusercontent.com`, subject `repo:ajdailey@31244497/qlogg@1442174811:environment:signing`, audience `api://AzureADTokenExchange` | On the app, Certificates & secrets, Federated credentials, scenario GitHub Actions, entity type Environment `signing`, with the subject in the form below. QCaret has its own, `qcaret-signing` |
 | Role | Artifact Signing Certificate Profile Signer, for `ci-signing`, on the account | The account's Access control (IAM), Add role assignment |
@@ -370,7 +370,7 @@ with the version the setup file names. The installer manifest has four
 keys, so winget finds an install made by setup or by winget. Machine scope
 carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
 unelevated caller exits 5 instead of asking for elevation. The locale manifest
-names Adam Dailey as publisher and Apache-2.0 as license;
+names the publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QLogg`, the value setup writes.
 
 Job `test` runs on `windows-2025` and `windows-11-arm`:
@@ -478,7 +478,8 @@ CodeQL guesses dependencies from package names.
   the six SWT fragments `qlogg.jar` carries. It leaves out build-only tools
   and `qlogg-bench`.
   `.github/scripts/sbom-components.sh`, run by the `package` job, adds the
-  Temurin releases `dist.xml` downloads, launch4j's header and NSIS
+  Temurin releases `dist.xml` downloads, the llvm-mingw release whose
+  mingw-w64 runtime `qlogg.exe` links, and NSIS
   ([qlogg-dist](../qlogg-dist/README.md#release-artifacts)).
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM

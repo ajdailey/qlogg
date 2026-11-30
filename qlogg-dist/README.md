@@ -3,12 +3,12 @@
 Builds the universal jar and zip, the six per-target bundles, the Windows
 installers, the macOS disk images, the Linux packages and the launchers. Packaging is
 `src/build/dist.xml`, run by maven-antrun-plugin at `package` after the
-dependency plugin stages the jars and launch4j builds `qlogg.exe`. Archives go to the top-level `dist/`, which no build step deletes.
+dependency plugin stages the jars. Archives go to the top-level `dist/`, which no build step deletes.
 
 `qlogg.exe`, the archives, disk images, installers and packages need an x86-64 Linux build
 host; the `archive-host` profile (`os.name` Linux, `os.arch` amd64) turns them on. On
-any other host the module builds `target/qlogg.jar` only, and `SmokeTest`
-runs against it.
+any other host, or with `-Dqlogg.archives.skip=true`, the module builds
+`target/qlogg.jar` only, and `SmokeTest` runs against it.
 
 ---
 
@@ -21,9 +21,11 @@ jars under `META-INF/qlogg/lib/`, the six SWT fragments unmodified under
 `NOTICE` and `THIRD-PARTY.txt` under `META-INF/`. The maven-shade
 plugin cannot merge the fragments, which share class names.
 
-`qlogg-<version>.zip` holds `qlogg/lib/qlogg.jar`, `qlogg/bin/qlogg`,
-`qlogg/qlogg.exe`, `qlogg/qlogg.cmd`, `qlogg/register-associations.cmd`,
-`LICENSE`, `NOTICE` and `THIRD-PARTY.txt` (every bundled third-party component and its license text).
+`qlogg-<version>.zip`, for an installed Java 21, holds `qlogg/lib/qlogg.jar`,
+`qlogg/bin/qlogg`, `qlogg/qlogg.cmd`, `LICENSE`, `NOTICE` and
+`THIRD-PARTY.txt` (every bundled third-party component and its license text).
+It carries no `qlogg.exe` and no `register-associations.cmd`: on Windows the
+setup and the portable zip are the native installs.
 
 ## Bundles
 
@@ -264,9 +266,10 @@ release date):
 - `DmgImage` sorts the volume's entries by name, dates every record and the
   volume `project.build.outputTimestamp`, and derives the HFS+ volume UUID and
   the UDIF segment ID from the SHA-256 of the volume.
-- launch4j's `ld` stamps `qlogg.exe` with the link time. `PeTimestamp.java`
-  rewrites the COFF time stamp and the PE checksum to the values `ld` writes
-  with `SOURCE_DATE_EPOCH` set, which cannot reach `ld` inside the Maven JVM.
+- `qlogg.exe` is linked with `--no-insert-timestamp`, which leaves the COFF
+  time stamp zero. `PeTimestamp.java` then writes the build instant and the
+  PE checksum. The objects carry no source path, so the build directory does
+  not change the bytes.
 
 The jlink runtimes and the ad-hoc rcodesign signature hold no build time.
 jlink runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8 locale,
@@ -275,7 +278,7 @@ or with another CDS archive in the build JDK, it writes a different
 carry a `SourceFile` attribute, and the Temurin container image's
 `classes.jsa` differs from the release archive's. `.github/scripts/check-reproducible.sh` builds twice,
 the second time under another time zone, umask and locale, and compares the SHA-256 of every file in
-`dist/`, `qlogg.exe` and module jar. The version is part of the output: two builds
+`dist/`, both `qlogg.exe` builds and every module jar. The version is part of the output: two builds
 compare equal only with the same `-Drevision`, so the `release` job passes the
 tag's.
 
@@ -290,7 +293,8 @@ before the modules build, so the goal requests their jars from Maven Central. Th
 `sbom` profile here adds the six SWT fragments as dependencies so the SBOM
 lists them; `stage-lib` excludes `org.eclipse.platform`, so the archives are
 unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
-releases `dist.xml` downloads, launch4j's header and NSIS.
+releases `dist.xml` downloads, the llvm-mingw release whose mingw-w64 runtime
+`qlogg.exe` links, and NSIS.
 
 The archive and SBOM names carry the version `-Drevision` sets. The CI
 values, the draft Release, `continuous` and the release steps are in
@@ -312,32 +316,32 @@ drops out of the report without an error. Running the profile is in
 | Launcher | Behavior |
 |---|---|
 | `bin/qlogg` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, plus `-XstartOnFirstThread` on Darwin. Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` sets `SWT_GTK4=1` and is not passed to Java. Runs only `uname` and `readlink` besides Java |
-| `qlogg.exe` (launch4j 3.50, `gui`) | Runs `lib\qlogg.jar` with a Java 21+ found in `runtime`, `%JAVA_HOME%`, then `%PATH%`; 64-bit only; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`. The launch4j header is a 32-bit x86 program that starts `javaw.exe` as a child process; on Windows arm64 it runs under x86 emulation. CI's `bundle windows-aarch64` job (`windows-11-arm`) checks that it starts `runtime\bin\javaw.exe` with PE machine `ARM64` and opens the main window (`.github/scripts/check-bundle.ps1`). The header reads its command line in the ANSI code page with best-fit mapping and starts Java with `CreateProcessA`: a character outside the code page arrives as `?` or as an ASCII look-alike (U+FF41 as `a`, U+0131 as `i`, U+FF02 as `"`, U+FF0A as `*`), quoted or not (measured, below) |
-| `qlogg.cmd` (cmd.exe) | Runs `lib\qlogg.jar` with `runtime\bin\javaw.exe`, else `%JAVA_HOME%\bin\javaw.exe`, else `javaw.exe` on `PATH`, with no version or 64-bit check; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -Dqlogg.launcher=cmd`, with the arguments in `QLOGG_CMDLINE`. Started as `cmd.exe /c ""<qlogg.cmd>" ..."` (Explorer, a shortcut, PowerShell, another program), it takes the arguments from `%cmdcmdline%` as the caller wrote them, before that cmd.exe's parse, and ends that cmd.exe with `exit`, so a command after an unquoted `&` never runs. From a command prompt or a batch file it reads `%*` back from an echoed `rem` line through a file in `%TEMP%`; where that fails, as under `cmd /q`, it runs nothing and prints `qlogg.cmd could not read its arguments through "<file>".` with exit 1. A name outside the ANSI code page arrives intact this way under console code page 65001 (measured on CI). Either way the script sets `QLOGG_CMDLINE` to the argument text through delayed expansion, which follows parsing, and starts Java with `-Dqlogg.launcher=cmd` and no arguments; the bootstrap splits the variable by the C runtime rules (`qlogg-bootstrap`). Java reads the environment in UTF-16, so a name outside the ANSI code page arrives intact and the Java launcher expands no wildcard. The calling cmd.exe acts on an unquoted `\|`, `<` or `>` before the script runs; no file name holds one. Every line starts with `@`: a calling batch keeps its echo state, and the prompt path restores echo on after its read-back. `start "" /b` returns at once and gives Java the console's output: `-v`, `-h` and errors print when it is redirected or piped, and not in an interactive console, as with `qlogg.exe` (measured on Windows 11 26H2). Once its window opens QLogg closes both handles (`CmdStreams`), so a caller reading a pipe reaches its end while QLogg runs. A double-clicked `qlogg.cmd` leaves no console open (same host). Without Java it prints a message, pauses and exits 1. Neither launcher starts from an install path holding `;`, which splits the `-jar` class path. It does not read `qlogg.l4j.ini` |
+| `qlogg.exe` (C, `src/windows/launcher/qlogg.c`, GUI subsystem) | One build per Windows target, compiled by the pinned llvm-mingw (`dist.xml` target `exe`), shipped in that target's portable zip and setup. Loads `jvm.dll` from the first Java 21 or later of its own architecture in `runtime`, `%JAVA_HOME%`, then each `%PATH%` folder holding `javaw.exe`, and runs `lib\qlogg.jar` in its own process, so Task Manager shows `qlogg.exe` with QLogg's icon and description. A `jvm.dll` of another architecture fails to load, and `JNI_GetDefaultJavaVMInitArgs` rejects `JNI_VERSION_21` below Java 21. JVM options `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1` and `-Djava.class.path`, which the JVM reads in the ANSI code page: an install folder outside it takes its 8.3 short name (not measured; a volume can have short names off). The arguments are the C runtime's split of `GetCommandLineW`, passed to `main` as Java strings with no ANSI step and no wildcard expansion. `main` runs on the first thread; the exit status is Java's, or 1 when `main` throws. With no Java found, a dialog: `QLogg needs an <x64\|ARM64> Java 21 or later. None was found in the runtime folder beside qlogg.exe, in JAVA_HOME or on PATH.` A batch file that runs `qlogg.exe` waits until QLogg exits, unless the launch hands its files to a running instance; `start ""` returns at once. `qlogg.rc` adds the icon, the version resource and `qlogg.manifest` (`asInvoker`, the DPI awareness of Temurin's `javaw.exe`); `jni.h` comes from the build JDK and `jni_md.h` from the launcher source |
+| `qlogg.cmd` (cmd.exe) | Runs `lib\qlogg.jar` with `runtime\bin\javaw.exe`, else `%JAVA_HOME%\bin\javaw.exe`, else `javaw.exe` on `PATH`, with no version or 64-bit check; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -Dqlogg.launcher=cmd`, with the arguments in `QLOGG_CMDLINE`. Started as `cmd.exe /c ""<qlogg.cmd>" ..."` (Explorer, a shortcut, PowerShell, another program), it takes the arguments from `%cmdcmdline%` as the caller wrote them, before that cmd.exe's parse, and ends that cmd.exe with `exit`, so a command after an unquoted `&` never runs. From a command prompt or a batch file it reads `%*` back from an echoed `rem` line through a file in `%TEMP%`; where that fails, as under `cmd /q`, it runs nothing and prints `qlogg.cmd could not read its arguments through "<file>".` with exit 1. A name outside the ANSI code page arrives intact this way under console code page 65001 (measured on CI). Either way the script sets `QLOGG_CMDLINE` to the argument text through delayed expansion, which follows parsing, and starts Java with `-Dqlogg.launcher=cmd` and no arguments; the bootstrap splits the variable by the C runtime rules (`qlogg-bootstrap`). Java reads the environment in UTF-16, so a name outside the ANSI code page arrives intact and the Java launcher expands no wildcard. The calling cmd.exe acts on an unquoted `\|`, `<` or `>` before the script runs; no file name holds one. Every line starts with `@`: a calling batch keeps its echo state, and the prompt path restores echo on after its read-back. `start "" /b` returns at once and gives Java the console's output: `-v`, `-h` and errors print when it is redirected or piped, and not in an interactive console, as with `qlogg.exe` (measured on Windows 11 26H2). Once its window opens QLogg closes both handles (`CmdStreams`), so a caller reading a pipe reaches its end while QLogg runs. A double-clicked `qlogg.cmd` leaves no console open (same host). Without Java it prints a message, pauses and exits 1. Neither launcher starts from an install path holding `;`, which splits the class path |
 | `register-associations.cmd` (cmd.exe) | `HKCU` only: the `QLogg.File` ProgID in the `OpenWithProgids` of `.log` and `.txt`, `Applications\qlogg.exe` and the `QLogg.Open` verb, all for the `qlogg.exe` beside it; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them (`reg` has no `/ifempty`). The path expands after cmd splits the line, so a folder name holding `&`, `(` or `^` stays literal |
 | `QLogg.app/Contents/MacOS/QLogg` | The `jpackageapplauncher` binary from the target JDK's `jdk.jpackage` module. It reads `Contents/app/QLogg.cfg` and starts `Contents/runtime` with `-XstartOnFirstThread`, `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`, `-Xms64m` and `-XX:GCTimeRatio=1`; the layout copies jpackage's |
 | `QLogg.app/Contents/Resources/bin/qlogg` (POSIX sh, from `src/macos/qlogg`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QLogg` by its path in the bundle with the arguments unchanged, so a process started through a link (the Homebrew cask's `qlogg`) has the bundle's identity and preferences domain. Same bytes in both macOS bundles. `MacCommandLineScriptTest` runs it against a stub `MacOS/QLogg` through an absolute link, a relative link chain and a linked folder |
 
 ### Names outside the ANSI code page
 
-Measured on `windows-2025` and `windows-11-arm`, ANSI code page 1252, with a
-CJK name and a fullwidth `a` (U+FF41) beside the decoys `zz.txt` and `a.txt`. Explorer's drop and ShellExecute pass the long name,
+`qlogg.exe` and `qlogg.cmd` pass a name outside the ANSI code page to QLogg
+unchanged. The Java launcher (`java -jar`, `javaw -jar`) reads its arguments in
+the ANSI code page. Measured on `windows-2025` and `windows-11-arm`, ANSI code
+page 1252, with a CJK name and a fullwidth `a` (U+FF41) beside the decoys
+`zz.txt` and `a.txt`; CI's bundle check repeats the `qlogg.exe` and
+`qlogg.cmd` cases. Explorer's drop and ShellExecute pass the long name,
 unquoted unless it holds a space.
 
-| Launch | `qlogg.exe` hands Java | QLogg | `qlogg.cmd` |
-|---|---|---|---|
-| Drop or ShellExecute, CJK | `??.txt`, unquoted | The Java launcher expands `??.txt` to every matching file; QLogg opens no file named at that launch and shows a message naming the pattern | Opens the name |
-| Quoted, CJK | `"??.txt"` | Not opened; the message names it | Opens the name |
-| Any form, U+FF41 | `a.txt` | Opens the decoy `a.txt` | Opens the name |
-
-QLogg cannot recognize a look-alike, since `javaw` never receives the
-original name. Through `java -jar` the Java launcher converts without
-look-alikes, so U+FF41 arrives as `?`.
+| Launch | `qlogg.exe`, `qlogg.cmd` | `javaw -jar qlogg.jar` |
+|---|---|---|
+| Drop or ShellExecute, CJK | Opens the name | Java receives `??.txt` and expands it to every matching file; QLogg opens no file named at that launch and shows a message naming the pattern |
+| Quoted, CJK | Opens the name | Not opened; the message names `??.txt` |
+| Any form, U+FF41 | Opens the name | Java receives `?.txt`, as in the CJK rows |
 
 ### Signing
 
 `-Dqlogg.sign=<command>` signs the Windows executables: the `exe` target runs
-the command on `qlogg.exe` after `PeTimestamp` and before any archive or setup
+the command on each `qlogg.exe` after `PeTimestamp` and before any archive or setup
 takes it, and makensis runs it on each uninstaller and setup. The command
 takes the file as its only argument and signs it in place. CI passes
 `.github/scripts/sign.sh`, which signs with Authenticode through Azure
@@ -374,13 +378,14 @@ setup-java's JDK as `JAVA_HOME`:
 
 | Check | Linux, macOS | Windows |
 |---|---|---|
-| Runtime | `os.arch`, `jdk.charsets`, no `bin/keytool`; on a macOS bundle `codesign --verify --deep --strict`, and `Resources/bin/qlogg` executable and equal to `src/macos/qlogg`, both launches starting through a link to it | The same, with no `keytool.exe`, plus the `javaw.exe` child's image (the bundle's `runtime\bin\javaw.exe`, or the JDK's for the universal zip) and PE machine |
-| Log read | `-d 1` on stderr | `-l`, `logs\qlogg.log`: `javaw` output is not captured |
+| Runtime | `os.arch`, `jdk.charsets`, no `bin/keytool`; on a macOS bundle `codesign --verify --deep --strict`, and `Resources/bin/qlogg` executable and equal to `src/macos/qlogg`, both launches starting through a link to it | The same, with no `keytool.exe`. `qlogg.exe`: its PE machine, `java.home` in its log (the bundle's `runtime`), a main window owned by the `qlogg.exe` process and no child process. `qlogg.cmd`: the `javaw.exe` child's image (the bundle's `runtime\bin\javaw.exe`, or the JDK's) and PE machine |
+| Log read | `-d 1` on stderr | `-l`, `logs\qlogg.log`: neither launcher's output is captured |
 | Started | `Main window open`, no `Unhandled failure` or `UI task failed` | The same, through `qlogg.exe` and `qlogg.cmd` |
-| Handoff | A second `bin/qlogg`, or on macOS the link to `Resources/bin/qlogg`, exits 0; the primary logs `Handoff of 1 files taken` | The same, the second launch through `javaw.exe`, because neither launcher reports the child's status |
-| Native access | None | The child's command line holds `--enable-native-access=ALL-UNNAMED`. Two more handoffs through `java.exe`: with the flag, no `restricted method` warning on stderr; without it, the warning, at the foreground grant's first link |
+| Handoff | A second `bin/qlogg`, or on macOS the link to `Resources/bin/qlogg`, exits 0; the primary logs `Handoff of 1 files taken` | The same; for `qlogg.cmd` the second launch goes through `javaw.exe`, because `qlogg.cmd` returns before Java ends |
+| Native access | None | The second `qlogg.exe` prints no `restricted method` warning on stderr; the `qlogg.cmd` child's command line holds `--enable-native-access=ALL-UNNAMED`. Two more handoffs through `java.exe`: with the flag, no warning; without it, the warning, at the foreground grant's first link |
 | `qlogg.cmd` | None | In the bundle, over `LauncherProbe`: from folders named `with space` and `amp & pct 100%`, the folder's `runtime`, its `lib\qlogg.jar`, `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, `-Dqlogg.launcher=cmd` and 11 quoted arguments holding a space, `&`, `^`, `%`, `!`, `(`, `)`, `'` or nothing; through ShellExecute, as Explorer drops them, unquoted `<folder>\a&mark`, `c^d.txt`, `e!f.txt`, `g%h%.txt` with `h` defined, `(p).txt`, a name holding U+00E9 and a quoted `"x y&mark.txt"`; at a command prompt (`cmd /d` reading standard input), `a^&mark`, `c^^d.txt`, `e!f.txt`, `g%q9z%.txt`, `i^\|mark`, `k^>l.txt`, `"x&y.txt"`, `(p).txt` and the 11 quoted arguments. Each name arrives unchanged and `mark.cmd`, which writes `marker.txt` when run, never runs; without `runtime`, `JAVA_HOME` before `PATH`, and exit 1 without either; `-v` prints the version |
-| Names outside the ANSI code page | None | A CJK name beside a decoy `zz.txt` through `qlogg.exe` and `qlogg.cmd`, unquoted and quoted, by ShellExecute and from a console batch file under code page 65001, with `-l -d 2`: `qlogg.cmd` logs `Command-line file: <the name>`; `qlogg.exe` logs the expansion message unquoted and `Not opened: <folder>\??.txt.` quoted; no log names `zz.txt`. With an instance running, an unquoted `qlogg.exe` launch opens its own window with the message and hands nothing over |
+| Names outside the ANSI code page | None | A CJK name beside a decoy `zz.txt` and a U+FF41 name beside `a.txt`, through `qlogg.exe` and `qlogg.cmd`, unquoted and quoted, by ShellExecute and from a console batch file under code page 65001, with `-l -d 2`: the log shows `Command-line file: <the name>` and names no decoy. With an instance running, an unquoted `qlogg.exe` launch of the CJK name exits 0, the instance takes the handoff and its title names the file |
+| No Java | None | The bundle's `qlogg.exe` alone in a folder, with no `JAVA_HOME` and only `System32` on `PATH`: the dialog names its architecture and the places searched |
 | `call qlogg.cmd` | None | Batch files with echo on and with echo off call `qlogg.cmd` with output captured through a pipe: echo keeps its state after the call, and the pipe ends while QLogg runs |
 
 A failed handoff opens its own window and does not exit, so each script bounds
@@ -394,7 +399,7 @@ runner:
 | `check-dmg.sh` | `hdiutil verify`, then `hdiutil attach -readonly -nobrowse`: the volume is named `QLogg`, is `hfs` and passes `fsck_hfs -n`, and holds only `QLogg.app`, `Applications`, a link to `/Applications`, and `.VolumeIcon.icns`, identical to `QLogg.app`'s `QLogg.icns`; Finder flags (`xattr -px com.apple.FinderInfo`) `0x4000` (invisible) on `.VolumeIcon.icns` and `0x0400` (custom icon) on the root folder. Every entry of `QLogg.app` has the zip's type, mode and link target (`stat`) and every file its SHA-256. Runs `check-bundle.sh` with `QLOGG_HOME` set to the mounted `QLogg.app`, then detaches |
 | `check-linux-packages.sh` | Installs the `.deb` with `apt`: version, `/usr/bin/qlogg` link, no `qlogg.conf` or `portable.txt`, `desktop-file-validate`, `StartupWMClass=QLogg`, every icon. Runs `check-bundle.sh` with `QLOGG_HOME=/opt/qlogg` through `/usr/bin/qlogg`, which also requires a main window with `WM_CLASS` `"QLogg", "QLogg"`. Removes the package and checks the files are gone. Then, in `fedora:44` pinned by digest: `dnf install` of the `.rpm`, `rpm -V`, `qlogg -v`, no `qlogg.conf` or `portable.txt`, `dnf remove` |
 | `check-notarized.sh` | On a push to `main` or a `v*` tag, the zip's `QLogg.app`: `codesign --verify --deep --strict`, authority a Developer ID Application certificate of team `66629G7K4U`, `spctl -a -vv -t exec` with source `Notarized Developer ID`, `xcrun stapler validate`; the disk image: `codesign --verify --strict`, `spctl -a -vv -t open --context context:primary-signature` with the same source, `xcrun stapler validate`. Other runs print the skip reason |
-| `check-signatures.ps1` | The setup and the `qlogg.exe` of the portable and universal zips: on a push to `main` or a `v*` tag Valid, signer `CN=Adam Dailey`, timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
+| `check-signatures.ps1` | The setup and the portable zip's `qlogg.exe`: on a push to `main` or a `v*` tag Valid, signed by the expected signer and timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
 | `installer-screenshots.ps1` | Walks the setup's pages by window message (all-users install with the desktop shortcut ticked, its uninstaller, a portable install, then `/MACHINE /ELEVATED /NOEXPLORERMENU`, which must open on the components page with Back disabled and write no verb) and saves each with `PrintWindow` to `installer-screenshots\`, uploaded as `installer-screenshots-<target>`. After each install an `explorer.exe` must have started `qlogg.exe`, and QLogg must have the shell's token elevation (0 for an unelevated shell; the hosted runners' shell is elevated); the all-users walk must write the common desktop shortcut and the `HKLM` `QLogg.Open` verb and its uninstaller remove both, and the portable walk writes no shortcut. Every page must show a bitmap control, each with `SS_CENTERIMAGE`; the log gives each control's client size and the window DPI |
 | `check-installer.ps1` | 7-Zip extracts `welcome-<scale>.bmp` and `header-<scale>.bmp` from the setup: one of each per scale, with the sizes `InstallerArt` renders. The setup and each installed `uninstall.exe` request `asInvoker`, and each installed `uninstall.exe` is Valid and timestamped on a signed run, else `NotSigned`. For `/MACHINE` and then `/USER`: the Installed apps entry, the shortcut target, no desktop shortcut, `QLogg.File` in both `OpenWithProgids` with the default handler unchanged, no `qlogg.conf` or `portable.txt`, ShellExecute runs a `.cmd`, no QLogg process from the folder 5 s after setup exits; `check-bundle.ps1` with `QLOGG_HOME` set to the installed folder; an install over it with `/DESKTOP` removes a stale runtime file, adds no `qlogg.conf`, and writes the shortcut to that scope's desktop only; a silent uninstall removes the folder, shortcuts and keys, keeps `%APPDATA%\QLogg`, and a `.cmd` still runs. Each entry has its scope's key and DisplayName and no other scope's key. Then both scopes side by side, the per-user install over a seeded `HKCU` `QLogg` key: that key is deleted, `HKLM` `QLogg` and `HKCU` `QLogg.User` hold their names and folders, and each uninstaller removes only its own folder and key. A standard local user then runs `/S /USER` with the caller's profile variables, which must exit 3 with its message and write no entry or `\Programs\QLogg`; `/S /USER` with its own, which must run at medium integrity unelevated and install, `/S /MACHINE`, which must exit 5 with its message on standard error and write nothing to Program Files, and the uninstaller, then again around a file of its own, which must stay with no 10 s wait for the folder. Then `/PORTABLE /DESKTOP`: a one-line `portable.txt` and no `qlogg.conf`, no registry entry, no Start menu or desktop shortcut, no QLogg started, QLogg writes its `-l` log in the folder, and an install over it keeps `portable.txt`, `qlogg.conf` and `logs\`. Exit 2 for `/USER` into the portable folder, into a folder holding only `qlogg.conf`, and for `/PORTABLE` under Program Files. Each regular install and uninstall checks the `QLogg.Open` key, its `Icon` and `command`, and that the default verb of `.log` and `.txt` (`AssocQueryString` `ASSOCSTR_COMMAND`) is no QLogg command and, after an uninstall, the one read before any install; while installed it may also be `OpenWith.exe`: a type with no user choice whose `OpenWithProgids` gains `QLogg.File` resolves to the Windows app picker (measured for `.log` on `windows-2025`). `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open With, and leaves both default verbs as they read with the key. Then `register-associations.cmd` from the portable zip, unpacked into `Q & Logg (zip)`: its keys under `HKCU` and no `HKLM` verb, no QLogg default verb, a `.cmd` still runs, Open in QLogg in the context menu of a `.log`, the verb on a two-file selection (`FolderItems.InvokeVerbEx`) hands both files to the running QLogg, and `/u` removes every key. No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a `Software\Classes\*` or `*\shell` key absent before the first install |
 
