@@ -343,15 +343,17 @@ toolbar's and the search row's `ToolIcons`. The ink is read from a tool bar the
 walk colors, so a re-ink before the walk keeps the light-row ink;
 `ChromeColorsTest` fails in that order.
 
-A checked tool item draws the checked background of the native theme the
-window was built under, not the painted row (measured on Windows 11 and
-`windows-2025` after a start; a rebuilt window is built like a started one):
-`#455160` after a dark start under dark, `#c0c0c0` after a dark start under light,
-`#cce8ff` after a light start under either. A disabled checked item draws the
-same after a dark start and the row after a light start. `add(Icons)` calls
-`lightChecked(nativeDark)`, so an enabled checked item takes the light ink only
-after a dark start under dark (5.45:1, 6.25:1, 8.97:1 in the three cases); its
-faded disabled copy keeps the set's ink. `ToolIcons` re-inks a check item on its
+A checked tool item draws the checked background of the current native
+setting, not the painted row: SWT reads the setting at each paint, so a window
+waiting for its rebuild draws the new side's fill. Measured on Windows 11 and
+`windows-2025` after a start: `#455160` after a dark start under dark, `#c0c0c0`
+after a dark start under light, `#cce8ff` after a light start under either; after
+a live Light -> Dark the waiting window drew `#3f3f3f` to `#4d4d4d` (G1, OBERON).
+A disabled checked item draws the same after a dark start and the row after a
+light start. `add(Icons)` and `apply` call `lightChecked` with the current
+`DialogColors.nativeDark`, so an enabled checked item takes the light ink only
+under the dark native setting on a dark row (5.45:1, 6.25:1, 8.97:1 in the three
+start cases); its faded disabled copy keeps the set's ink. `ToolIcons` re-inks a check item on its
 `SWT.Selection`. Code checks or unchecks an inked item only through
 `ToolIcons.check`, because `setSelection` sends no event.
 

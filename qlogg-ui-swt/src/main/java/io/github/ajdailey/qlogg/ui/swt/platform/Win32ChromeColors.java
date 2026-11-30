@@ -62,8 +62,10 @@ import org.eclipse.swt.widgets.Tree;
  *
  * <p>Each {@link #apply} colors the surfaces first and then re-inks every icon set, since the ink
  * is read from a colored tool bar. Under dark a set's disabled items show faded copies. A checked
- * tool item draws the checked background of the native theme its window was built under, light
- * under the light one, so a checked item takes the light ink only under the dark native theme.
+ * tool item draws the checked background of the current native setting, which SWT reads at each
+ * paint, also in a window waiting for its rebuild: under the dark one the row's color moved 20%
+ * toward the other end, under the light one the native fill. A checked item takes the light ink
+ * only under the dark native setting.
  */
 final class Win32ChromeColors implements ChromeColors {
   /** Background of every surface under dark: {@link Win32DialogColors#WINDOW}. */
@@ -136,9 +138,7 @@ final class Win32ChromeColors implements ChromeColors {
 
   /**
    * Returns the native setting at the first {@link #apply} and keeps it: the setting the window's
-   * controls were created under, also while the window waits for a rebuild after a switch. {@link
-   * #add(Icons)} reads it without keeping it, so the theme service may record it after the window
-   * is built.
+   * controls were created under, also while the window waits for a rebuild after a switch.
    */
   private boolean nativeDark() {
     if (built == null) {
@@ -176,7 +176,7 @@ final class Win32ChromeColors implements ChromeColors {
   @Override
   public void add(Icons set) {
     icons.add(set);
-    set.lightChecked(built == null ? DialogColors.nativeDark(display) : built);
+    set.lightChecked(DialogColors.nativeDark(display));
     set.fadeDisabled(dark);
   }
 
@@ -194,7 +194,7 @@ final class Win32ChromeColors implements ChromeColors {
       }
     }
     for (Icons set : icons) {
-      set.lightChecked(nativeDark());
+      set.lightChecked(DialogColors.nativeDark(display));
       set.fadeDisabled(value);
       set.reink();
     }

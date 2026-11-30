@@ -30,10 +30,12 @@ import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Slider;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.Text;
+import org.eclipse.swt.widgets.ToolItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,10 +50,12 @@ import org.junit.jupiter.api.io.TempDir;
  * Dark the Preferences page, the Keyboard Shortcuts table, the log view's horizontal and vertical
  * scroll tracks, the path field and the pattern combo, both holding text, and the title bars of the
  * main window and Keyboard Shortcuts read dark, and after the switch back light, from a light and a
- * dark start. Pins against G1 on Windows 11 at 150%: the page stayed light ({@code #f9f9f9}) until
- * the dialog was reopened, the tracks read {@code #f0f0f0} until the rebuild, the title bars kept
- * their creation side until the rebuild, and after Dark -> Light the fields stayed {@code #2b2b2b}
- * until Preferences closed. Screen tests skip where the screen does not show the window.
+ * dark start; the checked match case and regex toggles keep their glyph at {@link #GLYPH} contrast
+ * on their fill. Pins against G1 on Windows 11 at 150%: the page stayed light ({@code #f9f9f9})
+ * until the dialog was reopened, the tracks read {@code #f0f0f0} until the rebuild, the title bars
+ * kept their creation side until the rebuild, after Dark -> Light the fields stayed {@code #2b2b2b}
+ * until Preferences closed, and after Light -> Dark from a light start the checked toggles drew the
+ * dark glyph on the dark fill. Screen tests skip where the screen does not show the window.
  */
 @Tag("swt")
 class LiveSwitchTest {
@@ -60,6 +64,11 @@ class LiveSwitchTest {
 
   /** Luminance over which an area reads light: the light track {@code #f0f0f0} is 0.87. */
   private static final double LIGHT = 0.8;
+
+  /**
+   * Least contrast of a checked toggle's glyph on its fill: the dark glyph on the dark fill is 1.2.
+   */
+  private static final double GLYPH = 3;
 
   /** Pixels left out at each edge: a dark control's edge rows are light outlines. */
   private static final int INSET = 3;
@@ -165,6 +174,10 @@ class LiveSwitchTest {
             }),
         "log open");
     window.searchBar().pattern().setText("mock");
+    for (ToolItem toggle : checkedToggles()) {
+      toggle.setSelection(true);
+      toggle.notifyListeners(SWT.Selection, new Event());
+    }
     window.showPreferences();
     assertNotNull(window.preferencesDialog(), "Preferences open");
     Rectangle bounds = window.shell().getBounds();
@@ -211,6 +224,8 @@ class LiveSwitchTest {
     final int caption = captionHeight(window.shortcuts().shell());
     final double mainTitle = Pixels.luminance(titleBar(window.shell(), caption));
     final double shortcutsTitle = Pixels.luminance(titleBar(window.shortcuts().shell(), caption));
+    final String matchCase = toggleRead(checkedToggles()[0]);
+    final String regex = toggleRead(checkedToggles()[1]);
     windows.await(
         new BooleanSupplier() {
           @Override
@@ -268,6 +283,18 @@ class LiveSwitchTest {
           @Override
           public void execute() {
             assertSide(dark, shortcutsTitle, "Keyboard Shortcuts title bar under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertTrue(matchCase.isEmpty(), "checked match case toggle under " + side + matchCase);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertTrue(regex.isEmpty(), "checked regex toggle under " + side + regex);
           }
         },
         new Executable() {
@@ -354,6 +381,35 @@ class LiveSwitchTest {
     return mode(pattern, new Rectangle(INSET, INSET, size.x / 2 - INSET, size.y - 2 * INSET));
   }
 
+  /** Returns the match case and regex toggles, the first two of the search row. */
+  private ToolItem[] checkedToggles() {
+    ToolItem[] toggles = window.searchBar().toggles();
+    return new ToolItem[] {toggles[0], toggles[1]};
+  }
+
+  /**
+   * Reads a checked toggle inside its edges: the fill is the mode, the glyph the color of highest
+   * contrast on it. Returns an empty string when the toggle is checked and the glyph reaches {@link
+   * #GLYPH}, else the readings.
+   */
+  private String toggleRead(ToolItem toggle) {
+    assertTrue(toggle.getSelection(), "toggle checked");
+    Rectangle item = toggle.getBounds();
+    Point origin = toggle.getParent().toDisplay(item.x, item.y);
+    ImageData shot =
+        stableShot(
+            toggle.getParent(),
+            new Rectangle(
+                origin.x + INSET,
+                origin.y + INSET,
+                item.width - 2 * INSET,
+                item.height - 2 * INSET));
+    RGB fill = Pixels.mode(shot);
+    RGB glyph = Pixels.strongest(shot, fill);
+    double contrast = Pixels.contrast(glyph, fill);
+    return contrast >= GLYPH ? "" : ", glyph " + glyph + " on fill " + fill + ", " + contrast;
+  }
+
   /** Returns the height of a shell's title bar and top frame: a shell without a menu bar. */
   private static int captionHeight(Shell shell) {
     return shell.toDisplay(0, 0).y - shell.getBounds().y;
@@ -393,9 +449,14 @@ class LiveSwitchTest {
   }
 
   /**
-   * Reads an area of the screen, in display coordinates, until two reads match; returns its mode.
+   * Returns the mode of an area of the screen, in display coordinates, read by {@link #stableShot}.
    */
-  private RGB modeAt(final Control control, final Rectangle area) {
+  private RGB modeAt(Control control, Rectangle area) {
+    return Pixels.mode(stableShot(control, area));
+  }
+
+  /** Reads an area of the screen, in display coordinates, until two reads match. */
+  private ImageData stableShot(final Control control, final Rectangle area) {
     final ImageData[] shot = {null};
     windows.await(
         new BooleanSupplier() {
@@ -407,7 +468,7 @@ class LiveSwitchTest {
             return previous != null && Arrays.equals(previous.data, shot[0].data);
           }
         });
-    return Pixels.mode(shot[0]);
+    return shot[0];
   }
 
   private ImageData capture(Control control, Rectangle area) {

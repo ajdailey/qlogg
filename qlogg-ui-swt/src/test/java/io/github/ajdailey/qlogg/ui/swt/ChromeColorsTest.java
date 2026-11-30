@@ -526,9 +526,11 @@ class ChromeColorsTest {
   }
 
   /**
-   * A window waiting for its rebuild keeps the native setting its controls were created under:
-   * after a switch to dark and back, a field holding text takes the system colors on the light side
-   * and the checked ink stays dark.
+   * A window waiting for its rebuild keeps the native setting its controls were created under for
+   * its fields: after a switch to dark and back, a field holding text takes the system colors on
+   * the light side. A checked item follows the current setting, which SWT's checked fill reads at
+   * each paint: after a further switch to dark it takes the light ink (G1: dark glyphs on the dark
+   * fill).
    */
   @Test
   void aWindowWaitingForItsRebuildKeepsTheSettingItWasBuiltUnder() {
@@ -548,7 +550,7 @@ class ChromeColorsTest {
     toggle.notifyListeners(SWT.Selection, new Event());
     display.setData(DialogColors.NATIVE_DARK, Boolean.TRUE);
     chrome.apply(true);
-    assertInk(DARK_INK, toggle.getImage().getImageData());
+    assertInk(LIGHT_INK, toggle.getImage().getImageData());
   }
 
   /**
@@ -573,13 +575,13 @@ class ChromeColorsTest {
   }
 
   /**
-   * A checked tool item draws the startup native theme's checked background: dark after a dark
-   * start and light after a light start, whatever the row. Its icon takes the light ink only when
-   * both the start and the theme are dark, on check and uncheck; its faded disabled copy keeps the
-   * row's ink.
+   * A checked tool item draws the native setting's checked background: dark under the dark one on a
+   * dark row and light under the light one, whatever the row. Its icon takes the light ink only
+   * when both the start and the theme are dark, on check and uncheck; its faded disabled copy keeps
+   * the row's ink.
    */
   @Test
-  void aCheckedItemTakesTheInkOfTheStartupCheckedBackground() {
+  void aCheckedItemTakesTheInkOfTheNativeCheckedBackground() {
     show();
     for (boolean nativeDark : new boolean[] {false, true}) {
       display.setData(DialogColors.NATIVE_DARK, nativeDark);
