@@ -11,7 +11,7 @@ set -euo pipefail
 # Per app.
 app=qlogg
 name=QLogg
-desc="Viewer for large and growing log files"
+desc="Desktop viewer and analyzer for large and growing log files"
 bundle_id=io.github.ajdailey.qlogg
 settings_dir=QLogg
 

@@ -13,9 +13,14 @@ vendor: QLogg
 homepage: https://github.com/ajdailey/qlogg
 license: Apache-2.0
 description: |-
-  Viewer for large and growing log files
-  QLogg follows growing files, searches with regular expressions and shows
-  matches in a filtered view, without loading the file into memory.
+  Desktop viewer and analyzer for large and growing log files
+  QLogg is a free, open-source log viewer for Windows, macOS and Linux. It
+  opens multi-gigabyte files without loading them into memory, follows growing
+  files through rotation, and searches with regular and boolean expressions
+  into filtered views. It splits CSV, TSV, Apache access, Serilog CLEF and
+  log4j XML logs into columns, highlights lines by rule, folds multi-line
+  entries, and lines up several files by timestamp. It runs locally, with no
+  account, no telemetry and no automatic network calls.
 mtime: "@MTIME@"
 umask: 0o022
 overrides:

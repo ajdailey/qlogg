@@ -12,11 +12,17 @@
 [![License](https://img.shields.io/github/license/ajdailey/qlogg)](LICENSE)
 [![Continuous build](https://img.shields.io/github/release-date-pre/ajdailey/qlogg?label=continuous)](https://github.com/ajdailey/qlogg/releases/tag/continuous)
 
-QLogg is a cross-platform viewer for large and growing log files, written in
-Java 21 with SWT. It has no telemetry or account, never checks for updates on
-its own (Help > Check for Updates opens the releases page in the browser), and
-needs no network to run; its only socket is a loopback endpoint that passes
-files from a second launch to the running instance.
+QLogg is a free, open-source log viewer for Windows, macOS and Linux. It opens
+multi-gigabyte files without loading them into memory, follows growing files
+through rotation, and searches with regular and boolean expressions into
+filtered views. It splits CSV, TSV, Apache access, Serilog CLEF and log4j XML
+logs into columns, highlights lines by rule, folds multi-line entries, and
+lines up several files by timestamp. It runs locally, with no account, no
+telemetry and no automatic network calls.
+
+QLogg is written in Java 21 with SWT. Help > Check for Updates opens the
+releases page in the browser, and the only socket is a loopback endpoint that
+passes files from a second launch to the running instance.
 
 QLogg is not an editor or a log collector, and it runs no macros, scripts or
 plugins.

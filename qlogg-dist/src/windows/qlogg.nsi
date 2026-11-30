@@ -10,7 +10,8 @@
 ;
 ; Silent use: /S plus /MACHINE, /USER or /PORTABLE, optionally /DESKTOP and
 ; /NOEXPLORERMENU, and optionally /D=<folder> as the last argument. /S alone
-; installs for the current user. /DESKTOP adds the desktop shortcut to a
+; installs for the current user, or upgrades the all-users install when the
+; caller is elevated and one exists. /DESKTOP adds the desktop shortcut to a
 ; regular install; /NOEXPLORERMENU clears the Explorer menu component. A
 ; silent install never starts QLogg; /MACHINE needs an elevated caller and
 ; otherwise exits 5 with a message on standard error. A per-user install exits
