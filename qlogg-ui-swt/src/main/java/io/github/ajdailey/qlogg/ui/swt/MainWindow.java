@@ -749,6 +749,16 @@ public final class MainWindow implements MainView, ApplicationListener {
     trackWindowState();
     dispatchWindowKeys();
     tabStrip.attach(application, menuBar.states());
+    TabClick.afterSelect(
+        tabStrip.tabs(),
+        new Runnable() {
+          @Override
+          public void run() {
+            if (canvas != null) {
+              canvas.control().setFocus();
+            }
+          }
+        });
     paletteListener =
         new PaletteListener() {
           @Override
@@ -1292,6 +1302,15 @@ public final class MainWindow implements MainView, ApplicationListener {
         new ResultsPane(
             resultsHolder, document, controller, keymap, palette, prefixListener, menuIcons);
     TabStrip.colorTabs(results.sets(), palette);
+    final LogCanvas filtered = results.canvas();
+    TabClick.afterSelect(
+        results.sets(),
+        new Runnable() {
+          @Override
+          public void run() {
+            filtered.control().setFocus();
+          }
+        });
     document.addListener(statusListener);
     document.filtered().addListener(filteredListener);
     ((GridData) position.getLayoutData()).widthHint = POSITION_WIDTH;
@@ -1303,7 +1322,8 @@ public final class MainWindow implements MainView, ApplicationListener {
     resultsHolder.layout(true);
     // Filtered view minimum.
     fitSplit();
-    // Arrow keys on a focused tab row show the neighbor and keep the focus there.
+    // Arrow keys on a focused tab row show the neighbor and keep the focus there; TabClick
+    // focuses the view after a click.
     if (!tabStrip.tabs().isFocusControl()) {
       canvas.control().setFocus();
     }

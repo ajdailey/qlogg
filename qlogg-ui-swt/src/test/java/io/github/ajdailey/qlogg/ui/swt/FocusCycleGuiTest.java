@@ -11,6 +11,7 @@ import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.theme.ThemeMode;
+import io.github.ajdailey.qlogg.app.view.SearchViewState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,7 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Control;
@@ -38,9 +40,10 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Focus Next Region and Focus Previous Region over a launcher-composed window: every region in
  * order each way, the main view and the file tab row alone while the main view fills the split, an
- * arrow key on the focused file tab row, F6 and Shift+F6 posted as keys, and Shift+F10 on the file
- * tab row opening its selected tab's menu. {@link WindowFocusCycle} skips a tab row with no tab and
- * a hidden, disabled or zero-size control.
+ * arrow key on the focused file tab row, F6 and Shift+F6 posted as keys, Shift+F10 on the file tab
+ * row opening its selected tab's menu, and a click on another tab of a focused tab row focusing
+ * that row's log view. {@link WindowFocusCycle} skips a tab row with no tab and a hidden, disabled
+ * or zero-size control.
  */
 @Tag("swt")
 class FocusCycleGuiTest {
@@ -126,14 +129,16 @@ class FocusCycleGuiTest {
   void shiftF10AfterF6ToTheFileTabRowOpensTheSelectedTabsMenu() throws IOException {
     PostedInput.assumeGtk();
     openTwoFiles();
+    // Shown in each failure message: this test fails intermittently in the full GUI gate only.
+    List<String> events = recordInput();
     CTabFolder tabs = window.tabStrip().tabs();
     PostedInput.f6(display, true);
-    assertEquals("search", awaitFocus("search"), "Shift+F6 from the main view");
+    assertEquals("search", awaitFocus("search"), "Shift+F6 from the main view " + events);
     PostedInput.f6(display, false);
-    assertEquals("main", awaitFocus("main"), "F6 from the search field");
+    assertEquals("main", awaitFocus("main"), "F6 from the search field " + events);
     PostedInput.f6(display, false);
     PostedInput.f6(display, false);
-    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from the main view");
+    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from the main view " + events);
     CTabItem selected = tabs.getSelection();
     DocumentController document = (DocumentController) selected.getData();
     // The strip's one menu, created hidden so a listener can see it open.
@@ -157,6 +162,7 @@ class FocusCycleGuiTest {
             shown[0] = true;
           }
         });
+    events.add("focus " + display.getFocusControl() + ", active " + display.getActiveShell());
     PostedInput.shiftF10(display);
     boolean opened =
         windows.await(
@@ -168,9 +174,59 @@ class FocusCycleGuiTest {
             });
     menu.setVisible(false);
     windows.settle();
-    assertTrue(opened, "the tab menu opened");
+    assertTrue(opened, "the tab menu opened; MenuDetect " + details + "; " + events);
     assertEquals(List.of(SWT.MENU_KEYBOARD), details);
     assertSame(selected, tabs.getSelection());
+  }
+
+  @Test
+  void aClickOnAnotherTabOfTheFocusedFileTabRowFocusesTheMainView() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFiles();
+    PostedInput.f6(display, false);
+    PostedInput.f6(display, false);
+    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from the main view");
+    CTabFolder tabs = window.tabStrip().tabs();
+    final DocumentController first = (DocumentController) tabs.getItem(0).getData();
+    clickTab(tabs.getItem(0));
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return controller.activeDocument() == first && window.canvas().document() == first;
+              }
+            }),
+        "the clicked tab shown");
+    assertEquals("main", awaitFocus("main"));
+  }
+
+  @Test
+  void aClickOnAnotherTabOfTheFocusedResultsTabRowFocusesTheFilteredView() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFiles();
+    DocumentController document = controller.activeDocument();
+    search(document, "line c");
+    controller.execute(CommandId.TOGGLE_KEEP_RESULTS);
+    search(document, "line d");
+    final CTabFolder sets = window.results().sets();
+    assertEquals(2, sets.getItemCount());
+    for (int i = 0; i < 3; i++) {
+      PostedInput.f6(display, false);
+    }
+    assertEquals("result tabs", awaitFocus("result tabs"), "F6 three times from the main view");
+    final CTabItem other = sets.getItem(sets.getSelectionIndex() == 0 ? 1 : 0);
+    clickTab(other);
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return sets.getSelection() == other;
+              }
+            }),
+        "the clicked results tab selected");
+    assertEquals("filtered", awaitFocus("filtered"));
   }
 
   @Test
@@ -252,6 +308,62 @@ class FocusCycleGuiTest {
         },
         Duration.ofSeconds(10));
     assumeTrue(control.isFocusControl(), "the window cannot take focus on this desktop");
+  }
+
+  /**
+   * Records each key, menu request, focus, activation, pointer entry and hover, and Show the
+   * display sends from now on, after the pointer position.
+   */
+  private List<String> recordInput() {
+    final List<String> events = new ArrayList<String>();
+    events.add("pointer " + display.getCursorLocation() + " over " + display.getCursorControl());
+    Listener record =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            events.add(
+                event.type + " " + event.keyCode + "/" + event.stateMask + " " + event.widget);
+          }
+        };
+    int[] types = {
+      SWT.KeyDown,
+      SWT.KeyUp,
+      SWT.MenuDetect,
+      SWT.FocusIn,
+      SWT.FocusOut,
+      SWT.Activate,
+      SWT.Deactivate,
+      SWT.MouseEnter,
+      SWT.MouseHover,
+      SWT.Show
+    };
+    for (int type : types) {
+      display.addFilter(type, record);
+    }
+    return events;
+  }
+
+  /** Clicks a tab a third of the way across, clear of its close button. */
+  private void clickTab(CTabItem item) {
+    Rectangle bounds = item.getBounds();
+    PostedInput.click(
+        display,
+        item.getParent().toDisplay(bounds.x + bounds.width / 3, bounds.y + bounds.height / 2));
+  }
+
+  /** Runs a search and waits for it to finish. */
+  private void search(final DocumentController document, String text) {
+    document.search().run(text, document.search().options());
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return document.search().state().phase() == SearchViewState.Phase.DONE;
+              }
+            }),
+        "search " + text);
+    windows.settle();
   }
 
   /** Runs a command and returns the region that holds focus after it. */

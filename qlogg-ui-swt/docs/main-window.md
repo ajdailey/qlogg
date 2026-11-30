@@ -93,6 +93,8 @@ document's controllers, which hold the viewport, selection and rows.
 | Shift+F10, Menu key | `showTabMenu` for the selected tab, below it ([Keyboard context menus](#keyboard-context-menus)) |
 | F6, Shift+F6 | Focus on the row, from the next or previous region ([Focus regions](#focus-regions)) |
 | Left, Right on the focused row | Selects the neighbor (`CTabFolder`); `showViews` leaves the focus on the row |
+| Click on another tab | `activate`, then `TabClick` focuses the main view, also when the row holds focus ([Focus regions](#focus-regions)) |
+| Click on the selected tab | Focus on the row (`CTabFolder`) |
 
 Disposing the selected item makes `CTabFolder` select a neighbor and send
 `SWT.Selection`; the tab listener ignores it during a move, so the dragged
@@ -378,6 +380,12 @@ from outside every region it goes to the first or the last.
   passes it to a child such as the chevron's tool bar. The focused folder marks
   its selected tab, so Shift+F10 opens that tab's menu
   ([Keyboard context menus](#keyboard-context-menus)).
+- A click that selects another tab focuses that row's log view, from any
+  region: the main view for the file tab row, the filtered view for the
+  results tab row (`TabClick.afterSelect`). Left and Right on a focused row
+  keep the focus there. `CTabFolder` selects inside its own `SWT.MouseDown`
+  listener, before any listener added later, so `TabClick` records the
+  selection in a display filter and compares it in a folder listener.
 - The search field region is the whole search row; a move into it focuses the
   pattern field.
 - `move` does nothing while focus is in another shell: on macOS a tool window

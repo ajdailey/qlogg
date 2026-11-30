@@ -169,7 +169,7 @@ file shows a notice in the status bar.
 | `Alt+Left`, `Alt+Right` (macOS: `Ctrl+Cmd+Left`, `Ctrl+Cmd+Right`) | Go back to the line before a jump, and forward again |
 | `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab |
 | `Space` | Switch between the main and the filtered view |
-| `F6`, `Shift+F6` | Move the keyboard focus to the next or previous region: main view, filtered view, tab row, result tabs, search field. On a tab row the arrow keys select a tab and `Shift+F10` opens its menu |
+| `F6`, `Shift+F6` | Move the keyboard focus to the next or previous region: main view, filtered view, tab row, result tabs, search field. On a tab row the arrow keys select a tab and keep the focus there, and `Shift+F10` opens its menu; clicking another tab focuses its log view |
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |

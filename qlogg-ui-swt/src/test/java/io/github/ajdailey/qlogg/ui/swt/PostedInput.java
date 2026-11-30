@@ -9,13 +9,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 
 /**
  * Posts Shift+F10, F6 and Shift+F6 as a user's input on GTK: through {@link Display#post} on GTK 3,
  * and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code Display.post}
- * fails. Skips the test where neither reaches the display. Callers run on GTK only.
+ * fails. Posts a primary-button click through XTest on both, since a posted mouse event does not
+ * reach a {@code CTabFolder} under Xvfb on GTK 3. Skips the test where neither reaches the display.
+ * Callers run on GTK only.
  */
 final class PostedInput {
   private static final Duration SETTLE = Duration.ofMillis(20);
@@ -32,6 +35,20 @@ final class PostedInput {
           xtst.XTestFakeKeyEvent(d, c, True, 0)
       for c in reversed(codes):
           xtst.XTestFakeKeyEvent(d, c, False, 0)
+      x11.XFlush(d)
+      x11.XCloseDisplay(d)
+      """;
+
+  private static final String XTEST_CLICK =
+      """
+      import ctypes, sys
+      x11 = ctypes.CDLL("libX11.so.6")
+      xtst = ctypes.CDLL("libXtst.so.6")
+      x11.XOpenDisplay.restype = ctypes.c_void_p
+      d = ctypes.c_void_p(x11.XOpenDisplay(None))
+      xtst.XTestFakeMotionEvent(d, -1, int(sys.argv[1]), int(sys.argv[2]), 0)
+      xtst.XTestFakeButtonEvent(d, 1, True, 0)
+      xtst.XTestFakeButtonEvent(d, 1, False, 0)
       x11.XFlush(d)
       x11.XCloseDisplay(d)
       """;
@@ -62,13 +79,23 @@ final class PostedInput {
     press(display, shift, SWT.F6, "ffc3");
   }
 
+  /**
+   * Moves the pointer to a point and clicks the primary button there.
+   *
+   * @param display the Display
+   * @param point display coordinates
+   */
+  static void click(Display display, Point point) {
+    xtest(display, XTEST_CLICK, Integer.toString(point.x), Integer.toString(point.y));
+  }
+
   /** Presses a key, with Shift when asked; {@code keysym} is the key's X keysym in hex. */
   private static void press(Display display, boolean shift, int keyCode, String keysym) {
     if (Gtk4.active()) {
       if (shift) {
-        xtest(display, "ffe1", keysym);
+        xtest(display, XTEST, "ffe1", keysym);
       } else {
-        xtest(display, keysym);
+        xtest(display, XTEST, keysym);
       }
       return;
     }
@@ -94,9 +121,9 @@ final class PostedInput {
     settle(display);
   }
 
-  private static void xtest(Display display, String... keysyms) {
-    List<String> command = new ArrayList<String>(List.of("python3", "-I", "-c", XTEST));
-    command.addAll(List.of(keysyms));
+  private static void xtest(Display display, String script, String... args) {
+    List<String> command = new ArrayList<String>(List.of("python3", "-I", "-c", script));
+    command.addAll(List.of(args));
     int exit;
     try {
       Process python =
@@ -111,7 +138,7 @@ final class PostedInput {
       Thread.currentThread().interrupt();
       throw new AssertionError(e);
     }
-    assumeTrue(exit == 0, "no python3 with libXtst for posted input under GTK 4");
+    assumeTrue(exit == 0, "no python3 with libXtst for posted input");
     settle(display);
   }
 
