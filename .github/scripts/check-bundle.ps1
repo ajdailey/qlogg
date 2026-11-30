@@ -14,8 +14,10 @@
 # decoys their lossy forms match go through both launchers, quoted and unquoted, by ShellExecute
 # and from a console: QLogg opens the named file and no decoy, also when qlogg.exe hands the name
 # to a running instance. A batch file calls qlogg.cmd: its echo state holds and its pipe ends
-# while QLogg runs. The universal zip, which has no runtime and no qlogg.exe, then runs the
-# qlogg.cmd launch check with $env:JAVA_HOME.
+# while QLogg runs. The CJK name typed after each launcher under the OEM console code page is
+# recorded. For the zip only: qlogg.exe copied to a folder outside the ANSI code page with no
+# short name must load qlogg.jar; what Java starts there is recorded. The universal zip, which has
+# no runtime and no qlogg.exe, then runs the qlogg.cmd launch check with $env:JAVA_HOME.
 $ErrorActionPreference = 'Stop'
 
 Add-Type -TypeDefinition @'
@@ -57,6 +59,18 @@ public static class WindowText {
       return true;
     }, IntPtr.Zero);
     return string.Join(" | ", texts);
+  }
+}
+
+public static class ShortPath {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+  static extern uint GetShortPathNameW(string path, StringBuilder shortPath, uint size);
+
+  // The 8.3 form of path, or path itself where a component has no short name.
+  public static string Of(string path) {
+    StringBuilder text = new StringBuilder(32768);
+    uint n = GetShortPathNameW(path, text, (uint) text.Capacity);
+    return n == 0 ? null : text.ToString();
   }
 }
 '@
@@ -124,12 +138,18 @@ function Test-Exe([string] $Exe, [string] $JavaHome, [string] $Machine, [string]
   $java = Join-Path $JavaHome 'bin\java.exe'
   $image = Get-PeMachine $Exe
   Write-Output "$Name qlogg.exe image: $image, expected $Machine"
-  $process = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -PassThru
+  $firstErr = Join-Path $work "$Name-first.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -RedirectStandardError $firstErr -PassThru
   $logFile = Join-Path $settings 'logs\qlogg.log'
   $secondErr = Join-Path $work "$Name-second.err"
   try {
     Wait-LogLine $logFile 'Main window open'
     $title = Wait-MainWindow $process.Id
+    if (-not $title) {
+      Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+      $process.WaitForExit(10000) | Out-Null
+      throw "$Name qlogg.exe opened no main window within 60 s; stderr:`n$([IO.File]::ReadAllText($firstErr))`nlog:`n$(Read-Log $logFile)"
+    }
     $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)")
     $second = Start-Process -FilePath $Exe -ArgumentList @('--settings', "`"$settings`"", "`"$handed`"") -RedirectStandardError $secondErr -PassThru
     # ExitCode reads null unless the handle was taken while the process ran.
@@ -586,6 +606,145 @@ function Test-UnicodeHandoff([string] $Bundle) {
   Write-Output "PASS: a qlogg.exe launch with an unquoted CJK name handed it to the running instance, titled [$title], and exited 0"
 }
 
+# Removes the 8.3 short name of $Path and of each folder above it that has one, leaving the
+# volume's 8dot3name setting as it is.
+function Remove-ShortNames([string] $Path) {
+  Write-Output "C: 8dot3name: $((Invoke-Cmd 'fsutil 8dot3name query C:' @{}).Stdout.Trim())"
+  $item = Get-Item -LiteralPath $Path
+  while ($item.Parent) {
+    $short = Split-Path -Leaf ([ShortPath]::Of($item.FullName))
+    if ($short -ne $item.Name) {
+      $result = Invoke-Cmd "fsutil file setshortname `"$($item.FullName)`" `"`"" @{}
+      if ($result.ExitCode -ne 0) { throw "fsutil file setshortname $($item.FullName) exited $($result.ExitCode): $($result.Stdout)" }
+      Write-Output "Removed short name $short of $($item.FullName)"
+    }
+    $item = $item.Parent
+  }
+}
+
+# Runs $Exe -v with its output redirected. Returns whether it exited within 60 s, its exit code,
+# its output and the text of the windows it showed.
+function Invoke-ExeVersion([string] $Exe, [string] $Name) {
+  $out = Join-Path $work "$Name-v.out"
+  $err = Join-Path $work "$Name-v.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList '-v' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+  # ExitCode reads null unless the handle was taken while the process ran.
+  $null = $process.Handle
+  $ended = $process.WaitForExit(60000)
+  $texts = ''
+  if (-not $ended) {
+    $texts = [WindowText]::Of($process.Id)
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  [pscustomobject] @{ Ended = $ended; ExitCode = $process.ExitCode; Stdout = [IO.File]::ReadAllText($out).Trim(); Stderr = [IO.File]::ReadAllText($err).Trim(); Windows = $texts }
+}
+
+# Starts $Exe (qlogg.exe, or javaw.exe with $Arguments ahead of QLogg's) on the mock log with
+# settings $Name and records whether QLogg's main window opens within 60 s, with QLogg's stderr
+# and log when it does not.
+function Measure-Window([string] $Exe, [string[]] $Arguments, [string] $Name) {
+  $settings = Join-Path $work "settings-$Name"
+  $err = Join-Path $work "$Name.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList ($Arguments + @('-l', '--settings', "`"$settings`"", "`"$log`"")) -RedirectStandardError $err -PassThru
+  $null = $process.Handle
+  $logFile = Join-Path $settings 'logs\qlogg.log'
+  try {
+    Wait-LogLine $logFile 'Main window open'
+    $text = Read-Log $logFile
+    $texts = if ($process.HasExited) { "exited $($process.ExitCode)" } else { [WindowText]::Of($process.Id) }
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    $process.WaitForExit(10000) | Out-Null
+  }
+  $opened = $text.Contains('Main window open')
+  $detail = if ($opened) { '' } else { "`nwindows or exit: $texts`nstderr: $([IO.File]::ReadAllText($err).Trim())`nlog:`n$text" }
+  Write-Output "MEASURED: $Name main window opened $opened$detail"
+}
+
+# The bundle copied to C:\gate\<CJK>\qlogg. First, with the folder's 8.3 short name, javaw.exe
+# runs the jar with the runtime and jar both named by their short paths. Then, with the short names
+# on that path removed so no form of it is in the ANSI code page: the runtime's java.exe -version
+# and qlogg.exe -v and a window start with the runtime in the folder, then the same through
+# JAVA_HOME naming $Bundle's runtime with the copy's runtime moved aside. qlogg.exe must print its
+# version from the folder; the rest is recorded.
+function Test-NonAnsiFolder([string] $Bundle) {
+  $gate = 'C:\gate'
+  $tree = Join-Path $gate "$([char]0x65E5)$([char]0x672C)\qlogg"
+  if (Test-Path -LiteralPath $gate) { Remove-Item -LiteralPath $gate -Recurse -Force }
+  New-Item -ItemType Directory -Path $tree | Out-Null
+  try {
+    Get-ChildItem -LiteralPath $Bundle | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $tree -Recurse }
+    $exe = Join-Path $tree 'qlogg.exe'
+    $runtime = Join-Path $tree 'runtime'
+    $short = [ShortPath]::Of($tree)
+    Write-Output "Short form of $tree`: $short"
+    if ($short -ne $tree) {
+      Measure-Window (Join-Path $short 'runtime\bin\javaw.exe') @('-jar', "`"$short\lib\qlogg.jar`"") 'non-ansi-short-path'
+    }
+
+    Remove-ShortNames $tree
+    $short = [ShortPath]::Of((Join-Path $tree 'lib\qlogg.jar'))
+    if (-not $short.Contains($tree)) { throw "$tree\lib\qlogg.jar keeps the short form $short" }
+    $java = & (Join-Path $runtime 'bin\java.exe') -version 2>&1 | ForEach-Object { "$_" }
+    Write-Output "MEASURED: java.exe -version from the runtime in $tree exited $LASTEXITCODE`n$($java -join "`n")"
+    # The step's exit status is the last native command's.
+    $global:LASTEXITCODE = 0
+    $v = Invoke-ExeVersion $exe 'non-ansi-runtime'
+    Write-Output "MEASURED: qlogg.exe -v with the runtime in $tree ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
+    if ($v.Stdout -ceq "qlogg $version") { Measure-Window $exe @() 'non-ansi-runtime' }
+
+    Move-Item -LiteralPath $runtime -Destination (Join-Path $tree 'runtime-aside')
+    $savedHome = $env:JAVA_HOME
+    $env:JAVA_HOME = Join-Path $Bundle 'runtime'
+    try {
+      $v = Invoke-ExeVersion $exe 'non-ansi'
+      Write-Output "MEASURED: qlogg.exe -v in $tree with JAVA_HOME ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
+      if ($v.Stdout -cne "qlogg $version") { throw "qlogg.exe in $tree printed [$($v.Stdout)] [$($v.Stderr)], expected qlogg $version" }
+      Measure-Window $exe @() 'non-ansi'
+    } finally {
+      $env:JAVA_HOME = $savedHome
+    }
+    Write-Output "PASS: qlogg.exe in $tree, which has no short name, loaded qlogg.jar and printed qlogg $version"
+  } finally {
+    Remove-Item -LiteralPath $gate -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
+# A CJK name typed after each launcher at a command prompt in a new console, which has the
+# system's OEM code page (no chcp 65001): cmd.exe /k runs a line given in UTF-16 as it runs a
+# typed one. The result is recorded.
+function Test-TypedName([string] $Bundle) {
+  $folder = Join-Path $work 'unicode'
+  $name = "$([char]0x65E5)$([char]0x672C).txt"
+  $path = Join-Path $folder $name
+  foreach ($exeName in @('qlogg.exe', 'qlogg.cmd')) {
+    $kind = $exeName.Substring(6)
+    $settings = Join-Path $env:LOCALAPPDATA "qlogg-ci\typed-$kind"
+    if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
+    $logFile = Join-Path $settings 'logs\qlogg.log'
+    $cpFile = Join-Path $work "typed-$kind-cp.txt"
+    $exe = Join-Path $Bundle $exeName
+    $before = Get-JavawIds
+    $javaw = $null
+    $line = "/d /k `"chcp >`"$cpFile`" & `"$exe`" -l -d 2 --settings `"$settings`" $name & exit`""
+    $console = Start-Process -FilePath $env:ComSpec -ArgumentList $line -WorkingDirectory $folder -PassThru
+    try {
+      if ($exeName -eq 'qlogg.cmd') { $javaw = Wait-NewJavaw $before }
+      Wait-LogLine $logFile 'Main window open'
+      Wait-LogLine $logFile "Command-line file: $path"
+      $text = Read-Log $logFile
+    } finally {
+      Stop-QLogg $settings $javaw
+    }
+    if (-not $console.WaitForExit(60000)) { throw "the $exeName console did not exit within 60 s" }
+    $codePage = (Get-Content -LiteralPath $cpFile -Raw).Trim()
+    if ($codePage.Contains('65001')) { throw "the new console has code page 65001: $codePage" }
+    $opened = $text.Contains("Command-line file: $path")
+    $lines = ($text -split "`r?`n" | Where-Object { $_ -match 'Command-line|argument|not opened|unopened' }) -join "`n"
+    Write-Output "MEASURED: $exeName typed under [$codePage]: opened $opened`n$lines"
+  }
+}
+
 # A batch file calls qlogg.cmd with its output captured through a pipe. The caller's echo state
 # holds after the call, and the pipe ends once QLogg's window is open, with QLogg still running.
 function Test-CmdCall([string] $Bundle) {
@@ -685,7 +844,9 @@ Test-CmdPrompt $bundle
 Test-UnicodeNames $bundle
 Test-UnicodeHandoff $bundle
 Test-CmdCall $bundle
+Test-TypedName $bundle
 if ($env:QLOGG_HOME) { return }
+Test-NonAnsiFolder $bundle
 
 $universal = Get-ChildItem dist -Filter 'qlogg-*.zip' |
   Where-Object { $_.Name -notmatch '-(linux|macos|windows)-' } |

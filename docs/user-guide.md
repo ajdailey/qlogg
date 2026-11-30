@@ -1160,16 +1160,19 @@ programs, such as a Japanese name on an English system:
 | Launch | Result |
 |---|---|
 | Dropped on `qlogg.exe` or `qlogg.cmd`, or passed to either by a program or shortcut | Opens |
-| Typed after `qlogg.exe` or `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`) |
+| Typed after `qlogg.exe` at a command prompt | Opens |
+| Typed after `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a message names it with `?` in place of the characters |
 | `java -jar qlogg.jar`, quoted | Not opened; a message names it with `?` in place of the characters |
 | `java -jar qlogg.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
 
 A launch with that message does not restore the previous session unless `-s`
 is given, and while QLogg runs it opens its own window beside the running one.
-Neither launcher starts from a folder whose path holds `;`. `qlogg.cmd` does
-not start from a folder whose path holds characters outside the code page;
-`qlogg.exe` starts there through the folder's 8.3 short name, which a volume
-can have turned off.
+Neither launcher starts from a folder whose path holds `;`. Neither starts
+QLogg from a folder whose path holds characters outside the code page, such as
+a profile folder with a Japanese user name on an English system: Java 21 does
+not start its runtime from such a folder, and does not load QLogg's native
+libraries from it, with or without the folder's 8.3 short name. Install QLogg
+in a folder whose path the code page can represent.
 
 ## Known issues
 

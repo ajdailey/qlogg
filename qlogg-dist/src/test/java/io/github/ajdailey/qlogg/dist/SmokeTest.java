@@ -16,6 +16,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
@@ -180,6 +181,30 @@ class SmokeTest {
     try (Run run = new Run(command, Map.of(), false)) {
       assertNotNull(run.await(Pattern.compile("^qlogg ")), run.seen.toString());
       // First line: LogManager prints an error first when it cannot load RetainingLogManager.
+      assertEquals("qlogg " + System.getProperty("qlogg.version"), run.seen.get(0));
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
+      assertEquals(0, run.process.exitValue());
+    }
+  }
+
+  /** {@code qlogg.exe}'s start, over a copy of the jar in a folder with a CJK name. */
+  @Test
+  void urlClassLoaderStartRunsTheJar() throws Exception {
+    Path folder;
+    try {
+      folder = temp.resolve("日本");
+    } catch (InvalidPathException e) {
+      assumeTrue(false, "file names cannot hold CJK under sun.jnu.encoding here");
+      return;
+    }
+    Path copy = Files.createDirectories(folder.resolve("lib")).resolve("qlogg.jar");
+    Files.copy(jar(), copy);
+    Path classes =
+        Path.of(ExeLoaderProbe.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    List<String> command =
+        List.of(java(), "-cp", classes.toString(), ExeLoaderProbe.class.getName(), "-v");
+    try (Run run = new Run(command, Map.of("QLOGG_PROBE_JAR", copy.toString()), false)) {
+      assertNotNull(run.await(Pattern.compile("^qlogg ")), run.seen.toString());
       assertEquals("qlogg " + System.getProperty("qlogg.version"), run.seen.get(0));
       assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
       assertEquals(0, run.process.exitValue());

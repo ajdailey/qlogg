@@ -12,7 +12,7 @@ dist_xml=qlogg-dist/src/build/dist.xml
 
 releases=$(grep -o 'temurin21-binaries/releases/download/jdk-[^"]*' "$dist_xml" |
   sed -e 's|.*/download/jdk-||' -e 's|%2B|+|' | LC_ALL=C sort -u)
-llvm_mingw=$(sed -n 's/.*name="llvm-mingw.archive" value="llvm-mingw-\([0-9]*\)-.*/\1/p' "$dist_xml")
+llvm_mingw=$(sed -n 's/.*name="llvm-mingw.version" value="\([0-9]*\)".*/\1/p' "$dist_xml")
 nsis=$(sed -n 's/.*name="nsis.deb" value="nsis_\([0-9.]*\)-.*/\1/p' "$dist_xml")
 if [ -z "$releases" ] || [ -z "$llvm_mingw" ] || [ -z "$nsis" ]; then
   echo "sbom-components.sh: no Temurin release, llvm-mingw release or NSIS version in $dist_xml" >&2

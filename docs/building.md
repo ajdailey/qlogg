@@ -71,8 +71,10 @@ toolchain.
 The Temurin JDK archives, llvm-mingw, `rcodesign`, `nfpm` and the `nsis`
 packages are downloaded once into `~/.cache/qlogg-build/`, outside the Maven
 cache and the app's own `~/.cache/qlogg` (`-Dqlogg.cache.dir` overrides it),
-and checked against pinned SHA-256 digests. Each build unpacks llvm-mingw
-(84 MB, 621 MB unpacked) into `qlogg-dist/target/tools/`.
+and checked against pinned SHA-256 digests. llvm-mingw (84 MB) is unpacked
+once, to 621 MB, into `llvm-mingw-<version>-<sha256>/` in the same folder;
+later builds reuse it while it holds `.complete`, the file the unpack writes
+last.
 
 With the same JDK (CI's Temurin 21.0.13.1+2), two builds of one commit write
 byte-identical jars, both `qlogg.exe` builds, archives, disk images, installers and

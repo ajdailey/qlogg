@@ -39,11 +39,15 @@
       location="${build}/tools/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"/>
   <!-- nfpm writes the .deb and .rpm; makensis, from Ubuntu 24.04's nsis and
        nsis-common packages, the Windows installers. -->
-  <!-- llvm-mingw cross-compiles qlogg.exe for both Windows targets. -->
-  <property name="llvm-mingw.archive" value="llvm-mingw-20261104-ucrt-ubuntu-22.04-x86_64.tar.xz"/>
+  <!-- llvm-mingw cross-compiles qlogg.exe for both Windows targets. It is
+       unpacked once into the cache, in a folder named for its version and
+       SHA-256. -->
+  <property name="llvm-mingw.version" value="20261104"/>
+  <property name="llvm-mingw.archive" value="llvm-mingw-${llvm-mingw.version}-ucrt-ubuntu-22.04-x86_64.tar.xz"/>
   <property name="llvm-mingw.sha256" value="919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926"/>
-  <property name="llvm-mingw.url" value="https://github.com/mstorsjo/llvm-mingw/releases/download/20261104"/>
-  <property name="llvm-mingw" location="${build}/tools/llvm-mingw"/>
+  <property name="llvm-mingw.url" value="https://github.com/mstorsjo/llvm-mingw/releases/download/${llvm-mingw.version}"/>
+  <property name="llvm-mingw"
+      location="${qlogg.cache.dir}/llvm-mingw-${llvm-mingw.version}-${llvm-mingw.sha256}"/>
   <property name="nfpm.archive" value="nfpm_2.48.0_Linux_x86_64.tar.gz"/>
   <property name="nfpm.sha256" value="6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750"/>
   <property name="nfpm.url" value="https://github.com/goreleaser/nfpm/releases/download/v2.48.0"/>
@@ -151,21 +155,58 @@ natives.macos-aarch64=${natives.macos-aarch64}
   <!-- qlogg.exe for each Windows target in ${build}/launcher/<target>/. -->
   <target name="exe" depends="archives" if="archives">
     <fetch url="${llvm-mingw.url}" name="${llvm-mingw.archive}" sha256="${llvm-mingw.sha256}"/>
-    <delete dir="${llvm-mingw}"/>
-    <mkdir dir="${llvm-mingw}"/>
-    <exec executable="tar" failonerror="true">
-      <arg value="-xJf"/>
-      <arg file="${qlogg.cache.dir}/${llvm-mingw.archive}"/>
-      <arg value="-C"/>
-      <arg file="${llvm-mingw}"/>
-      <arg value="--strip-components=1"/>
-    </exec>
+    <unpack-llvm-mingw/>
     <echo file="${build}/launcher/version.h" encoding="UTF-8">#define QLOGG_VERSION "${project.version}"
 #define QLOGG_VERSION_NUMBERS ${parsedVersion.majorVersion},${parsedVersion.minorVersion},${parsedVersion.incrementalVersion},0
 </echo>
     <launcher arch="x86_64" target="windows-x86_64"/>
     <launcher arch="aarch64" target="windows-aarch64"/>
   </target>
+
+  <!-- Unpacks llvm-mingw into ${llvm-mingw} unless .complete is there. The
+       unpack goes to a temporary folder in the cache, which gets .complete
+       last and is then renamed, so a build that stops part way, or runs
+       beside another, never leaves a partial toolchain under that name. -->
+  <macrodef name="unpack-llvm-mingw">
+    <sequential>
+      <local name="unpacked"/>
+      <available file="${llvm-mingw}/.complete" property="unpacked"/>
+      <local name="part"/>
+      <tempfile unless:set="unpacked" property="part" destdir="${qlogg.cache.dir}"
+          prefix="llvm-mingw-" suffix=".part"/>
+      <sequential unless:set="unpacked">
+        <mkdir dir="${part}"/>
+        <exec executable="tar" failonerror="true">
+          <arg value="-xJf"/>
+          <arg file="${qlogg.cache.dir}/${llvm-mingw.archive}"/>
+          <arg value="-C"/>
+          <arg file="${part}"/>
+          <arg value="--strip-components=1"/>
+        </exec>
+        <touch file="${part}/.complete"/>
+        <!-- A folder without .complete is a leftover; one with it is a
+             parallel build's copy. -->
+        <local name="stale"/>
+        <condition property="stale">
+          <and>
+            <available file="${llvm-mingw}" type="dir"/>
+            <not><available file="${llvm-mingw}/.complete"/></not>
+          </and>
+        </condition>
+        <delete if:set="stale" dir="${llvm-mingw}"/>
+        <!-- Fails when a parallel build renamed its copy first. -->
+        <exec executable="mv" failonerror="false">
+          <arg value="-T"/>
+          <arg file="${part}"/>
+          <arg file="${llvm-mingw}"/>
+        </exec>
+        <delete dir="${part}"/>
+      </sequential>
+      <fail message="${llvm-mingw} has no .complete after unpacking.">
+        <condition><not><available file="${llvm-mingw}/.complete"/></not></condition>
+      </fail>
+    </sequential>
+  </macrodef>
 
   <!-- Compiles src/windows/launcher with llvm-mingw for one target. jni.h
        comes from the build JDK and jni_md.h from the launcher source. lld

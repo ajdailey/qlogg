@@ -10,10 +10,14 @@
  *   and handed to Java as strings with no ANSI conversion, so file names
  *   outside the ANSI code page open exactly; java.exe and the jpackage
  *   launcher convert them lossily.
+ * - The jar path reaches Java the same way, so QLogg starts from a folder
+ *   outside the ANSI code page with no 8.3 short name; java.exe reads -jar
+ *   and -cp in that code page.
  *
  * Java: runtime\ beside this exe, else %JAVA_HOME%, else javaw.exe on %PATH%;
  * Java 21 or later, 64-bit, the same architecture as this exe. With none, a
- * dialog names the places searched.
+ * dialog names the places searched. A URLClassLoader over lib\qlogg.jar,
+ * built through JNI, loads the bootstrap's main.
  *
  * Built on Linux x86_64 by qlogg-dist with the pinned llvm-mingw toolchain;
  * the output is byte-reproducible (no linker timestamp, PeTimestamp restamps).
@@ -21,12 +25,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <jni.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 
 #define MAX_PATH_W 32768
-#define MAIN_CLASS "io/github/ajdailey/qlogg/bootstrap/Main"
+#define MAIN_CLASS "io.github.ajdailey.qlogg.bootstrap.Main"
 
 #if defined(__aarch64__)
 #define ARCH L"ARM64"
@@ -134,28 +139,106 @@ static HMODULE find_jvm(void) {
 }
 
 /*
- * -Djava.class.path=<exe dir>\lib\qlogg.jar. The JVM reads options in the
- * ANSI code page, so a path outside it takes its 8.3 short form.
+ * -Djava.class.path=<system directory>\qlogg-none.jar, a file that does not
+ * exist. With no class path the application class loader searches the
+ * current directory, where a planted class would run when the JDK looks a
+ * name up through that loader (java.util.logging.manager).
  */
 static char *class_path_option(void) {
   static const char prefix[] = "-Djava.class.path=";
-  static char option[sizeof prefix + MAX_PATH_W * 2];
-  wchar_t jar[MAX_PATH_W], short_jar[MAX_PATH_W];
-  const wchar_t *use = jar;
-  BOOL lossy = FALSE;
-  DWORD n;
+  static const char none[] = "\\qlogg-none.jar";
+  static char option[sizeof prefix - 1 + MAX_PATH + sizeof none];
+  UINT n;
 
-  swprintf(jar, MAX_PATH_W, L"%ls\\lib\\qlogg.jar", exe_dir);
-  WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, jar, -1, NULL, 0, NULL, &lossy);
-  if (lossy) {
-    n = GetShortPathNameW(jar, short_jar, MAX_PATH_W);
-    if (n > 0 && n < MAX_PATH_W) {
-      use = short_jar;
-    }
+  memcpy(option, prefix, sizeof prefix - 1);
+  n = GetSystemDirectoryA(option + sizeof prefix - 1, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) {
+    return NULL;
   }
-  memcpy(option, prefix, sizeof prefix);
-  WideCharToMultiByte(CP_ACP, 0, use, -1, option + sizeof prefix - 1, MAX_PATH_W * 2, NULL, NULL);
+  memcpy(option + sizeof prefix - 1 + n, none, sizeof none);
   return option;
+}
+
+/* Calls a static method returning an object; NULL with an exception pending on failure. */
+static jobject call_static(JNIEnv *env, const char *type, const char *name, const char *signature,
+                           ...) {
+  jclass class = (*env)->FindClass(env, type);
+  jmethodID method = class ? (*env)->GetStaticMethodID(env, class, name, signature) : NULL;
+  jobject result = NULL;
+  va_list args;
+
+  if (method) {
+    va_start(args, signature);
+    result = (*env)->CallStaticObjectMethodV(env, class, method, args);
+    va_end(args);
+  }
+  return result;
+}
+
+/* Calls an instance method returning an object; NULL with an exception pending on failure. */
+static jobject call(JNIEnv *env, jobject object, const char *name, const char *signature, ...) {
+  jmethodID method = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, object), name, signature);
+  jobject result = NULL;
+  va_list args;
+
+  if (method) {
+    va_start(args, signature);
+    result = (*env)->CallObjectMethodV(env, object, method, args);
+    va_end(args);
+  }
+  return result;
+}
+
+/* Constructs an object; NULL with an exception pending on failure. */
+static jobject construct(JNIEnv *env, const char *type, const char *signature, ...) {
+  jclass class = (*env)->FindClass(env, type);
+  jmethodID method = class ? (*env)->GetMethodID(env, class, "<init>", signature) : NULL;
+  jobject result = NULL;
+  va_list args;
+
+  if (method) {
+    va_start(args, signature);
+    result = (*env)->NewObjectV(env, class, method, args);
+    va_end(args);
+  }
+  return result;
+}
+
+/*
+ * Loads MAIN_CLASS through a URLClassLoader over new File(<exe dir>\lib\qlogg.jar)
+ * .toURI().toURL(), with the platform class loader as parent, and makes that
+ * loader the thread's context class loader. The path is a String built from
+ * UTF-16, so no code page applies. NULL with an exception pending on failure.
+ */
+static jclass load_main(JNIEnv *env) {
+  wchar_t jar[MAX_PATH_W];
+  jobject value, urls, loader;
+  jmethodID set_loader;
+  jclass url;
+  int n = swprintf(jar, MAX_PATH_W, L"%ls\\lib\\qlogg.jar", exe_dir);
+
+  if (n < 0 || !(value = (*env)->NewString(env, (const jchar *)jar, n)) ||
+      !(value = construct(env, "java/io/File", "(Ljava/lang/String;)V", value)) ||
+      !(value = call(env, value, "toURI", "()Ljava/net/URI;")) ||
+      !(value = call(env, value, "toURL", "()Ljava/net/URL;")) ||
+      !(url = (*env)->FindClass(env, "java/net/URL")) ||
+      !(urls = (*env)->NewObjectArray(env, 1, url, value)) ||
+      !(value = call_static(env, "java/lang/ClassLoader", "getPlatformClassLoader",
+                            "()Ljava/lang/ClassLoader;")) ||
+      !(loader = construct(env, "java/net/URLClassLoader",
+                           "([Ljava/net/URL;Ljava/lang/ClassLoader;)V", urls, value)) ||
+      !(value = call_static(env, "java/lang/Thread", "currentThread", "()Ljava/lang/Thread;")) ||
+      !(set_loader = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, value),
+                                         "setContextClassLoader", "(Ljava/lang/ClassLoader;)V"))) {
+    return NULL;
+  }
+  (*env)->CallVoidMethod(env, value, set_loader, loader);
+  if ((*env)->ExceptionCheck(env)) {
+    return NULL;
+  }
+  return (jclass)call_static(env, "java/lang/Class", "forName",
+                             "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
+                             (*env)->NewStringUTF(env, MAIN_CLASS), JNI_TRUE, loader);
 }
 
 static int error(const wchar_t *message) {
@@ -214,7 +297,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     options[i].optionString = (char *)OPTIONS[i];
     options[i].extraInfo = NULL;
   }
-  options[i].optionString = class_path_option();
+  if (!(options[i].optionString = class_path_option())) {
+    return error(L"QLogg cannot read the Windows system directory.");
+  }
   options[i].extraInfo = NULL;
   init.version = JNI_VERSION_21;
   init.nOptions = OPTION_COUNT + 1;
@@ -227,7 +312,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
 
   /* main runs on this thread; a failure leaves its exception pending. */
   args = main_args(env);
-  main = args ? (*env)->FindClass(env, MAIN_CLASS) : NULL;
+  main = args ? load_main(env) : NULL;
   method = main ? (*env)->GetStaticMethodID(env, main, "main", "([Ljava/lang/String;)V") : NULL;
   if (method) {
     (*env)->CallStaticVoidMethod(env, main, method, args);
