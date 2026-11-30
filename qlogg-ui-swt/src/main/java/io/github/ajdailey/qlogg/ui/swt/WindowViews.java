@@ -46,6 +46,7 @@ public final class WindowViews implements WindowRebuild {
 
   private final Display display;
   private final UiDispatcher ui;
+  private final ActivationOrder order;
   private final List<Entry> entries = new ArrayList<Entry>();
   private final Runnable step =
       new Runnable() {
@@ -85,6 +86,7 @@ public final class WindowViews implements WindowRebuild {
   WindowViews(Display display, UiDispatcher ui) {
     this.display = display;
     this.ui = ui;
+    this.order = new ActivationOrder(display);
   }
 
   /**
@@ -174,7 +176,7 @@ public final class WindowViews implements WindowRebuild {
           waiting = true;
         } else {
           e.builtDark = dark;
-          e.slot.rebuild();
+          e.slot.rebuild(order);
           rebuilds++;
           schedule();
           return;

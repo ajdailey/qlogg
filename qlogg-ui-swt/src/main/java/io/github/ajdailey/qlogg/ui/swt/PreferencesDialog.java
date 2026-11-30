@@ -814,7 +814,7 @@ final class PreferencesDialog {
     fill();
     message.setText(old.message.getText());
     folder.select(old.folder.selection());
-    WindowPlacement.PLATFORM.restore(shell, old.shell.getBounds());
+    WindowPlacement.PLATFORM.restore(shell, old.shell);
     shell.layout(true, true);
     shell.open();
   }

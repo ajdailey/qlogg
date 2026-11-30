@@ -1,11 +1,12 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
-import org.eclipse.swt.graphics.Rectangle;
+import java.util.List;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * How a main window is sized and positioned from its trim, and a window given stored bounds again,
- * one implementation per platform from {@link PlatformTraits#windowPlacement}.
+ * How a main window is sized and positioned from its trim, a window given the bounds of one it
+ * replaces, and windows stacked, one implementation per platform from {@link
+ * PlatformTraits#windowPlacement}.
  */
 public interface WindowPlacement {
   /** The running platform's placement. */
@@ -32,15 +33,23 @@ public interface WindowPlacement {
   void afterOpen(Shell shell, boolean maximized);
 
   /**
-   * Gives a shell bounds that {@code getBounds} returned, for this shell or one it replaces. win32
-   * SWT rounds a width and height in points to whole points, so at 150 % a width read as 200.67
-   * points comes back 1 px wider; there the shell then takes the pixels the bounds stand for.
+   * Gives a shell the bounds of another shell it replaces, which keeps its place until the call
+   * returns. win32 SWT converts bounds between pixels and whole points, so at 150 % a rectangle
+   * read and set again moves or grows by 1 px; there the shell then takes the source's pixels.
    * Elsewhere {@code setBounds}.
    *
    * @param shell the shell
-   * @param bounds the bounds, as {@code getBounds} returned them
+   * @param source the shell it replaces
    */
-  void restore(Shell shell, Rectangle bounds);
+  void restore(Shell shell, Shell source);
+
+  /**
+   * Stacks shells in a given order without activating them: on win32 through {@code moveAbove},
+   * elsewhere nothing.
+   *
+   * @param topFirst the shells, top first
+   */
+  void restack(List<Shell> topFirst);
 
   /**
    * Redraws a shell's frame and title bar: on win32 through {@code SWP_FRAMECHANGED}, which

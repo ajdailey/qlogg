@@ -4,17 +4,21 @@ import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
 import java.nio.file.Path;
-import org.eclipse.swt.graphics.Rectangle;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Shell;
 
 /**
  * The state of a main window that only its widgets hold, read before a rebuild disposes it and
  * applied to the window that replaces it: placement, minimized, full screen, Always on Top, the
- * focused view, the active shell, and the open tool windows with their bounds, the scratchpad's
- * tabs, the Show Log text, the shortcuts filter and the guide's location. Bounds go back through
- * {@link WindowPlacement#restore}, to the pixel. The controllers hold everything else. Confined to
- * the UI thread.
+ * focused view, the active shell, and the open tool windows, the scratchpad's tabs, the Show Log
+ * text, the shortcuts filter and the guide's location. Bounds go back through {@link
+ * WindowPlacement#restore}, to the pixel, and the tool windows' stacking through {@link
+ * WindowPlacement#restack}, in the {@link ActivationOrder} read before the swap. The controllers
+ * hold everything else. Confined to the UI thread.
  */
 final class RebuildState {
   /** Where the focus was in the main window. */
@@ -25,10 +29,10 @@ final class RebuildState {
     QUICK_FIND
   }
 
-  /** An open tool window's shell and bounds. */
-  private record Tool(Shell shell, Rectangle bounds) {
+  /** An open tool window's shell. */
+  private record Tool(Shell shell) {
     static Tool of(Shell shell) {
-      return shell == null || shell.isDisposed() ? null : new Tool(shell, shell.getBounds());
+      return shell == null || shell.isDisposed() ? null : new Tool(shell);
     }
   }
 
@@ -38,7 +42,6 @@ final class RebuildState {
   private final boolean maximized;
   private final boolean fullScreen;
   private final WindowGeometry.Request normal;
-  private final Rectangle bounds;
   private final boolean onTop;
   private final Focus focus;
   private final Shell active;
@@ -54,6 +57,9 @@ final class RebuildState {
   private final Tool guide;
   private final Path guideFile;
   private final String guideAt;
+  private final ActivationOrder order;
+  private final List<Shell> stack;
+  private final Map<Shell, Shell> reopened = new HashMap<Shell, Shell>();
   private Shell reactivate;
 
   /**
@@ -61,15 +67,16 @@ final class RebuildState {
    *
    * @param window the window a rebuild replaces
    * @param controller its controller
+   * @param order the Display's activation order
    */
-  RebuildState(MainWindow window, ApplicationController controller) {
+  RebuildState(MainWindow window, ApplicationController controller, ActivationOrder order) {
+    this.order = order;
     shell = window.shell();
     visible = shell.getVisible();
     minimized = shell.getMinimized();
     maximized = window.windowMaximized();
     fullScreen = window.fullScreen();
     normal = window.windowBounds();
-    bounds = shell.getBounds();
     onTop = controller.alwaysOnTop().shown();
     focus = focusOf(window, shell.getDisplay().getFocusControl());
     active = shell.getDisplay().getActiveShell();
@@ -89,6 +96,13 @@ final class RebuildState {
     guideFile = guide == null ? null : window.guideWindow().file();
     String at = guide == null ? null : window.guideWindow().location();
     guideAt = at != null && at.startsWith("file:") ? at : null;
+    List<Shell> tools = new ArrayList<Shell>();
+    for (Shell owned : shell.getShells()) {
+      if (!owned.isDisposed() && owned.isVisible()) {
+        tools.add(owned);
+      }
+    }
+    stack = order.topFirst(tools);
   }
 
   /**
@@ -101,15 +115,15 @@ final class RebuildState {
       next.place(normal, null);
       next.shell().setMaximized(maximized);
     } else {
-      WindowPlacement.PLATFORM.restore(next.shell(), bounds);
+      WindowPlacement.PLATFORM.restore(next.shell(), shell);
     }
   }
 
   /**
    * Opens the new window when the old one showed, with its full screen, Always on Top and tool
-   * windows, minimized when the old one was, and activates the shell that was active: the focused
-   * part of the main window, a tool window, or another window; a minimized window activates only
-   * another main window.
+   * windows, minimized when the old one was, stacks the reopened tool windows as the old ones were,
+   * and activates the shell that was active: the focused part of the main window, a tool window, or
+   * another window; a minimized window activates only another main window.
    *
    * @param next the new window, its tabs added
    */
@@ -125,6 +139,7 @@ final class RebuildState {
       next.setFullScreen(true);
     }
     reopen(next);
+    restack();
     if (minimized) {
       next.shell().setMinimized(true);
       if (active != null && active != shell && !active.isDisposed() && active.getParent() == null) {
@@ -162,6 +177,19 @@ final class RebuildState {
     }
   }
 
+  /** Stacks the reopened tool windows in the order of the windows they replace. */
+  private void restack() {
+    List<Shell> topFirst = new ArrayList<Shell>();
+    for (Shell old : stack) {
+      Shell next = reopened.get(old);
+      if (next != null && !next.isDisposed()) {
+        topFirst.add(next);
+      }
+    }
+    WindowPlacement.PLATFORM.restack(topFirst);
+    order.raised(topFirst);
+  }
+
   /** Reopens the tool windows at their bounds and keeps the one that was active. */
   private void reopen(MainWindow next) {
     if (marks != null) {
@@ -195,11 +223,12 @@ final class RebuildState {
     }
   }
 
-  private void restore(Tool tool, Shell reopened) {
-    if (!reopened.isDisposed()) {
-      WindowPlacement.PLATFORM.restore(reopened, tool.bounds());
+  private void restore(Tool tool, Shell next) {
+    if (!next.isDisposed() && !tool.shell().isDisposed()) {
+      WindowPlacement.PLATFORM.restore(next, tool.shell());
+      reopened.put(tool.shell(), next);
       if (tool.shell() == active) {
-        reactivate = reopened;
+        reactivate = next;
       }
     }
   }

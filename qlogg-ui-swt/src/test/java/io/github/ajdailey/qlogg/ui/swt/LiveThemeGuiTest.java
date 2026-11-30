@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
 import static io.github.ajdailey.qlogg.ui.swt.SameRectangle.assertSameRectangle;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,6 +24,7 @@ import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.folder.NamePattern;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogColors;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qlogg.ui.swt.platform.Win32Windows;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -469,6 +471,44 @@ class LiveThemeGuiTest {
     windows.settle();
     assertEquals(0, slot.busy().active());
     assertNull(next.shell().getCursor());
+  }
+
+  /**
+   * G1 on win32: at 150 % a rebuild moved tool windows by 1 px, and every rebuild stacked them in
+   * reopen order. Each reopened window keeps its window rectangle in pixels, at the runner's scale,
+   * and its place in the stack; the window that was active stays active.
+   */
+  @Test
+  void viewThemeKeepsToolWindowPixelsAndStacking() throws IOException {
+    assumeTrue(WIN32, "win32 window rectangles and stacking");
+    start(new Display(), "stacking", 900, 600);
+    slot.showLog("mock log line");
+    slot.window().logShell().setBounds(41, 40, 401, 301);
+    slot.showScratchpad("mock scratch text", false);
+    slot.window().scratchpad().shell().setBounds(70, 61, 403, 302);
+    slot.showKeyboardShortcuts();
+    slot.window().shortcuts().shell().setBounds(100, 82, 502, 400);
+    windows.settle();
+    MainWindow old = slot.window();
+    Shell[] before = {old.shortcuts().shell(), old.scratchpad().shell(), old.logShell()};
+    assertTrue(Win32Windows.above(before[0], before[1]), "Keyboard Shortcuts above Scratchpad");
+    assertTrue(Win32Windows.above(before[1], before[2]), "Scratchpad above Show Log");
+    int[][] pixels = new int[before.length][];
+    for (int i = 0; i < before.length; i++) {
+      pixels[i] = Win32Windows.pixels(before[i]);
+    }
+
+    switchTo(true);
+    windows.settle();
+
+    MainWindow now = slot.window();
+    Shell[] after = {now.shortcuts().shell(), now.scratchpad().shell(), now.logShell()};
+    for (int i = 0; i < after.length; i++) {
+      assertArrayEquals(pixels[i], Win32Windows.pixels(after[i]), after[i].getText());
+    }
+    assertTrue(Win32Windows.above(after[0], after[1]), "Keyboard Shortcuts above Scratchpad");
+    assertTrue(Win32Windows.above(after[1], after[2]), "Scratchpad above Show Log");
+    assertSame(after[0], display.getActiveShell(), "Keyboard Shortcuts stays active");
   }
 
   @Test

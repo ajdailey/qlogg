@@ -122,7 +122,8 @@ lay out again once `CTabFolder` measures their buttons on a later UI turn
 | Minimized | Minimized again after open, with the restore bounds kept; a minimized window rebuilds like a shown one and activates only another main window that was active |
 | Always on Top | `setOnTop` before open |
 | Focus (main view, filtered view, search row, quick find) and the active shell | Restored when the main window or one of its tool windows was active |
-| Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at their bounds (`WindowPlacement.restore`) with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
+| Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at the bounds of the windows they replace (`WindowPlacement.restore`) with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
+| Tool window stacking order | The reopened tool windows stacked as the old ones were (`WindowPlacement.restack`, in `ActivationOrder`), before the active shell is activated |
 | Command palette, context menus, a status notice | Closed |
 
 A rebuild of one window takes 187 to 334 ms on `windows-2025` (1, 5 and 20
@@ -131,14 +132,22 @@ the 100 ms UI bound; a switch is rare and user-initiated, and the stall is
 accepted. The user guide reloads at its last anchor; JavaScript is off, so the
 scroll position within a section is not kept.
 
-`WindowPlacement.restore` gives a shell bounds `getBounds` returned. On win32
-`getBounds` returns a `Rectangle.OfFloat` holding the exact pixels in points,
-and SWT 3.135.0 `setBounds` rounds the width and height to whole points, so at
-150% a 301 px window comes back 302 px (G1, Preferences and tool windows).
-`Win32WindowPlacement.restore` then sets the pixels the bounds stand for with
-`SetWindowPos` (`Win32ListBox` members), only when every bound is a whole pixel
-at `Monitor.getZoom()`. Positions and sizes on multiples of 3 px are exact at
-150% without it (OBERON, QCaret). Elsewhere `restore` is `setBounds`.
+`WindowPlacement.restore` gives a new shell the bounds of the shell it
+replaces. Under monitor-specific scaling, SWT 3.135.0's default on win32,
+`getBounds` and `setBounds` convert through whole points, so at 150% an origin
+or size 1 px above a multiple of 3 px grows by 1 px (G1, OBERON and QCaret).
+`Win32WindowPlacement.restore` compares the two shells' sizes (`getSize`) and
+client area offsets (`Display.map`), which SWT returns in fractional points,
+and sets the source's pixels with `SetWindowPos` (`Win32ListBox` members). A
+minimized source, or a value that is no whole pixel, keeps SWT's rounding.
+Elsewhere `restore` is `setBounds`.
+
+`WindowPlacement.restack` (win32 `moveAbove`, which does not activate;
+elsewhere nothing) stacks the reopened tool windows in the old ones' order.
+Reopening alone leaves them in reopen order, the last on top (G1, QCaret). The
+order comes from `ActivationOrder`, an `SWT.Activate` Display filter that
+`WindowViews` creates: on win32 a user raises an owned window only by
+activating it.
 
 - win32: a check box is a plain `Button` with `SWT.CHECK`, created under the
   native setting. Under the dark one win32 draws the box dark (unchecked

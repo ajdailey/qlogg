@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -15,6 +16,7 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.internal.DPIUtil;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
@@ -27,8 +29,9 @@ import org.junit.jupiter.api.Test;
  * Each {@link WindowPlacement} class on any platform: win32 places again with the measured trim and
  * fits a shell into a work area, GTK 3 sets no location under Wayland, only {@link
  * Gtk4WindowPlacement} maximizes a shell again after {@code open}, {@link
- * Win32WindowPlacement#pixels} reads the whole pixels bounds stand for, and the running platform's
- * {@code restore} gives a shell another shell's bounds, on win32 to the pixel.
+ * Win32WindowPlacement#pixels} reads the whole pixels a location and size stand for, and the
+ * running platform's {@code restore} gives a shell another shell's bounds, on win32 to the pixel.
+ * On win32 {@link Win32WindowPlacement#restack} stacks shells without activating them.
  */
 @Tag("swt")
 class WindowPlacementTest {
@@ -124,21 +127,39 @@ class WindowPlacementTest {
   }
 
   /**
-   * G1 at 150 %: a window came back 1 px wider after a rebuild, since {@code setBounds} rounds a
-   * width of 200.67 points to 201, 302 px for 301. The widths and x are not multiples of 3 px, the
-   * case that drifts at 150 %.
+   * G1 at 150 %: a rebuild moved origins and sizes that are no multiple of 3 px by 1 px. With
+   * monitor-specific scaling SWT reads a window's bounds as whole points ({@code
+   * DPIUtil.pixelToPoint}) and sets them back through {@code DPIUtil.pointToPixel}; the fractional
+   * points of a size and a client offset hold the pixels.
    */
   @Test
-  void win32PixelsAreTheWholePixelsBoundsStandFor() {
-    Rectangle.OfFloat read = new Rectangle.OfFloat(201 / 1.5f, 100f, 301 / 1.5f, 200 / 1.5f);
-    assertArrayEquals(new int[] {201, 150, 301, 200}, Win32WindowPlacement.pixels(read, 1.5f));
+  void win32PixelsSurviveWhereWholePointsDrift() {
+    int[][] g1 = {
+      {640, 520, 640, 330},
+      {130, 520, 600, 420},
+      {40, 460, 700, 380},
+      {1300, 90, 500, 300},
+      {640, 100, 640, 600},
+      {61, 50, 401, 301}
+    };
+    for (int[] window : g1) {
+      for (int pixels : window) {
+        int roundTrip = DPIUtil.pointToPixel(DPIUtil.pixelToPoint(pixels, 150), 150);
+        assertEquals(pixels % 3 == 1 ? pixels + 1 : pixels, roundTrip, "whole points: " + pixels);
+      }
+      Point.OfFloat offset = new Point.OfFloat(-window[0] / 1.5f, -window[1] / 1.5f);
+      Point.OfFloat size = new Point.OfFloat(window[2] / 1.5f, window[3] / 1.5f);
+      assertArrayEquals(
+          new int[] {-window[0], -window[1], window[2], window[3]},
+          Win32WindowPlacement.pixels(offset, size, 1.5f));
+    }
     assertArrayEquals(
         new int[] {40, 30, 300, 200},
-        Win32WindowPlacement.pixels(new Rectangle.OfFloat(40, 30, 300, 200), 1f));
+        Win32WindowPlacement.pixels(new Point(40, 30), new Point(300, 200), 1f));
     assertEquals(
         0,
-        Win32WindowPlacement.pixels(new Rectangle.OfFloat(0f, 0f, 200.5f, 100f), 1.5f).length,
-        "300.75 px is no whole pixel");
+        Win32WindowPlacement.pixels(new Point(427, 347), new Point(200, 100), 1.5f).length,
+        "640.5 px is no whole pixel");
   }
 
   @Test
@@ -146,19 +167,53 @@ class WindowPlacementTest {
     Shell source = new Shell(display);
     source.setBounds(61, 50, 401, 301);
     Rectangle read = source.getBounds();
-    WindowPlacement.PLATFORM.restore(shell, read);
+    WindowPlacement.PLATFORM.restore(shell, source);
     Rectangle restored = shell.getBounds();
     assertEquals(read.width, restored.width);
     assertEquals(read.height, restored.height);
     if (!Gtk4.active()) {
       assertEquals(read, restored);
     }
-    if (read instanceof Rectangle.OfFloat wanted && restored instanceof Rectangle.OfFloat now) {
-      assertEquals(wanted.getWidth(), now.getWidth(), 0.01f, "width in points");
-      assertEquals(wanted.getHeight(), now.getHeight(), 0.01f, "height in points");
+    if ("win32".equals(SWT.getPlatform())) {
+      assertEquals(source.getSize(), shell.getSize(), "size in points");
+      assertEquals(
+          display.map(null, source, 0, 0), display.map(null, shell, 0, 0), "client area offset");
     }
     WindowPlacement.PLATFORM.redrawFrame(shell);
     assertEquals(restored, shell.getBounds(), "a frame redraw keeps the bounds");
+  }
+
+  /** Only win32 restacks: the list's first shell ends on top, and none is activated. */
+  @Test
+  void win32RestacksWithoutActivating() {
+    assumeTrue("win32".equals(SWT.getPlatform()), "win32 stacking");
+    shell.setBounds(40, 40, 600, 400);
+    shell.open();
+    Shell first = new Shell(shell);
+    Shell second = new Shell(shell);
+    first.setBounds(60, 60, 200, 150);
+    second.setBounds(80, 80, 200, 150);
+    first.open();
+    second.open();
+    shell.setActive();
+    assertTrue(active(shell), "the main shell is active");
+    new Win32WindowPlacement().restack(List.of(first, second));
+    assertSame(shell, display.getActiveShell(), "restack activates nothing");
+    assertTrue(Win32Windows.above(first, second), "first above second");
+    new Win32WindowPlacement().restack(List.of(second, first));
+    assertTrue(Win32Windows.above(second, first), "second above first");
+  }
+
+  private boolean active(final Shell target) {
+    return EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return display.getActiveShell() == target;
+          }
+        },
+        Duration.ofSeconds(5));
   }
 
   private boolean maximized(final Shell target, final boolean state) {
