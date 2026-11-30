@@ -124,17 +124,8 @@ $livecheck
   conflicts_with cask: "$sibling"
   depends_on :macos
 
-  # Started through a symlink, the launcher has no bundle identity; the shim runs it from the app.
-  shim = "#{staged_path}/$app.wrapper.sh"
   app "$name.app"
-  binary shim, target: "$app"
-
-  preflight do
-    File.write shim, <<~SH
-      #!/bin/sh
-      exec "#{appdir}/$name.app/Contents/MacOS/$name" "\$@"
-    SH
-  end
+  binary "#{appdir}/$name.app/Contents/Resources/bin/$app"
 
   zap trash: [
     "~/Library/Application Support/$settings_dir",

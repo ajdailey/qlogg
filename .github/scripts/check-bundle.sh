@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Unpacks the $TARGET bundle from dist/, checks that a Linux archive holds
-# portable.txt and no qlogg.conf, verifies a macOS bundle's signature,
+# portable.txt and no qlogg.conf, verifies a macOS bundle's signature and that
+# its Contents/Resources/bin/qlogg is executable and matches the source,
 # checks that its runtime reports os.arch $EXPECTED_ARCH, has jdk.charsets and
-# no keytool, and starts the bundle's launcher until the main window opens. A
+# no keytool, and starts the bundle's launcher (on macOS through a link to that
+# script) until the main window opens. A
 # second launch then hands a file to the running bundle and exits 0. The same
 # run follows with the universal zip's bin/qlogg, which has no runtime, on
 # $JAVA_HOME. Linux uses a private Xvfb display.
@@ -31,13 +33,13 @@ case "${QLOGG_HOME:+installed-}$TARGET" in
     ;;
   installed-macos-*)
     app="$QLOGG_HOME"
-    launcher="$app/Contents/MacOS/QLogg"
+    launcher="$work/path/qlogg"
     runtime="$app/Contents/runtime/Contents/Home"
     ;;
   macos-*)
     unzip -q dist/qlogg-*-"$TARGET".zip -d "$work"
     app="$work/QLogg.app"
-    launcher="$app/Contents/MacOS/QLogg"
+    launcher="$work/path/qlogg"
     runtime="$app/Contents/runtime/Contents/Home"
     ;;
   *)
@@ -49,6 +51,14 @@ runtime="$(cd "$runtime" && pwd -P)"
 
 if [ "$(uname -s)" = Darwin ]; then
   codesign --verify --deep --strict --verbose=2 "$app"
+  # The bundle starts through a link to its command-line script, as from the
+  # Homebrew cask's qlogg.
+  script="$app/Contents/Resources/bin/qlogg"
+  [ -x "$script" ] || { echo "FAIL: $script is missing or not executable" >&2; exit 1; }
+  cmp "$script" qlogg-dist/src/macos/qlogg \
+    || { echo "FAIL: $script differs from qlogg-dist/src/macos/qlogg" >&2; exit 1; }
+  mkdir -p "$work/path"
+  ln -s "$script" "$work/path/qlogg"
 fi
 "$runtime/bin/java" --list-modules | grep '^jdk\.charsets@' >/dev/null \
   || { echo "FAIL: runtime lacks jdk.charsets" >&2; exit 1; }

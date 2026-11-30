@@ -109,8 +109,9 @@ Release candidates and releases, macOS:
 brew install --cask ajdailey/tap/qlogg@beta
 ```
 
-The two casks conflict, and `brew uninstall --zap --cask qlogg` (or
-`qlogg@beta`) removes the app and its settings.
+Each cask links `qlogg` on the path to `QLogg.app/Contents/Resources/bin/qlogg`,
+a script that runs the app. The two casks conflict, and `brew uninstall --zap
+--cask qlogg` (or `qlogg@beta`) removes the app and its settings.
 
 | Download | Installs |
 |---|---|
@@ -118,7 +119,7 @@ The two casks conflict, and `brew uninstall --zap --cask qlogg` (or
 | `-setup.exe`, for all users | `C:\Program Files\QLogg`; Windows asks for administrator approval when Next leaves the type page |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
-| `.dmg` (macOS) | Open it and drag `QLogg.app` onto the `Applications` link beside it. Delete `/Applications/QLogg.app` to remove it; the settings stay in `~/Library/Application Support/QLogg` |
+| `.dmg` (macOS) | Open it and drag `QLogg.app` onto the `Applications` link beside it. Delete `/Applications/QLogg.app` to remove it; the settings stay in `~/Library/Application Support/QLogg`. For `qlogg` on the command line: `sudo ln -s /Applications/QLogg.app/Contents/Resources/bin/qlogg /usr/local/bin/qlogg` |
 
 The all-users and current-user installs add a Start menu shortcut, Open With
 for `.log` and `.txt` (never the default program) and an Installed apps entry,

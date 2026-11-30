@@ -550,7 +550,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
   </macrodef>
 
   <!-- QLogg.app: the jpackage launcher from the target JDK's jdk.jpackage
-       module reads Contents/app/QLogg.cfg and runs Contents/runtime. The
+       module reads Contents/app/QLogg.cfg and runs Contents/runtime.
+       Contents/Resources/bin/qlogg, the command-line script that execs it,
+       is sealed as a resource. The
        bundle is ad-hoc signed with rcodesign; with qlogg.macsign set, that
        command then runs on it, with RCODESIGN naming rcodesign, before the
        zip and disk image take it. It
@@ -602,11 +604,12 @@ natives.macos-aarch64=${natives.macos-aarch64}
       <copy file="${basedir}/src/icons/QLogg.icns" todir="${contents}/Resources"/>
       <copy todir="${contents}/Resources"><fileset refid="notices"/></copy>
       <copy file="${basedir}/src/dist/THIRD-PARTY.txt" todir="${contents}/Resources"/>
+      <copy file="${basedir}/src/macos/qlogg" todir="${contents}/Resources/bin"/>
       <!-- The zip sets its own modes; DmgImage takes them from the tree. -->
       <chmod perm="755" type="dir"><dirset dir="${app}"/></chmod>
       <chmod perm="644" type="file"><fileset dir="${app}"/></chmod>
       <chmod perm="755" type="file">
-        <fileset dir="${contents}" includes="MacOS/QLogg,runtime/Contents/Home/bin/*,runtime/Contents/Home/lib/jspawnhelper"/>
+        <fileset dir="${contents}" includes="MacOS/QLogg,Resources/bin/qlogg,runtime/Contents/Home/bin/*,runtime/Contents/Home/lib/jspawnhelper"/>
       </chmod>
 
       <fetch url="${rcodesign.url}" name="${rcodesign.archive}" sha256="${rcodesign.sha256}"/>
@@ -631,9 +634,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
       <mkdir dir="${out}"/>
       <zip destfile="${out}/qlogg-${project.version}-@{target}.zip" modificationtime="${archive.time}">
         <zipfileset dir="${build}/bundles/@{target}" filemode="755"
-            includes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
+            includes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/Resources/bin/qlogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
         <zipfileset dir="${build}/bundles/@{target}"
-            excludes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
+            excludes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/Resources/bin/qlogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
       </zip>
       <macos-dmg target="@{target}"/>
     </sequential>

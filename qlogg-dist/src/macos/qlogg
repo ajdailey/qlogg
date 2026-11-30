@@ -1,0 +1,18 @@
+#!/bin/sh
+# QLogg.app/Contents/Resources/bin/qlogg: runs the app's launcher by its path in
+# the bundle, so the process has the bundle's identity when started through a
+# link to this script. Uses no readlink -f or realpath, which macOS 11 lacks.
+self=$0
+while [ -h "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=${self%/*}/$link ;;
+    esac
+done
+case $self in
+    */*) bin=${self%/*} ;;
+    *) bin=. ;;
+esac
+contents=$(cd "$bin/../.." && pwd -P)
+exec "$contents/MacOS/QLogg" "$@"

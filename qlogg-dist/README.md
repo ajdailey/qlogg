@@ -34,7 +34,7 @@ every target runs the jar that was tested.
 |---|---|---|
 | Linux | `-portable.tar.gz` | `qlogg/bin/qlogg`, `qlogg/lib/qlogg.jar`, `qlogg/lib/swt/`, `qlogg/runtime/`, `qlogg/portable.txt` |
 | Windows | `-portable.zip` | `qlogg/qlogg.exe`, `qlogg/qlogg.cmd`, `qlogg/register-associations.cmd`, `qlogg/lib/qlogg.jar`, `qlogg/lib/swt/`, `qlogg/runtime/`, `qlogg/portable.txt` |
-| macOS | `.zip` | `QLogg.app/Contents/{Info.plist, MacOS/QLogg, app/QLogg.cfg, app/lib/qlogg.jar, runtime/, Resources/QLogg.icns, Resources/swt/}` |
+| macOS | `.zip` | `QLogg.app/Contents/{Info.plist, MacOS/QLogg, app/QLogg.cfg, app/lib/qlogg.jar, runtime/, Resources/QLogg.icns, Resources/bin/qlogg, Resources/swt/}` |
 
 `lib/swt/` holds the target's natives, `about.html` and `about_files/`,
 unzipped from the same fragment the jar carries, so the bootstrap verifies
@@ -316,6 +316,7 @@ drops out of the report without an error. Running the profile is in
 | `qlogg.cmd` (cmd.exe) | Runs `lib\qlogg.jar` with `runtime\bin\javaw.exe`, else `%JAVA_HOME%\bin\javaw.exe`, else `javaw.exe` on `PATH`, with no version or 64-bit check; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -Dqlogg.launcher=cmd`, with the arguments in `QLOGG_CMDLINE`. Started as `cmd.exe /c ""<qlogg.cmd>" ..."` (Explorer, a shortcut, PowerShell, another program), it takes the arguments from `%cmdcmdline%` as the caller wrote them, before that cmd.exe's parse, and ends that cmd.exe with `exit`, so a command after an unquoted `&` never runs. From a command prompt or a batch file it reads `%*` back from an echoed `rem` line through a file in `%TEMP%`; where that fails, as under `cmd /q`, it runs nothing and prints `qlogg.cmd could not read its arguments through "<file>".` with exit 1. A name outside the ANSI code page arrives intact this way under console code page 65001 (measured on CI). Either way the script sets `QLOGG_CMDLINE` to the argument text through delayed expansion, which follows parsing, and starts Java with `-Dqlogg.launcher=cmd` and no arguments; the bootstrap splits the variable by the C runtime rules (`qlogg-bootstrap`). Java reads the environment in UTF-16, so a name outside the ANSI code page arrives intact and the Java launcher expands no wildcard. The calling cmd.exe acts on an unquoted `\|`, `<` or `>` before the script runs; no file name holds one. Every line starts with `@`: a calling batch keeps its echo state, and the prompt path restores echo on after its read-back. `start "" /b` returns at once and gives Java the console's output: `-v`, `-h` and errors print when it is redirected or piped, and not in an interactive console, as with `qlogg.exe` (measured on Windows 11 26H2). Once its window opens QLogg closes both handles (`CmdStreams`), so a caller reading a pipe reaches its end while QLogg runs. A double-clicked `qlogg.cmd` leaves no console open (same host). Without Java it prints a message, pauses and exits 1. Neither launcher starts from an install path holding `;`, which splits the `-jar` class path. It does not read `qlogg.l4j.ini` |
 | `register-associations.cmd` (cmd.exe) | `HKCU` only: the `QLogg.File` ProgID in the `OpenWithProgids` of `.log` and `.txt`, `Applications\qlogg.exe` and the `QLogg.Open` verb, all for the `qlogg.exe` beside it; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them (`reg` has no `/ifempty`). The path expands after cmd splits the line, so a folder name holding `&`, `(` or `^` stays literal |
 | `QLogg.app/Contents/MacOS/QLogg` | The `jpackageapplauncher` binary from the target JDK's `jdk.jpackage` module. It reads `Contents/app/QLogg.cfg` and starts `Contents/runtime` with `-XstartOnFirstThread`, `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`, `-Xms64m` and `-XX:GCTimeRatio=1`; the layout copies jpackage's |
+| `QLogg.app/Contents/Resources/bin/qlogg` (POSIX sh, from `src/macos/qlogg`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QLogg` by its path in the bundle with the arguments unchanged, so a process started through a link (the Homebrew cask's `qlogg`) has the bundle's identity and preferences domain. Same bytes in both macOS bundles. `MacCommandLineScriptTest` runs it against a stub `MacOS/QLogg` through an absolute link, a relative link chain and a linked folder |
 
 ### Names outside the ANSI code page
 
@@ -351,6 +352,10 @@ signed, so local and container builds match the CI build's unsigned hashes.
 `allow-unsigned-executable-memory`, `disable-library-validation`), which the
 JVM needs under the hardened runtime. rcodesign cannot sign a shell script as
 the main executable, so the macOS launcher is the jpackage binary.
+`Resources/bin/qlogg` sits outside `Contents/MacOS`, so the seal records it as
+a resource hash: codesign stores a script under `Contents/MacOS` as nested code
+with its signature in extended attributes, and on the default case-insensitive
+volume `MacOS/qlogg` is `MacOS/QLogg`.
 `-Dqlogg.macsign=<command>` runs the command on each `QLogg.app` after the
 ad-hoc signature, before the zip and disk image take it, and on each disk
 image, with `RCODESIGN` set to the rcodesign binary; unset, nothing more is
@@ -369,10 +374,10 @@ setup-java's JDK as `JAVA_HOME`:
 
 | Check | Linux, macOS | Windows |
 |---|---|---|
-| Runtime | `os.arch`, `jdk.charsets`, no `bin/keytool`; `codesign --verify --deep --strict` on a macOS bundle | The same, with no `keytool.exe`, plus the `javaw.exe` child's image (the bundle's `runtime\bin\javaw.exe`, or the JDK's for the universal zip) and PE machine |
+| Runtime | `os.arch`, `jdk.charsets`, no `bin/keytool`; on a macOS bundle `codesign --verify --deep --strict`, and `Resources/bin/qlogg` executable and equal to `src/macos/qlogg`, both launches starting through a link to it | The same, with no `keytool.exe`, plus the `javaw.exe` child's image (the bundle's `runtime\bin\javaw.exe`, or the JDK's for the universal zip) and PE machine |
 | Log read | `-d 1` on stderr | `-l`, `logs\qlogg.log`: `javaw` output is not captured |
 | Started | `Main window open`, no `Unhandled failure` or `UI task failed` | The same, through `qlogg.exe` and `qlogg.cmd` |
-| Handoff | A second `bin/qlogg` or `QLogg` exits 0; the primary logs `Handoff of 1 files taken` | The same, the second launch through `javaw.exe`, because neither launcher reports the child's status |
+| Handoff | A second `bin/qlogg`, or on macOS the link to `Resources/bin/qlogg`, exits 0; the primary logs `Handoff of 1 files taken` | The same, the second launch through `javaw.exe`, because neither launcher reports the child's status |
 | Native access | None | The child's command line holds `--enable-native-access=ALL-UNNAMED`. Two more handoffs through `java.exe`: with the flag, no `restricted method` warning on stderr; without it, the warning, at the foreground grant's first link |
 | `qlogg.cmd` | None | In the bundle, over `LauncherProbe`: from folders named `with space` and `amp & pct 100%`, the folder's `runtime`, its `lib\qlogg.jar`, `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, `-Dqlogg.launcher=cmd` and 11 quoted arguments holding a space, `&`, `^`, `%`, `!`, `(`, `)`, `'` or nothing; through ShellExecute, as Explorer drops them, unquoted `<folder>\a&mark`, `c^d.txt`, `e!f.txt`, `g%h%.txt` with `h` defined, `(p).txt`, a name holding U+00E9 and a quoted `"x y&mark.txt"`; at a command prompt (`cmd /d` reading standard input), `a^&mark`, `c^^d.txt`, `e!f.txt`, `g%q9z%.txt`, `i^\|mark`, `k^>l.txt`, `"x&y.txt"`, `(p).txt` and the 11 quoted arguments. Each name arrives unchanged and `mark.cmd`, which writes `marker.txt` when run, never runs; without `runtime`, `JAVA_HOME` before `PATH`, and exit 1 without either; `-v` prints the version |
 | Names outside the ANSI code page | None | A CJK name beside a decoy `zz.txt` through `qlogg.exe` and `qlogg.cmd`, unquoted and quoted, by ShellExecute and from a console batch file under code page 65001, with `-l -d 2`: `qlogg.cmd` logs `Command-line file: <the name>`; `qlogg.exe` logs the expansion message unquoted and `Not opened: <folder>\??.txt.` quoted; no log names `zz.txt`. With an instance running, an unquoted `qlogg.exe` launch opens its own window with the message and hands nothing over |
@@ -422,6 +427,11 @@ outlive the build:
 `NsisFilesTest`, untagged, runs `src/build/NsisFiles.java` with the source
 launcher on a mock bundle tree and checks the `QLOGG_OWNED_NAME` macro: one
 test per top-level entry, sorted by name, `$` written `$$`.
+
+`MacCommandLineScriptTest`, untagged, runs `src/macos/qlogg` against a stub
+`Contents/MacOS/QLogg` through an absolute link inside a linked folder, a
+relative link chain and directly, and checks that the stub runs by its real
+path in the bundle with the arguments unchanged.
 
 `LauncherProbe` is not a test: `check-bundle.ps1` runs it as `lib\qlogg.jar`
 under `qlogg.cmd`, and it writes `java.home`, the class path, the JVM options
