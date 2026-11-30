@@ -14,22 +14,25 @@ import org.slf4j.LoggerFactory;
 
 /**
  * win32: the theme of a {@link Text}, {@link Combo} or {@code Button} in a window built under the
- * light native setting while it waits for its rebuild. SWT 3.135 reads the setting when it creates
+ * other native setting while it waits for its rebuild. SWT 3.135 reads the setting when it creates
  * a control: under the dark one it gives a button and a colored field {@code DarkMode_Explorer}, a
  * bordered field {@code WS_BORDER} and a combo {@code DarkMode_CFD}, under the light one no theme
  * and {@code WS_EX_CLIENTEDGE}; a combo's frame is the same under both. A colored field also takes
  * {@code DarkMode_Explorer} from SWT when colored later under the dark setting, and SWT never
  * removes it; unfocused and holding text, the themed field draws {@code #212121} under light colors
  * or none (measured on Windows 11). {@link Win32ChromeColors} calls {@link #dark} on each such
- * control when the window turns dark under the dark setting, and {@link #clear} when it returns to
- * light. At each live switch, either way, {@link #follow} gives the main windows' log views,
- * sliders, trees and tables and every control of a recolored dialog the theme of the new side. The
- * members come from {@link Win32ListBox#resolve}; one that does not resolve logs one WARN and
- * leaves the theme. Confined to the UI thread.
+ * control when the window turns dark under the dark setting, and {@link #clear} when it turns light
+ * under the light one. At each live switch, either way, {@link #follow} gives the main windows' log
+ * views, sliders, trees and tables and every control of a recolored dialog the theme of the new
+ * side. The members come from {@link Win32ListBox#resolve}; one that does not resolve logs one WARN
+ * and leaves the theme. Confined to the UI thread.
  */
 final class Win32FieldTheme {
   private static final Win32ListBox.Lazy MEMBERS =
       new Win32ListBox.Lazy(LoggerFactory.getLogger(Win32FieldTheme.class));
+
+  /** Control data key: the side {@link #follow} last gave the control, else its creation side. */
+  private static final String SIDE = Win32FieldTheme.class.getName() + ".side";
 
   /** Control data key: the native setting the control was created under. */
   private static final String CREATED = Win32FieldTheme.class.getName() + ".created";
@@ -45,7 +48,20 @@ final class Win32FieldTheme {
   static void created(Control control, boolean dark) {
     if (control.getData(CREATED) == null) {
       control.setData(CREATED, dark);
+      control.setData(SIDE, dark);
     }
+  }
+
+  /**
+   * Reports the side a control draws its native parts in: the one {@link #follow} last gave it,
+   * else the one {@link #created} recorded.
+   *
+   * @param control the control
+   * @param fallback the side when neither is known
+   * @return true for dark
+   */
+  static boolean side(Control control, boolean fallback) {
+    return control.getData(SIDE) instanceof Boolean side ? side : fallback;
   }
 
   /**
@@ -130,6 +146,7 @@ final class Win32FieldTheme {
       MEMBERS.failed(e);
       return false;
     }
+    control.setData(SIDE, dark);
     control.redraw();
     return true;
   }

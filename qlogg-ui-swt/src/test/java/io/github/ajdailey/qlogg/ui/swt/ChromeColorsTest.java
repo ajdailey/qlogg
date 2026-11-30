@@ -397,10 +397,10 @@ class ChromeColorsTest {
   }
 
   /**
-   * After a dark start a field holding text keeps the dark colors on the light side, an empty text
-   * field takes the system list colors, set explicitly, and an empty combo the system colors; a
-   * field turns when it empties or takes text. With no colors an empty text field draws the dark
-   * native field.
+   * After a dark start, while the native setting stays dark, a field holding text keeps the dark
+   * colors on the light side, an empty text field takes the system list colors, set explicitly, and
+   * an empty combo the system colors; a field turns when it empties or takes text. With no colors
+   * an empty text field draws the dark native field.
    */
   @Test
   void afterADarkStartAFieldHoldingTextStaysDarkOnTheLightSide() {
@@ -526,9 +526,9 @@ class ChromeColorsTest {
   }
 
   /**
-   * A window waiting for its rebuild keeps the native setting its controls were created under: a
-   * switch that records the dark setting leaves a field holding text in the system colors on the
-   * light side and the checked ink dark.
+   * A window waiting for its rebuild keeps the native setting its controls were created under:
+   * after a switch to dark and back, a field holding text takes the system colors on the light side
+   * and the checked ink stays dark.
    */
   @Test
   void aWindowWaitingForItsRebuildKeepsTheSettingItWasBuiltUnder() {
@@ -541,10 +541,12 @@ class ChromeColorsTest {
     setText(fields.get(0), "mock");
     chrome.apply(true);
     assertEquals(FIELD, fields.get(0).getBackground().getRGB(), "dark side");
+    display.setData(DialogColors.NATIVE_DARK, Boolean.FALSE);
     chrome.apply(false);
     assertEquals(system.subList(0, 2), fieldColors().subList(0, 2), "light side, built light");
     toggle.setSelection(true);
     toggle.notifyListeners(SWT.Selection, new Event());
+    display.setData(DialogColors.NATIVE_DARK, Boolean.TRUE);
     chrome.apply(true);
     assertInk(DARK_INK, toggle.getImage().getImageData());
   }

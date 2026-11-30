@@ -26,11 +26,14 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Canvas;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Slider;
 import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -42,11 +45,13 @@ import org.junit.jupiter.api.io.TempDir;
  * SlotWindows}, whose main window rebuild waits for Preferences. On win32 Preferences is replaced
  * in place, keeping an unapplied box, the tab and the bounds, and Keyboard Shortcuts stays with its
  * filter; elsewhere both stay. On win32, from screen pixels while both stay open: after Light ->
- * Dark the Preferences page, the Keyboard Shortcuts table and the log view's horizontal and
- * vertical scroll tracks read dark, and after the switch back light, from a light and a dark start.
- * Pins against G1 on Windows 11 at 150%: the page stayed light ({@code #f9f9f9}) until the dialog
- * was reopened and the tracks read {@code #f0f0f0} until the rebuild. Screen tests skip where the
- * screen does not show the window.
+ * Dark the Preferences page, the Keyboard Shortcuts table, the log view's horizontal and vertical
+ * scroll tracks, the path field and the pattern combo, both holding text, and the title bars of the
+ * main window and Keyboard Shortcuts read dark, and after the switch back light, from a light and a
+ * dark start. Pins against G1 on Windows 11 at 150%: the page stayed light ({@code #f9f9f9}) until
+ * the dialog was reopened, the tracks read {@code #f0f0f0} until the rebuild, the title bars kept
+ * their creation side until the rebuild, and after Dark -> Light the fields stayed {@code #2b2b2b}
+ * until Preferences closed. Screen tests skip where the screen does not show the window.
  */
 @Tag("swt")
 class LiveSwitchTest {
@@ -159,6 +164,7 @@ class LiveSwitchTest {
               }
             }),
         "log open");
+    window.searchBar().pattern().setText("mock");
     window.showPreferences();
     assertNotNull(window.preferencesDialog(), "Preferences open");
     Rectangle bounds = window.shell().getBounds();
@@ -190,9 +196,9 @@ class LiveSwitchTest {
 
   /**
    * Switches the theme as View > Theme does, then reads every area and asserts them together.
-   * Keyboard Shortcuts and the scroll tracks change inside the switch, so they are read before the
-   * Preferences replacement, which a later UI turn opens; the page is read after a bounded wait for
-   * it, whether or not it came.
+   * Everything but the page changes inside the switch, so it is read before the Preferences
+   * replacement, which a later UI turn opens; the page is read after a bounded wait for it, whether
+   * or not it came.
    */
   private void applyAndAssert(final boolean dark) {
     final PreferencesDialog dialog = window.preferencesDialog();
@@ -200,6 +206,11 @@ class LiveSwitchTest {
     final double table = Pixels.luminance(shortcutsTable());
     final double horizontal = Pixels.luminance(horizontalTrack());
     final double vertical = Pixels.luminance(verticalTrack());
+    final double path = Pixels.luminance(pathField());
+    final double pattern = Pixels.luminance(patternCombo());
+    final int caption = captionHeight(window.shortcuts().shell());
+    final double mainTitle = Pixels.luminance(titleBar(window.shell(), caption));
+    final double shortcutsTitle = Pixels.luminance(titleBar(window.shortcuts().shell(), caption));
     windows.await(
         new BooleanSupplier() {
           @Override
@@ -233,6 +244,30 @@ class LiveSwitchTest {
           @Override
           public void execute() {
             assertSide(dark, vertical, "log view vertical scroll track under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, path, "path field under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, pattern, "pattern combo under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, mainTitle, "main window title bar under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, shortcutsTitle, "Keyboard Shortcuts title bar under " + side);
           }
         },
         new Executable() {
@@ -303,6 +338,39 @@ class LiveSwitchTest {
     return mode(slider, new Rectangle(size.x / 2, size.y / 2, 1, size.y / 2 - 2 * size.x));
   }
 
+  /** Returns the mode of the path field, holding the log's path, inside its edges. */
+  private RGB pathField() {
+    Text path = window.pathField();
+    assertTrue(path.getCharCount() > 0, "the path field holds the log's path");
+    Point size = path.getSize();
+    return mode(path, new Rectangle(INSET, INSET, size.x - 2 * INSET, size.y - 2 * INSET));
+  }
+
+  /** Returns the mode of the pattern combo's left half inside its edges, left of its arrow. */
+  private RGB patternCombo() {
+    Combo pattern = window.searchBar().pattern();
+    assertEquals("mock", pattern.getText(), "the pattern combo holds text");
+    Point size = pattern.getSize();
+    return mode(pattern, new Rectangle(INSET, INSET, size.x / 2 - INSET, size.y - 2 * INSET));
+  }
+
+  /** Returns the height of a shell's title bar and top frame: a shell without a menu bar. */
+  private static int captionHeight(Shell shell) {
+    return shell.toDisplay(0, 0).y - shell.getBounds().y;
+  }
+
+  /**
+   * Returns the mode of a shell's title bar: the row halfway down a title bar {@code caption} high,
+   * from 30% to 60% of the shell's width inside the work area, between the title and the buttons.
+   */
+  private RGB titleBar(Shell shell, int caption) {
+    Rectangle bounds = shell.getBounds();
+    Rectangle work = shell.getMonitor().getClientArea();
+    int left = bounds.x + bounds.width * 3 / 10;
+    int right = Math.min(bounds.x + bounds.width * 6 / 10, work.x + work.width);
+    return modeAt(shell, new Rectangle(left, bounds.y + caption / 2, right - left, 1));
+  }
+
   /** Returns the mode of the shown Preferences page inside its edges and the work area. */
   private RGB page() {
     PreferencesDialog dialog = window.preferencesDialog();
@@ -318,7 +386,16 @@ class LiveSwitchTest {
   /**
    * Reads an area of a control's bounds from the screen until two reads match; returns its mode.
    */
-  private RGB mode(final Control control, final Rectangle area) {
+  private RGB mode(Control control, Rectangle area) {
+    Point origin = control.getParent().toDisplay(control.getLocation());
+    return modeAt(
+        control, new Rectangle(origin.x + area.x, origin.y + area.y, area.width, area.height));
+  }
+
+  /**
+   * Reads an area of the screen, in display coordinates, until two reads match; returns its mode.
+   */
+  private RGB modeAt(final Control control, final Rectangle area) {
     final ImageData[] shot = {null};
     windows.await(
         new BooleanSupplier() {
@@ -334,11 +411,10 @@ class LiveSwitchTest {
   }
 
   private ImageData capture(Control control, Rectangle area) {
-    Point origin = control.getParent().toDisplay(control.getLocation());
     Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
     GC gc = new GC(display);
     try {
-      gc.copyArea(image, origin.x + area.x, origin.y + area.y);
+      gc.copyArea(image, area.x, area.y);
       return Pixels.read(image, control);
     } finally {
       gc.dispose();

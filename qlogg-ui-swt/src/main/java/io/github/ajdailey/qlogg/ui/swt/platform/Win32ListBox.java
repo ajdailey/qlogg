@@ -19,8 +19,8 @@ import org.slf4j.LoggerFactory;
  * {@code Control.handle}, {@code internal.Callback} and the {@code internal.win32.OS} calls and
  * structs in the running SWT; a {@link Hook} subclasses one ListBox window through them and paints
  * its selected row over the native drawing while {@link Hook#dark} holds, read per message. {@link
- * Win32FieldTheme} sets and clears a control's theme and frame through the same members. Confined
- * to the UI thread.
+ * Win32FieldTheme} sets and clears a control's theme and frame through the same members, and {@link
+ * Win32TitleBars} redraws a shell's frame. Confined to the UI thread.
  */
 final class Win32ListBox {
   static final int WM_PAINT = 0x000f;
@@ -235,6 +235,11 @@ final class Win32ListBox {
     /** Redraws a window's frame and its scroll bars ({@code SWP_FRAMECHANGED}). */
     void redrawFrame(long hwnd) throws ReflectiveOperationException {
       os(setPos, hwnd, 0L, 0, 0, 0, 0, SWP_FRAME);
+    }
+
+    /** Redraws a control's frame ({@code SWP_FRAMECHANGED}). */
+    void redrawFrame(Control control) throws ReflectiveOperationException {
+      redrawFrame(handle.getLong(control));
     }
 
     /**

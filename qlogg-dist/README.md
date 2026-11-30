@@ -419,6 +419,10 @@ outlive the build:
 | Linux bundle `bin/qlogg --gtk4`, stub `runtime/bin/java` | Exports `SWT_GTK4=1`, drops `--gtk4` before `--` and passes one after it as a file name |
 | Linux bundle runtime | Has `jdk.charsets` and no `keytool`, and supports every charset the Encoding menu lists (`CharsetProbe`) |
 
+`NsisFilesTest`, untagged, runs `src/build/NsisFiles.java` with the source
+launcher on a mock bundle tree and checks the `QLOGG_OWNED_NAME` macro: one
+test per top-level entry, sorted by name, `$` written `$$`.
+
 `LauncherProbe` is not a test: `check-bundle.ps1` runs it as `lib\qlogg.jar`
 under `qlogg.cmd`, and it writes `java.home`, the class path, the JVM options
 and the arguments, as the bundle's `CmdArguments` reads them, to the file

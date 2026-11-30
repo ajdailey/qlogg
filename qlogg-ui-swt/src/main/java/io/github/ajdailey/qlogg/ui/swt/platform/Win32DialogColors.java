@@ -16,6 +16,7 @@ import org.eclipse.swt.widgets.Link;
 import org.eclipse.swt.widgets.List;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Slider;
 import org.eclipse.swt.widgets.Spinner;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.Text;
@@ -31,12 +32,14 @@ import org.eclipse.swt.widgets.Tree;
  * face {@code #333333}; {@code setBackground} and {@code setForeground} reach composites, labels,
  * links, check boxes, groups, tab pages, tool bars, text fields, combos, spinners, lists and
  * tables. A {@code TabFolder}'s tab row, a spinner's arrows, disabled text and a {@link Browser}
- * stay native. Native grid lines and header dividers draw {@code #f0f0f0}, so {@link #gridLines}
- * hides the lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #apply} sets the
- * dividers to {@link #GRID} through {@link Win32HeaderLines}. A read-only {@link Combo} needs
- * colors set: the dark native theme draws its closed field and leaves its drop-down list white
- * without them. A {@link Link} takes the system link color raised to {@link Contrast#LINK} on
- * {@link #WINDOW}.
+ * stay native. A {@link Slider} takes no colors, and its parent takes {@link SWT#INHERIT_DEFAULT}:
+ * SWT fills a slider's track with any background it has or inherits, {@code #202020} from the
+ * dialog body, where the native dark track draws {@code #171717}. Native grid lines and header
+ * dividers draw {@code #f0f0f0}, so {@link #gridLines} hides the lines and {@link Win32GridLines}
+ * draws {@link #GRID} rules, and {@link #apply} sets the dividers to {@link #GRID} through {@link
+ * Win32HeaderLines}. A read-only {@link Combo} needs colors set: the dark native theme draws its
+ * closed field and leaves its drop-down list white without them. A {@link Link} takes the system
+ * link color raised to {@link Contrast#LINK} on {@link #WINDOW}.
  *
  * <p>A single-line {@link Text}'s hint draws {@code #6d6d6d} when read-only (SWT draws it in {@code
  * COLOR_GRAYTEXT}) and {@code #575757} when editable, 2.74:1 and 1.96:1 on {@link #FIELD} (measured
@@ -316,6 +319,10 @@ final class Win32DialogColors implements DialogColors {
     if (control instanceof Browser || control instanceof Shell) {
       return;
     }
+    if (control instanceof Slider) {
+      control.getParent().setBackgroundMode(SWT.INHERIT_DEFAULT);
+      return;
+    }
     if (control instanceof Button && (control.getStyle() & SWT.PUSH) != 0) {
       return;
     }
@@ -362,6 +369,9 @@ final class Win32DialogColors implements DialogColors {
    * @param control a control of a dialog not colored
    */
   static void unstyle(Control control) {
+    if (control instanceof Slider) {
+      return;
+    }
     if (control.getData(STYLED_BACKGROUND) != null) {
       control.setData(STYLED_BACKGROUND, null);
       control.setBackground(null);

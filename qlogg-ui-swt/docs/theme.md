@@ -34,7 +34,7 @@ platform as below, so a light scheme can sit in dark chrome and the reverse.
 | Platform | `Display.setDarkThemePreferred` | System appearance change |
 |---|---|---|
 | GTK | `SwtThemeService.open` calls it for Light and Dark and `preferDark` at each switch; the GTK theme's dark variant applies at once | SWT reads the system setting once at Display creation, so a change made while QLogg runs applies at the next start |
-| win32 | Widgets read it only when created, so `SwtThemeService.open` sets it before the first Shell, for system from the system setting at that moment; at a switch `showOnWindows` sets the new side, flushes the pop-up menu theme, themes the main windows' scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([Live switch](#live-switch), [Window rebuild](#window-rebuild)) | The service reads `Display.isSystemDarkTheme()` every 500 ms, because SWT sends `SWT.Settings` only 2 s after `WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`); under System a change rebuilds the windows like a switch |
+| win32 | Widgets read it only when created, so `SwtThemeService.open` sets it before the first Shell, for system from the system setting at that moment; at a switch `showOnWindows` sets the new side, flushes the pop-up menu theme, turns every open window's title bar, themes the main windows' scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([Live switch](#live-switch), [Window rebuild](#window-rebuild)) | The service reads `Display.isSystemDarkTheme()` every 500 ms, because SWT sends `SWT.Settings` only 2 s after `WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`); under System a change rebuilds the windows like a switch |
 | cocoa | `start` pins the application appearance to the side `ui.theme` resolves to in every mode, System from the system setting at that moment; at a switch `showOnWindows` pins the new side and `CocoaChrome` recolors every shell ([Cocoa chrome](#cocoa-chrome)); no rebuild | No `SWT.Settings` is sent (measured, macOS 15), so the service reads `Display.isSystemDarkTheme()` every 500 ms; under System a change re-pins like a switch, since SWT has no call that unpins |
 
 `SwtThemeService` reads the system setting through `NativeTheme.systemDark`
@@ -59,8 +59,8 @@ when created: a forced repaint, `setMenuBar`, a resize or a minimize and
 restore leaves the menu bar `#ffffff` after `setDarkThemePreferred(true)`
 (measured, `windows-2025`). `Win32ThemeFollow.showOnWindows` therefore sets the
 preference and `DialogColors.NATIVE_DARK` when the side differs from the
-recorded one, calls `Win32MenuThemes.flush`, brings the scroll bars and open
-dialogs to the new side ([Live switch](#live-switch)), and calls
+recorded one, calls `Win32MenuThemes.flush`, brings the title bars, scroll bars
+and open dialogs to the new side ([Live switch](#live-switch)), and calls
 `WindowRebuild.rebuild`.
 
 The pop-up menu theme (menu bar menus, cascades, context menus) is
@@ -155,7 +155,7 @@ its scroll bars draw:
 | `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (the log views) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
 
-All through `Win32ListBox`'s existing members. Reasoned from SWT 3.135.0
+All through `Win32ListBox`'s members. Reasoned from SWT 3.135.0
 source (`Scrollable`, `Tree`, `Table`, `Combo` and `Slider` `createHandle`,
 `OS.setTheme`); not yet measured on Windows. Unthemed, a scroll bar keeps the
 side of its creation: the light log view track `#f0f0f0` until the rebuild,
@@ -163,6 +163,15 @@ side of its creation: the light log view track `#f0f0f0` until the rebuild,
 
 - Main windows: every `Slider`, `Tree`, `Table` and scrolled `Canvas` follows,
   so the log view's and filtered view's scroll bars change at once, either way.
+  The fields, combos and buttons follow through `Win32ChromeColors`
+  ([Chrome colors](#chrome-colors)).
+- Title bars: SWT 3.135.0 sets `DWMWA_USE_IMMERSIVE_DARK_MODE` only when it
+  creates a shell under the dark setting; without a call an open window keeps
+  its creation side until rebuilt or reopened (G1, Windows 11).
+  `Win32TitleBars.follow` calls `Shell.setDarkThemePreferred`, public API that
+  sets that attribute on win32, on every open shell (main windows, dialogs, tool
+  windows), then redraws its frame (`SWP_FRAMECHANGED`). `Win32TitleBarsTest`
+  measures whether the title bar turns without that redraw.
 - Dialogs: `Win32DialogColors.switched` brings each open dialog of the other
   side over. Preferences registers through `DialogColors.replaceOnSwitch`
   (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
@@ -280,10 +289,10 @@ read returns the first-run page):
 
 `Win32ChromeColors` reads `DialogColors.nativeDark` at its first `apply` and
 keeps it, one instance per window: the side the window's controls were created
-under, also while the window waits for a rebuild with a dialog open. While that
-side is dark, a field holding text keeps the dark colors under light: the
-dark native field draws near-black under any light colors. A switch rebuilds
-the window, so this holds only under a fixed `view.colors` scheme. SWT 3.135
+under, also while the window waits for a rebuild with a dialog open, until
+`Win32FieldTheme` changes a field's theme (below). A field with the dark theme
+holding text keeps the dark colors under light while the native setting is
+dark: the dark native field draws near-black under any light colors. SWT 3.135
 gives a `Text` the `DarkMode_Explorer` theme when a color is set on it under
 the dark setting and never removes it, and the themed field draws `#212121`
 under light colors (OBERON, the context fields). An empty
@@ -310,9 +319,12 @@ as under the light one. While such a window is dark under the dark setting,
 `Combo`, push button, check box and radio button: `AllowDarkModeForWindow` true
 and `SetWindowTheme` `Explorer`, `CFD` for a combo, as SWT does at creation,
 and for a bordered `Text` the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all
-through `Win32ListBox`'s members. When the window returns to light before the
-rebuild, `Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow`
-false and `SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`. The
+through `Win32ListBox`'s members. While a window built dark, or one themed
+dark that way, is light under the light setting, `Win32FieldTheme.clear`
+removes the theme (`AllowDarkModeForWindow` false and `SetWindowTheme` with no
+theme) and restores `WS_EX_CLIENTEDGE`, and the field takes the system colors;
+without the call a field built dark holding text stays `#2b2b2b` after Dark ->
+Light until Preferences closes (G1, OBERON). The
 tool bar items read the current setting at each paint and need neither call. A
 combo's open list takes `DarkMode_Explorer` from SWT at each drop-down under
 the dark setting (`Combo.updateDropDownTheme`) whatever theme the combo has, so
@@ -499,6 +511,7 @@ light and `DialogGridLinesTest` fails on win32.
 | Stays native | Drawn |
 |---|---|
 | `Spinner` arrows | Light buttons beside the dark field |
+| `Slider` track | Native: `style` sets no color on a slider and gives its parent `INHERIT_DEFAULT`, since SWT fills the track with any background it has or inherits (`#202020` from the body, where the native dark track draws `#171717`) |
 | Disabled text | The system gray: a disabled label `#808080` on the body (4.1 contrast). `Dialogs.disabledText` (`#9a9a9a`) colors only the rows the command palette draws disabled |
 | `List` selection | Painted by `Win32ListSelection` ("List selection") |
 | `Table` and `Tree` selection | Focused: native dark with white text, `#223e55` (table) and `#626262` (tree), 6.10:1 or more (measured, `windows-2025`). Unfocused: native `#252525` and `#333333`, 1.1:1 on the field, so `Win32UnfocusedSelection` draws `#747474` with white text (3.03:1 on the field, text 4.67:1) |
