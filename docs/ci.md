@@ -78,7 +78,7 @@ package job on main or v*
         macOS zip, DmgImage                      take the stapled QLogg.app
         macsign.sh <target>.dmg                  sign, notarize, staple
  5. remove the Apple signing files (always)
- 6. files outside the Windows and macOS sets match step 1
+ 6. files other than the Windows, macOS and universal zip archives match step 1
  7. dist/ ---------------------------------> qlogg-archives
 ```
 
@@ -126,7 +126,7 @@ runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
 and on a `QLogg.app` the bundle's entitlements), then `rcodesign notary-submit
 --staple`, which uploads the file to Apple's notary service, waits for the
 verdict and staples the ticket; a rejection fails the build. A run makes four
-submissions: each `QLogg.app`, then each disk image.
+submissions: for each macOS target, its `QLogg.app`, then its disk image.
 
 | Secret | Holds |
 |---|---|
@@ -145,9 +145,9 @@ revoked.
 
 ### Rebuild and compare
 
-Signing changes only `qlogg.exe`, the uninstallers, the setups and the macOS
-zips and disk images, so the unsigned output of a commit is reproducible
-anywhere. A local or container `package` with the same `-Drevision` must
+Signing changes only `qlogg.exe` and the universal and Windows zips that hold
+it, the uninstallers, the setups and the macOS zips and disk images, so the
+unsigned output of a commit is reproducible anywhere. A local or container `package` with the same `-Drevision` must
 match `qlogg-unsigned-sha256`:
 
 ```sh
@@ -156,7 +156,8 @@ gh run download <run-id> -n qlogg-unsigned-sha256 -D unsigned
 (cd dist && sha256sum -c ../unsigned/SHA256SUMS)
 ```
 
-The container build takes the same Maven arguments. The `release` job runs
+In the container, `scripts/container.sh ./mvnw ...` runs the same command
+([building.md](building.md)). The `release` job runs
 the same comparison on its reproducibility rebuild.
 
 ### Signing setup
@@ -343,16 +344,16 @@ to `microsoft/winget-pkgs`. Release candidates are tested and never submitted;
 | A published `v*` release | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags |
 | Manual run, input `tag` (default `continuous`) | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags, with input `submit`; `dry_run` submits nothing |
 
-A `v*` tag's CI run waits for the draft release, and its manifests name the
-asset URLs that release gets when published. A draft's assets download only
-with a token, and winget sends none, so that run serves the same setup files
-over HTTP and installs from a copy of the manifests whose `InstallerUrl`
-points there. The URL names the address of the runner's default route; the
+A `ci.yml` run's manifests name the `continuous` release's asset URLs, or on
+a `v*` tag, after waiting for the draft release, the URLs that release gets
+when published. Neither holds the run's own setups yet, and a draft's assets
+download only with a token, which winget does not send, so the run serves
+its setup files over HTTP and installs from a copy of the manifests whose
+`InstallerUrl` points there. The URL names the address of the runner's default route; the
 script exempts winget from loopback isolation (`CheckNetIsolation
 LoopbackExempt`) and sets its `network.downloader` to `wininet`. With the
 default downloader, or from `127.0.0.1` or `localhost`, the download fails
-with `0x80072EFD` (measured on `windows-2025`). Other CI runs name the
-`continuous` release.
+with `0x80072EFD` (measured on `windows-2025`).
 
 `.github/scripts/winget-manifests.sh <setup dir> <tag> <out dir>` writes
 schema 1.28.0 manifests in the `winget-pkgs` layout: `AdamDailey.QLogg.yaml`,

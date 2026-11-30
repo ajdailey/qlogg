@@ -274,9 +274,12 @@ toggle and Stop; and the search status. With no document the row is disabled.
 
 `ResultsPane` is a full-width `CTabFolder` strip, aligned with the search row's
 left edge, over a `LogCanvas` on the `FilteredController`. The strip holds the
-current search and one closable tab per kept set, labeled with the text and
-count; a range search's label shows the start and end expressions. Selecting a
-tab shows that set; closing one removes it. The current search's tab shows a
+current search and one closable tab per kept set, each labeled with its text
+and its own set's count (`ResultTabs.current`, `ResultTabs.kept`); a range
+search's label shows the start and end expressions. Selecting a tab shows that
+set; closing one removes it. The search row's status reports the search that
+row ran (`SearchViewState.statusText`), so selecting a kept tab leaves the
+status unchanged. The current search's tab shows a
 close button while it holds a search; closing it runs `SearchController.clear`
 and the tab stays.
 
@@ -288,7 +291,9 @@ cell ([column view](log-view.md#column-view)). A screen reader reads the name on
 is sent. On cocoa (`CocoaAccessibleLabels`) the name is also the
 accessible description and the control reports `ACC.ROLE_GROUP`: VoiceOver
 reads a `Canvas` without a role as `SWTComposite` with a blank description.
-Unverified on a Mac.
+Read from the accessibility tree on an M1 Mac, the log view is an AXGroup
+named Log. Unverified on a Mac: which accessibility attribute carries the
+name, and the Overview and Filtered results controls.
 
 ### Quick find bar
 

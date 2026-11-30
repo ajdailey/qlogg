@@ -133,7 +133,8 @@ in the
 Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
 for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
 Open in QLogg, and `/D=<folder>` last and
-unquoted; `/S` alone installs for the current user. It never starts QLogg. It
+unquoted. `/S` alone installs for the current user, or upgrades the all-users
+install when the caller is elevated and one exists. It never starts QLogg. It
 exits 2 when the folder is refused, and 3 for the current user when Windows
 gives the account no `%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such
 as an administrator command prompt; otherwise setup exits 5 and writes the
