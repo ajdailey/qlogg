@@ -10,7 +10,9 @@
 # settings stay and a .cmd still runs. A portable install with /DESKTOP then gets portable.txt and no qlogg.conf, no
 # registry entry and no shortcut, starts with its settings in the folder, and an install over it
 # keeps both files. Setup refuses a portable folder under Program Files and a regular install into
-# a folder holding portable.txt or qlogg.conf. /NOEXPLORERMENU over an install removes the verb.
+# a folder holding portable.txt or qlogg.conf. It refuses C:\gate\<CJK>\qlogg for every choice with
+# exit 6 and a message, writing nothing, and installs per user into C:\gate\ascii\qlogg.
+# /NOEXPLORERMENU over an install removes the verb.
 # register-associations.cmd from the portable zip, in a folder named with a space, & and (,
 # adds Open With and the verb under HKCU, the verb on two selected files hands both to the
 # running QLogg, and /u removes every key. Setup and its uninstaller request asInvoker, and the
@@ -585,6 +587,35 @@ if ($code -ne 2) { throw "a portable install under Program Files exited $code, e
 if (Test-Path $refused) { throw "the refused portable install created $refused" }
 Write-Output 'PASS: setup refused a per-user install into a folder holding portable.txt or qlogg.conf and a portable folder under Program Files'
 Remove-Item -Recurse -Force $portable, $legacy
+
+# A folder outside the ANSI code page (1252 on the runners): exit 6, a message, nothing written.
+$gate = 'C:\gate'
+if (Test-Path -LiteralPath $gate) { Remove-Item -LiteralPath $gate -Recurse -Force }
+$nonAnsi = Join-Path $gate "$([char]0x65E5)$([char]0x672C)\qlogg"
+$err = Join-Path $work 'nonansi.err'
+foreach ($arguments in @(@('/S', "/D=$nonAnsi"), @('/S', '/USER', "/D=$nonAnsi"), @('/S', '/MACHINE', "/D=$nonAnsi"), @('/S', '/PORTABLE', "/D=$nonAnsi"))) {
+  $process = Start-Process -FilePath $setup -ArgumentList $arguments -RedirectStandardError $err -PassThru
+  $null = $process.Handle
+  if (-not $process.WaitForExit(300000)) { throw "setup $arguments did not exit within 300 s" }
+  $text = Get-Content -LiteralPath $err -Raw
+  if ($process.ExitCode -ne 6) { throw "setup $arguments exited $($process.ExitCode), expected 6: $text" }
+  if (-not $text -or -not $text.Contains('system code page')) { throw "setup $arguments wrote no message to standard error: $text" }
+  if (Test-Path -LiteralPath $gate) { throw "the refused install created $gate" }
+  foreach ($hive in @('HKLM:', 'HKCU:')) {
+    foreach ($key in @($uninstallKey, $userUninstallKey)) {
+      if (Test-Path "$hive\$key") { throw "the refused install wrote $hive\$key" }
+    }
+  }
+}
+$ascii = Join-Path $gate 'ascii\qlogg'
+$code = Invoke-Setup @('/S', '/USER', "/D=$ascii")
+if ($code -ne 0) { throw "a per-user install into $ascii exited $code" }
+if (-not (Test-Path (Join-Path $ascii 'qlogg.exe'))) { throw "the per-user install into $ascii wrote no qlogg.exe" }
+Start-Process -FilePath (Join-Path $ascii 'uninstall.exe') -ArgumentList '/S' -Wait
+Wait-Until { -not (Test-Path $ascii) } "per-user uninstall left $ascii"
+Wait-Until { -not (Test-Path "HKCU:\$userUninstallKey") } 'per-user uninstall left the Installed apps entry'
+Remove-Item -LiteralPath $gate -Recurse -Force
+Write-Output "PASS: setup refused $nonAnsi by default, /USER, /MACHINE and /PORTABLE with exit 6 and a message and wrote nothing, and installed /USER into $ascii"
 
 # register-associations.cmd in the portable zip, unpacked into a folder whose name holds a
 # space, & and (.

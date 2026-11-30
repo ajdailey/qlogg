@@ -15,7 +15,9 @@
 ; regular install; /NOEXPLORERMENU clears the Explorer menu component. A
 ; silent install never starts QLogg; /MACHINE needs an elevated caller and
 ; otherwise exits 5 with a message on standard error. A per-user install exits
-; 3 with a message when Windows gives no $LOCALAPPDATA.
+; 3 with a message when Windows gives no $LOCALAPPDATA. A folder whose path the
+; system ANSI code page cannot represent exits 6 with a message; a folder
+; CheckDir refuses for another reason exits 2.
 ;
 ; Setup runs unelevated. Choosing all users on the type page starts setup
 ; again through ShellExecute's runas verb with /MACHINE /ELEVATED and the
@@ -269,9 +271,35 @@ Function IsUnder
   ${EndIf}
 FunctionEnd
 
+; Sets $R9 to a message when $INSTDIR does not convert to the system ANSI code
+; page without a default or best-fit character, else to "". Java 21 and SWT
+; convert their paths to that code page, so QLogg cannot start from such a
+; folder. Under ANSI code page 65001 every path converts.
+Function CheckCodePage
+  Push $0
+  Push $1
+  Push $2
+  StrCpy $R9 ""
+  System::Call 'kernel32::GetACP() i .r0'
+  ${If} $0 != 65001
+    ; WC_NO_BEST_FIT_CHARS 0x400; $2 receives the used-default flag.
+    System::Call 'kernel32::WideCharToMultiByte(i 0, i 0x400, w "$INSTDIR", i -1, m .r1, i ${NSIS_MAX_STRLEN}, p 0, *i .r2) i .r0'
+    ${If} $0 == 0
+    ${OrIf} $2 != 0
+      StrCpy $R9 "$INSTDIR holds characters that Windows cannot represent in the system code page, and QLogg cannot start from such a folder. Install for all users (Program Files), or choose a folder without those characters."
+    ${EndIf}
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
 ; Sets $R9 to why $INSTDIR cannot take the $Mode install, or to "".
 Function CheckDir
-  StrCpy $R9 ""
+  Call CheckCodePage
+  ${If} $R9 != ""
+    Return
+  ${EndIf}
   ${If} $Mode != portable
     ${If} ${FileExists} "$INSTDIR\portable.txt"
       StrCpy $R9 "$INSTDIR holds a portable QLogg (portable.txt). Choose another folder, or install as portable."
@@ -445,6 +473,13 @@ Function .onInit
 
   Call ApplyModeDir
   ${If} ${Silent}
+    Call CheckCodePage
+    ${If} $R9 != ""
+      Push "QLogg setup: the install folder holds characters that Windows cannot represent in the system code page, and QLogg cannot start from such a folder. Use /MACHINE to install into Program Files, or /D= a folder without those characters."
+      Call WriteStderr
+      SetErrorLevel 6
+      Quit
+    ${EndIf}
     Call CheckDir
     ${If} $R9 != ""
       SetErrorLevel 2
