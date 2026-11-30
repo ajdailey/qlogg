@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
+import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
 import java.nio.file.Path;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
@@ -11,8 +12,9 @@ import org.eclipse.swt.widgets.Shell;
  * The state of a main window that only its widgets hold, read before a rebuild disposes it and
  * applied to the window that replaces it: placement, minimized, full screen, Always on Top, the
  * focused view, the active shell, and the open tool windows with their bounds, the scratchpad's
- * tabs, the Show Log text, the shortcuts filter and the guide's location. The controllers hold
- * everything else. Confined to the UI thread.
+ * tabs, the Show Log text, the shortcuts filter and the guide's location. Bounds go back through
+ * {@link WindowPlacement#restore}, to the pixel. The controllers hold everything else. Confined to
+ * the UI thread.
  */
 final class RebuildState {
   /** Where the focus was in the main window. */
@@ -99,7 +101,7 @@ final class RebuildState {
       next.place(normal, null);
       next.shell().setMaximized(maximized);
     } else {
-      next.shell().setBounds(bounds);
+      WindowPlacement.PLATFORM.restore(next.shell(), bounds);
     }
   }
 
@@ -143,6 +145,23 @@ final class RebuildState {
     }
   }
 
+  /**
+   * Redraws the frames of the new window and the windows it owns; call once the old window is
+   * disposed.
+   *
+   * @param next the new window
+   */
+  void redrawFrames(MainWindow next) {
+    Shell shell = next.shell();
+    if (shell.isDisposed()) {
+      return;
+    }
+    WindowPlacement.PLATFORM.redrawFrame(shell);
+    for (Shell owned : shell.getShells()) {
+      WindowPlacement.PLATFORM.redrawFrame(owned);
+    }
+  }
+
   /** Reopens the tool windows at their bounds and keeps the one that was active. */
   private void reopen(MainWindow next) {
     if (marks != null) {
@@ -178,7 +197,7 @@ final class RebuildState {
 
   private void restore(Tool tool, Shell reopened) {
     if (!reopened.isDisposed()) {
-      reopened.setBounds(tool.bounds());
+      WindowPlacement.PLATFORM.restore(reopened, tool.bounds());
       if (tool.shell() == active) {
         reactivate = reopened;
       }

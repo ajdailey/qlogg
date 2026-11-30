@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static io.github.ajdailey.qlogg.ui.swt.SameRectangle.assertSameRectangle;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -122,7 +123,7 @@ class LiveSwitchTest {
     assertFalse(now.shell().isDisposed(), "the new dialog open");
     assertEquals("^mock-entry", now.foldStart().getText(), "unapplied box kept");
     assertEquals(now.folder().count() - 1, now.folder().selection(), "tab kept");
-    assertEquals(bounds, now.shell().getBounds(), "bounds kept");
+    assertSameRectangle(bounds, now.shell().getBounds(), "bounds kept");
   }
 
   @Test

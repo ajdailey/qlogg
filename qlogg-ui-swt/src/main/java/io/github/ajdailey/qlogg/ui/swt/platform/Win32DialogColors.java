@@ -39,7 +39,8 @@ import org.eclipse.swt.widgets.Tree;
  * draws {@link #GRID} rules, and {@link #apply} sets the dividers to {@link #GRID} through {@link
  * Win32HeaderLines}. A read-only {@link Combo} needs colors set: the dark native theme draws its
  * closed field and leaves its drop-down list white without them. A {@link Link} takes the system
- * link color raised to {@link Contrast#LINK} on {@link #WINDOW}.
+ * link color raised to {@link Contrast#LINK} on {@link #WINDOW}. A disabled push button's label
+ * draws gray ({@link Win32DisabledButton}).
  *
  * <p>A single-line {@link Text}'s hint draws {@code #6d6d6d} when read-only (SWT draws it in {@code
  * COLOR_GRAYTEXT}) and {@code #575757} when editable, 2.74:1 and 1.96:1 on {@link #FIELD} (measured
@@ -323,7 +324,8 @@ final class Win32DialogColors implements DialogColors {
       control.getParent().setBackgroundMode(SWT.INHERIT_DEFAULT);
       return;
     }
-    if (control instanceof Button && (control.getStyle() & SWT.PUSH) != 0) {
+    if (control instanceof Button button && (button.getStyle() & SWT.PUSH) != 0) {
+      Win32DisabledButton.draw(button, coloredNow(button));
       return;
     }
     if (field(control)) {

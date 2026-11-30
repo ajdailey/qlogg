@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static io.github.ajdailey.qlogg.ui.swt.SameRectangle.assertSameRectangle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -438,7 +439,7 @@ class LiveThemeGuiTest {
     assertEquals(shells, display.getShells().length, "shells");
     assertEquals(title, next.shell().getText());
     assertEquals(scratch, next.scratchpad().tabsContent());
-    assertEquals(scratchBounds, next.scratchpad().shell().getBounds());
+    assertSameRectangle(scratchBounds, next.scratchpad().shell().getBounds(), "scratchpad");
     assertEquals("mock log text", next.logWindow().content());
     assertEquals("find", next.shortcuts().filter().getText());
     assertFalse(next.multiSearch().isDisposed());

@@ -113,7 +113,8 @@ public final class MainWindowSlot implements MainView {
 
   /**
    * Replaces the window with one built over the same controller, carrying the {@link RebuildState},
-   * and disposes the old window last. Does nothing to a window whose controller shuts down.
+   * disposes the old window, then redraws the new window's frames ({@link
+   * RebuildState#redrawFrames}). Does nothing to a window whose controller shuts down.
    */
   void rebuild() {
     MainWindow old = window;
@@ -141,6 +142,7 @@ public final class MainWindowSlot implements MainView {
       cursor.busyChanged(true);
     }
     old.shell().dispose();
+    state.redrawFrames(built);
   }
 
   @Override

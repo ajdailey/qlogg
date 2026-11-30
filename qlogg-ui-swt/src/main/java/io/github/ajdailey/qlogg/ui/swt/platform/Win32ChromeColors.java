@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.custom.CTabFolder;
@@ -54,6 +55,8 @@ import org.eclipse.swt.widgets.Tree;
  * button the dark theme, and a bordered {@code Text} the dark setting's frame. When a window built
  * dark, or themed dark that way, is light under the light setting, {@link Win32FieldTheme#clear}
  * removes them, since a themed field draws {@code #212121} under light colors.
+ *
+ * <p>A disabled push button with the dark theme draws its label gray ({@link Win32DisabledButton}).
  *
  * <p>Push and arrow buttons, lists, tables, trees, spinners, progress bars, a {@link StyledText}, a
  * {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
@@ -201,8 +204,9 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   private void walk(Control control) {
-    if (control instanceof Button && (control.getStyle() & SWT.ARROW) == 0) {
+    if (control instanceof Button button && (control.getStyle() & SWT.ARROW) == 0) {
       followTheme(control);
+      Win32DisabledButton.draw(button, themedDarkNow(button));
     }
     // Read-only combo list.
     if (control instanceof Combo && !field(control)) {
@@ -278,6 +282,16 @@ final class Win32ChromeColors implements ChromeColors {
     if (done) {
       control.setData(THEMED, setting);
     }
+  }
+
+  /** Returns a supplier that reads whether a button has the dark theme now. */
+  private BooleanSupplier themedDarkNow(final Button button) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !button.isDisposed() && themedDark(button);
+      }
+    };
   }
 
   /** Reports whether a field, combo or button has the dark theme: its {@link #followTheme} side. */

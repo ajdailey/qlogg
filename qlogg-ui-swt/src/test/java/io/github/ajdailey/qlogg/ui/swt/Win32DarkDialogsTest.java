@@ -48,6 +48,7 @@ import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -82,6 +83,9 @@ class Win32DarkDialogsTest {
   private static final RGB DARK_WINDOW = new RGB(0x20, 0x20, 0x20);
 
   private static final int TOLERANCE = 8;
+
+  /** Pixels left out at each edge of a push button: its native border and rounded corners. */
+  private static final int INSET = 3;
 
   /** Lightest hot tool item fill under a dark start; SWT draws {@code #363636} on the body. */
   private static final RGB HOT_LIMIT = new RGB(0x60, 0x60, 0x60);
@@ -455,6 +459,79 @@ class Win32DarkDialogsTest {
     }
   }
 
+  /**
+   * Under the dark theme SWT draws a disabled push button's label {@code #cccccc} on {@code
+   * #333333}, 7.87:1, which reads as enabled ({@code windows-2025}; G1 on QCaret). A disabled push
+   * button's label reads below text contrast on its face, an enabled one's above, on either side.
+   */
+  @Test
+  void aDisabledPushButtonReadsDisabledOnEitherSide() {
+    assumeTrue("win32".equals(SWT.getPlatform()), "win32 dark dialogs");
+    for (ThemeMode mode : new ThemeMode[] {ThemeMode.DARK, ThemeMode.LIGHT}) {
+      display = new Display();
+      try {
+        SwtThemeService.open(display, mode);
+        Shell parent = new Shell(display, SWT.SHELL_TRIM);
+        parent.setBounds(40, 40, 300, 200);
+        parent.open();
+        Shell dialog = Dialogs.shell(parent, "Dialog", true);
+        ((GridLayout) dialog.getLayout()).numColumns = 2;
+        Button enabled = new Button(dialog, SWT.PUSH);
+        enabled.setText("&Stop");
+        Button disabled = new Button(dialog, SWT.PUSH);
+        disabled.setText("Restore &Run");
+        disabled.setEnabled(false);
+        Dialogs.open(dialog, 320, 200);
+        dialog.forceActive();
+        settle();
+        boolean screen = ScreenProbe.shows(dialog, 0, 0);
+        settle();
+        double on = buttonContrast("enabled " + mode, enabled, screen);
+        double off = buttonContrast("disabled " + mode, disabled, screen);
+        System.err.print("Win32DarkDialogsTest: " + report);
+        save("push-disabled-" + mode + ".txt", report.toString());
+        assertTrue(on >= TEXT_CONTRAST, report.toString());
+        assertTrue(off < TEXT_CONTRAST && off > 1.5, report.toString());
+      } finally {
+        display.setDarkThemePreferred(false);
+        display.dispose();
+        display = null;
+        report.setLength(0);
+      }
+    }
+  }
+
+  /** Returns the contrast of a push button's strongest ink on its face, inside its border. */
+  private double buttonContrast(String name, Button button, boolean screen) {
+    ImageData data;
+    if (screen) {
+      Rectangle area = screenArea(button);
+      data =
+          capture(
+              new Rectangle(
+                  area.x + INSET, area.y + INSET, area.width - 2 * INSET, area.height - 2 * INSET),
+              button);
+    } else {
+      ImageData whole = print(button);
+      data =
+          new ImageData(
+              whole.width - 2 * INSET, whole.height - 2 * INSET, whole.depth, whole.palette);
+      for (int y = 0; y < data.height; y++) {
+        for (int x = 0; x < data.width; x++) {
+          data.setPixel(x, y, whole.getPixel(x + INSET, y + INSET));
+        }
+      }
+    }
+    RGB face = mode(data);
+    RGB ink = strongest(data, face);
+    double contrast = contrast(ink, face);
+    report.append(
+        String.format(
+            "%s read=%s ink=%s on %s contrast=%.2f%n",
+            name, screen ? "screen" : "print", hex(ink), hex(face), contrast));
+    return contrast;
+  }
+
   private Shell openDialog(Runnable action) {
     final List<Shell> before = List.of(display.getShells());
     action.run();
@@ -616,11 +693,15 @@ class Win32DarkDialogsTest {
   }
 
   private ImageData capture(Rectangle area) {
+    return capture(area, window.shell());
+  }
+
+  private ImageData capture(Rectangle area, Control on) {
     Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
     GC gc = new GC(display);
     try {
       gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, window.shell());
+      return Pixels.read(image, on);
     } finally {
       gc.dispose();
       image.dispose();

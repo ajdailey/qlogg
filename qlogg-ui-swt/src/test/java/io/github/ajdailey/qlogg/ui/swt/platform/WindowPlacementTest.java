@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,8 +25,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Each {@link WindowPlacement} class on any platform: win32 places again with the measured trim and
- * fits a shell into a work area, GTK 3 sets no location under Wayland, and only {@link
- * Gtk4WindowPlacement} maximizes a shell again after {@code open}.
+ * fits a shell into a work area, GTK 3 sets no location under Wayland, only {@link
+ * Gtk4WindowPlacement} maximizes a shell again after {@code open}, {@link
+ * Win32WindowPlacement#pixels} reads the whole pixels bounds stand for, and the running platform's
+ * {@code restore} gives a shell another shell's bounds, on win32 to the pixel.
  */
 @Tag("swt")
 class WindowPlacementTest {
@@ -118,6 +121,44 @@ class WindowPlacementTest {
     assertFalse(shell.getMaximized());
     gtk4.afterOpen(shell, true);
     assertTrue(maximized(shell, true), "Gtk4WindowPlacement maximizes a restored shell");
+  }
+
+  /**
+   * G1 at 150 %: a window came back 1 px wider after a rebuild, since {@code setBounds} rounds a
+   * width of 200.67 points to 201, 302 px for 301. The widths and x are not multiples of 3 px, the
+   * case that drifts at 150 %.
+   */
+  @Test
+  void win32PixelsAreTheWholePixelsBoundsStandFor() {
+    Rectangle.OfFloat read = new Rectangle.OfFloat(201 / 1.5f, 100f, 301 / 1.5f, 200 / 1.5f);
+    assertArrayEquals(new int[] {201, 150, 301, 200}, Win32WindowPlacement.pixels(read, 1.5f));
+    assertArrayEquals(
+        new int[] {40, 30, 300, 200},
+        Win32WindowPlacement.pixels(new Rectangle.OfFloat(40, 30, 300, 200), 1f));
+    assertEquals(
+        0,
+        Win32WindowPlacement.pixels(new Rectangle.OfFloat(0f, 0f, 200.5f, 100f), 1.5f).length,
+        "300.75 px is no whole pixel");
+  }
+
+  @Test
+  void restoreGivesAShellAnotherShellsBounds() {
+    Shell source = new Shell(display);
+    source.setBounds(61, 50, 401, 301);
+    Rectangle read = source.getBounds();
+    WindowPlacement.PLATFORM.restore(shell, read);
+    Rectangle restored = shell.getBounds();
+    assertEquals(read.width, restored.width);
+    assertEquals(read.height, restored.height);
+    if (!Gtk4.active()) {
+      assertEquals(read, restored);
+    }
+    if (read instanceof Rectangle.OfFloat wanted && restored instanceof Rectangle.OfFloat now) {
+      assertEquals(wanted.getWidth(), now.getWidth(), 0.01f, "width in points");
+      assertEquals(wanted.getHeight(), now.getHeight(), 0.01f, "height in points");
+    }
+    WindowPlacement.PLATFORM.redrawFrame(shell);
+    assertEquals(restored, shell.getBounds(), "a frame redraw keeps the bounds");
   }
 
   private boolean maximized(final Shell target, final boolean state) {

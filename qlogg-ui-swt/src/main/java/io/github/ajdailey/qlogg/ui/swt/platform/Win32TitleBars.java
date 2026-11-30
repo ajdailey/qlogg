@@ -40,6 +40,15 @@ final class Win32TitleBars {
    */
   static void set(Shell shell, boolean dark) {
     shell.setDarkThemePreferred(dark);
+    redraw(shell);
+  }
+
+  /**
+   * Redraws a shell's frame and title bar ({@code SWP_FRAMECHANGED}).
+   *
+   * @param shell the shell
+   */
+  static void redraw(Shell shell) {
     Win32ListBox.Members os = MEMBERS.get();
     if (os == null) {
       return;

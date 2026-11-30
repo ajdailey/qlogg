@@ -23,6 +23,7 @@ import io.github.ajdailey.qlogg.app.theme.ColorSchemes;
 import io.github.ajdailey.qlogg.core.model.FoldRules;
 import io.github.ajdailey.qlogg.ui.swt.platform.ComboListSelection;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogTabs;
+import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -803,7 +804,7 @@ final class PreferencesDialog {
     fill();
     message.setText(old.message.getText());
     folder.select(old.folder.selection());
-    shell.setBounds(old.shell.getBounds());
+    WindowPlacement.PLATFORM.restore(shell, old.shell.getBounds());
     shell.layout(true, true);
     shell.open();
   }

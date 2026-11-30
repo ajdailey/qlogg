@@ -103,7 +103,11 @@ without a rebuild.
 (`MainWindow.detach`: it stops listening and disposes the views), builds a
 `MainWindow` over the same controller, adds the tabs, applies the state, and
 disposes the old shell last, so `WindowViews.anyOpen`, the launcher's event
-loop condition, never sees no window. Documents, views' positions, searches,
+loop condition, never sees no window. It then redraws the frames of the new
+window and the windows it owns (`RebuildState.redrawFrames`,
+`WindowPlacement.redrawFrame`: `SWP_FRAMECHANGED` on win32, nothing elsewhere),
+since an inactive caption keeps the other side's shade until redrawn (G1,
+QCaret). Documents, views' positions, searches,
 marks, follow, quick find, kept results and the shown set live in the
 controllers and carry unchanged; running work (indexing, a search, Search in
 Folder, through `FolderSearchWindow.keepSearch`) continues, and the busy count
@@ -114,11 +118,11 @@ lay out again once `CTabFolder` measures their buttons on a later UI turn
 
 | Carried by `RebuildState` | How |
 |---|---|
-| Bounds, maximized, full screen, title | Placed before the tabs, the restore bounds before the maximize (GTK 4 maximizes again after open, `WindowPlacement.afterOpen`); full screen after open |
+| Bounds, maximized, full screen, title | Placed before the tabs (`WindowPlacement.restore`), the restore bounds before the maximize (GTK 4 maximizes again after open, `WindowPlacement.afterOpen`); full screen after open |
 | Minimized | Minimized again after open, with the restore bounds kept; a minimized window rebuilds like a shown one and activates only another main window that was active |
 | Always on Top | `setOnTop` before open |
 | Focus (main view, filtered view, search row, quick find) and the active shell | Restored when the main window or one of its tool windows was active |
-| Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at their bounds with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
+| Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at their bounds (`WindowPlacement.restore`) with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
 | Command palette, context menus, a status notice | Closed |
 
 A rebuild of one window takes 187 to 334 ms on `windows-2025` (1, 5 and 20
@@ -126,6 +130,15 @@ tabs; the tab count barely matters, since only the shown tab has views), over
 the 100 ms UI bound; a switch is rare and user-initiated, and the stall is
 accepted. The user guide reloads at its last anchor; JavaScript is off, so the
 scroll position within a section is not kept.
+
+`WindowPlacement.restore` gives a shell bounds `getBounds` returned. On win32
+`getBounds` returns a `Rectangle.OfFloat` holding the exact pixels in points,
+and SWT 3.135.0 `setBounds` rounds the width and height to whole points, so at
+150% a 301 px window comes back 302 px (G1, Preferences and tool windows).
+`Win32WindowPlacement.restore` then sets the pixels the bounds stand for with
+`SetWindowPos` (`Win32ListBox` members), only when every bound is a whole pixel
+at `Monitor.getZoom()`. Positions and sizes on multiples of 3 px are exact at
+150% without it (OBERON, QCaret). Elsewhere `restore` is `setBounds`.
 
 - win32: a check box is a plain `Button` with `SWT.CHECK`, created under the
   native setting. Under the dark one win32 draws the box dark (unchecked
@@ -177,7 +190,7 @@ side of its creation: the light log view track `#f0f0f0` until the rebuild,
   (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
   native `TabFolder` by the side it was created on, and an unreplaced one reads
   light after a switch to dark (G1, page `#f9f9f9`). On a later UI turn a new
-  dialog opens at the old bounds with the old one's boxes, applied or not, its
+  dialog opens at the old bounds (`WindowPlacement.restore`) with the old one's boxes, applied or not, its
   shortcut overrides, Shortcuts filter, tab and messages, and the old one is
   disposed; it waits, checked every 250 ms, while a native chooser
   (`NativeDialogs`) or a child shell runs over it. The new dialog holds the
@@ -467,7 +480,11 @@ face, white text) and read-only combos dark and every other surface light
 (measured, SWT 3.135.0, `windows-2025`). `apply` gives the shell the title bar
 color with `INHERIT_DEFAULT`; when the shell shows (`SWT.Show`) it sets each
 control's colors where they are still the defaults, so a color the dialog set
-stays. Push buttons keep the native dark drawing. A read-only combo takes the
+stays. Push buttons keep the native dark drawing, except a disabled one's
+label: native `#cccccc` on `#333333` (7.87:1) reads as enabled, so
+`Win32DisabledButton` paints it `#808080` (3.20:1, as QCaret measured) from
+`SWT.Paint`, in dialogs and, while the button has the dark theme, in main
+windows (`Win32ChromeColors`). A read-only combo takes the
 push button face, `#333333` with white text (12.63:1), since the dark native
 theme draws its closed field and leaves its drop-down list white unless the
 combo has colors. A link takes `Contrast.readable` of `COLOR_LINK_FOREGROUND`

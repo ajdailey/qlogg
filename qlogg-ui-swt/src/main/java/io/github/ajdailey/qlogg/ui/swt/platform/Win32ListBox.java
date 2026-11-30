@@ -19,8 +19,9 @@ import org.slf4j.LoggerFactory;
  * {@code Control.handle}, {@code internal.Callback} and the {@code internal.win32.OS} calls and
  * structs in the running SWT; a {@link Hook} subclasses one ListBox window through them and paints
  * its selected row over the native drawing while {@link Hook#dark} holds, read per message. {@link
- * Win32FieldTheme} sets and clears a control's theme and frame through the same members, and {@link
- * Win32TitleBars} redraws a shell's frame. Confined to the UI thread.
+ * Win32FieldTheme} sets and clears a control's theme and frame through the same members, {@link
+ * Win32TitleBars} redraws a shell's frame, and {@link Win32WindowPlacement} sets a shell's bounds
+ * in pixels. Confined to the UI thread.
  */
 final class Win32ListBox {
   static final int WM_PAINT = 0x000f;
@@ -40,6 +41,9 @@ final class Win32ListBox {
 
   /** {@code SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED}. */
   private static final int SWP_FRAME = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+
+  /** {@code SWP_NOZORDER | SWP_NOACTIVATE}. */
+  private static final int SWP_BOUNDS = 0x0004 | 0x0010;
 
   /** The theme name SWT passes to {@code SetWindowTheme} under the dark native setting. */
   private static final char[] EXPLORER = "Explorer\0".toCharArray();
@@ -240,6 +244,12 @@ final class Win32ListBox {
     /** Redraws a control's frame ({@code SWP_FRAMECHANGED}). */
     void redrawFrame(Control control) throws ReflectiveOperationException {
       redrawFrame(handle.getLong(control));
+    }
+
+    /** Moves and sizes a control's window in pixels ({@code SWP_NOZORDER | SWP_NOACTIVATE}). */
+    void setBounds(Control control, int x, int y, int width, int height)
+        throws ReflectiveOperationException {
+      os(setPos, handle.getLong(control), 0L, x, y, width, height, SWP_BOUNDS);
     }
 
     /**

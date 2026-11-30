@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Shell;
 
 /** GTK 3: one placement from the computed trim, with no location under Wayland. */
@@ -12,4 +13,12 @@ final class GtkWindowPlacement implements WindowPlacement {
 
   @Override
   public void afterOpen(Shell shell, boolean maximized) {}
+
+  @Override
+  public void restore(Shell shell, Rectangle bounds) {
+    shell.setBounds(bounds);
+  }
+
+  @Override
+  public void redrawFrame(Shell shell) {}
 }
