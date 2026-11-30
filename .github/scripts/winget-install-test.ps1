@@ -24,16 +24,24 @@ if ($Scope -eq 'machine') {
 if (Test-Path $dir) { throw "$dir exists before the install" }
 if (Test-Path $key) { throw "$key exists before the install" }
 
+. (Join-Path $PSScriptRoot 'winget-smartscreen.ps1')
+
 # Runs winget with $Arguments in this console and throws on a nonzero exit, or after 300 s with
-# the processes then running, since a setup blocked on a prompt never exits.
+# the processes then running, since a setup blocked on a prompt never exits. An install that
+# times out with SmartScreen running and no setup started ends this scope's test with a warning
+# and exit 0 instead (signed x64 setups on windows-2025).
 function Invoke-Winget([string[]] $Arguments) {
   Write-Output "> winget $Arguments"
   $process = Start-Process -FilePath winget -ArgumentList $Arguments -NoNewWindow -PassThru
   $null = $process.Handle
   if (-not $process.WaitForExit(300000)) {
-    Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt $process.StartTime } |
-      ForEach-Object { Write-Output "running: $($_.ProcessId) $($_.Name) $($_.CommandLine)" }
+    $running = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt $process.StartTime })
+    foreach ($item in $running) { Write-Output "running: $($item.ProcessId) $($item.Name) $($item.CommandLine)" }
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    if ($Arguments[0] -eq 'install' -and (Test-SmartScreenBlock $running 'qlogg')) {
+      Write-Output "::warning::SmartScreen held winget install for $Scope scope past 300 s with no setup started; $Scope install, run and uninstall not tested"
+      exit 0
+    }
     throw "winget $($Arguments[0]) did not exit within 300 s"
   }
   $code = $process.ExitCode

@@ -386,8 +386,10 @@ Job `test` runs on `windows-2025` and `windows-11-arm`:
    architecture, checks the folder and the Installed apps key, name and
    version, starts `qlogg.exe` until its log shows the main window, then
    `winget uninstall --manifest` and checks that the folder and key are gone.
-   A winget command that runs past 300 s fails the step and lists the
-   processes started after it.
+   A winget command that runs past 300 s lists the processes started after
+   it and fails the step, except an install with `CHXSmartScreen.exe` among
+   them and no QLogg setup: winget is stopped and that scope ends with a
+   warning, untested, then the next scope runs.
 
 The install test runs only on signed setups: a `ci.yml` run passes input
 `signed` true on a push to `main` or a `v*` tag, the rule `EXPECT_SIGNED`
@@ -396,8 +398,9 @@ which signed builds produce. Any other run (pull requests, other branches,
 manual `ci.yml` runs) validates only and skips the install with a notice
 (step `Unsigned setups`). On `windows-2025`, winget installing an unsigned
 setup stops after `Starting package install...` and never exits; the cause is
-not found. The same unsigned setup installed on `windows-11-arm`, and signed
-setups install on both runners.
+not found. The same unsigned setup installed on `windows-11-arm`. Signed
+setups install on `windows-11-arm`; on `windows-2025` a signed setup can stop
+the same way with `CHXSmartScreen.exe` running, the warning case in step 4.
 
 Job `submit` runs on `windows-2025` and submits the manifests the `test`
 job's `Manifests` step wrote, from the `winget-manifests` artifact:
