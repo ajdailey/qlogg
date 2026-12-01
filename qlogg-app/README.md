@@ -16,7 +16,9 @@ without a display. `qlogg-ui-swt` implements the view contracts and
 | `app.command` | `CommandId`, `CommandGroup`, `Binding`, `Keymap`, `KeySequencer`, `KeyStroke`, `MenuTable`, `ShortcutOverrides` | [Views and commands](docs/views-and-commands.md) |
 | `app.i18n` | `UiText`, `messages.properties`, `WindowTitles` and `Mnemonics` | [Views and commands](docs/views-and-commands.md) |
 | `app.controller` | Windows, tabs, open, reload, close and quit | [Windows and tabs](docs/windows-and-tabs.md) |
-| `app.controller` | The main and filtered views of one document: rows, copy, save, marks, follow, folds, column state and records | [Document views](docs/document-views.md) |
+| `app.controller` | The main and filtered views of one document: rows, copy, save, marks, follow, folds | [Document views](docs/document-views.md) |
+| `app.controller` | Column view: formats, records, cells and layout | [Column view](docs/column-view.md) |
+| `app.controller` | Filter tabs: derivation, growth, chains and sessions | [Filter tabs](docs/filter-tabs.md) |
 | `app.controller`, `app.search` | Search, quick find, search across files, search in a folder, history and filters | [Search](docs/search.md) |
 | `app.controller`, `app.highlight`, `app.theme` | Highlighters, color labels, syntax colors, keyword triggers, palette | [Highlighting](docs/highlighting.md) |
 | `app.controller` | Timestamp formats, Go to Time, time sync, time spread | [Timestamps](docs/timestamps.md) |
@@ -32,8 +34,8 @@ Every controller is confined to the UI thread and never blocks it.
 `app.controller` and `app.command`.
 Controllers call no `System.getProperty` or `getenv` (`ArchitectureTest`); the
 platform comes from the view (`MainView.system()`), except the default keymap,
-which `Keymap.defaults()` takes from `OsTraits.current()`. Public controller methods return `LineSet`, never
-`MutableLineSet`.
+which `Keymap.defaults()` takes from `OsTraits.current()`. Public controller
+methods return `LineSet`, never `MutableLineSet`.
 
 A blocking call in `app.controller` (file I/O, `LogDocument` open and close,
 settings load and save, line reads; the list is `BLOCKING` in
@@ -54,11 +56,11 @@ Controllers run work on these `Workers` pools:
 
 | Thread prefix | Work |
 |---|---|
-| `qlogg-index-` | Open, paste, reload, reopen, session restore; indexing; record scans |
-| `qlogg-read-` | Row reads and the column fit of the first rows read, copy, save and selected text, Show Record, column-header fits, Open Path at Caret's line or cell read and path check, caret times, the selected char count, the format editor's preview line, fold classification, first-line selector match, marks list |
-| `qlogg-search-` | Search, folder search, quick find, mark toggle, range selection, overview bins, time search, trigger scans, filtered-view snapshots |
-| `qlogg-cpu-N` | CPU steps (`CpuSteps`) of quick find, trigger scans, the linear time search, range matching, mark toggle, context rows, the marks snapshot, and the copy and save text; the worker above parks while a step runs |
-| `qlogg-lifecycle-` | Settings writes, document close, quit, imports and exports, path checks (save target, Open in Editor, Clean Up, Open All), About facts, Help folder and guide actions |
+| `qlogg-index-` | Open, paste, reload, reopen, session restore, indexing, record scans |
+| `qlogg-read-` | Row and line reads: copy, save, selected text, column fits, Show Record, Open Path at Caret, caret times, fold classification, the marks list |
+| `qlogg-search-` | Search, folder search, quick find, mark toggles, range selection, overview bins, time search, trigger scans, filtered-view snapshots |
+| `qlogg-cpu-N` | CPU steps (`CpuSteps`) of quick find, trigger scans, linear time search, range matching, mark toggles, context rows, the marks snapshot, copy and save text; the submitting worker parks while a step runs |
+| `qlogg-lifecycle-` | Settings writes, document close, quit, imports and exports, path checks, About facts, Help actions |
 
 Every worker that reads a document runs inside `LogDocument.enter` and `exit`.
 After close begins, `enter` fails and the worker posts its empty result.

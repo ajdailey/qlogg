@@ -45,12 +45,12 @@ or by `closeUnclaimed`, never delivered.
 
 `open(files, follow)` runs `LogDocument.open` for each file on one
 `qlogg-index-` worker, in the order given. Each file opens a tab after the
-others, and the last one ends shown, at its `+line:N`. A delivered tab is
-shown only when the window shows none or no later document waits for delivery
-(`DocumentOpener.unclaimedCount`), so a burst of opens builds the views at
-most twice. File > Open and `openDropped` (files dropped on the window) use
-the same path; `openDropped` skips folders on the worker and then shows the
-notice "Folders are not opened".
+others, and the last one ends shown, at its `+line:N`. A delivered tab is shown
+only when the window shows none or it is the last file of the request; when the
+last file fails, the last one delivered is shown. A burst of opens therefore
+builds the views at most twice. File > Open and `openDropped` (files dropped on
+the window) use the same path; `openDropped` skips folders on the worker and
+then shows the notice "Folders are not opened".
 
 - A file already open shows its tab.
 - `LogDocument.path()` is the path as given, with symbolic links kept. It keys
@@ -66,9 +66,8 @@ notice "Folders are not opened".
   `PositionStore` lookup with no entry in the path's own spelling takes the
   most recently used entry in another case, and an update keeps that entry's
   key. Adding to Recent Files or Recently Closed drops every entry in another
-  case. A session entry in another case finds its file tab for its filter
-  tabs, and a Search in Folder line finds the tab of a folder typed in another
-  case.
+  case. A session entry in another case finds its file tab for its filter tabs,
+  and a Search in Folder result finds the tab whose path differs only in case.
 - Indexing and the `FileMonitor` watch start with the tab. `follow` (`-f`) or
   `follow.onLoad` start it following. Otherwise, without `+line:N`, the
   `PositionStore` entry restores the caret and the top line once indexing
@@ -77,25 +76,26 @@ notice "Folders are not opened".
   remembered charset name this runtime does not support logs a WARN naming it,
   and the encoding is detected.
 - Each file goes first in the recent list.
-- A failure is logged at WARN with the exception's message and shown as
-  `Cannot open <name>: <reason>` (`OpenFailure`). A path `SafePaths` rejects
-  by its text throws `PathFormException`, and `PathFormText` maps its reason
-  (empty, NUL character, Windows device, not valid) to a fixed wording before
-  any check on disk, since a Windows device name also reads as missing. Open
-  Path at Caret, folder search, save and filter and highlighter import and
-  export show the same wording. A denied, missing or folder path gets a fixed
-  reason, since `AccessDeniedException` and `NoSuchFileException` carry only
-  the path; any other failure shows its message. The end of the first indexing
-  pass and of every search is logged at INFO with its duration and counts.
+- A failure is logged at WARN and shown as `Cannot open <name>: <reason>`
+  (`OpenFailure`). A path `SafePaths` rejects by its text throws
+  `PathFormException`; `PathFormText` maps its reason (empty, NUL character,
+  Windows device, not valid) to a fixed wording before any check on disk,
+  since a Windows device name also reads as missing. Open Path at Caret, folder
+  search, save, and filter and highlighter import and export show the same
+  wording. A denied, missing or folder path gets a fixed reason, because
+  `AccessDeniedException` and `NoSuchFileException` carry only the path; any
+  other failure shows its message.
+- The end of the first indexing pass (`DocumentController`) and of every search
+  (`SearchController`) is logged at INFO with its duration and counts.
 
 ### Clipboard text
 
 `openClipboard` (File > Open from Clipboard, `Ctrl+V` in a log view) reads the
 clipboard's text on the UI thread. `LogDocument.ofText` then encodes it as
 UTF-8 on a `qlogg-index-` worker, charged to the `PASTED` share and capped at
-`MAX_PASTED_BYTES` (16 MiB); a refusal shows a notice. The tab is named
-`Clipboard N`. A pasted document has no path: it is never watched, followed or
-reloaded, and the path commands show a notice instead.
+`MAX_PASTED_BYTES` (16 MiB); an empty clipboard or a refusal shows a notice.
+The tab is named `Clipboard N`. A pasted document has no path: it is never
+watched, followed or reloaded, and the path commands show a notice instead.
 
 ### Session restore
 
@@ -110,8 +110,9 @@ Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the
 `qlogg.conf` geometry, with `--window-*` options winning, and each further
 session window through `WindowSet.openWindow(WindowState)`, which hands the
-bounds to the `Factory`. Window > New Window and a tab moved to a new window take
-the `qlogg.conf` size and leave the position to the window system.
+bounds to the `Factory`. Window > New Window and a tab moved to a new window
+take the `qlogg.conf` size. A tab dragged out places its window at the drop
+point; otherwise the window system chooses the position.
 
 `AlwaysOnTop` holds a window's View > Always on Top flag; `restoreSession`
 restores it and the session saves it per window. Where
@@ -133,13 +134,12 @@ names. Listeners get `documentOpened` (with the tab's index), `documentClosed`,
 - A file tab opens after the last tab. A filter tab opens right of its parent,
   after the parent's filter tabs at every depth in that window, or last when
   the parent is in another window.
-
 - Closing the shown tab shows the one after it, else the one before. With
-  `tabs.closeShowsLastUsed` on, `TabUse` shows the open tab shown most
-  recently instead; a tab opened and never shown does not count. With no open
-  tab shown since it opened (after a session restore or a burst of opens), the
-  tab after it, else the one before, is shown. `TabUse` drops a closed or
-  moved-out tab and keeps a reloaded tab's place.
+  `tabs.closeShowsLastUsed` on, `TabUse` shows the open tab shown most recently
+  instead; a tab opened and never shown does not count, and when no open tab
+  counts (after a session restore or a burst of opens) the default rule
+  applies. `TabUse` drops a closed or moved-out tab and keeps a reloaded tab's
+  place.
 - `closeAll`, `closeOthers` and `closeSide` close the shown tab last, so no
   other tab is shown, and its views built, on the way. `closeOthers` and
   `closeSide` show their kept tab before that close, under either setting.
@@ -148,30 +148,30 @@ names. Listeners get `documentOpened` (with the tab's index), `documentClosed`,
   the last window quits. Close All in an empty window does nothing.
 - Closing a file tab closes its filter tabs; closing a filter tab moves its
   children under its parent
-  ([Filter tabs](document-views.md#chains-and-closing)).
+  ([Filter tabs](filter-tabs.md#chains-and-closing)).
 - `Ctrl+PageDown` and `Ctrl+PageUp` show the next and previous tab.
 - The tab context menu calls `closeOthers`, `closeSide`, `renameTab`,
-  `resetTabName` and, through `pathCommands()`, the path commands. A file
-  tab's name is kept per path for the session and saved with it; a filter
-  tab's name is kept per tab, moves to the tab derived again, and is saved
-  with it. File > Close
-  Multiple Tabs calls `closeOthers` and `closeSide` on the active tab.
+  `resetTabName` and, through `pathCommands()`, the path commands. A file tab's
+  name is kept per path for the session and saved with it; a filter tab's name
+  is kept per tab, moves to the tab derived again, and is saved with it. File >
+  Close Multiple Tabs calls `closeOthers` and `closeSide` on the active tab.
 - Window > Switch to File (`Ctrl+Shift+O`) calls `MainView.showOpenedFiles`.
 
 Closing a tab detaches its controllers on the UI thread, which cancels the
-search, quick find, mark toggle, overview, copy and save. `LogDocument.close`
-then runs on a `qlogg-lifecycle-` worker; it waits for every operation holding
-a document entry, reads included, before it closes the file.
+search, quick find, mark toggle, overview, copy and save. A file tab's
+`LogDocument.close` then runs on a `qlogg-lifecycle-` worker; it waits for
+every operation holding a document entry, reads included, before it closes the
+file.
 
 ### Path commands
 
 `PathCommands` runs `copyPath`, `copyFileName` (Edit menu),
 `openContainingFolder` and `openInEditor` (File menu) on the file's path; the
-tab menu has all but `openInEditor`. The folder opens through `MainView.launch`,
-which runs no shell. `openInEditor` opens the file through
+tab menu has all but `openInEditor`. The folder opens through
+`MainView.launch`, which runs no shell. `openInEditor` opens the file through
 `MainView.launchAsText` in the application associated with `.txt`, which takes
-the file as an argument, so no runnable check applies; a failed launch shows the
-launch-failed notice. When no application is associated with `.txt`,
+the file as an argument, so no runnable check applies; a failed launch shows
+the launch-failed notice. When no application is associated with `.txt`,
 `OsTraits.runsInsteadOfOpening` for `MainView.system()` runs on a
 `qlogg-lifecycle-` worker, and the file is either refused with a notice or
 opened through `MainView.launch`. The
@@ -187,22 +187,23 @@ path and its `:line`
 ([rules](../../qlogg-core/docs/files-and-text.md#path-at-the-caret)). A
 relative path resolves against the folder of the tab's file; a tab without a
 file (clipboard text) takes absolute paths only. `SafePaths.logPath` checks the
-result and it must be a regular file. The file opens through
+result, which must be a regular file. The file opens through
 `ApplicationController.openFile`, so an open file shows its tab, and the tab
-goes to the line. The view goes to the line only: a `:column` is dropped,
-because the caret's column is a display column and the path gives a char
-column. No path, a URL, a relative path without a folder, a missing or
-non-regular file, or a file `SafePaths` rejects shows a notice; a URL is never
-opened. A newer run drops an older result. In column view the text is the
-current cell's full value instead, and the path its first run holding `/` or
-`\`, else its first run; a record that did not parse reads as a line.
+goes to the line. A `:column` is dropped, because the caret's column is a
+display column and the path gives a char column.
+
+No path, a URL, a relative path without a folder, a missing or non-regular
+file, or a file `SafePaths` rejects shows a notice; a URL is never opened. A
+newer run drops an older result. In column view the text is the current cell's
+full value instead, and the path its first run holding `/` or `\`, else its
+first run; a record that did not parse reads as a line.
 
 ### Moving a tab between windows
 
 `WindowSet.moveDocument` moves a tab to another window at a tab position, or to
-a new window through the `Factory` at a display point (Window > Move to New
-Window, the tab menu, a tab drag). The `DocumentController` and its
-`LogDocument` move as they are; nothing is reopened.
+a new window through the `Factory` (Window > Move to New Window, the tab menu,
+a tab dragged out of the strip). The `DocumentController` and its `LogDocument`
+move as they are; nothing is reopened.
 
 - Each controller reports to its window through a `TabHost` (`DocumentHost`,
   clipboard, notices, activity), which the move points at the target. An
@@ -211,7 +212,8 @@ Window, the tab menu, a tab drag). The `DocumentController` and its
   (`ApplicationListener.documentMovedOut`), cancels its quick find and drops it
   from the search across files. The target inserts it (`documentMovedIn`) with
   its Rename Tab name and shows it.
-- A window left with no tab stays open.
+- A window left with no tab stays open, even with
+  `tabs.closeWindowWithLastTab` on.
 - The settings and session save once, without the debounce.
 - Nothing moves while quitting, during the tab's reload or reopen, or into a
   window that shows the same file (a notice says so).
@@ -220,16 +222,28 @@ Window, the tab menu, a tab drag). The `DocumentController` and its
 
 `reload` (`F5`), a `TRUNCATED`, `REPLACED`, `MODIFIED` or `ROLLED` file
 (`reopenChanged`) and Include Rotated Files (`toggleRotated`) reopen the path on
-a `qlogg-index-` worker. The new
-controller takes the tab, the follow state and the search text; results start
-empty. The tab's filter tabs are derived again over the new document.
+a `qlogg-index-` worker. The new controller takes the tab, the follow state and
+the search text; results start empty. The tab's filter tabs are derived again
+over the new document.
 
 | Trigger | Marks, comments, labels | Search |
 |---|---|---|
-| `F5` | Kept: the worker copies them into the new document, and its first completed indexing drops marks and comments past the last line. The caret's line is kept; in a following tab only the caret moves there (`keepLine`) and the view stays at the end | Not rerun |
-| Change on disk | Emptied, with a notice | With `autoRefresh` on, a search that was not canceled runs again with the text and toggles it ran with; the notice says so instead of results cleared. The field and toggles stay as they were |
-| `ROLLED` (a rotated set renumbered) | Kept as for `F5`, moved through the document's `LineMap`; those on a dropped member go. The caret and the navigation history move the same way. One notice names the dropped members and counts the marks | As for a change on disk |
-| Include Rotated Files | Kept as for `F5`, moved through a map `LineCarry.toggled` builds | Not rerun |
+| `F5` | Kept | Not rerun |
+| Change on disk | Emptied | Rerun with `autoRefresh` |
+| `ROLLED` (a rotated set renumbered) | Kept, moved through the document's `LineMap` | Rerun with `autoRefresh` |
+| Include Rotated Files | Kept, moved through a map `LineCarry.toggled` builds | Not rerun |
+
+Where marks are kept, the worker copies them into the new document, and its
+first completed indexing drops marks and comments past the last line. The
+caret's line is kept (`keepLine`); in a following tab only the caret moves
+there and the view stays at the end. After `ROLLED`, the caret and the
+navigation history move through the `LineMap` too, marks on a dropped member
+go, and one notice names the dropped members and counts the marks.
+
+A rerun runs the search that ran, with its text and toggles, unless it was
+canceled or never ran; the search field and toggles stay as the user left them.
+A change on disk shows a notice: the file truncated, modified or replaced, or,
+after a rerun, that the search ran again.
 
 ### Rotated sets
 
@@ -255,15 +269,17 @@ turns that tab into the set.
 
 `RotatedTabs` builds the tab title (`app.log +2`), the tooltip's member list,
 the status note of compressed files, the notices for files left out (over the
-100-file cap, another encoding, compressed) and the status bar member text
-(`DocumentController.caretMember`). `DocumentController.startsGroup` answers
-true at each member's first line after the first, so the log view draws its
-group rule there. `FolderSearchController.open` shows a listed line of a set's
-member in the set's tab at the member's first line plus the line. While indexing
-has not reached that line, `SetJump` waits on the tab's state changes and goes
-there once the index holds it; it never applies a member line as a set line. A
-later jump or the tab closing drops the wait. A set records
-no position and opens following; the session keeps its marks per member
+`RotatedSet.MAX_MEMBERS` cap of 100, another encoding, compressed) and the
+status bar member text (`DocumentController.caretMember`).
+`DocumentController.startsGroup` returns true at each member's first line after
+the first, where the log view draws its group rule.
+
+`FolderSearchController.open` shows a listed line of a set's member in the
+set's tab at the member's first line plus the line. While indexing has not
+reached that line, `SetJump` waits on the tab's state changes and goes there
+once the index holds it; it never applies a member line as a set line. A later
+jump or the tab closing drops the wait. A set records no position and opens
+following; the session keeps its marks per member
 ([settings](settings.md#position-and-session-stores)).
 
 ### Failed reopen
@@ -296,15 +312,14 @@ reload does, indexed again with the forced charset.
 
 `EncodingChoices.available()` computes the menu's lists once: the supported
 entries of `COMMON_NAMES` in order, then every other charset of
-`Charsets.available()` that can encode (`Options.supported`). That call
-takes 130 to 230 ms cold, so it runs on a worker:
+`Charsets.available()` that can encode (`Options.supported`). Listing every
+charset loads each provider, 130 to 230 ms cold, so it runs on a worker:
 `ApplicationController.loadEncodingChoices` delivers the lists on the UI
 thread, at once when computed, else from a `qlogg-lifecycle-` worker.
 `commonCharsets()` looks up the common names only. `COMMON_NAMES` matches
-QCaret's Encoding menu, and the bundle smoke test checks the runtime carries
-each. `forced(document)` is the
-charset the menu checks: the forced one of a document with a file, else empty
-for Auto.
+QCaret's Encoding menu, and the distribution `SmokeTest` checks the runtime
+carries each. `forced(document)` is the charset the menu checks: the forced one
+of a document with a file, else empty for Auto.
 
 The index and search encode, so a decode-only charset (`x-JISAutoDetect`,
 `ISO-2022-CN`) is not listed, and `Options.charset` reads its name as
@@ -320,7 +335,8 @@ the split and the history and filter dialogs itself. Search toggles, filtered
 view modes, edits with selection and search limits go to the shown document's
 `SearchController` and `FilteredController`. Every other command goes to the
 focused view. A canvas reports focus through `setFocusedView` on focus, click
-and key; without one, the main view is focused.
+and key; without one, the main view is focused. A command in
+`CommandStates.OFF_IN_COLUMNS` does nothing while the shown tab shows columns.
 
 - `FIND_NEXT` and `FIND_PREVIOUS` (`F3`, `N`, `Ctrl+G` and the shifted keys;
   on macOS `Cmd+G` is a window binding and the menu's key) walk quick find
@@ -334,37 +350,45 @@ and key; without one, the main view is focused.
 
 ### Command palette
 
-View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette` over
-`commandPalette()`. `CommandPalette.filter` lists every menu command but itself,
-Minimize and Zoom included on every platform, with its menu path (`Search > Search Options`) and `CommandStates.enabled`. A
+View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette`
+over `commandPalette()`. `CommandPalette.filter` lists every menu command but
+itself, with its menu path (`Search > Search Options`) and
+`CommandStates.enabled`; Minimize and Zoom are listed on every platform. A
 query matches when its non-blank chars appear in order in the title, ignoring
-case, else in the menu path and title; a char scores 1, 3 more right after the
-previous match and 5 more at a word start, and rows sort by score, then
-enabled before disabled, then menu order. `run` passes an enabled command to `execute` and ignores a disabled one.
+case, else in the menu path and title. A char scores 1, 3 more right after the
+previous match and 5 more at a word start; rows sort by score, then enabled
+before disabled, then menu order. `run` passes an enabled command to `execute`
+and ignores a disabled one.
 
 ### Menu state
 
 `CommandStates` maps each `CommandId` to its menu item's checked and enabled
-state, read from an `ApplicationController` on every call, on the UI thread.
+state, read from an `ApplicationController` on every call, on the UI thread. A
+disabled item's accelerator does not fire.
 
 | Commands | Checked from | Enabled when |
 |---|---|---|
-| Checks in `APPLICATION_CHECKS` | Settings, theme, block mode, debug log file, the window's Always on Top flag or `MainView.fullScreen` | Always; Always on Top only while `MainView.onTopSupported` |
+| `APPLICATION_CHECKS` | Settings, theme, block mode, debug log file, Always on Top, full screen | Always; Always on Top only while `MainView.onTopSupported` |
 | Other checks | The shown document | A document shows |
-| `FILE_COMMANDS` (Reload, the path commands, Open in Editor, Encoding > Auto) | - | The shown document has a file (not clipboard text) |
-| Include Rotated Files | The shown document is a rotated set | The shown tab is a file tab, not clipboard text or a filter tab |
+| `FILE_COMMANDS` (Reload, the path commands, Encoding > Auto) | - | The shown document has a file (not clipboard text) |
+| `OFF_IN_COLUMNS` (wrap, block selection, folding, whitespace) | - | The shown tab does not show columns |
+| Include Rotated Files | The shown document is a rotated set | The shown tab is a file tab with a file |
 | Move to New Window | - | A document shows |
 | Close Others, Close to the Left, Close to the Right | - | The active tab has a tab on that side (`tabItems`) |
 | Add to Favorites, Remove from Favorites | - | The file is not a favorite, or is one |
 | Go Back, Go Forward | - | The shown document's history has an entry in that direction |
 | Go to Time, Scroll All Tabs to This Time, Time Offset, Time Zone | - | The shown document has a timestamp format |
-| Recent Files > Open All, Clear Recent Files; Recently Closed > Open All, Clear Recently Closed | - | The list is not empty |
+| Recent Files and Recently Closed: Open All, Clear | - | The list is not empty |
 | Reopen Closed Tab | - | Recently Closed is not empty |
+| Minimize | - | `MainView.minimizeSupported` |
 | Clear Results | - | The shown document's search is not `IDLE` |
 | Filter to Tab | - | The shown set's search ran to its end (`shownRan`) |
 | Locate Source Line | - | The shown tab is a filter tab |
 | Toggle Fold, Fold All, Unfold All | - | The shown tab is a file tab |
+| Toggle Columns | - | The shown document has a column schema |
+| Copy Raw Lines, Copy Cell, Show Record | - | The shown tab shows columns |
 
+`FormatCommands` gives the state of the timestamp format commands.
 `CommandStates` also lists the highlighter sets (`highlightSets`), the open
 files (`openedFiles`) and a tab menu's enabled items (`tabItems`). An ArchUnit
 rule keeps the views from reading the getters only this mapping needs.
@@ -382,8 +406,9 @@ rule keeps the views from reading the getters only this mapping needs.
 | Recent-files count | `optionsChanged`, as for any option but the key bindings and the font |
 
 `zoomFont` and View > Zoom In, Zoom Out (`Ctrl`+wheel in a view) step the drawn
-size by one point within 4 to 72, save it as `font.zoom` and fire
-`fontChanged`. Reset Zoom clears it, back to the Preferences size.
+size by one point within 4 to 72, save it as `font.zoom`, show the size in a
+notice and fire `fontChanged`. Reset Zoom clears it, back to the Preferences
+size.
 
 Favorites add and remove the shown file's path. `openListed` opens a recent or
 favorite path. File > Recent Files > Clean Up checks the paths on a
@@ -393,13 +418,14 @@ Recent Files (`RecentFiles.clearRecent`) empties the list on the UI thread.
 `RecentFiles` keeps File > Recently Closed in `UiState.closedFiles`, at most 20,
 newest first, and the entries closed as rotated sets in `UiState.closedSets`,
 which Reopen Closed Tab, Open All and the list's items open as sets. Closing a
-tab lists its file; closing a window or quitting does not. Opening the file in any tab drops it. A reopened file opens through the
-normal path, at its remembered position unless Follow New Files is on. Open All
-on either list checks the paths on a `qlogg-lifecycle-` worker, opens the
-regular, readable ones in list order (a file open already shows its tab) and
-names the others in one notice. File > Reopen Closed Tab (`Ctrl+Shift+T`) takes
-the newest entry off the list, then opens it through `openListed`, so a missing
-file leaves the list too.
+tab lists its file; closing a window or quitting does not. Opening the file in
+any tab drops it. A reopened file opens through the normal path, at its
+remembered position unless Follow New Files is on. Open All on either list
+checks the paths on a `qlogg-lifecycle-` worker, opens the regular, readable
+ones in list order (a file open already shows its tab) and names the others in
+one notice. File > Reopen Closed Tab (`Ctrl+Shift+T`) takes the newest entry
+off the list, then opens it through `openListed`, so a missing file leaves the
+list too.
 
 `RememberedState` writes each window's remembered state: tab positions to the
 `PositionStore`, and to `UiState` the recent files, search toggles, line number
@@ -432,8 +458,9 @@ has written. When the `qlogg.conf` or `qlogg_session.conf` write fails, the
 worker posts a retry: on the UI thread it marks failed settings changed again
 and arms the save timer at a delay that starts at 1 s and doubles per failed
 save up to 60 s (`SaveBackoff`); a timer already waiting covers it, and quit
-arms none. A save without a failed write ends the run. A read-only directory or
-a session over the size cap refuses the write and arms no retry.
+arms none. A save without a failed write ends the run. A write that returns
+`SaveResult.REFUSED` (a read-only settings directory, or content over the size
+cap) arms no retry.
 
 ## Closing a window and quitting
 
@@ -450,8 +477,8 @@ the close began.
    a save, detach every window's tabs and hide the windows.
 2. On a `qlogg-lifecycle-` worker: run the quit listeners (the handoff listener
    closes) and write the save.
-3. Close every document at once (`LogDocument.closeAll`, one worker each, 5 s
-   overall).
+3. Close every document at once (`LogDocument.closeAll`, one worker each,
+   bounded at 5 s each).
 4. Close `Workers` (5 s, naming survivors in a WARN), then any document an open
    finished after quit began.
 5. Run the finish listeners (the shutdown hook waits on one) and post the
