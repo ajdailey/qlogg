@@ -28,6 +28,11 @@ final class Gtk4WindowPlacement implements WindowPlacement {
   }
 
   @Override
+  public void openInPlace(Shell shell, Shell source) {
+    shell.open();
+  }
+
+  @Override
   public void restack(List<Shell> topFirst) {}
 
   @Override

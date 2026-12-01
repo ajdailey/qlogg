@@ -55,6 +55,7 @@ import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
@@ -479,7 +480,10 @@ class LiveThemeGuiTest {
   /**
    * G1 on win32: at 150 % a rebuild moved tool windows by 1 px, and every rebuild stacked them in
    * reopen order. Each reopened window keeps its window rectangle in pixels, at the runner's scale,
-   * and its place in the stack; the window that was active stays active.
+   * and its place in the stack; the window that was active stays active. A replaced Preferences
+   * opened on top and took activation: it keeps its place under the tool windows, the active
+   * Scratchpad stays active, the replacement's first activation focuses one of its controls, and an
+   * active Preferences hands activation to its replacement.
    */
   @Test
   void viewThemeKeepsToolWindowPixelsAndStacking() throws IOException {
@@ -512,6 +516,62 @@ class LiveThemeGuiTest {
     assertTrue(Win32Windows.above(after[0], after[1]), "Keyboard Shortcuts above Scratchpad");
     assertTrue(Win32Windows.above(after[1], after[2]), "Scratchpad above Show Log");
     assertSame(after[0], display.getActiveShell(), "Keyboard Shortcuts stays active");
+
+    // Preferences holds the window's rebuild back and is replaced alone.
+    slot.showPreferences();
+    windows.settle();
+    activate(after[2]);
+    activate(after[0]);
+    activate(after[1]);
+    PreferencesDialog prefs = replacePreferences(false);
+    assertTrue(Win32Windows.above(after[1], after[0]), "Scratchpad above Keyboard Shortcuts");
+    assertTrue(Win32Windows.above(after[0], after[2]), "Keyboard Shortcuts above Show Log");
+    assertTrue(Win32Windows.above(after[2], prefs.shell()), "Show Log above Preferences");
+    assertSame(after[1], display.getActiveShell(), "Scratchpad stays active");
+    final Shell shown = prefs.shell();
+    activate(shown);
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                Control focus = display.getFocusControl();
+                return focus != null && focus != shown && focus.getShell() == shown;
+              }
+            }),
+        "the first activation focuses a Preferences control");
+    PreferencesDialog next = replacePreferences(true);
+    assertSame(next.shell(), display.getActiveShell(), "the active Preferences stays active");
+  }
+
+  /** Switches the side while Preferences is open and returns the dialog that replaces it. */
+  private PreferencesDialog replacePreferences(boolean dark) {
+    final PreferencesDialog old = slot.window().preferencesDialog();
+    controller.setTheme(dark ? ThemeMode.DARK : ThemeMode.LIGHT);
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return old.shell().isDisposed() && slot.window().preferencesDialog() != old;
+              }
+            }),
+        "Preferences replaced");
+    windows.settle();
+    return slot.window().preferencesDialog();
+  }
+
+  private void activate(final Shell shell) {
+    shell.setActive();
+    assertTrue(
+        windows.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return display.getActiveShell() == shell;
+              }
+            }),
+        shell.getText() + " active");
   }
 
   @Test

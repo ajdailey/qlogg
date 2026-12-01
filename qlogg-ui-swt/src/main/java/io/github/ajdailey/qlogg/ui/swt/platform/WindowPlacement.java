@@ -4,9 +4,9 @@ import java.util.List;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * How a main window is sized and positioned from its trim, a window given the bounds of one it
- * replaces, and windows stacked, one implementation per platform from {@link
- * PlatformTraits#windowPlacement}.
+ * How a main window is sized and positioned from its trim, a window given the bounds and the
+ * stacking place of one it replaces, and windows stacked, one implementation per platform from
+ * {@link PlatformTraits#windowPlacement}.
  */
 public interface WindowPlacement {
   /** The running platform's placement. */
@@ -42,6 +42,19 @@ public interface WindowPlacement {
    * @param source the shell it replaces
    */
   void restore(Shell shell, Shell source);
+
+  /**
+   * Opens a shell that replaces another one, which stays open until the call returns: at the
+   * other's place in the stacking order, and active only when the other is the active shell. On
+   * win32 an inactive replacement shows through {@code setVisible} ({@code SW_SHOWNOACTIVATE}),
+   * {@code moveAbove} puts it directly above the other, and the first focus on the shell itself
+   * moves to its first control, as {@code Shell.open} does at once. Elsewhere {@code Shell.open}:
+   * only win32 replaces a dialog at a live theme switch.
+   *
+   * @param shell the shell, not yet open, with the same parent as {@code source}
+   * @param source the open shell it replaces
+   */
+  void openInPlace(Shell shell, Shell source);
 
   /**
    * Stacks shells in a given order without activating them: on win32 through {@code moveAbove},

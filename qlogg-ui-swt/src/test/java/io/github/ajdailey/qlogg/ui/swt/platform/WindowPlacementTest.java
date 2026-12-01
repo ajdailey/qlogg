@@ -31,7 +31,8 @@ import org.junit.jupiter.api.Test;
  * Gtk4WindowPlacement} maximizes a shell again after {@code open}, {@link
  * Win32WindowPlacement#pixels} reads the whole pixels a location and size stand for, and the
  * running platform's {@code restore} gives a shell another shell's bounds, on win32 to the pixel.
- * On win32 {@link Win32WindowPlacement#restack} stacks shells without activating them.
+ * On win32 {@link Win32WindowPlacement#restack} stacks shells without activating them, and {@code
+ * openInPlace} opens a shell at the stacking place of the one it replaces.
  */
 @Tag("swt")
 class WindowPlacementTest {
@@ -202,6 +203,40 @@ class WindowPlacementTest {
     assertTrue(Win32Windows.above(first, second), "first above second");
     new Win32WindowPlacement().restack(List.of(second, first));
     assertTrue(Win32Windows.above(second, first), "second above first");
+  }
+
+  /**
+   * The running platform opens a replacement; win32 opens it directly above the shell it replaces
+   * without activating it, and activates it when the replaced shell is active.
+   */
+  @Test
+  void openInPlaceOpensAtTheReplacedShellsPlace() {
+    shell.setBounds(40, 40, 600, 400);
+    shell.open();
+    Shell lower = new Shell(shell);
+    Shell upper = new Shell(shell);
+    lower.setBounds(60, 60, 200, 150);
+    upper.setBounds(80, 80, 200, 150);
+    lower.open();
+    upper.open();
+    Shell next = new Shell(shell);
+    WindowPlacement.PLATFORM.openInPlace(next, lower);
+    assertTrue(next.isVisible(), "opened");
+    if (!"win32".equals(SWT.getPlatform())) {
+      return;
+    }
+    shell.setActive();
+    assertTrue(active(shell), "the main shell is active");
+    Shell inactive = new Shell(shell);
+    new Win32WindowPlacement().openInPlace(inactive, lower);
+    assertSame(shell, display.getActiveShell(), "an inactive replacement activates nothing");
+    assertTrue(Win32Windows.above(upper, inactive), "the upper shell stays above");
+    assertTrue(Win32Windows.above(inactive, lower), "above the replaced shell");
+    lower.setActive();
+    assertTrue(active(lower), "the replaced shell is active");
+    Shell activated = new Shell(shell);
+    new Win32WindowPlacement().openInPlace(activated, lower);
+    assertTrue(active(activated), "an active shell's replacement is active");
   }
 
   private boolean active(final Shell target) {

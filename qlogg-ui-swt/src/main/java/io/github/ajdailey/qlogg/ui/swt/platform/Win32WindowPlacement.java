@@ -3,8 +3,11 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import java.util.Arrays;
 import java.util.List;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
 import org.slf4j.LoggerFactory;
 
@@ -102,6 +105,27 @@ final class Win32WindowPlacement implements WindowPlacement {
     } catch (ReflectiveOperationException | IllegalArgumentException e) {
       MEMBERS.failed(e);
     }
+  }
+
+  @Override
+  public void openInPlace(final Shell shell, Shell source) {
+    if (source.getDisplay().getActiveShell() == source) {
+      shell.open();
+      return;
+    }
+    shell.setVisible(true);
+    shell.moveAbove(source);
+    // Activation without a saved focus focuses the shell itself, where Shell.open focuses a
+    // control.
+    shell.addListener(
+        SWT.FocusIn,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            shell.removeListener(SWT.FocusIn, this);
+            shell.setFocus();
+          }
+        });
   }
 
   /** {@inheritDoc} Raises each shell to the top, bottom first ({@code SWP_NOACTIVATE}). */

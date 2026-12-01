@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 import io.github.ajdailey.qlogg.app.config.UiState;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogColors;
+import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Event;
@@ -67,9 +68,9 @@ final class WindowDialogs {
   }
 
   /**
-   * Opens a new Preferences over an old one with its boxes, tab and bounds, then disposes the old
-   * one. Waits while a native chooser or a child shell runs over it, whose answer the disposal
-   * would drop.
+   * Opens a new Preferences over an old one with its boxes, tab, bounds and stacking place, active
+   * only when the old one is, then disposes the old one and redraws the new one's frame. Waits
+   * while a native chooser or a child shell runs over it, whose answer the disposal would drop.
    */
   private final class Replace implements Runnable {
     private final PreferencesDialog old;
@@ -95,6 +96,7 @@ final class WindowDialogs {
         preferencesDialog = next;
       }
       old.shell().dispose();
+      WindowPlacement.PLATFORM.redrawFrame(next.shell());
     }
   }
 

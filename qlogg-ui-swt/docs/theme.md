@@ -199,7 +199,9 @@ side of its creation: the light log view track `#f0f0f0` until the rebuild,
   (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
   native `TabFolder` by the side it was created on, and an unreplaced one reads
   light after a switch to dark (G1, page `#f9f9f9`). On a later UI turn a new
-  dialog opens at the old bounds (`WindowPlacement.restore`) with the old one's boxes, applied or not, its
+  dialog opens at the old bounds (`WindowPlacement.restore`) and stacking
+  place, active only when the old one is (`WindowPlacement.openInPlace`), with
+  the old one's boxes, applied or not, its
   shortcut overrides, Shortcuts filter, tab and messages, and the old one is
   disposed; it waits, checked every 250 ms, while a native chooser
   (`NativeDialogs`) or a child shell runs over it. The new dialog holds the

@@ -798,7 +798,7 @@ quick find bar, status bar, splitter and their text fields. On Windows each
 window is rebuilt for a switch, which pauses it for about a third of a second;
 open tabs, searches, marks, tool windows and running work stay. A window with a
 dialog open switches when the dialog closes; its title bar, text fields and log
-view scroll bars change at once, open dialogs change in place, Preferences reopening in place with its
+view scroll bars change at once, open dialogs change in place, Preferences reopening in place, behind the same windows, with its
 settings and tab, and the menu bar changes once Preferences closes. With no
 file open, the log and
 results areas show the log views' background. On Linux the
