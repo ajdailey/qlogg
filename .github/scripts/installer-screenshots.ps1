@@ -220,6 +220,35 @@ if ($shellPid -eq 0) { throw 'no desktop shell window' }
 $shellElevation = [SetupUi]::TokenValue($shellPid, 20)
 Write-Host "shell $shellPid $((Get-Process -Id $shellPid).Name): elevation $shellElevation, type $([SetupUi]::TokenValue($shellPid, 18)); this PowerShell: elevation $([SetupUi]::TokenValue($PID, 20)), type $([SetupUi]::TokenValue($PID, 18))"
 
+# True while a process has qlogg.exe or the runtime's jvm.dll under $Dir loaded; the uninstaller
+# then stops at its "QLogg is running" prompt. Same test as check-installer.ps1.
+function Test-Loaded([string] $Dir) {
+  foreach ($file in @('qlogg.exe', 'runtime\bin\server\jvm.dll')) {
+    try {
+      [IO.File]::Open((Join-Path $Dir $file), 'Open', 'Write', 'ReadWrite, Delete').Dispose()
+    } catch {
+      $e = $_.Exception
+      if ($e.InnerException) { $e = $e.InnerException }
+      # 0x80070020 ERROR_SHARING_VIOLATION
+      if ($e.HResult -eq -2147024864) { return $true }
+      throw
+    }
+  }
+  $false
+}
+
+# Stops every process running an executable under $Dir and waits up to 120 s until Windows
+# releases its images.
+function Stop-QLogg([string] $Dir) {
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$Dir\", [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  $deadline = (Get-Date).AddSeconds(120)
+  while (Test-Loaded $Dir) {
+    if ((Get-Date) -gt $deadline) { throw "QLogg from $Dir still holds its images" }
+    Start-Sleep -Milliseconds 500
+  }
+}
+
 # Records each qlogg.exe and explorer.exe start under the source identifier $Name.
 function Watch-Starts([string] $Name) {
   Register-CimIndicationEvent -Query "SELECT * FROM Win32_ProcessStartTrace WHERE ProcessName = 'qlogg.exe' OR ProcessName = 'explorer.exe'" -SourceIdentifier $Name | Out-Null
@@ -330,8 +359,7 @@ function Test-Launched([string] $Dir, [string] $Name) {
   } finally {
     Unregister-Event -SourceIdentifier $Name
     Remove-Event -SourceIdentifier $Name -ErrorAction SilentlyContinue
-    foreach ($process in $running) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
-    foreach ($process in $running) { Wait-Process -Id $process.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
+    Stop-QLogg $Dir
   }
   Write-Output "PASS: explorer.exe started QLogg from $Dir with the shell's token elevation $shellElevation"
 }
