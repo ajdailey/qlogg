@@ -10,9 +10,12 @@
  *   and handed to Java as strings with no ANSI conversion, so file names
  *   outside the ANSI code page open exactly; java.exe and the jpackage
  *   launcher convert them lossily.
- * - The jar path reaches Java the same way, so QLogg starts from a folder
- *   outside the ANSI code page with no 8.3 short name; java.exe reads -jar
- *   and -cp in that code page.
+ * - The jar path reaches Java the same way, with no 8.3 short name; java.exe
+ *   reads -jar and -cp in the ANSI code page.
+ *
+ * A folder whose path the ANSI code page cannot represent stops the launch
+ * before Java starts, with a dialog naming the folder: Java 21 converts its
+ * runtime and native library paths to that code page and cannot start there.
  *
  * JVM options: the built-in ones, then each line of qlogg.vmoptions in this
  * exe's folder (vmoptions.h), so a user -Xmx wins over MaxRAMPercentage.
@@ -254,6 +257,49 @@ static int error(const wchar_t *message) {
   return 1;
 }
 
+/*
+ * True when path converts to the system ANSI code page with no default or
+ * best-fit character, or that code page is UTF-8 (65001), which takes every path.
+ */
+static BOOL in_code_page(const wchar_t *path) {
+  static char ansi[3 * MAX_PATH_W];
+  BOOL lost = FALSE;
+
+  return GetACP() == CP_UTF8 || (WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi,
+                                                     (int)sizeof ansi, NULL, &lost) > 0 &&
+                                 !lost);
+}
+
+/*
+ * Writes "<exe_dir> holds characters ... such a folder. ..." to standard error
+ * when the caller redirected it (UTF-8 to a file or pipe, UTF-16 to a
+ * console), shows it in the error dialog and returns 1.
+ */
+static int folder_error(void) {
+  static wchar_t message[MAX_PATH_W + 256];
+  static char utf8[3 * (sizeof message / sizeof *message)];
+  HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+  DWORD mode, written;
+  int n;
+
+  n = swprintf(message, sizeof message / sizeof *message,
+               L"%ls holds characters that Windows cannot represent in the system code page, and "
+               L"QLogg cannot start from such a folder. Move QLogg to a folder without those "
+               L"characters.",
+               exe_dir);
+  if (n > 0 && err && err != INVALID_HANDLE_VALUE) {
+    if (GetConsoleMode(err, &mode)) {
+      WriteConsoleW(err, message, (DWORD)n, &written, NULL);
+      WriteConsoleW(err, L"\r\n", 2, &written, NULL);
+    } else if ((n = WideCharToMultiByte(CP_UTF8, 0, message, n, utf8, (int)sizeof utf8 - 2, NULL,
+                                        NULL)) > 0) {
+      memcpy(utf8 + n, "\r\n", 2);
+      WriteFile(err, utf8, (DWORD)n + 2, &written, NULL);
+    }
+  }
+  return error(message);
+}
+
 /* Shows "QLogg cannot read <vmoptions_file>[, line <line>]: <reason>." and returns 1. */
 static int vmoptions_error(size_t line, const wchar_t *reason) {
   static wchar_t message[MAX_PATH_W + 256];
@@ -398,6 +444,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     return error(L"QLogg cannot read the path of qlogg.exe.");
   }
   *slash = 0;
+  if (!in_code_page(exe_dir)) {
+    return folder_error();
+  }
   if (swprintf(vmoptions_file, MAX_PATH_W, L"%ls\\qlogg.vmoptions", exe_dir) < 0) {
     return error(L"QLogg cannot read the path of qlogg.exe.");
   }
