@@ -7,9 +7,9 @@
 # no QLogg process starts; runs check-bundle.ps1 against the installed folder; installs again with /DESKTOP over a stale runtime file, which the upgrade
 # removes, and checks the desktop shortcut on that scope's desktop only; with that install's
 # QLogg running, silent setup and the uninstaller run in place exit 7 with a message and change
-# nothing; then uninstalls silently and checks that every file, shortcut and registry entry is gone and the per-user
-# settings stay and a .cmd still runs. An all-users uninstall with LICENSE held open leaves
-# it and the folder to the next restart and removes the entry and shortcut. A portable install with /DESKTOP then gets portable.txt and no qlogg.conf, no
+# nothing, and with LICENSE held open by another program they exit 8 the same way; then
+# uninstalls silently and checks that every file, shortcut and registry entry is gone and the per-user
+# settings stay and a .cmd still runs. A portable install with /DESKTOP then gets portable.txt and no qlogg.conf, no
 # registry entry and no shortcut, starts with its settings in the folder, and an install over it
 # keeps both files. Setup refuses a portable folder under Program Files and a regular install into
 # a folder holding portable.txt or qlogg.conf. It refuses C:\gate\<CJK>\qlogg for every choice with
@@ -19,9 +19,9 @@
 # adds Open With and the verb under HKCU, the verb on two selected files hands both to the
 # running QLogg, and /u removes every key. Setup and its uninstaller request asInvoker, and the
 # installed uninstaller is Valid and timestamped with $env:EXPECT_SIGNED true, else NotSigned. A
-# standard local user installs for itself silently at medium integrity, is refused /MACHINE
-# with exit 5 and a message, and uninstalls, again around a file of its own that stays, without a
-# 10 s wait for the folder; with its caller's profile variables setup gets no
+# standard local user installs for itself silently at medium integrity, is refused an uninstall
+# with LICENSE held with exit 8 and /MACHINE with exit 5, each with a message, and uninstalls,
+# again around a file of its own that stays, without a 10 s wait for the folder; with its caller's profile variables setup gets no
 # LOCALAPPDATA and refuses a per-user install with exit 3. Both scopes installed side by side
 # give two Installed apps keys, QLogg and QLogg.User, with distinct names, and each uninstaller
 # removes only its own; a per-user install deletes the HKCU QLogg key an earlier version wrote.
@@ -173,6 +173,23 @@ function Stop-QLogg([string] $Dir) {
   Wait-Until { -not (Test-Loaded $Dir) } "QLogg from $Dir still holds its images"
 }
 
+# Runs silent setup with $Switch and the uninstaller in $Dir in place, whose exit code reaches the
+# caller; throws unless each exits $Code, writes "<QLogg setup|QLogg uninstall>: $Reason" to
+# standard error and leaves Get-InstallState $Dir $Paths as it was.
+function Assert-Refused([string] $Scope, [string] $Dir, [string] $Switch, [string[]] $Paths, [int] $Code, [string] $Reason, [string] $When) {
+  $before = Get-InstallState $Dir $Paths
+  $err = Join-Path $work 'refused.err'
+  foreach ($run in @(@($setup, "/S $Switch", 'QLogg setup'), @((Join-Path $Dir 'uninstall.exe'), "/S _?=$Dir", 'QLogg uninstall'))) {
+    $process = Start-Process -FilePath $run[0] -ArgumentList $run[1] -RedirectStandardError $err -PassThru
+    $null = $process.Handle
+    if (-not $process.WaitForExit(300000)) { throw "$($run[2]) $($run[1]) did not exit within 300 s" }
+    $text = Get-Content -LiteralPath $err -Raw
+    if ($process.ExitCode -ne $Code) { throw "$Scope $($run[2]) $($run[1]) $When exited $($process.ExitCode), expected $Code`: $text" }
+    if (-not $text -or -not $text.Contains("$($run[2]): $Reason")) { throw "$Scope $($run[2]) $When wrote [$text] to standard error" }
+    if ((Get-InstallState $Dir $Paths) -ne $before) { throw "$Scope $($run[2]) $When changed the install" }
+  }
+}
+
 # Every file under $Dir with its size and time, then whether each of $Paths exists.
 function Get-InstallState([string] $Dir, [string[]] $Paths) {
   $lines = @(Get-ChildItem -LiteralPath $Dir -Recurse -Force | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" })
@@ -315,27 +332,25 @@ function Test-Scope([string] $Scope) {
   Assert-NotRunning $dir "silent $Scope setup over the install"
   Write-Output "PASS: $Scope install over the last one removed the stale runtime file, added no qlogg.conf, and /DESKTOP wrote $desktop"
 
-  # QLogg running from the folder: silent setup over it and the uninstaller run in place, whose
-  # exit code reaches the caller, exit 7 with a message on standard error and change nothing.
+  # QLogg running from the folder: exit 7.
   $paths = @("$hive\$key", "$classes\QLogg.File", $shortcut, $desktop)
-  $before = Get-InstallState $dir $paths
   Start-Process -FilePath (Join-Path $dir 'qlogg.exe') | Out-Null
   try {
     Wait-Until { Test-Loaded $dir } "$Scope QLogg loaded nothing from $dir"
-    $err = Join-Path $work 'running.err'
-    foreach ($run in @(@($setup, "/S $switch", 'QLogg setup'), @((Join-Path $dir 'uninstall.exe'), "/S _?=$dir", 'QLogg uninstall'))) {
-      $process = Start-Process -FilePath $run[0] -ArgumentList $run[1] -RedirectStandardError $err -PassThru
-      $null = $process.Handle
-      if (-not $process.WaitForExit(300000)) { throw "$($run[2]) $($run[1]) did not exit within 300 s" }
-      $text = Get-Content -LiteralPath $err -Raw
-      if ($process.ExitCode -ne 7) { throw "$Scope $($run[2]) $($run[1]) with QLogg running exited $($process.ExitCode), expected 7: $text" }
-      if (-not $text -or -not $text.Contains("$($run[2]): QLogg is running from $dir.")) { throw "$Scope $($run[2]) with QLogg running wrote [$text] to standard error" }
-      if ((Get-InstallState $dir $paths) -ne $before) { throw "$Scope $($run[2]) with QLogg running changed the install" }
-    }
+    Assert-Refused $Scope $dir $switch $paths 7 "QLogg is running from $dir." 'with QLogg running'
   } finally {
     Stop-QLogg $dir
   }
   Write-Output "PASS: with QLogg running from $dir, $Scope setup /S and uninstall /S _?= exited 7 with their messages and changed nothing"
+
+  # LICENSE held open without write or delete sharing, as an editor or viewer may: exit 8.
+  $held = [IO.File]::Open((Join-Path $dir 'LICENSE'), 'Open', 'Read', 'Read')
+  try {
+    Assert-Refused $Scope $dir $switch $paths 8 "another program has LICENSE open in $dir." 'with LICENSE held'
+  } finally {
+    $held.Dispose()
+  }
+  Write-Output "PASS: with LICENSE in $dir held open, $Scope setup /S and uninstall /S _?= exited 8 with their messages and changed nothing"
 
   $settings = Join-Path $env:APPDATA 'QLogg'
   New-Item -ItemType Directory -Path $settings -Force | Out-Null
@@ -368,37 +383,6 @@ function Test-Scope([string] $Scope) {
 Test-Scope 'machine'
 Test-Scope 'user'
 
-# A file the uninstaller cannot delete is left to the next restart: PendingFileRenameOperations
-# names every file left and the folder, and the Installed apps entry and shortcut go.
-$machineDir = Join-Path $env:ProgramFiles 'QLogg'
-$code = Invoke-Setup @('/S', '/MACHINE')
-if ($code -ne 0) { throw "all-users setup exited $code" }
-$sessionManager = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
-$pendingBefore = (Get-ItemProperty $sessionManager).PendingFileRenameOperations
-$held = [IO.File]::Open((Join-Path $machineDir 'LICENSE'), 'Open', 'Read', 'Read')
-try {
-  Start-Process -FilePath (Join-Path $machineDir 'uninstall.exe') -ArgumentList '/S' -Wait
-  Wait-Until { -not (Test-Path "HKLM:\$uninstallKey") } 'all-users uninstall with LICENSE held left its entry'
-  $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\QLogg.lnk'
-  if (Test-Path $shortcut) { throw "all-users uninstall with LICENSE held left $shortcut" }
-  # windows-2025 writes each source as *1\??\<path>.
-  $pending = @((Get-ItemProperty $sessionManager).PendingFileRenameOperations | ForEach-Object { $_ -replace '^\*\d+', '' })
-  $left = @(Get-ChildItem -LiteralPath $machineDir -Recurse -Force -File | ForEach-Object { $_.FullName })
-  if ($left.Count -eq 0) { throw 'all-users uninstall deleted the held LICENSE' }
-  foreach ($path in $left + @($machineDir)) {
-    if ($pending -notcontains "\??\$path") { throw "all-users uninstall left $path without a restart delete; pending: $($pending -join ' | ')" }
-  }
-} finally {
-  $held.Dispose()
-  if ($null -eq $pendingBefore) {
-    Remove-ItemProperty $sessionManager -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
-  } else {
-    Set-ItemProperty $sessionManager -Name PendingFileRenameOperations -Type MultiString -Value $pendingBefore
-  }
-}
-Remove-Item -Recurse -Force -LiteralPath $machineDir
-Write-Output "PASS: an all-users uninstall with LICENSE held left $($left -join ', ') and the folder to the next restart and removed the entry and shortcut"
-
 # Both scopes side by side, over the HKCU QLogg key a per-user install of an earlier version
 # wrote: the per-user install deletes it, the two entries have distinct names, and each
 # uninstaller removes only its own install and key.
@@ -429,7 +413,8 @@ Assert-NoNewStarKeys 'side-by-side uninstalls'
 Write-Output "PASS: side by side, the entries QLogg and QLogg (current user) each removed only their own install, and the per-user install deleted the earlier version's HKCU QLogg key"
 
 # A standard user runs standard.ps1 from a folder it can write: setup /S /USER, whose token
-# it reads while setup runs; setup /S /MACHINE with standard error captured; the uninstaller.
+# it reads while setup runs; the uninstaller with LICENSE held; setup /S /MACHINE with standard
+# error captured; the uninstaller.
 # It writes result.json beside itself.
 $standardScript = @'
 $ErrorActionPreference = 'Stop'
@@ -506,6 +491,19 @@ public static class TokenInfo {
   $result.installed = Test-Path (Join-Path $installed 'qlogg.exe')
   $result.entry = (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).InstallLocation
   $result.verb = Test-Path -LiteralPath 'HKCU:\Software\Classes\*\shell\QLogg.Open'
+  # Unelevated, with LICENSE held open: the uninstaller run in place exits 8 and keeps everything.
+  $err = Join-Path $PSScriptRoot 'held.err'
+  $held = [IO.File]::Open((Join-Path $installed 'LICENSE'), 'Open', 'Read', 'Read')
+  try {
+    $process = Start-Process -FilePath (Join-Path $installed 'uninstall.exe') -ArgumentList '/S', "_?=$installed" -RedirectStandardError $err -PassThru
+    $null = $process.Handle
+    $process.WaitForExit()
+  } finally {
+    $held.Dispose()
+  }
+  $result.heldExit = $process.ExitCode
+  $result.heldError = (Get-Content -LiteralPath $err -Raw)
+  $result.heldKept = (Test-Path (Join-Path $installed 'qlogg.exe')) -and (Test-Path $uninstallKey) -and (Test-Path -LiteralPath 'HKCU:\Software\Classes\*\shell\QLogg.Open') -and (Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\QLogg.lnk'))
   $err = Join-Path $PSScriptRoot 'machine.err'
   $process = Start-Process -FilePath $setup -ArgumentList '/S', '/MACHINE' -RedirectStandardError $err -PassThru
   $null = $process.Handle
@@ -573,6 +571,9 @@ try {
   if (-not $result.installed) { throw 'standard user setup /S /USER installed no qlogg.exe' }
   if ($result.entry -ne (Join-Path $result.localAppData 'Programs\QLogg')) { throw "standard user setup /S /USER wrote InstallLocation [$($result.entry)]" }
   if (-not $result.verb) { throw 'standard user setup /S /USER wrote no QLogg.Open verb' }
+  if ($result.heldExit -ne 8) { throw "standard user uninstall /S _?= with LICENSE held exited $($result.heldExit), expected 8: $($result.heldError)" }
+  if ("$($result.heldError)" -notlike '*QLogg uninstall: another program has LICENSE open in *') { throw "standard user uninstall with LICENSE held wrote [$($result.heldError)] to standard error" }
+  if (-not $result.heldKept) { throw 'standard user uninstall with LICENSE held removed qlogg.exe, the entry, the verb or the Start menu shortcut' }
   if ($result.machineExit -ne 5) { throw "standard user setup /S /MACHINE exited $($result.machineExit), expected 5" }
   if ("$($result.machineError)" -notlike '*/MACHINE needs an elevated caller*') { throw "standard user setup /S /MACHINE wrote [$($result.machineError)] to standard error" }
   if ($result.programFiles) { throw 'standard user setup /S /MACHINE wrote into Program Files' }
@@ -591,7 +592,7 @@ try {
     Remove-CimInstance -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $shared -ErrorAction SilentlyContinue
 }
-Write-Output 'PASS: a standard user installed for itself at medium integrity without elevation, setup /S /USER with no LOCALAPPDATA exited 3 and /S /MACHINE exited 5 with their messages, and the uninstall left no new * or *\shell key'
+Write-Output 'PASS: a standard user installed for itself at medium integrity without elevation, setup /S /USER with no LOCALAPPDATA exited 3 and /S /MACHINE exited 5 with their messages, the uninstaller with LICENSE held exited 8 and kept the install, and the uninstall left no new * or *\shell key'
 
 # /NOEXPLORERMENU clears the Explorer menu component: an install over one with the verb
 # removes it and keeps Open With, and the default verbs read the same with and without it.

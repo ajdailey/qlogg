@@ -51,8 +51,9 @@ release candidates. The commands are under Installing in the README at
 Running a newer setup or package upgrades QLogg in place. On Windows, setup
 and the uninstaller ask you to close QLogg when it is running from the install
 folder: close every QLogg window and click Retry, or click Cancel to leave
-QLogg as it is. Installed apps lists an install for all users as QLogg and one for you only
-as QLogg (current user); each uninstalls only itself. Uninstalling keeps
+QLogg as it is. They ask the same, naming the file, when another program has a
+file in the install folder open. Installed apps lists an install for all users
+as QLogg and one for you only as QLogg (current user); each uninstalls only itself. Uninstalling keeps
 your settings, and an upgrade of a portable copy keeps the settings in its
 folder. Installing QLogg does not set it as the default program for any file
 type. Where `.log` files have no default program chosen, Windows asks which

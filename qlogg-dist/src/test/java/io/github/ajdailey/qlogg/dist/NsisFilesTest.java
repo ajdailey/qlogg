@@ -21,6 +21,37 @@ class NsisFilesTest {
 
   @Test
   void ownedNameMatchesEachTopLevelEntryOnce() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QLOGG_OWNED_NAME\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QLOGG_OWNED_NAME\n"
+            + "  StrCpy $R1 0\n"
+            + owned("$$mock.txt")
+            + owned("lib")
+            + owned("qlogg.exe")
+            + owned("runtime")
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start));
+  }
+
+  @Test
+  void findHeldCallsTheFunctionForEachFileByRelativePath() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QLOGG_FIND_HELD FUNC\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QLOGG_FIND_HELD FUNC\n"
+            + held("$$mock.txt")
+            + held("lib\\qlogg.jar")
+            + held("qlogg.exe")
+            + held("runtime\\bin\\java.exe")
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start, nsh.indexOf("!macroend\n", start) + 10));
+  }
+
+  /** Runs NsisFiles on a mock bundle tree and returns the include it writes. */
+  private String generate() throws Exception {
     Path bundle = Files.createDirectory(temp.resolve("bundle"));
     Files.createDirectories(bundle.resolve("runtime").resolve("bin"));
     Files.writeString(bundle.resolve("runtime").resolve("bin").resolve("java.exe"), "mock");
@@ -40,19 +71,11 @@ class NsisFilesTest {
         new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start();
     assertTrue(process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), command.toString());
     assertEquals(0, process.exitValue(), Files.readString(log.toPath()));
+    return Files.readString(out, StandardCharsets.UTF_8);
+  }
 
-    String nsh = Files.readString(out, StandardCharsets.UTF_8);
-    int start = nsh.indexOf("!macro QLOGG_OWNED_NAME\n");
-    assertTrue(start >= 0, nsh);
-    String expected =
-        "!macro QLOGG_OWNED_NAME\n"
-            + "  StrCpy $R1 0\n"
-            + owned("$$mock.txt")
-            + owned("lib")
-            + owned("qlogg.exe")
-            + owned("runtime")
-            + "!macroend\n";
-    assertEquals(expected, nsh.substring(start));
+  private static String held(String path) {
+    return "  Push \"" + path + "\"\n" + "  Call ${FUNC}\n";
   }
 
   private static String owned(String name) {

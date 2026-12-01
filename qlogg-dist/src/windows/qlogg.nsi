@@ -19,7 +19,8 @@
 ; system ANSI code page cannot represent exits 6 with a message; a folder
 ; CheckDir refuses for another reason exits 2. Setup and the uninstaller exit 7
 ; with a message, changing nothing, while QLogg runs from a folder they would
-; change.
+; change, and exit 8 the same way while another program holds a file there
+; open.
 ;
 ; Setup runs unelevated. Choosing all users on the type page starts setup
 ; again through ShellExecute's runas verb with /MACHINE /ELEVATED and the
@@ -241,6 +242,109 @@ FunctionEnd
 !macroend
 !insertmacro CLOSE_RUNNING "" "QLogg setup" "setup"
 !insertmacro CLOSE_RUNNING "un." "QLogg uninstall" "the uninstaller"
+
+; Sets $R1 to the file on the stack, a path relative to the folder in $R0, when
+; opening it for ACCESS fails with ERROR_SHARING_VIOLATION: another process
+; holds it open without the sharing that access needs. Does nothing while $R1
+; names a file.
+!macro HELD_FILE UN ACCESS
+Function ${UN}HeldFile
+  Exch $0
+  Push $1
+  Push $2
+  ${If} $R1 == ""
+    StrCpy $1 "$R0\$0"
+    ; FILE_SHARE_READ|WRITE|DELETE, OPEN_EXISTING
+    System::Call 'kernel32::CreateFileW(w r1, i ${ACCESS}, i 7, p 0, i 3, i 0, p 0) p .r1 ?e'
+    Pop $2
+    ${If} $1 == -1
+      ${If} $2 == 32
+        StrCpy $R1 $0
+      ${EndIf}
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p r1)'
+    ${EndIf}
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+!macroend
+; Setup overwrites a file (GENERIC_WRITE) or deletes it with lib and runtime
+; (DELETE); the uninstaller deletes it.
+!insertmacro HELD_FILE "" 0x40010000
+!insertmacro HELD_FILE "un." 0x00010000
+
+; Locate callback: checks the file in $R9.
+Function HeldLocated
+  StrLen $R2 $R0
+  IntOp $R2 $R2 + 1
+  StrCpy $R2 $R9 "" $R2
+  Push $R2
+  Call HeldFile
+  ${If} $R1 == ""
+    Push ""
+  ${Else}
+    Push StopLocate
+  ${EndIf}
+FunctionEnd
+
+; Sets $R1 to the first file in the folder in $R0 that setup would change and
+; another program holds open, else "": each file the install writes, and every
+; file under lib and runtime, which an upgrade deletes whatever version wrote
+; them.
+Function FindHeld
+  Push $R2
+  StrCpy $R1 ""
+  !insertmacro QLOGG_FIND_HELD HeldFile
+  ${If} $R1 == ""
+  ${AndIf} ${FileExists} "$R0\lib\qlogg.jar"
+    ${Locate} "$R0\lib" "/L=F" HeldLocated
+    ${If} $R1 == ""
+    ${AndIf} ${FileExists} "$R0\runtime\*.*"
+      ${Locate} "$R0\runtime" "/L=F" HeldLocated
+    ${EndIf}
+  ${EndIf}
+  Pop $R2
+FunctionEnd
+
+; Sets $R1 to the first file the uninstaller deletes from the folder in $R0
+; that another program holds open, else "".
+Function un.FindHeld
+  StrCpy $R1 ""
+  !insertmacro QLOGG_FIND_HELD un.HeldFile
+FunctionEnd
+
+; Returns once no other program holds open a file in the folder on the stack
+; that the run would change. Until then a silent run writes the reason to
+; standard error and exits 8, and an interactive one asks the user to close
+; that program: Retry checks again, Cancel exits 1.
+!macro CLOSE_HELD UN WHO AGAIN
+Function ${UN}CloseHeld
+  Exch $R0
+  Push $R1
+  ${Do}
+    Call ${UN}FindHeld
+    ${If} $R1 == ""
+      ${Break}
+    ${EndIf}
+    ${If} ${Silent}
+      Push "${WHO}: another program has $R1 open in $R0. Close that program and run ${AGAIN} again."
+      Call ${UN}WriteStderr
+      SetErrorLevel 8
+      Quit
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Another program has $R1 open in $R0. Close that program and click Retry, or click Cancel to leave QLogg as it is." IDRETRY retry
+    SetErrorLevel 1
+    Quit
+    retry:
+  ${Loop}
+  Pop $R1
+  Pop $R0
+FunctionEnd
+!macroend
+!insertmacro CLOSE_HELD "" "QLogg setup" "setup"
+!insertmacro CLOSE_HELD "un." "QLogg uninstall" "the uninstaller"
 
 ; SCALED_ART defines ${UN}${FUNC}: sets the static control on the stack to
 ; FILE-<scale>.bmp unstretched, for the scale whose width (WIDTH at 100%) is
@@ -685,7 +789,8 @@ Section "-QLogg"
   ${EndIf}
 
   ; A regular install elsewhere in the same scope is removed first, so the
-  ; registry names one folder. Neither folder changes while QLogg runs from it.
+  ; registry names one folder. Neither folder changes while QLogg runs from it
+  ; or another program holds a file in it open.
   StrCpy $0 ""
   ${If} $Mode == machine
     ReadRegStr $0 HKLM "${UNINSTKEY}" "InstallLocation"
@@ -702,6 +807,12 @@ Section "-QLogg"
   ${If} $0 != ""
     Push $0
     Call CloseRunning
+  ${EndIf}
+  Push $INSTDIR
+  Call CloseHeld
+  ${If} $0 != ""
+    Push $0
+    Call CloseHeld
     DetailPrint "Removing QLogg from $0"
     ExecWait '"$0\uninstall.exe" /S _?=$0'
     Delete "$0\uninstall.exe"
@@ -916,13 +1027,15 @@ Function un.RMDirWithRetry
   Pop $0
 FunctionEnd
 
-; Removes what the install wrote, or leaves a held file to the next restart,
-; then the shortcuts and registry keys. Settings live outside $INSTDIR and
-; stay. Run in place (_?=), the uninstaller leaves uninstall.exe and the
-; folder to its caller.
+; Removes what the install wrote, then the shortcuts and registry keys. A file
+; held after the checks is left to the next restart. Settings live outside
+; $INSTDIR and stay. Run in place (_?=), the uninstaller leaves uninstall.exe
+; and the folder to its caller.
 Section "Uninstall"
   Push $INSTDIR
   Call un.CloseRunning
+  Push $INSTDIR
+  Call un.CloseHeld
   !insertmacro QLOGG_UNINSTALL_FILES
   ${If} $EXEPATH != "$INSTDIR\uninstall.exe"
     Push "$INSTDIR\uninstall.exe"

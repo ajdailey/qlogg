@@ -164,8 +164,9 @@ administrator command prompt; otherwise setup exits 5 and writes the
 reason to standard error, without a UAC prompt. `"<folder>\uninstall.exe" /S`
 uninstalls silently, with the same rule for an all-users install. While QLogg
 runs from the folder, setup and the uninstaller change nothing: silent, they
-exit 7 with the reason on standard error; `uninstall.exe` returns the code only
-when run as `"<folder>\uninstall.exe" /S _?=<folder>`.
+exit 7 with the reason on standard error. While another program holds a file
+they would change open, they exit 8 the same way. `uninstall.exe` returns
+either code only when run as `"<folder>\uninstall.exe" /S _?=<folder>`.
 
 The Windows zips hold `register-associations.cmd`: it adds Open With for
 `.log` and `.txt` and Open in QLogg for the current user (`HKCU` only), and

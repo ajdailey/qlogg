@@ -10,11 +10,12 @@ import java.util.List;
 /**
  * Writes an NSIS include defining {@code QLOGG_INSTALL_FILES}, a {@code File} command for every
  * file under a directory; {@code QLOGG_UNINSTALL_FILES}, a {@code Delete /REBOOTOK} for each of
- * those files and an {@code RMDir /REBOOTOK} for each directory, deepest first; and {@code
- * QLOGG_OWNED_NAME}, which sets {@code $R1} to 1 when {@code $R0} names an entry directly under the
- * directory, else to 0. Entries are sorted by path, so the installer does not depend on the order
- * the host file system lists a directory. Run at build time with the source launcher: {@code java
- * NsisFiles.java <dir> <out.nsh>}.
+ * those files and an {@code RMDir /REBOOTOK} for each directory, deepest first; {@code
+ * QLOGG_FIND_HELD FUNC}, which pushes each file's path relative to the directory and calls {@code
+ * FUNC}; and {@code QLOGG_OWNED_NAME}, which sets {@code $R1} to 1 when {@code $R0} names an entry
+ * directly under the directory, else to 0. Entries are sorted by path, so the installer does not
+ * depend on the order the host file system lists a directory. Run at build time with the source
+ * launcher: {@code java NsisFiles.java <dir> <out.nsh>}.
  */
 public final class NsisFiles {
   private NsisFiles() {}
@@ -51,6 +52,13 @@ public final class NsisFiles {
     }
     for (int i = dirs.size() - 1; i >= 0; i--) {
       out.append("  RMDir /REBOOTOK \"").append(target(dirs.get(i))).append("\"\n");
+    }
+    out.append("!macroend\n\n");
+
+    out.append("!macro QLOGG_FIND_HELD FUNC\n");
+    for (String file : files) {
+      out.append("  Push \"").append(escape(file.replace('/', '\\'))).append("\"\n");
+      out.append("  Call ${FUNC}\n");
     }
     out.append("!macroend\n\n");
 

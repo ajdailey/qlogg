@@ -54,6 +54,8 @@ installer() {
   ExpectedReturnCodes:
   - InstallerReturnCode: 7
     ReturnResponse: packageInUse
+  - InstallerReturnCode: 8
+    ReturnResponse: fileInUse
 EOF
   if [ "$2" = machine ]; then
     echo "  ElevationRequirement: elevationRequired"

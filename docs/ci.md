@@ -374,7 +374,8 @@ keys, so winget finds an install made by setup or by winget. Machine scope
 carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
 unelevated caller exits 5 instead of asking for elevation. Every installer
 entry maps exit 7, setup refusing while QLogg runs from the folder, to
-`ExpectedReturnCodes` `packageInUse`. The locale manifest
+`ExpectedReturnCodes` `packageInUse`, and exit 8, setup refusing while another
+program holds a file it would change open, to `fileInUse`. The locale manifest
 names the publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QLogg`, the value setup writes.
 
