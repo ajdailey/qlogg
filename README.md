@@ -64,12 +64,16 @@ The installers, packages and disk images hold the same tree as the target's
 bundle ([Targets](#targets)).
 
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
-repository, amd64 or arm64, and upgrade with the system's updates.
+repository, amd64 or arm64, and upgrade with the system's updates. apt needs
+version 2.0 or later (Ubuntu 20.04, Debian 11).
 
 Releases, Debian and Ubuntu:
 
 ```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qlogg
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/ajdailey-packages.asc https://ajdailey.github.io/packages/ajdailey-packages.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources
+sudo apt update && sudo apt install qlogg
 ```
 
 Releases, Fedora and RHEL:
@@ -81,7 +85,10 @@ sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packa
 Release candidates and releases, Debian and Ubuntu:
 
 ```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qlogg
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/ajdailey-packages.asc https://ajdailey.github.io/packages/ajdailey-packages.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources
+sudo apt update && sudo apt install qlogg
 ```
 
 Release candidates and releases, Fedora and RHEL:
@@ -94,8 +101,8 @@ Each testing file is saved under the release file's local name, so running
 one command replaces the other's repository. After a switch back to
 releases, an installed release candidate stays until the next release
 upgrades it. To remove the repository, remove `qlogg`,
-then delete `/etc/apt/sources.list.d/ajdailey.sources` or
-`/etc/yum.repos.d/ajdailey.repo`.
+then delete `/etc/apt/sources.list.d/ajdailey.sources` and
+`/etc/apt/keyrings/ajdailey-packages.asc`, or `/etc/yum.repos.d/ajdailey.repo`.
 
 Homebrew 7 loads a cask from a tap outside Homebrew only once it is trusted:
 `brew install --cask` with the full name trusts that one cask, and `brew trust
