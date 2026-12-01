@@ -18,8 +18,8 @@ read (a restricted chunk: one per run) and submits it to the CPU pool. A
 worker splits its chunk at LF units, drops a trailing CR from each line and
 matches it, or each record of a [record search](#record-search). The
 coordinator merges results in chunk order, so they stay in line order however
-chunks finish, and no match spans two chunks. At most `maxChunksInFlight` chunks (default three per CPU thread) are read but
-not merged.
+chunks finish, and no match spans two chunks. At most `maxChunksInFlight`
+chunks (default three per CPU thread) are read but not merged.
 
 `SearchListener.progressed` runs at most every 100 ms and once at the end,
 before `finished`; both run on the coordinator thread.
@@ -38,22 +38,15 @@ non-matching members. The results are a subset of the set.
   `ChunkReader.readRuns` on a `qlogg-search-` virtual thread, then matched on
   the CPU pool, so up to `maxChunksInFlight` chunks' reads are in flight at
   once. A run spans whole lines from a member to a member and is one
-  positional read into the chunk's buffer, after the run before it. Read one
-  chunk at a time on the coordinator at a 64 KiB gap, a set of 0.1% of a
-  1 GiB log's lines took 2.8 s on a cold cache, 2.6 times a full search
-  (`DerivedSetProbe`).
+  positional read into the chunk's buffer.
 - A run takes the next member when it starts at most `SearchSettings.gapBytes`
   (default 16 KiB) after the previous member's `lineEnd`, with the lines
   between them; a longer gap is not read. A chunk of consecutive members is
-  one run after one `rank` check. Bytes read are at most a full search's. On
-  a warm cache, 4 KiB read 44% of the file for every 50th line and took 13%
-  longer than 16 KiB; 64 KiB read 10 times the bytes for the 0.1% set and
-  took twice as long.
+  one run. Bytes read are at most a full search's. 16 KiB is the measured
+  best of 4, 16 and 64 KiB (`DerivedSetProbe`).
 - The worker walks each run's lines at LF and matches the members only.
-- The coordinator cuts a chunk with the full search's 2 to 3 index lookups;
-  the reader splits it with a `lineStart` per run and a `lineAt`, `lineEnd`
-  and `floor` per `gapBytes` a run spans. On a sparse index each lookup reads
-  from a checkpoint.
+- Splitting a chunk into runs costs index lookups per run and per `gapBytes`
+  a run spans; on a sparse index each lookup reads from a checkpoint.
 - A change to the set below the searched end while the search runs leaves the
   result undefined.
 
@@ -106,8 +99,8 @@ lines (`SearchQuery.records()` is null).
 - A search that ends with less of `IO_BUFFERS` free than a full pool
   (`maxChunksInFlight` x `chunkBytes`) trims the pool, so a pool grown by an
   earlier parallel search does not hold the share. With more free, the pool
-  stays for the next search: reallocating its direct buffers cost 5.4 ms per
-  search on a 16 MiB file (`SearchTrimProbe`).
+  stays for the next search, which saves reallocating its direct buffers
+  (`SearchTrimProbe`).
 - A long line that `IO_BUFFERS` refuses with nothing in flight, or that is
   longer than `SearchEngine.MAX_LINE_BYTES` (`Integer.MAX_VALUE - 8`), is
   skipped. It is not matched, not reported as a match under inverse, and the
@@ -133,10 +126,10 @@ term takes one of these forms:
 
 | Term | Runs as |
 |---|---|
-| Literal, case-sensitive | Byte search for the pattern encoded in the document charset |
+| Literal, case-sensitive, byte-aligned encoding, no `hideAnsi` | Byte search for the pattern encoded in the document charset |
 | Literal, case folded, ASCII pattern, byte-aligned ASCII-compatible encoding, no `hideAnsi` (`foldsAsciiOnly`) | Byte search folding `A`-`Z` |
-| Any other literal, or one whose pattern does not encode | `Pattern.quote` regex on decoded text |
-| Case-sensitive regex with no metacharacter (`\ ^ $ . \| ? * + ( ) [ ] { }`) and no U+FFFD | As a case-sensitive literal |
+| Any other literal: one whose pattern does not encode, or whole word in an encoding that is not ASCII-compatible | `Pattern.quote` regex on decoded text |
+| Non-empty case-sensitive regex with no metacharacter (`\ ^ $ . \| ? * + ( ) [ ] { }`) and no U+FFFD | As a case-sensitive literal |
 | Any other regex | `java.util.regex.Pattern` on decoded text with `StandardMatchers.regexFlags`: `UNIX_LINES`, plus `CASE_INSENSITIVE \| UNICODE_CASE` when case folds |
 
 - A byte search finds candidates eight bytes per `getLong` (`ByteScan`) by the
@@ -145,9 +138,9 @@ term takes one of these forms:
 - A case-sensitive regex whose first chars before any metacharacter form a
   literal of 3 or more encoded bytes (`worker-1` in `worker-1[0-5]`) runs that
   literal as a byte search first and decodes only the lines that contain it.
-  A pattern with `|` anywhere, or a quantifier `?`, `*` or `{` on the
-  literal's last char, gives a shorter literal or none. Not with `hideAnsi`,
-  and only where byte search runs.
+  A `|` anywhere gives no literal; a quantifier `?`, `*` or `{` drops the
+  literal's last char. Not with `hideAnsi`, and only in a byte-aligned
+  encoding.
 - `LineText` decodes a line in a direct buffer through an 8 KiB heap window,
   because the JDK decoders' fast loops run only on heap buffers. UTF-16LE and
   UTF-16BE lines copy units to chars; a line with an odd byte count, a
@@ -294,8 +287,7 @@ runs a coordinator on a `qlogg-search-` virtual thread:
    index, a `SearchEngine` search into a `MutableLineSet`, a `LineReader`
    read of each matching line (4,096 lines per CPU step; the `RESULTS`
    reservations and `FolderListener` calls stay on the coordinator), then
-   close. The heap holds one file's index
-   and result set at a time.
+   close. The heap holds one file's index and result set at a time.
 
 | `FileHits.Status` | When |
 |---|---|

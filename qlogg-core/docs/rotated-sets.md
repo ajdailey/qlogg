@@ -62,13 +62,11 @@ files, the newest is last.
   member matches, and the member itself only while it holds the indexed
   bytes.
 - `FileCheck` records the digests after each indexing pass, so they extend
-  with the member. An indexing pass publishes before it records, and a record
-  keeps the previous digests while the file at the member's name is shorter
-  than the indexed bytes, its recorded head reads with another digest, or a
-  digest read fails. Right after a rename, the
-  digests of a member whose files all start with the same line (a CSV header,
-  a banner) can cover that line alone and match the new file as well;
-  `RollOver` settles that case.
+  with the member; when a record keeps the previous digests is in
+  [Watching](documents.md#watching). Right after a rename, the digests of a
+  member whose files all start with the same line (a CSV header, a banner) can
+  cover that line alone and match the new file as well; `RollOver` settles
+  that case.
 
 ## RotatedBytes
 
@@ -147,14 +145,32 @@ directory's modification time moved, while newer files wait to join, and every
 `MemberIdentity`, by name where a member has no digests yet or its digests
 match several files.
 
-| Listing | Action | Line numbers |
+| Case | Action | Line numbers |
 |---|---|---|
-| Every member keeps its rank, members before the last keep their size, the last holds its indexed bytes | Renamed members re-pointed; newer files join once one has bytes (`APPENDED`); until then growth of the renamed last member is an append | Kept |
-| Last member found holding fewer than its indexed bytes, another unmatched file holds them | Copy-truncate, or a rename where the new file at the name matched the same digests: the other file takes the member's place, the short file joins | Kept |
-| Without file keys: last member found at a file holding exactly its indexed bytes, another unmatched file matches and holds more | A rename where the new file repeats the indexed bytes: the longer file takes the member's place, the file at the name joins. When both hold only the indexed bytes, content cannot tell them apart and the member stays at the file found | Kept |
-| An unmatched file before the last member starts with its bytes, the last member not truncated | Copy in progress: ignored until its size holds for two rescans | - |
-| Last member gone, nothing in its place | `MISSING` once; the content stays readable and the checks go on | Kept |
-| Anything else: a member gone, compressed or past the cap, a member before the last grown or shrunk, the order changed, the last member rewritten | `ROLLED` once, with `lineMap()`; the checks stop until the owner's reopen fails | Mapped |
+| In place | Renamed members re-pointed; newer files join once one has bytes (`APPENDED`) | Kept |
+| Last member short | The file holding its indexed bytes takes its place; the short file joins | Kept |
+| Last member repeated (no file keys) | The longer matching file takes its place; the file at the name joins | Kept |
+| Copy in progress | The copy is ignored until its size holds for two rescans | - |
+| Last member gone | `MISSING` once; the content stays readable and the checks go on | Kept |
+| Anything else | `ROLLED` once, with `lineMap()`; the checks stop until the owner's reopen fails | Mapped |
+
+- In place: every member keeps its rank, members before the last keep their
+  size, and the last holds at least its indexed bytes. Until a newer file has
+  bytes, growth of the renamed last member is an append.
+- Last member short: the file at its name holds fewer than its indexed bytes
+  and another unmatched file holds them. This is a copy-truncate, or a rename
+  where the new file at the name matched the same digests.
+- Last member repeated: without file keys, the file at the last member's name
+  holds exactly its indexed bytes and another unmatched file matches and holds
+  more, as after a rename where the new file repeats the indexed bytes. When
+  both hold only the indexed bytes, content cannot tell them apart and the
+  member stays at the file found.
+- Copy in progress: an unmatched file listed before the last member whose
+  bytes are the start of the last member's, while the last member has not
+  truncated.
+- Anything else covers a member gone, compressed or past the cap, a member
+  before the last grown or shrunk, the order changed, and the last member
+  rewritten.
 
 `MISSING` and `ROLLED` wait until two rescans in a row agree: a listing taken
 while a writer renames the series can miss a member.

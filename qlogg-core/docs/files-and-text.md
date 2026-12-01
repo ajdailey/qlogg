@@ -12,15 +12,34 @@ and type-checked, not contained to a directory.
 
 | Method | Rule |
 |---|---|
-| `logPath`, `logFile` | Rejects empty, NUL and, on Windows (`DeviceNames.opensDevice`), device forms (`\\.\`, `\\?\`, `CON`, `NUL`, `COM1`...). Made absolute and normalized. An existing path resolves to its real path and must be a regular file: a FIFO blocks the reader and a device never ends. The file of the `HeldLock` given, when one is, is rejected under any name. A missing path needs an existing parent directory, so a log that appears later can be opened. `logPath` returns the path as given (absolute, normalized, symbolic links kept) and the real path; `logFile` returns the real path |
-| `logDirectory` | A folder to search: the same form checks as `logFile`, made absolute and normalized, must be an existing directory, resolved to its real path |
+| `logPath`, `logFile` | A log file; rules below |
+| `logDirectory` | A folder to search: the form checks, made absolute and normalized, must be an existing directory, resolved to its real path |
 | `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
-| `HeldLock.of` | Names an instance lock file, compared by real path and file key, so a hard link matches. On POSIX a close of any channel on the file ends the process's lock, and a replace of the name leaves the lock on the old file. Immutable; it reaches `logPath` through `DocumentServices.heldLock`, null when the process holds no lock |
 
-`FileByteSource.open` validates on every open and opens the real path, and
-`ReopeningByteSource` validates with the same `HeldLock` on every read;
-`path()` is the path as given and `realPath()` the file opened.
+`logPath` and `logFile`:
+
+- The form checks reject an empty path, a NUL and, on Windows
+  (`DeviceNames.opensDevice`), device forms (`\\.\`, `\\?\`, `CON`, `NUL`,
+  `COM1`...).
+- The path is made absolute and normalized. An existing path resolves to its
+  real path and must be a regular file: a FIFO blocks the reader and a device
+  never ends.
+- A missing path needs an existing parent directory, so a log that appears
+  later can be opened.
+- The file of the `HeldLock` given, when one is, is rejected under any name.
+- `logPath` returns the path as given (absolute, normalized, symbolic links
+  kept) and the real path; `logFile` returns the real path.
+
+`HeldLock.of` names an instance lock file, compared by real path and file key,
+so a hard link matches. On POSIX a close of any channel on the file ends the
+process's lock, and a replace of the name leaves the lock on the old file. It
+reaches `logPath` through `DocumentServices.heldLock`, null when the process
+holds no lock.
+
+`FileByteSource.open` validates through `logPath` on every open and opens the
+real path, and `ReopeningByteSource` validates with the same `HeldLock` on
+every read; `path()` is the path as given and `realPath()` the file opened.
 
 `PathCase` holds the platform's file name case rule. Where names ignore case,
 `onDisk` replaces each name of a path with its directory entry's spelling, an
@@ -32,13 +51,30 @@ stay as given. It lists each directory of the path, so it runs on a worker.
 
 | Class | Contract |
 |---|---|
-| `FileByteSource` | `open` validates through `SafePaths.logFile`, then opens a `FileChannel` for reading. Positional reads only, thread-safe. `identity()` holds the file key (null on Windows), creation and modified times, size, the CRC32C of the first 4 KiB and the real path opened. On Windows the JDK opens the file with delete sharing, so a writer can rename, truncate or delete it while it is open |
+| `FileByteSource` | A `FileChannel` opened for reading; positional reads only, thread-safe |
 | `ReopeningByteSource` | Holds no file between reads ([Keep file closed](documents.md#keep-file-closed)). `size()` reads the attributes of the real path |
 | `MemoryByteSource` | A byte array in the heap, for pasted text. `path()` is null; the size never changes |
-| `BlockCache` | LRU of fixed-size blocks for random reads, keyed by source and block number. `fromBudget` creates the process's cache: 64 KiB blocks, the smaller of the `BLOCK_CACHE` share and 64 MiB, charged for the life of the process. A miss loads into an evicted block's array, so a full cache allocates nothing; bytes are copied out under the lock, which is never held during I/O. A block read short at end of file is read again when a request reaches past it. `invalidate(source)` drops a source's blocks, which `LogDocument.close` calls |
-| `ReadBuffers` | Pool of little-endian direct buffers for sequential scans, reused while operations run. The first two are charged to `IO_BUFFERS` unconditionally; past the share, `tryAcquire` returns null and `acquire` waits. `trim` drops free buffers past the first two and releases their reservation; an `Indexer` calls it when an operation ends (unless created to keep its pool), the search engine when a search ends with the share short of a full pool |
+| `BlockCache` | LRU of fixed-size blocks for random reads, keyed by source and block number |
+| `ReadBuffers` | Pool of little-endian direct buffers for sequential scans, reused while operations run |
 
 A read after `close` throws `ClosedChannelException` on every `ByteSource`.
+
+- `FileByteSource.identity()` holds the file key (null on Windows), creation
+  and modified times, size, the CRC32C of the first 4 KiB and the real path
+  opened. On Windows the JDK opens the file with delete sharing, so a writer
+  can rename, truncate or delete it while it is open.
+- `BlockCache.fromBudget` creates the process's cache: 64 KiB blocks, the
+  smaller of the `BLOCK_CACHE` share and 64 MiB, charged for the life of the
+  process. A miss loads into an evicted block's array, so a full cache
+  allocates nothing. Bytes are copied out under the lock, which is never held
+  during I/O. A block read short at end of file is read again when a request
+  reaches past it. A document's close calls `invalidate(source)`.
+- `ReadBuffers` charges its first two buffers to `IO_BUFFERS` without the
+  limit check; past the share, `tryAcquire` returns null and `acquire` waits.
+  `trim` drops free buffers past the first two and releases their
+  reservation. An `Indexer` trims when an operation ends (unless created to
+  keep its pool); `SearchEngine` trims when a search ends with the share
+  short of a full pool, and before it refuses a long line's buffer.
 
 Nothing is memory mapped: Java 21 releases a mapping only through garbage
 collection, and on Windows a live mapping blocks the writer's truncation.
@@ -109,8 +145,8 @@ one char and search patterns encode to the file's bytes.
 
 ## Line decoding
 
-`LineDecoder` (one per thread) decodes a line's bytes with malformed input
-replaced by U+FFFD and drops one trailing CR unit; a lone CR elsewhere stays.
+`LineDecoder` (one per thread) decodes a line's bytes with malformed and
+unmappable input replaced by U+FFFD and drops one trailing CR unit; a lone CR elsewhere stays.
 `AnsiCodes` removes ANSI SGR sequences from decoded text.
 
 ## Bounded text
@@ -124,13 +160,15 @@ removing CR and LF.
 `BoundedChars` is the `CharSequence` a user regex runs over outside a search.
 `charAt` throws `BoundedChars.LimitReached` past the limit given to `reset`,
 and `used()` counts the reads. `lineLimit(line)` is `8 * length + 65,536`.
-Built with a `CancellationToken`, it checks the token every 4,096 reads.
-`find(matcher, line)` runs `find` at the line limit and returns false when the
-limit is reached or the regex stack overflows. `FoldRules`, `Triggers`,
-`UserFormat` and the app's `HighlightSelector` run through `find`;
-`Highlighter` and `CommentTemplate` use the chars directly, for a per-matcher
-budget and a failure message. A backtracking pattern ends at the bound instead
-of stalling the reading thread.
+Built with a `CancellationToken`, it checks the token every 4,096 reads. A
+backtracking pattern ends at the bound instead of stalling the reading thread.
+
+- `find(matcher, line)` runs `find` at the line limit and returns false when
+  the limit is reached or the regex stack overflows; an overload returns a
+  given `unfinished` value instead. `FoldRules`, `FoldClassifier`, `Triggers`,
+  `UserParser` and the app's `HighlightSelector` use it.
+- `Highlighter` and `LogTokens` call `reset` with a per-line budget shared by
+  their rules; `CommentTemplate` calls it to report a failure message.
 
 ## Path at the caret
 

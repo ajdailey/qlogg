@@ -39,8 +39,8 @@ pattern.
 or matched text, text and background colors (either null for none), background
 opacity 0-255, color variance 0-50, enabled, a `RuleTrigger` (`NONE` by
 default) and a column name (empty for the whole row; used in column view only,
-see [Column-view rows](columns.md#column-view-rows)). `HighlightSet` is a named, ordered list of at most 1,000 rules with
-an id.
+see [Column-view rows](columns.md#column-view-rows)). `HighlightSet` is a
+named, ordered list of at most 1,000 rules with an id.
 
 `Highlighter.of(rules)` takes rules in apply order: each paints over the ones
 before it. Where `HighlightSettings` combines sets, the top rule applies last,
@@ -60,8 +60,8 @@ so it wins.
   compile is skipped.
 - A rule that reads more than `8 * length + 65,536` chars of a line
   (`BoundedChars`), or overflows the regex stack, is abandoned for that line.
-  A `LineMatcher` stops coloring after 2^26 chars. A backtracking pattern
-  therefore bounds a read instead of stalling it.
+  A `LineMatcher` stops coloring after 2^26 chars (`BLOCK_STEPS`), so a
+  backtracking pattern cannot stall a read.
 
 ## Syntax colors
 
@@ -85,10 +85,8 @@ rules assign.
   clipped to the window, sorted and without overlap, adjacent tokens of one
   kind merged (`TokenSpans`). A line keeps at most 256. Cost: 12 bytes per
   token plus 40.
-- Bounds are the highlighter's: a rule that reads more than
-  `8 * length + 65,536` chars of a line, or overflows the regex stack, is
-  abandoned for that line and its tokens so far stay; a `LineMatcher` stops
-  after 2^26 chars.
+- Bounds are the highlighter's; the tokens found before a rule is abandoned
+  stay.
 
 ## Keyword triggers
 
@@ -181,7 +179,7 @@ modes in table order:
 
 | Visibility | Rows |
 |---|---|
-| `MARKS_AND_MATCHES` | The matches plus an `Extras` snapshot of the marks that were not matches when it was built; a row's line is a binary search over line values on the sum of the two ranks |
+| `MARKS_AND_MATCHES` | The matches plus an `Extras` snapshot of the marks that were not matches; a row's line is a binary search on the sum of the two ranks |
 | `MARKS` | `select` and `rank` on the marks, or with a domain on a snapshot of the marks in it; no context lines |
 | `MATCHES` | `select` and `rank` on the matches |
 
@@ -203,9 +201,10 @@ snapshot too.
 
 ### Rows, context and threads
 
-- `setContext(before, after, lineCount)` lists each match with the lines
-  around it through `ContextRows`; `rows()` is the set the `MATCHES` and
-  `MARKS_AND_MATCHES` modes list in place of the matches.
+- `setContext(before, after, lines)` lists each match with the lines around
+  it through `ContextRows`, with `lines` (`ContextRows.LineCount`) giving the
+  live line count; `rows()` is the set the `MATCHES` and `MARKS_AND_MATCHES`
+  modes list in place of the matches.
 - `isContext(line)` and `startsGroup(line)` tell the painter which rows to
   shade and where a gap lies above a row.
 - `rowOf(line)` returns the row of a line or of the next listed line.

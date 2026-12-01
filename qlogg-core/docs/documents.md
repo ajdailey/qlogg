@@ -22,19 +22,18 @@ sequence.
 
 | Method | Contract |
 |---|---|
-| `open(path, forcedCharset, services)` | Validates the path against the held lock (`FileByteSource.open`), reads the first 64 KiB, detects the encoding and the timestamp format from those bytes (`FormatDetector`), and creates the line index. Blocks; run it on a worker |
-| `open(..., detectTimeFormat)` | `false` skips the format detection, for a file whose format the owner remembers |
+| `open(path, forcedCharset, services)` | Validates the path against the held lock (`FileByteSource.open`), detects the encoding, timestamp format and column format from the first 64 KiB, and creates the line index. Blocks; run it on a worker |
+| `open(..., detectTimeFormat)` | `false` skips the timestamp format detection, for a file whose format the owner remembers |
 | `open(..., detectTimeFormat, keepClosed)` | `true` reads through a `ReopeningByteSource` ([Keep file closed](#keep-file-closed)) |
 | `openRotated(path, forcedCharset, services, detectTimeFormat, keepClosed, ignoreCase)` | A document over the rotated set `path` belongs to ([Rotated sets](rotated-sets.md#rotated-documents)) |
-| `ofText(name, text, maxBytes, services)` | A document over pasted text, below |
-| `startIndexing()` | Starts the `Indexer` and returns |
-| `stopIndexing()` | Cancels indexing; later growth stays unindexed while the document is open |
+| `ofText(name, text, maxBytes, services)` | A document over pasted text ([Pasted text](#pasted-text)) |
+| `startIndexing()`, `stopIndexing()` | Starts the `Indexer` and returns; cancels indexing, leaving later growth unindexed while the document is open |
 | `index()`, `status()` | Published state, read without I/O. `status()` carries the file size, modification time and the missing flag |
 | `timeFormat()` | The detected format, null for none |
-| `columns()`, `head()` | The column format `ColumnDetector` found in the same head, null for none, and the head itself, for a schema the owner builds from a chosen format ([columns](columns.md#detection)) |
-| `scanRecords(scan, index, token)`, `memberStarts(index)` | Extends a `RecordScan` through the indexing buffers; a rotated set's member starts, which `memberStarts` returns (null for one file), start records ([columns](columns.md#records)) |
-| `files()`, `memberBases(closing)` | A rotated set's `SetFiles` and the first line of each member, counted before indexing; null and `{0}` for one file ([Rotated sets](rotated-sets.md#rotated-documents)) |
-| `newTimeReader(parser)` | A `TimeReader` over the document through the shared `BlockCache` |
+| `columns()`, `head()` | The detected column format, null for none, and the head it was detected from, for a schema the owner builds from a chosen format ([Columns](columns.md#detection)) |
+| `scanRecords(scan, index, token)`, `memberStarts(index)` | Extends a `RecordScan` through the indexing buffers; a rotated set's member starts (null for one file) start records ([Columns](columns.md#records)) |
+| `files()`, `memberBases(closing)` | A rotated set's `SetFiles`, and the first line of each member counted before indexing; null and `{0}` for one file |
+| `newTimeReader(parser)` | A `TimeReader` through the shared `BlockCache` |
 | `openedModifiedMillis()` | The modification time at open, for `TimeContext` |
 | `marks()`, `markComments()` | The marked lines (`MutableLineSet`) and their `MarkComments`, both charged to `RESULTS`; `close` empties them |
 | `path()`, `realPath()`, `name()` | The path as given (absolute, normalized), the file opened, and the file name of `path()` |
@@ -47,8 +46,8 @@ A symbolic link stays a link: the watch follows it, a retarget reads as
 `ofText` holds the UTF-8 bytes in a `MemoryByteSource`, charged to `PASTED`
 until `close`; its timestamp format is detected as for a file. Text over
 `maxBytes` or the share throws `PastedTextException` with the size and the
-limit. The document reports `inMemory()`, has a null `path()`, ignores
-`startWatching` and ignores `keepClosed`.
+limit. The document reports `inMemory()`, has a null `path()` and ignores
+`startWatching`.
 
 ### Operations and close
 
@@ -69,10 +68,10 @@ closing.
 then stays held, and that operation reads a closed file and ends on
 `ClosedChannelException`.
 
-`closeAll(documents, workers, bound)` closes documents at the same time, each
-on its own `qlogg-lifecycle-` worker, so shutdown with several stuck documents
-takes one bound rather than one per document. It returns the documents that
-did not close cleanly.
+`closeAll(documents, workers, bound)` closes each document on its own
+`qlogg-lifecycle-` worker, so shutdown with several stuck documents takes one
+bound rather than one per document. It returns the documents that did not
+close cleanly.
 
 ## Watching
 
@@ -82,20 +81,22 @@ did not close cleanly.
 | Result | Document action |
 |---|---|
 | `APPENDED` | Indexes from `GrowableLineIndex.resumeOffset()`, so a partial last line is scanned again. One indexing operation runs at a time; growth seen while one runs starts another when it ends |
-| `TRUNCATED`, `REPLACED`, `MODIFIED` | Reaches `DocumentListener.fileChanged` once, and the document stops checking; its owner reopens the path, which is how a renamed log is followed by name |
+| `TRUNCATED`, `REPLACED`, `MODIFIED` | Reported once; the document stops checking and its owner reopens the path, which follows a renamed log by name |
 | `MISSING` | Reported once; the open file stays readable unless the document keeps its file closed. A file that reappears is reported as `REPLACED` |
 | `UNCHANGED` | Reported when only the size or modification time moved, for the status fields |
-| `ROLLED` | Rotated sets only: reported once with `lineMap()` when a roll-over changes line numbers, and the document stops checking until its owner's reopen fails |
+| `ROLLED` | Rotated sets only: reported once with `lineMap()` when a roll-over changes line numbers; the document stops checking until its owner's reopen fails |
 
-After each completed or canceled indexing operation `FileCheck` records the
-modification time, then the CRC32C of the indexed tail, and extends the head
-digest over the indexed bytes until it covers 4 KiB. The previous record stays
-when the file holds fewer than the indexed bytes before or after the digests,
-when the recorded head reads with another digest after them (a truncated file
-regrown past the indexed bytes), or when a digest read fails (a keepClosed read
-of a truncated file): a rotated set matches a copy-truncate's copy by those
-digests. A file opened empty has no recorded head, so its first record checks
-the size only.
+After each completed or canceled indexing operation `FileCheck.record` takes
+the modification time, the CRC32C of the indexed tail, and extends the head
+digest over the indexed bytes up to 4 KiB. It keeps the previous record when:
+
+- the file holds fewer than the indexed bytes before or after the digests;
+- the recorded head reads with another digest (a truncated file regrown past
+  the indexed bytes);
+- a digest read fails (a `keepClosed` read of a truncated file).
+
+A rotated set matches a copy-truncate's copy by these digests. A file opened
+empty has no recorded head, so its first record checks the size only.
 
 ### Failed reopen
 
@@ -110,7 +111,7 @@ replaces the document or a check classifies the file as `UNCHANGED` or
 
 With `keepClosed`, the document reads through a `ReopeningByteSource`, so
 nothing holds the file between reads and a writer on Windows can rename over
-the path. The document keeps the source it opened with.
+the path.
 
 - `open` reads the head through a held channel, so a rotation during an open
   fails the first indexing pass, which the next check reports, and not the
@@ -119,8 +120,7 @@ the path. The document keeps the source it opened with.
   `SafePaths.logFile`, opens it, and compares, with the channel open, the file
   key (without one, the creation time), the head digest, and the tail digest
   `FileCheck.record` passes to `expect`. The read runs on that verified
-  channel, so it returns that file's bytes or fails; old offsets never read a
-  new file.
+  channel, so old offsets never read a new file.
 - A mismatch throws `FileChangedException` and sets `changed()`; a missing
   file throws `NoSuchFileException`. A failed read takes the normal error path
   of its caller.
@@ -136,35 +136,41 @@ the path. The document keeps the source it opened with.
 
 `LineReader` (one per thread, from `newReader()`) decodes lines through the
 shared `BlockCache`; `newReader(cache)` reads through another cache, so a scan
-of many lines does not evict the shared blocks. It reads at most the first 1 MiB of a line, so a longer line shows
-and copies its first MiB.
+of many lines does not evict the shared blocks. It reads at most the first
+1 MiB (`MAX_LINE_BYTES`) of a line, so a longer line shows and copies its first
+MiB.
 
 | Method | Returns |
 |---|---|
-| `read(index, first, count, firstColumn, columns)` | A `LineBlock`: each line cut to the display columns `[firstColumn, firstColumn + columns)`, tabs expanded to spaces, a control char as a space per column with its box in `LineBlock.controls`, a trailing CR dropped, plus each line's full display width. Decoded text is bounded by the window, not by the line |
-| `readRows(index, firstRow, lines, count, firstColumn, columns, highlights)` | Listed lines as consecutive rows; `LineBlock.sourceLine(row)` gives each row's line. With a `Highlighter.LineMatcher` it colors each row from the whole decoded line (`LineBlock.spans(row)`). The views read through it |
-| `readRows(..., highlights, tokens, markers)` | With a `LogTokens.LineMatcher` it also tokenizes each row whose highlight has no line color (`LineBlock.tokens(row)`) from the line after Hide ANSI Colors strips it; without one, or with `readRows(..., highlights, markers)`, a row has no tokens |
-| `readRows(..., highlights, markers)` | Also one whitespace marker per char (`LineBlock.whitespace`: tab start, trailing space, lone CR, which then shows as two spaces with its marker in the first and no box) and the line end (`LineBlock.terminator`: `LF`, `CRLF`, or `NONE` for a last line without LF, from `LineDecoder.droppedCarriageReturn()`) |
+| `read(index, first, count, firstColumn, columns)` | A `LineBlock` of lines cut to the display columns `[firstColumn, firstColumn + columns)`, with each line's full display width. Tabs expand to spaces, a control char shows as spaces with its box in `LineBlock.controls`, and a trailing CR is dropped |
+| `readRows(index, firstRow, lines, count, firstColumn, columns)` | Listed lines as consecutive rows; `LineBlock.sourceLine(row)` gives each row's line. The views read through it |
+| `readRows(..., highlights)` | Also colors each row from its whole decoded line through a `Highlighter.LineMatcher` (`LineBlock.spans(row)`) |
+| `readRows(..., highlights, markers)` | With `markers` true, also one whitespace marker per char (`LineBlock.whitespace`) and the line end (`LineBlock.terminator`) |
+| `readRows(..., highlights, tokens, markers)` | Also tokenizes, through a `LogTokens.LineMatcher`, each row whose highlight has no line color (`LineBlock.tokens(row)`) |
 | `appendText(index, line, fromColumn, toColumn, out)` | Appends the chars whose display column lies in the range, tabs kept, for copy |
-| `appendColumns(index, line, fromColumn, toColumn, out)` | The same for a block selection, but a tab partly inside the range becomes one space per covered column. Nothing is padded |
+| `appendColumns(index, line, fromColumn, toColumn, out)` | As `appendText` for a block selection; a tab partly inside the range becomes one space per covered column. Nothing is padded |
 | `decodedLine(index, line)` | The decoded line, tabs kept, valid until the next call; quick find matches on it |
 
 - Display columns: one per char, a tab advances to the next multiple of 8, a
   control char (`ControlChars.boxed`: C0 except tab, DEL, C1) takes two, and
   the low half of a surrogate pair takes none. A window or selection edge
   keeps or drops a surrogate pair whole.
+- Whitespace markers mark a tab start, a trailing space and a lone CR, which
+  shows as two spaces with its marker in the first and no box. The terminator
+  is `LF`, `CRLF` (`LineDecoder.droppedCarriageReturn()`), or `NONE` for a
+  last line without LF.
 - A lookup in a sparse index reads the file and can throw
   `UncheckedIOException`.
 - After `LogDocument.setHideAnsi(true)` every reader of the document removes
-  ANSI SGR sequences (`AnsiCodes`) at decode, so display, highlighting, copy,
-  columns and quick find all see the stripped text. A search sees it only with
-  `SearchQuery.hideAnsi` set.
+  ANSI SGR sequences (`AnsiCodes`) at decode, so display, highlighting, syntax
+  tokens, copy, columns and quick find all see the stripped text. A search sees
+  it only with `SearchQuery.hideAnsi` set.
 
 ## Viewport
 
 `Viewport` is the visible window (top line, rows, first column, columns) and
 its scroll bar mapping; the UI thread owns it. With
-`maxTop = max(0, lineCount - rows)`:
+`maxTop = max(0, lineCount - rows)` and `SCROLLBAR_RANGE` = 2^30:
 
 | Mode | When | Thumb | Maximum | Selection for `top` |
 |---|---|---|---|---|
@@ -187,6 +193,10 @@ left in that direction.
 
 - Forward, a match starts at or after the column on the start line; backward,
   it starts before it. Empty matches are skipped.
-- It blocks; run it on a worker.
+- It blocks; run it on a worker. The overload taking `Workers` runs in
+  `CpuSteps` steps on the CPU pool; the one taking a `ColumnRead` searches
+  column-view cells ([Column-view rows](columns.md#column-view-rows)).
 - It checks the token every 1,024 lines and every 4,096 chars a matcher reads,
   so a backtracking regex ends on cancel.
+- A regex that overflows the stack on a line throws
+  `PatternTooComplexException`.

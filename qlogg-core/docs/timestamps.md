@@ -50,14 +50,14 @@ file's modification time, or `current(zone)` for a document without one.
 
 ### User formats
 
-`UserFormat(name, locate, pattern)` compiles both at construction. It throws
-`IllegalArgumentException` for a regex without a group named `ts`, a pattern
-`DateTimeFormatter` refuses, or a value over 256 chars. Its `id()` is `user:`
-and the name.
+`UserFormat(name, locate, pattern)` compiles the regex and the pattern at
+construction. It throws `IllegalArgumentException` for a blank name, a value
+over 256 chars, a regex that does not compile or has no group named `ts`, or a
+pattern `DateTimeFormatter` refuses. Its `id()` is `user:` and the name.
 
-- The regex runs with `find` over the first 256 chars under `BoundedChars`
-  (`8 * length + 65,536` reads). Reaching the bound or a `StackOverflowError`
-  is no timestamp.
+- The regex runs with `BoundedChars.find` over the first 256 chars
+  ([Bounded text](files-and-text.md#bounded-text)). Reaching the bound or a
+  stack overflow is no timestamp.
 - The group's text resolves to an instant when it carries an offset or zone,
   else a local date and time, else a month and day with the `syslog` year
   rule. A time alone is no timestamp.

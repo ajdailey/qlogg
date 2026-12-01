@@ -7,9 +7,8 @@ budget. Module overview: [qlogg-core](../README.md).
 
 `Workers` owns every thread QLogg starts. No other code creates a thread, an
 executor, a `ThreadFactory` or a `java.util.Timer`, or runs work on the common
-`ForkJoinPool`; `ArchitectureTest` in
-`qlogg-launcher` enforces it. The launcher creates one instance and closes it
-at shutdown.
+`ForkJoinPool` (`ArchitectureTest` in `qlogg-launcher`). The launcher creates
+one instance and closes it at shutdown.
 
 | Work | Runs on | Thread names |
 |---|---|---|
@@ -21,16 +20,15 @@ at shutdown.
   the failure handler given to the constructor, which is also each thread's
   uncaught exception handler. No task returns a `Future`.
 - After `close`, `start` and `executeCpu` throw `RejectedExecutionException`;
-  `tryStart` returns false instead.
+  `tryStart` returns false instead. `executeCpu` also throws it when the queue
+  is full.
 - `close(bound)` rejects new tasks, waits up to the bound for running ones,
   then interrupts what is left (`shutdownNow` for the pool). A virtual thread
-  that calls `close` does not wait for itself. `liveThreads()` counts the
-  threads that have not ended and reads 0 once `close` returns true;
-  `liveThreadNames()` names them for a log line.
-- No task starts after `close` returns: `start` checks `closed`, adds the
-  thread to the live set and starts it under a read lock, and `close` sets
-  `closed` under the write lock, so the set only shrinks afterwards.
-  `liveThreads()` counts by iterating the set, as `close` reads it.
+  that calls `close` does not wait for itself. `start` admits a task under a
+  read lock and `close` sets `closed` under the write lock, so no task starts
+  after `close` returns.
+- `liveThreads()` counts the threads that have not ended and reads 0 once
+  `close` returns true; `liveThreadNames()` names them for a log line.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
   alive.
 - Code that catches `InterruptedException` restores the interrupt flag, then
@@ -39,10 +37,10 @@ at shutdown.
 ## CPU steps
 
 A task on a virtual thread runs CPU-bound work through `CpuSteps`, never
-inline. A virtual thread that computes without parking holds a carrier, and
-`availableProcessors()` such tasks stop every other kind: with eight spinning
-`qlogg-search-` tasks on eight cores a `qlogg-lifecycle-` task did not start
-within 5 s (measured on Linux amd64).
+inline. A virtual thread that computes without parking holds a carrier, so
+`availableProcessors()` such tasks stall every other kind: with eight spinning
+`qlogg-search-` tasks on eight cores, a `qlogg-lifecycle-` task did not start
+within 5 s (measured, Linux amd64).
 
 - `call(workers, step)` runs one step on the pool and parks the caller until
   it ends. It rethrows `IOException`, `Error`, `CancellationException`,
@@ -50,16 +48,16 @@ within 5 s (measured on Linux amd64).
   `IllegalStateException`; any other exception arrives as the cause of an
   `IllegalStateException`, so a step returns other outcomes as values.
 - `run(workers, steps)` calls `step()` until it returns false, each call a
-  separate pool task. A step covers a bounded slice, `STEP_LINES` (4,096)
-  lines or 4 MiB, so long work queues behind the pool tasks submitted while
-  its previous step ran instead of holding a pool thread to the end.
+  separate pool task. A step covers a bounded slice, such as `STEP_LINES`
+  (4,096) lines or `TimeReader.PROGRESS_BYTES` (4 MiB), so long work queues
+  behind the pool tasks submitted while its previous step ran.
 - On a platform thread, or with null workers, the step runs on the caller, so
   a pool thread never waits on the pool.
 - A step may read lines through the block cache or `TimeReader`'s 64 KiB
   buffer; reads of whole blocks (`Indexer`, `SearchEngine`, `RangeFinder`)
   stay on the virtual thread.
-- After `close` the call throws `CancellationException`; a full queue is
-  retried every millisecond.
+- After `close`, or on an interrupt while it waits, the call throws
+  `CancellationException`. A full queue is retried every millisecond.
 
 ## Background operations
 
@@ -81,17 +79,18 @@ shares that all open documents draw from:
 | Share | Percent | Holder |
 |---|---|---|
 | `LINE_INDEX` | 40 | `GrowableLineIndex` |
-| `RESULTS` | 20 | Search results, marks, mark comments, marks list rows, quiet trigger lines, filtered-view `Extras` snapshots and `ContextRows` checkpoints, folder search results, `RecordScan` record sets |
+| `RESULTS` | 20 | Search results, marks and mark comments, marks list rows, quiet trigger lines, filtered-view snapshots and `ContextRows`, folder search results, `RecordScan` record sets |
 | `BLOCK_CACHE` | 10 | `BlockCache`, at most 64 MiB |
 | `IO_BUFFERS` | 10 | `ReadBuffers` |
 | `COPY` | 5 | Text being copied to the clipboard or saved |
 | `FOLDS` | 3 | Fold maps |
-| `HIGHLIGHT` | 2 | Highlight spans and syntax-color tokens of the shown rows, color labels, overview bins, time samples and the time spread; row text layouts are not charged |
+| `HIGHLIGHT` | 2 | Highlight spans and syntax-color tokens of the shown rows, color labels, overview bins, time samples, the time spread |
 | `PASTED` | 2 | Text opened from the clipboard, while its document is open |
 
 The remaining 8% is headroom.
 
 A structure calls `reserve` before it allocates and `release` when it closes.
-A refused reservation makes the structure degrade instead of failing with
+A refused reservation degrades the structure instead of failing with
 `OutOfMemoryError`. `charge` reserves without the limit check, for the minimum
-a structure needs to work at all.
+a structure needs to work at all, such as `BlockCache` and the first two
+`ReadBuffers`.

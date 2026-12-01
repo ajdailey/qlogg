@@ -43,20 +43,44 @@ every view `FieldValues.value` returned.
   the cut.
 - A newline inside a value stays in the value.
 
-| Parser | Rules |
-|---|---|
-| CSV, TSV | RFC 4180 quoting. A quote opens a quoted field only at a field start; elsewhere it is literal, so a stray quote does not join lines. `""` inside quotes is one quote. Fields past the last column join it with the delimiter; missing fields are empty. A leading BOM is skipped. Every record parses |
-| `clf` | `host ident user [time] "request" status size`, optionally `"referer" "user agent"`. Quoted values stay as written, backslash escapes included; `-` alone is empty. Trailing text or any other shape does not parse |
-| `clef` | One JSON object; its top-level members. Message is `@m`, else `@mt` with `{Name}`, `{@Name}`, `{$Name}`, `{Name:format}` and `{Name,width}` replaced by the property's value and `{{` `}}` unescaped; the first 1,024 tokens are replaced, an unknown name stays as written. Level defaults to `Information`. Properties lists the members not named with a single leading `@` as `name=value`, a `@@` name with one `@`. Nested values stay raw text, at most 64 deep; deeper, a malformed object or trailing text does not parse. Strings unescape through `JsonStrings`, a malformed escape kept as written |
-| `log4j-xml` | The record must start with the `<log4j:event` start tag. Attributes `timestamp` (1 to 13 digits of epoch milliseconds), `level`, `logger`, `thread`; text of `log4j:message`, `log4j:throwable` and `log4j:NDC`, CDATA as written and other text through `XmlReferences`; `log4j:locationInfo` as `class.method(file:line)`; `log4j:data` pairs as `name=value`. Other elements, comments and text between elements are skipped; a record cut before `</log4j:event>` keeps what it holds |
-| `time` | Time is the line up to `TimestampParser.end()`, Text the rest after a `]` closing a leading `[` and the blanks after it. A line without a stamp does not parse |
+Per parser:
+
+- CSV, TSV: RFC 4180 quoting. A quote opens a quoted field only at a field
+  start; elsewhere it is literal, so a stray quote does not join lines. `""`
+  inside quotes is one quote. Fields past the last column join it with the
+  delimiter; missing fields are empty. Every record parses.
+- `clf`: `host ident user [time] "request" status size`, optionally
+  `"referer" "user agent"`. Quoted values stay as written, backslash escapes
+  included; `-` alone is empty. Trailing text or any other shape does not
+  parse.
+- `clef`: the top-level members of one JSON object, at most 1,024; later
+  members are left out of Properties. Message is `@m`, else `@mt` with
+  `{Name}`, `{@Name}`, `{$Name}`, `{Name:format}` and `{Name,width}` replaced
+  by the property's value and `{{` `}}` unescaped; the first 1,024 tokens are
+  replaced, an unknown name stays as written. Level defaults to
+  `Information`. Properties lists the members not named with a single
+  leading `@` as `name=value`, a `@@` name with one `@`. Nested values stay
+  raw text, at most 64 deep; a deeper value, a malformed object or trailing
+  text does not parse. Strings unescape through `JsonStrings`, a malformed
+  escape kept as written.
+- `log4j-xml`: the record's first non-blank chars must be the `<log4j:event`
+  start tag. Attributes `timestamp` (1 to 13 digits of epoch milliseconds),
+  `level`, `logger`, `thread`; text of `log4j:message`, `log4j:throwable` and
+  `log4j:NDC`, CDATA as written and other text through `XmlReferences`;
+  `log4j:locationInfo` as `class.method(file:line)`; the first 1,024
+  `log4j:data` pairs as `name=value`. Other elements, comments and text
+  between elements are skipped; a record cut before `</log4j:event>` keeps
+  what it holds.
+- `time`: Time is the line up to `TimestampParser.end()`, Text the rest after
+  a `]` closing a leading `[` and the blanks after it. A line without a stamp
+  does not parse.
 
 ## Detection
 
 `ColumnDetector.detect(head, encoding, fileName, context)` reads the first 200
 non-empty lines (CSV and TSV: records) of the head `LogDocument.open` reads:
-the file's first 64 KiB, or a rotated set's newest member's with bytes, with
-the set's base name. `LogDocument.columns()` returns the result and `head()`
+the file's first 64 KiB, or those of a rotated set's newest member with
+bytes, under the set's base name. `LogDocument.columns()` returns the result and `head()`
 the head, which the owner passes to `ColumnDetector.schema` for a format the
 user chose. The first rule that matches wins; text logs match none.
 
@@ -95,11 +119,10 @@ it from where it stopped as the index grows. Its `MutableLineSet` charges
   record. `RecordBounds` applies these bounds and the forced starts below.
 - The scan reads blocks of whole lines into one buffer from the caller's
   `ReadBuffers`. A CSV block with no quote byte, starting outside quotes, is
-  counted with `ByteScan` alone. Otherwise, in a one-byte encoding, quotes
-  and LFs are read 8 bytes at a time and a line whose last quote follows a
-  byte other than a quote or the delimiter ends outside quotes, whatever state
-  it started in; only the other lines with quotes run the quote rules char by
-  char. A line whose leading blanks fill a block is not an event start.
+  counted with `ByteScan` alone. In other one-byte CSV blocks, a line whose
+  last quote follows a byte other than a quote or the delimiter ends outside
+  quotes; only the other lines with quotes run the quote rules char by char.
+  A line whose leading blanks fill a block is not an event start.
 - A line in the forced starts `scan` takes starts a record outside quotes.
   `LogDocument.scanRecords` passes a rotated set's member starts
   (`memberStarts`), so no record spans members, and reads through the
@@ -153,12 +176,17 @@ a record is parsed when it holds the literal or any of
 
 | Component | Content |
 |---|---|
-| `layout` | `ColumnLayout`: the schema columns shown, in order, each width in grid columns, and the frozen cell count. A cell may wait for a fit (`unfitted`); `fitted(widths)` returns the layout with those cells sized. `defaultWidth` is a waiting cell's width until then: Time 24, Message, Text and Exception 100 outside CSV and TSV, the others 16 or their name's length plus one, at most 60. `ColumnLayout.of` gives every column not hidden by default at that width, nothing waiting |
+| `layout` | `ColumnLayout`: the schema columns shown, in order, each width in grid columns, and the frozen cell count |
 | `context` | The zone and file date the parser reads stamps with |
 | `time` | `TimeCell`: the display zone and the tab's time offset |
 | `records` | The `RecordLines` of a multi-line format, or null when a line is a record |
 | `headers` | A rotated set's repeated member headers |
 
+- `ColumnLayout.of` shows every column not hidden by default at its
+  `defaultWidth`: Time 24; Message, Text and Exception 100 outside CSV and
+  TSV; the others their name's length plus one, from 16 to 60. A cell may
+  wait for a fit (`unfitted`) at that width; `fitted(widths)` returns the
+  layout with those cells sized.
 - A row's line reads as the whole record holding it, from the record's first
   line (`RecordLines.startOf`), its lines joined by LF and cut at
   `LineReader.MAX_LINE_BYTES` chars, so a filter tab row on a continuation

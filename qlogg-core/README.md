@@ -42,10 +42,11 @@ threads and CPU-bound work on a fixed platform pool.
 | Index block scans, search chunk matching, `CpuSteps` steps | `qlogg-cpu-N` |
 | `FileMonitor` watch, `MonitorListener` | `qlogg-follow-` |
 | `LogDocument.closeAll` | `qlogg-lifecycle-`, one per document |
-| `LogDocument.open`, `LineReader`, `TimeReader`, `TimeSearch`, `FoldClassifier`, `LineFinder`, `RangeFinder`, `MarkToggle`, `RecordScan.scan` | The caller's worker; these block. Given `Workers`, `LineFinder`, `MarkToggle`, `TimeSearch.locateLinear` and `RangeFinder` matching run in `CpuSteps` steps |
+| `LogDocument.open`, `LineReader`, `TimeReader`, `TimeSearch`, `FoldClassifier`, `LineFinder`, `RangeFinder`, `MarkToggle`, `RecordScan.scan` | The caller's worker; these block |
 | `Viewport`, `FoldMap`, `FilteredView` | Confined to one thread (the UI thread in the app) |
 
-Listener calls from a coordinator must not block toward the UI thread.
+Given `Workers`, `LineFinder`, `MarkToggle`, `TimeSearch.locateLinear` and
+`RangeFinder` matching run in `CpuSteps` steps on the CPU pool. Listener calls from a coordinator must not block toward the UI thread.
 `OperationGate.enter` and `exit`, `MutableLineSet` reads and `MarkComments` are
 safe from the UI thread.
 
@@ -115,7 +116,7 @@ line and column (`\n`, `\r\n` and `\r` end a line; a column counts chars).
 
 ## Operating system seam
 
-`OsTraits` answers each value that differs between operating systems and
+`OsTraits` returns each value that differs between operating systems and
 creates the system's class of each seam whose behavior differs; callers call a
 seam on every system without checking the system first.
 `OsTraits.current()` picks `WindowsTraits`, `MacTraits` or `LinuxTraits` once
@@ -129,16 +130,25 @@ system's answers from `OsTraits.of(name)`.
 |---|---|---|---|---|
 | `deviceNames` | `WindowsDeviceNames` | `FileNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere |
 | `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see the next table |
-| `foregroundRights` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` through `java.lang.foreign` by reflection, linked at the first call | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
-| `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg` | `SettingsLocation` per-user mode |
+| `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
+| `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg`, else `~/.config/qlogg` | `SettingsLocation` per-user mode |
 | `launcherDirectory` | null | null | `<home>/bin` | `SettingsLocation` ([portable mode](../qlogg-app/docs/settings.md#settings-directory)) |
 | `macKeymap` | false | true | false | `Keymap.defaults()` |
 | `macMajorVersion` | 0 | the major version in `os.version`, read once; 0 where it does not parse | 0 | `CocoaMenuBehavior.POPUP_RISE` |
 | `takesCtrlShiftZero` | true | false | false | `Keymap.defaults()`: no `Ctrl+Shift+0` for Clear Color Labels |
 | `keepFileClosedByDefault` | true | false | false | `FollowSettings.defaults`: the `follow.keepClosed` default |
 | `watchServiceByDefault` | true | false | true | `MonitorSettings.defaults`: the `monitor.watchService` default |
-| `fileNamesIgnoreCase` | true | true | false | `PathCase.of`: the on-disk spelling of opened paths and the case-blind match of stored ones, and the `ignoreCase` of `RotatedSet.discover`, `MemberNames.of` and `LogDocument.openRotated`, which `DocumentOpener` passes; true on macOS for its default case-insensitive volumes |
+| `fileNamesIgnoreCase` | true | true | false | `PathCase.of`; `DocumentOpener` passes its `ignoreCase` to the rotated-set calls |
 | `runsInsteadOfOpening` | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit | `PathCommands.openInEditor` fallback |
+
+`WindowsForegroundRights` calls user32 `AllowSetForegroundWindow(ASFW_ANY)`
+through `java.lang.foreign`, a preview API in Java 21, so it resolves every name
+by reflection and links the call at its first use.
+
+`PathCase` uses `fileNamesIgnoreCase` for the on-disk spelling of opened paths
+and the case-blind match of stored ones; its `ignoreCase` is also the flag of
+`RotatedSet.discover`, `MemberNames.of` and `LogDocument.openRotated`. The value
+is true on macOS for its default case-insensitive volumes.
 
 `PlatformSetup` calls `confineHome` and `placeBrowserData` on every system
 before the Display exists:
@@ -146,7 +156,7 @@ before the Display exists:
 | `FileConfinement` | Windows | macOS | Linux |
 |---|---|---|---|
 | `confineHome` | nothing | nothing | sets `user.home` to the settings directory outside per-user mode |
-| `placeBrowserData` | sets `EDGE_DATA_DIR`, the WebView2 data folder | nothing | nothing |
+| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir`, the WebView2 data folder | nothing | nothing |
 | `embedsGuide` | true | true | per-user mode only |
 
 `OsTraits.description()` is the About line: `os.name`, `os.version` and
@@ -174,6 +184,8 @@ The test jar carries `testkit` for the other modules' tests and `qlogg-bench`:
 | Class | Use |
 |---|---|
 | `SyntheticLog` | Deterministic log writer |
+| `SyntheticRecords` | Deterministic records in each column format, optionally with escapes, quotes and line breaks inside values |
 | `Poll.until` | Bounded poll for state another thread produces |
 | `OnWorker` | Runs a body on a `qlogg-search-` virtual thread and returns its value or what it threw |
+| `Renames.replace` | Atomic rename over a target, retried up to 5 s while Windows refuses it because the target is open |
 | `TempTrees.delete` | Deletes a tree and retries until a bound, because Windows keeps a file a terminated child process had open delete-pending for a moment |

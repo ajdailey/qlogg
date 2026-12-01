@@ -6,7 +6,8 @@ Module overview: [qlogg-core](../README.md).
 ## GrowableLineIndex
 
 `GrowableLineIndex` holds one document's line starts. One `Indexer` operation
-at a time writes it; a second gets `IllegalStateException`. Any thread reads
+at a time writes it; `Indexer.index` on an index already being written throws
+`IllegalStateException`. Any thread reads
 `snapshot()`, an immutable `LineIndex` whose `generation()` increases with each
 publication.
 
@@ -21,7 +22,13 @@ publication.
 | Mode | Storage | Cost per line | Lookup |
 |---|---|---|---|
 | Full | Blocks of 128 lines: base offset, bit width, word index (13 B), then the 127 line lengths packed at the block's width into 64 KiB `long[]` pages | (13 + 8 x ceil(127 x w / 64)) / 128 B: 0.60 at w = 4, 1.10 at w = 8, 2.10 at w = 16 | In memory: binary search over block bases, then at most 127 lengths summed |
-| Sparse | A checkpoint (line, offset) at the first line 1,024 lines or 1 MiB past the previous one | 16 B per checkpoint, about 0.016 B per line for short lines | Reads forward through the `BlockCache` from the nearest checkpoint, or from the snapshot's last found line start when that lies between the checkpoint and the target, so consecutive lookups read each line once. At most 1 MiB is read before the target line starts. `lineAt` stops at the target offset, so an offset inside a long line reads only its distance from the checkpoint. A failed read throws `UncheckedIOException` |
+| Sparse | A checkpoint (line, offset) at the first line 1,024 lines or 1 MiB past the previous one | 16 B per checkpoint, about 0.016 B per line for short lines | Reads forward through the `BlockCache` from the nearest checkpoint |
+
+A sparse lookup reads at most 1 MiB before the target line starts. It starts
+from the snapshot's last found line start instead of the checkpoint when that
+lies between the two, so consecutive lookups read each line once. `lineAt`
+stops at the target offset, so an offset inside a long line reads only its
+distance from the checkpoint. A failed read throws `UncheckedIOException`.
 
 ### Reservation and fallback
 
