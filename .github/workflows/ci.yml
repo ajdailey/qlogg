@@ -50,6 +50,16 @@ jobs:
             ~/.m2/wrapper
           key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-
+      # The JDK and tools dist.xml downloads for the linux-x86_64 bundle,
+      # from package's cache. Restore only: package runs alongside and saves
+      # the full set under the same key. A dist.xml change restores the newest
+      # entry, and fetch downloads only the files it lacks.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.target == 'linux-x86_64'
+        with:
+          path: ~/.cache/qlogg-build
+          key: qlogg-dist-${{ hashFiles('qlogg-dist/src/build/dist.xml') }}
+          restore-keys: qlogg-dist-
       - name: Xvfb, GTK 3 and X11 utilities
         if: runner.os == 'Linux'
         run: .github/scripts/linux-display-deps.sh
@@ -131,6 +141,12 @@ jobs:
             ~/.m2/wrapper
           key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-
+      # As in test.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/qlogg-build
+          key: qlogg-dist-${{ hashFiles('qlogg-dist/src/build/dist.xml') }}
+          restore-keys: qlogg-dist-
       - name: Xvfb, GTK 3 and X11 utilities
         run: .github/scripts/linux-display-deps.sh
       - name: GTK 4

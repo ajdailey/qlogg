@@ -76,7 +76,9 @@
     <format property="archive.time" pattern="MM/dd/yyyy hh:mm:ss a" locale="en,US" timezone="UTC"/>
   </tstamp>
 
-  <!-- Downloads a file into the cache once and verifies its SHA-256. -->
+  <!-- Downloads a file into the cache once and verifies its SHA-256. A failed
+       download is sent again, up to 3 attempts 10 s apart: get's own retries
+       reread the same failed response with no delay. -->
   <macrodef name="fetch">
     <attribute name="url"/>
     <attribute name="name"/>
@@ -85,7 +87,9 @@
       <mkdir dir="${qlogg.cache.dir}"/>
       <local name="cached"/>
       <available file="${qlogg.cache.dir}/@{name}" property="cached"/>
-      <get unless:set="cached" src="@{url}/@{name}" dest="${qlogg.cache.dir}/@{name}.part"/>
+      <retry unless:set="cached" retrycount="2" retrydelay="10000">
+        <get src="@{url}/@{name}" dest="${qlogg.cache.dir}/@{name}.part"/>
+      </retry>
       <move unless:set="cached" file="${qlogg.cache.dir}/@{name}.part"
           tofile="${qlogg.cache.dir}/@{name}"/>
       <local name="verified"/>
