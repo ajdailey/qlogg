@@ -64,10 +64,9 @@ it permits, brings a window to the front, and a launch from Explorer's Open
 With holds that right while the primary does not: without the grant, the
 primary's raise only flashes its taskbar button. `WindowsForegroundRights`
 calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
-the handoff goes ahead. QCaret measured the same call on Windows 11: Open With
-raised the running window in 5 of 5 tries with the grant and flashed its
-taskbar button in 5 of 5 without it; QLogg is not yet measured on a Windows
-host.
+the handoff goes ahead. Verified in QCaret on Windows 11 (Open With raised the
+running window with the grant and flashed its taskbar button without it);
+unverified in QLogg.
 
 A handing launch without file arguments first calls `OpenDocuments.await`
 (`qlogg-ui-swt`) through the `LaunchDocuments` seam (`CocoaLaunchDocuments`,

@@ -144,3 +144,12 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   llvm-mingw toolchain; an arm64 host runs it under its engine's emulation.
   The `qlogg-build-tools` volume caches the llvm-mingw archive with the other
   downloads.
+
+## Screenshots
+
+`tools/screenshots.sh` writes the light and dark screenshots and the user
+guide's images under Xvfb from generated mock logs (Linux).
+`tools/screenshots.sh installer [<run-id>]` runs separately: it needs `gh` and
+network, and copies the user guide's Windows setup pages from the
+`installer-screenshots-windows-x86_64` artifact of a CI run, by default the
+latest successful one on `main`.
