@@ -242,7 +242,10 @@ value and `format(args)` applies it as a `String.format` pattern in
 `CommandGroup`. The usage text and key names (`Ctrl+`, `PgUp`) stay in code.
 A window or dialog title made from a label uses `title()` (`UiText.title`,
 `CommandId.title`), which `WindowTitles.plain` strips of mnemonic markers and a
-trailing ellipsis.
+trailing ellipsis. Text from data (a path, file name, user-chosen name or
+message) set on a menu item, label, button, tab or tab tooltip goes through
+`Mnemonics.literal`, which doubles each `&`; SWT otherwise drops a single `&`
+and takes the next character as the mnemonic.
 
 Text composed from a value and keys or menu names goes through a pattern
 (`TOOL_TIP_KEYS`, `MENU_PATH`, `SHORTCUTS_KEYS_SCOPE`,

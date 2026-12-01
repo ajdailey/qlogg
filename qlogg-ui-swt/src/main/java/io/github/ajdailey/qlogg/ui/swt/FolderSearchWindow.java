@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.command.Keymap;
 import io.github.ajdailey.qlogg.app.controller.FolderResultSet;
 import io.github.ajdailey.qlogg.app.controller.FolderSearchController;
 import io.github.ajdailey.qlogg.app.controller.FolderSearchText;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.FolderRequest;
 import io.github.ajdailey.qlogg.app.view.FolderSearchState;
@@ -371,7 +372,8 @@ final class FolderSearchWindow {
     FolderSearchState state = search.state();
     listed = search.files();
     String searched = shownSet == null ? "" : shownSet.request().text();
-    summary.setText(FolderSearchText.summary(state, searched, listed, search.limited()));
+    summary.setText(
+        Mnemonics.literal(FolderSearchText.summary(state, searched, listed, search.limited())));
     bar.setSelection(
         state.phase() == FolderSearchState.Phase.DONE ? 100 : state.progress().percent());
     stop.setEnabled(

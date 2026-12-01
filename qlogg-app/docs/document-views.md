@@ -399,9 +399,10 @@ scrolling; a change of the time offset or zone re-reads the rows.
 
 The current cell is the cell holding the caret's composed column
 (`ColumnLayout.cellAt`). In column view `CellCaret` takes `Left` and `Right`
-(`SCROLL_LEFT`, `SCROLL_RIGHT`) to the previous and next cell and `Home` and
-`End` (`LINE_START`, `LINE_END`) to the first and last, keeping the row and a
-selection's anchor, and scrolls a scrolling cell into view. Open Path at Caret
+(`SCROLL_LEFT`, `SCROLL_RIGHT`) to the previous and next cell, `Home`
+(`LINE_START`) to the first and `End` and `$` (`RIGHT_EDGE`, `LINE_END`) to the
+last, keeping the row and a selection's anchor, and scrolls a scrolling cell
+into view. Open Path at Caret
 reads the current cell's value and takes its first run holding `/` or `\`,
 else its first run. Copy Raw Lines, Copy Cell and Show Record sit in View >
 Columns and the log view menu's Columns cascade, with no key. Show Record and the cell reads run on a `qlogg-read-` worker inside a

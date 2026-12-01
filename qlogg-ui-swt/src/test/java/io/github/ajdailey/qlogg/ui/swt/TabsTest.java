@@ -451,6 +451,25 @@ class TabsTest {
   }
 
   @Test
+  void anAmpersandInAFileNameShowsAsWrittenInTheTabAndOpenedFiles() throws Exception {
+    Path named = Files.writeString(temp.resolve("R&D.log"), "r\n");
+    controller.open(List.of(new FileRequest(named, 0)));
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.tabStrip().tabs().getItemCount() == 3;
+              }
+            }));
+    assertEquals("R&&D.log", window.tabStrip().tabs().getItem(2).getText());
+    window.syncMenu();
+    MenuItem[] opened = window.openedFilesMenu().getItems();
+    assertEquals(3, opened.length);
+    assertTrue(opened[2].getText().endsWith("R&&D.log"), opened[2].getText());
+  }
+
+  @Test
   void droppedFilesOpenInTabs() throws Exception {
     Path third = Files.writeString(temp.resolve("third.log"), "z\n");
     window.dropped(new String[] {third.toString()});

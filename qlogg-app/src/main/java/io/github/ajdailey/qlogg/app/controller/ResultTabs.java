@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.app.controller;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
@@ -28,7 +29,7 @@ public final class ResultTabs {
         state.text().isEmpty()
             ? UiText.RESULTS_CURRENT_EMPTY.text()
             : UiText.RESULTS_TAB.format(shorten(label(state.text(), state.options())), resultCount);
-    return text.replace("&", "&&");
+    return Mnemonics.literal(text);
   }
 
   /**
@@ -38,9 +39,8 @@ public final class ResultTabs {
    * @return the text
    */
   public static String kept(SearchController.KeptResults set) {
-    return UiText.RESULTS_TAB
-        .format(shorten(label(set.text(), set.options())), set.lineCount())
-        .replace("&", "&&");
+    return Mnemonics.literal(
+        UiText.RESULTS_TAB.format(shorten(label(set.text(), set.options())), set.lineCount()));
   }
 
   /**
@@ -51,7 +51,7 @@ public final class ResultTabs {
    * @return the tool tip
    */
   public static String tip(String text, SearchOptions options) {
-    return label(text, options).replace("&", "&&");
+    return Mnemonics.literal(label(text, options));
   }
 
   /**

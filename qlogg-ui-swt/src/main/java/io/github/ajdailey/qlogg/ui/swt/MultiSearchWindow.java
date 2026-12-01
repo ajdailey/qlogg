@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.MultiSearchController;
 import io.github.ajdailey.qlogg.app.controller.MultiSearchText;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -90,7 +91,8 @@ final class MultiSearchWindow {
     Object selected = selectedAt < 0 ? null : groups.getItem(selectedAt).getData();
     List<MultiSearchController.FileResults> results = search.results();
     summary.setText(
-        UiText.MULTI_SUMMARY.format(search.text(), search.totalMatches(), results.size()));
+        Mnemonics.literal(
+            UiText.MULTI_SUMMARY.format(search.text(), search.totalMatches(), results.size())));
     while (groups.getItemCount() > results.size()) {
       groups.getItem(groups.getItemCount() - 1).dispose();
     }

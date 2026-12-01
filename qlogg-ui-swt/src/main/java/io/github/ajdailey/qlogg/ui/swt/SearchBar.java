@@ -6,6 +6,7 @@ import io.github.ajdailey.qlogg.app.command.MenuTable;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.SearchController;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.search.FilterPatterns;
 import io.github.ajdailey.qlogg.app.search.PredefinedFilter;
@@ -595,7 +596,7 @@ public final class SearchBar {
     for (int i = 0; i < all.size(); i++) {
       final int index = i;
       MenuItem item = new MenuItem(filterMenu, SWT.CHECK);
-      item.setText(all.get(i).name());
+      item.setText(Mnemonics.literal(all.get(i).name()));
       item.setSelection(present[i]);
       item.addListener(
           SWT.Selection,
@@ -915,7 +916,7 @@ public final class SearchBar {
     if (bar.isDisposed()) {
       return;
     }
-    status.setText(state.statusText());
+    status.setText(Mnemonics.literal(state.statusText()));
     status.setToolTipText(state.statusText());
     stop.setEnabled(controller != null && state.phase() == SearchViewState.Phase.RUNNING);
   }

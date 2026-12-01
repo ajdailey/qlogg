@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -16,7 +17,7 @@ final class ErrorDialog {
 
   ErrorDialog(Shell parent, String title, String message) {
     shell = Dialogs.shell(parent, title, true);
-    Label label = Dialogs.label(shell, message.replace("&", "&&"));
+    Label label = Dialogs.label(shell, Mnemonics.literal(message));
     GridData data = (GridData) label.getLayoutData();
     data.widthHint = 420;
     Button ok =

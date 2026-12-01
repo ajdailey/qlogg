@@ -30,11 +30,11 @@ import java.util.zip.CRC32C;
  * bytes moves to an unclaimed matching file that holds more: a rename where each new file starts
  * with the same line and the member's digests still cover that line alone. When no matching file
  * holds more, as when both files hold only that line, nothing tells them apart and the member stays
- * at the file found. A newer file whose bytes start as the last member's do, an empty file
- * included, while that member has not truncated is a copy in progress, ignored until its size holds
- * for two rescans. Anything else changes line numbers: the plan carries a {@link LineMap}, with the
- * line counts of the new order counted from the files where the loaded indexes do not cover them.
- * Not thread-safe; the set's watch calls it.
+ * at the file found. An unclaimed file before the last member whose bytes, an empty file included,
+ * are a prefix of the last member's, while that member has not truncated, is a copy in progress,
+ * ignored until its size holds for two rescans. Anything else changes line numbers: the plan
+ * carries a {@link LineMap}, with the line counts of the new order counted from the files where the
+ * loaded indexes do not cover them. Not thread-safe; the set's watch calls it.
  */
 final class RollOver {
   private static final int READ_BYTES = 64 * 1024;

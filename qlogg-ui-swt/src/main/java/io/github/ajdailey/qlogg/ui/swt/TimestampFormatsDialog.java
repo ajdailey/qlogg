@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.MainView;
 import io.github.ajdailey.qlogg.app.view.TimeText;
@@ -246,9 +247,9 @@ final class TimestampFormatsDialog {
     add.setEnabled(drafts.size() < UserFormat.MAX_FORMATS);
     remove.setEnabled(list.getSelectionIndex() >= 0);
     String problem = problem();
-    status.setText(problem == null ? "" : problem);
+    status.setText(problem == null ? "" : Mnemonics.literal(problem));
     ok.setEnabled(problem == null);
-    preview.setText(previewText());
+    preview.setText(Mnemonics.literal(previewText()));
     shell.layout(true, true);
   }
 

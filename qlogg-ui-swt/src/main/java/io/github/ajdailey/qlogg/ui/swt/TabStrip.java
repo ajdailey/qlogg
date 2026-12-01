@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.TabDataListener;
 import io.github.ajdailey.qlogg.app.controller.TabDataState;
 import io.github.ajdailey.qlogg.app.controller.TabTips;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.core.model.Rgb;
@@ -410,7 +411,7 @@ final class TabStrip {
   void showSet(DocumentController document) {
     CTabItem item = tabOf(document);
     if (item != null) {
-      String title = controller.tabTitle(document).replace("&", "&&");
+      String title = Mnemonics.literal(controller.tabTitle(document));
       if (!title.equals(item.getText())) {
         item.setText(title);
       }
@@ -420,7 +421,7 @@ final class TabStrip {
 
   /** Sets a tab's text; a {@code CTabItem} takes a single {@code &} as a mnemonic. */
   private void showTabTitle(CTabItem item, DocumentController document) {
-    item.setText(controller.tabTitle(document).replace("&", "&&"));
+    item.setText(Mnemonics.literal(controller.tabTitle(document)));
   }
 
   // Tab data dot.

@@ -9,6 +9,7 @@ import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.CommandStates;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.EncodingChoices;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.model.HighlightSet;
 import io.github.ajdailey.qlogg.core.time.TimestampFormat;
@@ -399,7 +400,7 @@ final class MainMenuBar {
     for (CommandStates.OpenedFile file : states.openedFiles()) {
       final DocumentController document = file.document();
       MenuItem item = new MenuItem(openedFilesMenu, SWT.RADIO);
-      item.setText(file.text());
+      item.setText(Mnemonics.literal(file.text()));
       item.setSelection(file.shown());
       item.addListener(
           SWT.Selection,
@@ -435,7 +436,7 @@ final class MainMenuBar {
       }
       user |= userFormat;
       MenuItem item = new MenuItem(timeFormatMenu, SWT.RADIO);
-      item.setText(choice.label().replace("&", "&&"));
+      item.setText(Mnemonics.literal(choice.label()));
       item.setSelection(choice.chosen());
       item.setEnabled(shown);
       item.addListener(
@@ -477,7 +478,7 @@ final class MainMenuBar {
     for (CommandStates.SetChoice choice : states.highlightSets()) {
       final HighlightSet set = choice.set();
       MenuItem item = new MenuItem(menu, SWT.CHECK, at++);
-      item.setText(set.name());
+      item.setText(Mnemonics.literal(set.name()));
       item.setData(set);
       item.setSelection(choice.active());
       item.addListener(
@@ -577,7 +578,7 @@ final class MainMenuBar {
   /** Adds a listed path; a Recently Closed item opens a file closed as a rotated set as one. */
   private void listedItem(Menu menu, int index, final String path, final boolean closed) {
     MenuItem item = new MenuItem(menu, SWT.PUSH, index);
-    item.setText(path.replace("&", "&&"));
+    item.setText(Mnemonics.literal(path));
     item.setData(LISTED);
     item.addListener(
         SWT.Selection,
@@ -628,7 +629,7 @@ final class MainMenuBar {
 
   private MenuItem encodingItem(Menu menu, final Charset charset) {
     MenuItem item = new MenuItem(menu, SWT.RADIO);
-    item.setText(charset.name());
+    item.setText(Mnemonics.literal(charset.name()));
     item.setData(charset);
     item.addListener(
         SWT.Selection,

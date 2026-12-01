@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.controller.ColumnController;
 import io.github.ajdailey.qlogg.app.controller.ColumnSizing;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.columns.Column;
 import io.github.ajdailey.qlogg.core.model.ColumnLayout;
@@ -289,7 +290,7 @@ final class ColumnHeader {
       final int column = i;
       final boolean on = shownCell(layout, i) >= 0;
       MenuItem item = new MenuItem(menu, SWT.CHECK);
-      item.setText(all.get(i).name().replace("&", "&&"));
+      item.setText(Mnemonics.literal(all.get(i).name()));
       item.setSelection(on);
       item.setEnabled(!on || layout.count() > 1);
       item.addListener(

@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.TimeText;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryShare;
 import io.github.ajdailey.qlogg.core.index.LineIndex;
+import io.github.ajdailey.qlogg.core.model.ColumnLayout;
 import io.github.ajdailey.qlogg.core.model.LineBlock;
 import io.github.ajdailey.qlogg.core.model.Selection;
 import io.github.ajdailey.qlogg.core.model.TextPosition;
@@ -29,8 +30,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * What a column-view row holds through the controllers: cells of a record row, copy as shown cells,
  * raw lines and one cell, a copy over the share, Show Record, quick find in cells, the Time cell
- * with the offset, a filter tab's continuation line showing its record, and the top row held while
- * the record scan extends over appended lines.
+ * with the offset, End and Home moving to the last and first cell, a filter tab's continuation line
+ * showing its record, and the top row held while the record scan extends over appended lines.
  */
 class CellViewTest {
   private static final String NL = System.lineSeparator();
@@ -197,6 +198,18 @@ class CellViewTest {
     assertFalse(document.columns().shown());
     assertFalse(states.enabled(CommandId.COPY_CELL));
     assertFalse(states.enabled(CommandId.SHOW_RECORD));
+  }
+
+  @Test
+  void endMovesToTheLastCellAndHomeToTheFirst() throws Exception {
+    DocumentController document = open("edges.csv", CSV);
+    scanned(document);
+    ColumnLayout layout = document.columns().layout();
+    document.select(Selection.caretAt(new TextPosition(0, layout.start(1))));
+    fixture.application.execute(CommandId.RIGHT_EDGE);
+    assertEquals(layout.start(layout.count() - 1), document.selection().caret().column());
+    fixture.application.execute(CommandId.LINE_START);
+    assertEquals(0, document.selection().caret().column());
   }
 
   @Test

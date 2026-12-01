@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.SettingsFileListener;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.search.FilterFile;
 import io.github.ajdailey.qlogg.app.search.PredefinedFilter;
@@ -367,7 +368,7 @@ final class FiltersDialog {
 
   private void showFailure(String message) {
     if (!shell.isDisposed()) {
-      status.setText(UiText.FILTERS_FILE_FAILED.format(message));
+      status.setText(Mnemonics.literal(UiText.FILTERS_FILE_FAILED.format(message)));
     }
   }
 

@@ -159,8 +159,9 @@ parent lays out again.
 
 Every tab text and tab tooltip, document and result tabs alike, doubles each
 `&`: `CTabItem` draws text with mnemonics, and SWT drops a single `&` from a
-tooltip. `tabTitle` stays unescaped; each consumer escapes for its widget.
-`ResultTabs` (`qlogg-app`) supplies result tab texts and tips already escaped.
+tooltip. `tabTitle` stays unescaped; each consumer escapes through
+`Mnemonics.literal`. `ResultTabs` (`qlogg-app`) supplies result tab texts and
+tips already escaped.
 
 ### Tab drag between windows
 

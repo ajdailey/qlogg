@@ -216,6 +216,22 @@ class MainMenuBarTest {
   }
 
   @Test
+  void aSetNameWithAnAmpersandShowsAsWritten() {
+    attach();
+    Menu highlighters = topMenu(CommandGroup.HIGHLIGHT);
+    HighlightSet set = HighlightSet.create("R&D set");
+    controller.setHighlightSettings(controller.highlightSettings().withSets(List.of(set)));
+    show(highlighters);
+    String text = null;
+    for (MenuItem item : highlighters.getItems()) {
+      if (item.getData() instanceof HighlightSet) {
+        text = item.getText();
+      }
+    }
+    assertEquals("R&&D set", text);
+  }
+
+  @Test
   void encodingItemsAreBuiltOnceAndFollowTheForcedCharset() throws Exception {
     attach();
     Menu encoding = window.encodingMenu();

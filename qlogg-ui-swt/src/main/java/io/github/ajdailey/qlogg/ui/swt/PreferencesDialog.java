@@ -16,6 +16,7 @@ import io.github.ajdailey.qlogg.app.config.ViewOptions;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.CommandPalette;
 import io.github.ajdailey.qlogg.app.controller.EncodingChoices;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.search.SearchHistory;
 import io.github.ajdailey.qlogg.app.theme.ColorScheme;
@@ -481,7 +482,7 @@ final class PreferencesDialog {
     CommandId command = selected();
     ShortcutAdd add = ShortcutAdd.of(command, captured, working(), defaults, SwtKeys.mac());
     if (add.bindings() == null) {
-      message.setText(add.message());
+      message.setText(Mnemonics.literal(add.message()));
       message.getParent().layout(true);
       return;
     }
@@ -596,7 +597,7 @@ final class PreferencesDialog {
   boolean apply() {
     FoldRulesText folds = FoldRulesText.parse(foldStart.getText(), foldContinuation.getText());
     if (folds.rules() == null) {
-      foldError.setText(folds.error());
+      foldError.setText(Mnemonics.literal(folds.error()));
       folder.select(folder.count() - 1);
       foldError.getParent().layout(true);
       return false;

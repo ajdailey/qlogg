@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.app.controller;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 
 /** Builds a document tab's tooltip text. */
@@ -45,6 +46,6 @@ public final class TabTips {
       String synced = UiText.TAB_TIME_SYNCED.format(group);
       tip = tip.isEmpty() ? synced : tip + "\n" + synced;
     }
-    return tip.isEmpty() ? null : tip.replace("&", "&&");
+    return tip.isEmpty() ? null : Mnemonics.literal(tip);
   }
 }

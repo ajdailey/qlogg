@@ -5,6 +5,7 @@ import io.github.ajdailey.qlogg.app.command.Keymap;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.LineViewController;
 import io.github.ajdailey.qlogg.app.highlight.ColorLabel;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -53,7 +54,7 @@ final class ColorLabelMenu {
       final int index = i;
       MenuItem item = new MenuItem(menu, SWT.PUSH);
       CommandId command = CommandId.values()[CommandId.COLOR_LABEL_1.ordinal() + i];
-      String name = labels.get(i).name().replace("&", "&&");
+      String name = Mnemonics.literal(labels.get(i).name());
       String keys = keymap.menuKeyText(command, mac);
       item.setText(keys.isEmpty() ? name : name + "\t" + keys);
       item.addListener(

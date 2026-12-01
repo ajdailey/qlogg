@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.highlight.ColorLabel;
 import io.github.ajdailey.qlogg.app.highlight.HighlightSetsEditor;
 import io.github.ajdailey.qlogg.app.highlight.HighlightSettings;
 import io.github.ajdailey.qlogg.app.highlight.MatchHighlight;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.model.HighlightRule;
 import io.github.ajdailey.qlogg.core.model.HighlightSet;
@@ -359,7 +360,7 @@ final class HighlightersDialog {
     commentTemplate.setEnabled(setMark.getSelection());
     String invalid = editor.setRule(s, r, rule);
     ruleList.setItem(r, label(rule));
-    status.setText(invalid == null ? "" : invalid);
+    status.setText(invalid == null ? "" : Mnemonics.literal(invalid));
   }
 
   private static String label(HighlightRule rule) {
@@ -499,7 +500,7 @@ final class HighlightersDialog {
 
   private void showFailure(String message) {
     if (!shell.isDisposed()) {
-      status.setText(UiText.FILTERS_FILE_FAILED.format(message));
+      status.setText(Mnemonics.literal(UiText.FILTERS_FILE_FAILED.format(message)));
     }
   }
 

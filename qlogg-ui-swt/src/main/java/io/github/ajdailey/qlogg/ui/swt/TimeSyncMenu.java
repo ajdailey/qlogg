@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.TimeSyncGroups;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -33,7 +34,7 @@ final class TimeSyncMenu {
     }
     for (final TimeSyncGroups.Entry entry : entries) {
       MenuItem item = new MenuItem(menu, SWT.CHECK);
-      item.setText(entry.label().replace("&", "&&"));
+      item.setText(Mnemonics.literal(entry.label()));
       item.setSelection(entry.checked());
       item.addListener(
           SWT.Selection,

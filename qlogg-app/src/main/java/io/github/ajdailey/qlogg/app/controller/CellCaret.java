@@ -9,10 +9,10 @@ import io.github.ajdailey.qlogg.core.model.Viewport;
 /**
  * The current cell of a column view: the cell holding the caret's column. {@code Left} and {@code
  * Right} ({@link CommandId#SCROLL_LEFT}, {@link CommandId#SCROLL_RIGHT}) move the caret to the
- * previous and next cell, {@code Home} and {@code End} ({@link CommandId#LINE_START}, {@link
- * CommandId#LINE_END}) to the first and last, and the view scrolls so a scrolling cell shows whole
- * when it fits. The caret stays on its row; a selection keeps its anchor. Confined to the UI
- * thread.
+ * previous and next cell, {@code Home} ({@link CommandId#LINE_START}) to the first, {@code End} and
+ * {@code $} ({@link CommandId#RIGHT_EDGE}, {@link CommandId#LINE_END}) to the last, and the view
+ * scrolls so a scrolling cell shows whole when it fits. The caret stays on its row; a selection
+ * keeps its anchor. Confined to the UI thread.
  */
 final class CellCaret {
   private CellCaret() {}
@@ -37,7 +37,7 @@ final class CellCaret {
       case SCROLL_LEFT -> target = Math.max(0, cell - 1);
       case SCROLL_RIGHT -> target = Math.min(layout.count() - 1, cell + 1);
       case LINE_START -> target = 0;
-      case LINE_END -> target = layout.count() - 1;
+      case LINE_END, RIGHT_EDGE -> target = layout.count() - 1;
       default -> {
         return false;
       }

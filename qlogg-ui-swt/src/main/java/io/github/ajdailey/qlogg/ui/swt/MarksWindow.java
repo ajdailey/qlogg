@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.MarksListController;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.model.MarkComments;
 import java.util.List;
@@ -166,9 +167,10 @@ final class MarksWindow {
     } else {
       String title = marks.document().state().title();
       summary.setText(
-          rows.size() < marks.total()
-              ? UiText.MARKS_SUMMARY_PARTIAL.format(title, rows.size(), marks.total())
-              : UiText.MARKS_SUMMARY.format(title, marks.total()));
+          Mnemonics.literal(
+              rows.size() < marks.total()
+                  ? UiText.MARKS_SUMMARY_PARTIAL.format(title, rows.size(), marks.total())
+                  : UiText.MARKS_SUMMARY.format(title, marks.total())));
     }
     summary.requestLayout();
     table.setItemCount(rows.size());

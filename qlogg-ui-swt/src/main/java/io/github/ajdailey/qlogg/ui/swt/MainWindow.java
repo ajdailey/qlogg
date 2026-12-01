@@ -13,6 +13,7 @@ import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.controller.EncodingChoices;
 import io.github.ajdailey.qlogg.app.controller.LineViewController;
 import io.github.ajdailey.qlogg.app.controller.TimeController;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.app.theme.PaletteListener;
@@ -1874,7 +1875,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     if (notice.isDisposed()) {
       return;
     }
-    notice.setText(message.replace("&", "&&"));
+    notice.setText(Mnemonics.literal(message));
     shell.layout(new Control[] {notice});
     final long shown = ++noticeGeneration;
     dispatcher.timerExec(

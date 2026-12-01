@@ -10,6 +10,7 @@ import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.ColumnController;
 import io.github.ajdailey.qlogg.app.controller.CommandStates;
 import io.github.ajdailey.qlogg.app.controller.LineViewController;
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.app.view.DocumentViewListener;
@@ -391,7 +392,7 @@ public final class LogCanvas {
     for (CommandStates.SetChoice choice : states.highlightSets()) {
       final HighlightSet set = choice.set();
       MenuItem item = new MenuItem(menu, SWT.CHECK);
-      item.setText(set.name());
+      item.setText(Mnemonics.literal(set.name()));
       item.setSelection(choice.active());
       item.addListener(
           SWT.Selection,
