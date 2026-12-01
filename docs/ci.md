@@ -387,9 +387,10 @@ Job `test` runs on `windows-2025` and `windows-11-arm`:
    version, starts `qlogg.exe` until its log shows the main window, then
    `winget uninstall --manifest` and checks that the folder and key are gone.
    A winget command that runs past 300 s lists the processes started after
-   it and fails the step, except an install with `CHXSmartScreen.exe` among
-   them and no QLogg setup: winget is stopped and that scope ends with a
-   warning, untested, then the next scope runs.
+   it and fails the step, except an install with `CHXSmartScreen.exe` running
+   and no QLogg setup among them: winget is stopped and that scope ends with a
+   warning, untested, then the next scope runs. `CHXSmartScreen.exe` can
+   predate the install, since it stays up after the user-scope timeout.
 
 The install test runs only on signed setups: a `ci.yml` run passes input
 `signed` true on a push to `main` or a `v*` tag, the rule `EXPECT_SIGNED`

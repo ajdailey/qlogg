@@ -35,10 +35,16 @@ function Invoke-Winget([string[]] $Arguments) {
   $process = Start-Process -FilePath winget -ArgumentList $Arguments -NoNewWindow -PassThru
   $null = $process.Handle
   if (-not $process.WaitForExit(300000)) {
-    $running = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt $process.StartTime })
-    foreach ($item in $running) { Write-Output "running: $($item.ProcessId) $($item.Name) $($item.CommandLine)" }
+    $running = @(Get-CimInstance Win32_Process)
+    $started = @($running | Where-Object { $_.CreationDate -gt $process.StartTime })
+    foreach ($item in $started) { Write-Output "running: $($item.ProcessId) $($item.Name) $($item.CommandLine)" }
+    foreach ($item in $running) {
+      if ($item.Name -eq 'CHXSmartScreen.exe' -and $item.CreationDate -le $process.StartTime) {
+        Write-Output "running before winget: $($item.ProcessId) $($item.Name) $($item.CommandLine)"
+      }
+    }
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-    if ($Arguments[0] -eq 'install' -and (Test-SmartScreenBlock $running 'qlogg')) {
+    if ($Arguments[0] -eq 'install' -and (Test-SmartScreenBlock $running $started 'qlogg')) {
       Write-Output "::warning::SmartScreen held winget install for $Scope scope past 300 s with no setup started; $Scope install, run and uninstall not tested"
       exit 0
     }
