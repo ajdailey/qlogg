@@ -5,9 +5,11 @@
 # menu verb QLogg.Open with the default verb of .log and .txt unchanged, that a .cmd
 # still runs through ShellExecute, that the folder holds no qlogg.conf or portable.txt and that
 # no QLogg process starts; runs check-bundle.ps1 against the installed folder; installs again with /DESKTOP over a stale runtime file, which the upgrade
-# removes, and checks the desktop shortcut on that scope's desktop only; then uninstalls
-# silently and checks that every file, shortcut and registry entry is gone and the per-user
-# settings stay and a .cmd still runs. A portable install with /DESKTOP then gets portable.txt and no qlogg.conf, no
+# removes, and checks the desktop shortcut on that scope's desktop only; with that install's
+# QLogg running, silent setup and the uninstaller run in place exit 7 with a message and change
+# nothing; then uninstalls silently and checks that every file, shortcut and registry entry is gone and the per-user
+# settings stay and a .cmd still runs. An all-users uninstall with LICENSE held open leaves
+# it and the folder to the next restart and removes the entry and shortcut. A portable install with /DESKTOP then gets portable.txt and no qlogg.conf, no
 # registry entry and no shortcut, starts with its settings in the folder, and an install over it
 # keeps both files. Setup refuses a portable folder under Program Files and a regular install into
 # a folder holding portable.txt or qlogg.conf. It refuses C:\gate\<CJK>\qlogg for every choice with
@@ -146,6 +148,38 @@ function Assert-NotRunning([string] $Dir, [string] $What) {
   if ($running.Count -gt 0) { throw "$What started $($running[0].ExecutablePath)" }
 }
 
+# True while a process has loaded qlogg.exe or the runtime's jvm.dll from $Dir, read as setup
+# reads it: Windows refuses write access to a loaded image with a sharing violation.
+function Test-Loaded([string] $Dir) {
+  foreach ($file in @('qlogg.exe', 'runtime\bin\server\jvm.dll')) {
+    try {
+      [IO.File]::Open((Join-Path $Dir $file), 'Open', 'Write', 'ReadWrite, Delete').Dispose()
+    } catch {
+      $e = $_.Exception
+      if ($e.InnerException) { $e = $e.InnerException }
+      # 0x80070020 ERROR_SHARING_VIOLATION
+      if ($e.HResult -eq -2147024864) { return $true }
+      throw
+    }
+  }
+  $false
+}
+
+# Stops every process running an executable under $Dir and waits until Windows releases its
+# images.
+function Stop-QLogg([string] $Dir) {
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$Dir\", [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Wait-Until { -not (Test-Loaded $Dir) } "QLogg from $Dir still holds its images"
+}
+
+# Every file under $Dir with its size and time, then whether each of $Paths exists.
+function Get-InstallState([string] $Dir, [string[]] $Paths) {
+  $lines = @(Get-ChildItem -LiteralPath $Dir -Recurse -Force | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" })
+  foreach ($path in $Paths) { $lines += "$path $(Test-Path -LiteralPath $path)" }
+  $lines -join "`n"
+}
+
 function Get-ShortcutTarget([string] $Path) {
   (New-Object -ComObject WScript.Shell).CreateShortcut($Path).TargetPath
 }
@@ -281,6 +315,28 @@ function Test-Scope([string] $Scope) {
   Assert-NotRunning $dir "silent $Scope setup over the install"
   Write-Output "PASS: $Scope install over the last one removed the stale runtime file, added no qlogg.conf, and /DESKTOP wrote $desktop"
 
+  # QLogg running from the folder: silent setup over it and the uninstaller run in place, whose
+  # exit code reaches the caller, exit 7 with a message on standard error and change nothing.
+  $paths = @("$hive\$key", "$classes\QLogg.File", $shortcut, $desktop)
+  $before = Get-InstallState $dir $paths
+  Start-Process -FilePath (Join-Path $dir 'qlogg.exe') | Out-Null
+  try {
+    Wait-Until { Test-Loaded $dir } "$Scope QLogg loaded nothing from $dir"
+    $err = Join-Path $work 'running.err'
+    foreach ($run in @(@($setup, "/S $switch", 'QLogg setup'), @((Join-Path $dir 'uninstall.exe'), "/S _?=$dir", 'QLogg uninstall'))) {
+      $process = Start-Process -FilePath $run[0] -ArgumentList $run[1] -RedirectStandardError $err -PassThru
+      $null = $process.Handle
+      if (-not $process.WaitForExit(300000)) { throw "$($run[2]) $($run[1]) did not exit within 300 s" }
+      $text = Get-Content -LiteralPath $err -Raw
+      if ($process.ExitCode -ne 7) { throw "$Scope $($run[2]) $($run[1]) with QLogg running exited $($process.ExitCode), expected 7: $text" }
+      if (-not $text -or -not $text.Contains("$($run[2]): QLogg is running from $dir.")) { throw "$Scope $($run[2]) with QLogg running wrote [$text] to standard error" }
+      if ((Get-InstallState $dir $paths) -ne $before) { throw "$Scope $($run[2]) with QLogg running changed the install" }
+    }
+  } finally {
+    Stop-QLogg $dir
+  }
+  Write-Output "PASS: with QLogg running from $dir, $Scope setup /S and uninstall /S _?= exited 7 with their messages and changed nothing"
+
   $settings = Join-Path $env:APPDATA 'QLogg'
   New-Item -ItemType Directory -Path $settings -Force | Out-Null
   $marker = Join-Path $settings 'qlogg.conf'
@@ -311,6 +367,37 @@ function Test-Scope([string] $Scope) {
 
 Test-Scope 'machine'
 Test-Scope 'user'
+
+# A file the uninstaller cannot delete is left to the next restart: PendingFileRenameOperations
+# names every file left and the folder, and the Installed apps entry and shortcut go.
+$machineDir = Join-Path $env:ProgramFiles 'QLogg'
+$code = Invoke-Setup @('/S', '/MACHINE')
+if ($code -ne 0) { throw "all-users setup exited $code" }
+$sessionManager = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+$pendingBefore = (Get-ItemProperty $sessionManager).PendingFileRenameOperations
+$held = [IO.File]::Open((Join-Path $machineDir 'LICENSE'), 'Open', 'Read', 'Read')
+try {
+  Start-Process -FilePath (Join-Path $machineDir 'uninstall.exe') -ArgumentList '/S' -Wait
+  Wait-Until { -not (Test-Path "HKLM:\$uninstallKey") } 'all-users uninstall with LICENSE held left its entry'
+  $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\QLogg.lnk'
+  if (Test-Path $shortcut) { throw "all-users uninstall with LICENSE held left $shortcut" }
+  # windows-2025 writes each source as *1\??\<path>.
+  $pending = @((Get-ItemProperty $sessionManager).PendingFileRenameOperations | ForEach-Object { $_ -replace '^\*\d+', '' })
+  $left = @(Get-ChildItem -LiteralPath $machineDir -Recurse -Force -File | ForEach-Object { $_.FullName })
+  if ($left.Count -eq 0) { throw 'all-users uninstall deleted the held LICENSE' }
+  foreach ($path in $left + @($machineDir)) {
+    if ($pending -notcontains "\??\$path") { throw "all-users uninstall left $path without a restart delete; pending: $($pending -join ' | ')" }
+  }
+} finally {
+  $held.Dispose()
+  if ($null -eq $pendingBefore) {
+    Remove-ItemProperty $sessionManager -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+  } else {
+    Set-ItemProperty $sessionManager -Name PendingFileRenameOperations -Type MultiString -Value $pendingBefore
+  }
+}
+Remove-Item -Recurse -Force -LiteralPath $machineDir
+Write-Output "PASS: an all-users uninstall with LICENSE held left $($left -join ', ') and the folder to the next restart and removed the entry and shortcut"
 
 # Both scopes side by side, over the HKCU QLogg key a per-user install of an earlier version
 # wrote: the per-user install deletes it, the two entries have distinct names, and each

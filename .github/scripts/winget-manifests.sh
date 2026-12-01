@@ -51,6 +51,9 @@ installer() {
     Publisher: $name
     DisplayVersion: $version
     ProductCode: $5
+  ExpectedReturnCodes:
+  - InstallerReturnCode: 7
+    ReturnResponse: packageInUse
 EOF
   if [ "$2" = machine ]; then
     echo "  ElevationRequirement: elevationRequired"

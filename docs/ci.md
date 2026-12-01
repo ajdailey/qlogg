@@ -372,7 +372,9 @@ with the version the setup file names. The installer manifest has four
 `ProductCode` and `AppsAndFeaturesEntries` name the setup's Installed apps
 keys, so winget finds an install made by setup or by winget. Machine scope
 carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
-unelevated caller exits 5 instead of asking for elevation. The locale manifest
+unelevated caller exits 5 instead of asking for elevation. Every installer
+entry maps exit 7, setup refusing while QLogg runs from the folder, to
+`ExpectedReturnCodes` `packageInUse`. The locale manifest
 names the publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QLogg`, the value setup writes.
 
@@ -387,8 +389,8 @@ Job `test` runs on `windows-2025` and `windows-11-arm`:
 4. `Install, run and uninstall`: `winget-install-test.ps1` once per scope,
    user then machine: `winget install --manifest` for the runner's
    architecture, checks the folder and the Installed apps key, name and
-   version, starts `qlogg.exe` until its log shows the main window, then
-   `winget uninstall --manifest` and checks that the folder and key are gone.
+   version, starts `qlogg.exe` until its log shows the main window, stops it
+   and waits for it to exit, then `winget uninstall --manifest` and checks that the folder and key are gone.
    A winget command that runs past 300 s lists the processes started after
    it and fails the step, except an install with `CHXSmartScreen.exe` running
    and no QLogg setup among them: winget is stopped and that scope ends with a

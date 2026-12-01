@@ -87,8 +87,8 @@ Write-Output '---'
 if (-not $text.Contains('Main window open')) { throw "the $Scope install opened no main window within 60 s" }
 if ($text.Contains('Unhandled failure')) { throw "the $Scope install logged an unhandled failure" }
 Write-Output "PASS: the $Scope install opened the main window"
-# The uninstaller retries a file another process holds; let the killed JVM release them.
-Start-Sleep -Seconds 2
+# The uninstaller changes nothing while qlogg.exe is loaded.
+Wait-Process -Id $launcher.Id -Timeout 60 -ErrorAction SilentlyContinue
 
 Invoke-Winget (@('uninstall') + $common + @('--accept-source-agreements'))
 $deadline = (Get-Date).AddSeconds(60)

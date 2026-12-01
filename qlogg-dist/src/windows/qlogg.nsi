@@ -17,7 +17,9 @@
 ; otherwise exits 5 with a message on standard error. A per-user install exits
 ; 3 with a message when Windows gives no $LOCALAPPDATA. A folder whose path the
 ; system ANSI code page cannot represent exits 6 with a message; a folder
-; CheckDir refuses for another reason exits 2.
+; CheckDir refuses for another reason exits 2. Setup and the uninstaller exit 7
+; with a message, changing nothing, while QLogg runs from a folder they would
+; change.
 ;
 ; Setup runs unelevated. Choosing all users on the type page starts setup
 ; again through ShellExecute's runas verb with /MACHINE /ELEVATED and the
@@ -166,6 +168,79 @@ FunctionEnd
 !macroend
 !insertmacro WRITE_STDERR ""
 !insertmacro WRITE_STDERR "un."
+
+; Pushes 1 when a process has loaded qlogg.exe or the runtime's jvm.dll from
+; the folder on the stack, else 0. Windows refuses write access to a loaded
+; image with ERROR_SHARING_VIOLATION whatever the sharing mode, so the check
+; finds QLogg started by either launcher, and a scanner's open handle does not
+; count.
+!macro IS_RUNNING UN
+Function ${UN}IsRunning
+  Exch $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $3 0
+  ${ForEach} $2 0 1 + 1
+    ${If} $2 == 0
+      StrCpy $1 "$0\qlogg.exe"
+    ${Else}
+      StrCpy $1 "$0\runtime\bin\server\jvm.dll"
+    ${EndIf}
+    ; GENERIC_WRITE, FILE_SHARE_READ|WRITE|DELETE, OPEN_EXISTING
+    System::Call 'kernel32::CreateFileW(w r1, i 0x40000000, i 7, p 0, i 3, i 0, p 0) p .r1 ?e'
+    Pop $4
+    ${If} $1 == -1
+      ${If} $4 == 32
+        StrCpy $3 1
+      ${EndIf}
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p r1)'
+    ${EndIf}
+  ${Next}
+  StrCpy $0 $3
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Exch $0
+FunctionEnd
+!macroend
+!insertmacro IS_RUNNING ""
+!insertmacro IS_RUNNING "un."
+
+; Returns once no QLogg runs from the folder on the stack. Until then a silent
+; run writes the reason to standard error and exits 7, and an interactive one
+; asks the user to close QLogg: Retry checks again, Cancel exits 1.
+!macro CLOSE_RUNNING UN WHO AGAIN
+Function ${UN}CloseRunning
+  Exch $0
+  Push $1
+  ${Do}
+    Push $0
+    Call ${UN}IsRunning
+    Pop $1
+    ${If} $1 == 0
+      ${Break}
+    ${EndIf}
+    ${If} ${Silent}
+      Push "${WHO}: QLogg is running from $0. Close QLogg and run ${AGAIN} again."
+      Call ${UN}WriteStderr
+      SetErrorLevel 7
+      Quit
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "QLogg is running from $0. Close every QLogg window and click Retry, or click Cancel to leave QLogg as it is." IDRETRY retry
+    SetErrorLevel 1
+    Quit
+    retry:
+  ${Loop}
+  Pop $1
+  Pop $0
+FunctionEnd
+!macroend
+!insertmacro CLOSE_RUNNING "" "QLogg setup" "setup"
+!insertmacro CLOSE_RUNNING "un." "QLogg uninstall" "the uninstaller"
 
 ; SCALED_ART defines ${UN}${FUNC}: sets the static control on the stack to
 ; FILE-<scale>.bmp unstretched, for the scale whose width (WIDTH at 100%) is
@@ -610,22 +685,27 @@ Section "-QLogg"
   ${EndIf}
 
   ; A regular install elsewhere in the same scope is removed first, so the
-  ; registry names one folder.
-  ${If} $Mode != portable
-    ${If} $Mode == machine
-      ReadRegStr $0 HKLM "${UNINSTKEY}" "InstallLocation"
-    ${Else}
-      Call UserInstallLocation
-      Pop $0
-    ${EndIf}
-    ${If} $0 != ""
-    ${AndIf} $0 != $INSTDIR
-    ${AndIf} ${FileExists} "$0\uninstall.exe"
-      DetailPrint "Removing QLogg from $0"
-      ExecWait '"$0\uninstall.exe" /S _?=$0'
-      Delete "$0\uninstall.exe"
-      RMDir "$0"
-    ${EndIf}
+  ; registry names one folder. Neither folder changes while QLogg runs from it.
+  StrCpy $0 ""
+  ${If} $Mode == machine
+    ReadRegStr $0 HKLM "${UNINSTKEY}" "InstallLocation"
+  ${ElseIf} $Mode == user
+    Call UserInstallLocation
+    Pop $0
+  ${EndIf}
+  ${If} $0 == $INSTDIR
+  ${OrIfNot} ${FileExists} "$0\uninstall.exe"
+    StrCpy $0 ""
+  ${EndIf}
+  Push $INSTDIR
+  Call CloseRunning
+  ${If} $0 != ""
+    Push $0
+    Call CloseRunning
+    DetailPrint "Removing QLogg from $0"
+    ExecWait '"$0\uninstall.exe" /S _?=$0'
+    Delete "$0\uninstall.exe"
+    RMDir "$0"
   ${EndIf}
 
   ; An upgrade replaces the runtime and jars whole, so no file of the older
@@ -766,7 +846,8 @@ FunctionEnd
 
 ; Deletes the file named on the stack, retrying for up to 10 s: a desktop
 ; link can be open for a moment without delete sharing, and uninstall.exe stays
-; mapped until the process that started this temporary copy exits.
+; mapped until the process that started this temporary copy exits. A file
+; still held after that is deleted at the next restart.
 Function un.DeleteWithRetry
   Exch $0
   Push $1
@@ -780,14 +861,16 @@ Function un.DeleteWithRetry
     IntOp $1 $1 + 1
     Sleep 200
   ${Loop}
+  Delete /REBOOTOK "$0"
   Pop $1
   Pop $0
 FunctionEnd
 
 ; Removes the folder named on the stack, retrying for up to 10 s while a
-; deleted file in it is still held open. It stops at once when the folder
-; holds an entry the install did not write (portable.txt, qlogg.conf,
-; qlogg.vmoptions, the user's files), which the uninstall keeps.
+; deleted file in it is still held open, then leaves it to the next restart.
+; It stops at once when the folder holds an entry the install did not write
+; (portable.txt, qlogg.conf, qlogg.vmoptions, the user's files), which the
+; uninstall keeps.
 Function un.RMDirWithRetry
   Exch $0
   Push $1
@@ -799,7 +882,6 @@ Function un.RMDirWithRetry
   ${Do}
     RMDir "$0"
     ${IfNot} ${FileExists} "$0\*.*"
-    ${OrIf} $1 >= 50
       ${Break}
     ${EndIf}
     StrCpy $3 0
@@ -819,6 +901,10 @@ Function un.RMDirWithRetry
     ${If} $3 == 1
       ${Break}
     ${EndIf}
+    ${If} $1 >= 50
+      RMDir /REBOOTOK "$0"
+      ${Break}
+    ${EndIf}
     IntOp $1 $1 + 1
     Sleep 200
   ${Loop}
@@ -830,13 +916,20 @@ Function un.RMDirWithRetry
   Pop $0
 FunctionEnd
 
-; Removes what the install wrote. Settings live outside $INSTDIR and stay.
+; Removes what the install wrote, or leaves a held file to the next restart,
+; then the shortcuts and registry keys. Settings live outside $INSTDIR and
+; stay. Run in place (_?=), the uninstaller leaves uninstall.exe and the
+; folder to its caller.
 Section "Uninstall"
+  Push $INSTDIR
+  Call un.CloseRunning
   !insertmacro QLOGG_UNINSTALL_FILES
-  Push "$INSTDIR\uninstall.exe"
-  Call un.DeleteWithRetry
-  Push "$INSTDIR"
-  Call un.RMDirWithRetry
+  ${If} $EXEPATH != "$INSTDIR\uninstall.exe"
+    Push "$INSTDIR\uninstall.exe"
+    Call un.DeleteWithRetry
+    Push "$INSTDIR"
+    Call un.RMDirWithRetry
+  ${EndIf}
   Push "$SMPROGRAMS\QLogg.lnk"
   Call un.DeleteWithRetry
   Push "$DESKTOP\QLogg.lnk"
