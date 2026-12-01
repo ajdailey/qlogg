@@ -7,6 +7,7 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Item;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
@@ -21,7 +22,11 @@ import org.eclipse.swt.widgets.TreeItem;
  * SWT then shows a control's {@code setMenu} menu at that point. Each point is in display
  * coordinates and clamped into the control. A row's bottom is found with {@code getItem(Point)},
  * which counts a header the way the pointer does: GTK 4 leaves the header out of {@code getBounds}.
- * Call on the UI thread.
+ *
+ * <p>A row point is read after {@link MenuBehavior#showMenuRow} and clamped to the visible rows,
+ * between the header and the bottom border: cocoa reports a table's rows in document coordinates,
+ * so a clamp to the control's size moves a row past the first page out of view. Call on the UI
+ * thread.
  */
 public final class KeyboardMenu {
   private KeyboardMenu() {}
@@ -64,7 +69,8 @@ public final class KeyboardMenu {
   }
 
   /**
-   * Returns the point below a table's selected row, or the table's top left without one.
+   * Returns the point below a table's selected row, after {@link MenuBehavior#showMenuRow(Table)},
+   * or the table's top left without one.
    *
    * @param table the table
    * @return the point
@@ -74,19 +80,14 @@ public final class KeyboardMenu {
     if (row < 0) {
       return clamped(table, 0, 0);
     }
+    MenuBehavior.PLATFORM.showMenuRow(table);
     TableItem item = table.getItem(row);
-    Rectangle bounds = item.getBounds(0);
-    int bottom = -1;
-    for (int y = bounds.y; y <= bounds.y + bounds.height + table.getHeaderHeight(); y++) {
-      if (table.getItem(new Point(bounds.x + 1, y)) == item) {
-        bottom = y + 1;
-      }
-    }
-    return clamped(table, bounds.x, bottom < 0 ? bounds.y + bounds.height : bottom);
+    return below(table, item, item.getBounds(0), table.getHeaderHeight());
   }
 
   /**
-   * Returns the point below a tree row, or the tree's top left for null.
+   * Returns the point below a tree row, after {@link MenuBehavior#showMenuRow(Tree, TreeItem)} when
+   * its ancestors are expanded, or the tree's top left for null.
    *
    * @param tree the tree
    * @param item the row, or null
@@ -96,14 +97,42 @@ public final class KeyboardMenu {
     if (item == null || item.isDisposed()) {
       return clamped(tree, 0, 0);
     }
-    Rectangle bounds = item.getBounds(0);
+    if (expanded(item.getParentItem())) {
+      MenuBehavior.PLATFORM.showMenuRow(tree, item);
+    }
+    return below(tree, item, item.getBounds(0), tree.getHeaderHeight());
+  }
+
+  /** Returns a table or tree row's bottom left, clamped to the visible rows. */
+  private static Point below(Control control, Item item, Rectangle bounds, int header) {
     int bottom = -1;
-    for (int y = bounds.y; y <= bounds.y + bounds.height + tree.getHeaderHeight(); y++) {
-      if (tree.getItem(new Point(bounds.x + 1, y)) == item) {
+    for (int y = bounds.y; y <= bounds.y + bounds.height + header; y++) {
+      if (itemAt(control, new Point(bounds.x + 1, y)) == item) {
         bottom = y + 1;
       }
     }
-    return clamped(tree, bounds.x, bottom < 0 ? bounds.y + bounds.height : bottom);
+    if (bottom < 0) {
+      bottom = bounds.y + bounds.height;
+    }
+    Point origin = control.toControl(control.getParent().toDisplay(control.getLocation()));
+    Point size = control.getSize();
+    int border = control.getBorderWidth();
+    int x = Math.max(origin.x, Math.min(bounds.x, origin.x + size.x - 1));
+    int y = Math.max(origin.y + border + header, Math.min(bottom, origin.y + size.y - border));
+    return control.toDisplay(x, y);
+  }
+
+  private static Item itemAt(Control control, Point at) {
+    return control instanceof Table table ? table.getItem(at) : ((Tree) control).getItem(at);
+  }
+
+  private static boolean expanded(TreeItem parent) {
+    for (TreeItem at = parent; at != null; at = at.getParentItem()) {
+      if (!at.getExpanded()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

@@ -9,11 +9,15 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Menu bar differences, one implementation per platform from {@link PlatformTraits#menuBehavior}:
  * item icons, their ink and disabled image, tool window menus, the commands and items the system
- * supplies, and the point a pop-up menu is requested at. Confined to the UI thread.
+ * supplies, the point a pop-up menu is requested at, and whether a keyboard menu scrolls its row
+ * into view. Confined to the UI thread.
  */
 public interface MenuBehavior {
   /** The running platform's menu behavior. */
@@ -100,6 +104,26 @@ public interface MenuBehavior {
    * @return the point to request
    */
   Point popupLocation(Point top);
+
+  /**
+   * Scrolls a table's selected row whole into view before a keyboard menu reads the row's bounds,
+   * on cocoa and win32, where the scroll applies within the call. GTK applies it over later frames
+   * and does not always stop at the nearest whole-row place (measured), so a menu placed from the
+   * bounds would miss the row; there it does nothing, and the menu shows below the row's visible
+   * part.
+   *
+   * @param table the table
+   */
+  void showMenuRow(Table table);
+
+  /**
+   * Scrolls a tree row whole into view before a keyboard menu reads its bounds, as {@link
+   * #showMenuRow(Table)}.
+   *
+   * @param tree the tree
+   * @param item a row whose ancestors are expanded
+   */
+  void showMenuRow(Tree tree, TreeItem item);
 
   /** Runs what the application menu and the system request. */
   interface AppMenuActions {

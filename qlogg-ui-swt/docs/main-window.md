@@ -376,6 +376,14 @@ answering `AXShowMenu`, described as "show menu", that opens the menu through
 event's point. SWT adds its own `AXShowMenu` after it, so the action list
 names it twice.
 
+`KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
+Each reads the row after `MenuBehavior.showMenuRow`, which on cocoa and win32
+scrolls a partly hidden row whole into view within the call (read in the
+source); GTK applies that scroll over later frames and not always to the
+nearest place (measured), so there the row stays and the point is the bottom
+of its visible part. The point is clamped to the visible rows: a cocoa
+table reports rows in document coordinates (read in the source).
+
 `KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point, since
 AppKit shows a pop-up menu's first item above the requested point.
 `CocoaMenuBehavior` moves the point down by `POPUP_RISE`, chosen once from

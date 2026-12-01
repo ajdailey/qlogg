@@ -10,6 +10,9 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /** GTK 4 menus: SWT ignores {@code MenuItem.setImage}, so no item takes an icon. */
 final class Gtk4MenuBehavior implements MenuBehavior {
@@ -46,4 +49,10 @@ final class Gtk4MenuBehavior implements MenuBehavior {
   public Point popupLocation(Point top) {
     return top;
   }
+
+  @Override
+  public void showMenuRow(Table table) {}
+
+  @Override
+  public void showMenuRow(Tree tree, TreeItem item) {}
 }

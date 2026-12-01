@@ -91,6 +91,7 @@ view's context menu. `MenuIcons.icon` maps each command to a `ToolIcons` name:
 | `hookAppMenu` | nothing | nothing | nothing | connects the system application menu |
 | `applicationMenuItems` | none | none | none | the system menu's items (Preferences `Cmd+,`, Hide, Quit) |
 | `popupLocation` | the point | the point | the point | the point moved down by `POPUP_RISE`: 6 pt through macOS 15, 1 pt from 26 |
+| `showMenuRow`: a keyboard menu's table or tree row | `showSelection` / `showItem` | nothing | nothing | `showSelection` / `showItem` |
 
 `Win32MenuBehavior` and `Gtk3MenuBehavior` extend `ImageMenuBehavior`, which
 decorates the menus and leaves the cocoa-only methods empty; each subclass
