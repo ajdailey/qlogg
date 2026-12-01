@@ -10,6 +10,7 @@ import io.github.ajdailey.qlogg.app.controller.TabTips;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.core.model.Rgb;
+import io.github.ajdailey.qlogg.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qlogg.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
@@ -142,6 +143,7 @@ final class TabStrip {
           }
         });
     KeyBehavior.PLATFORM.hookMenuKey(tabs);
+    AccessibleLabels.PLATFORM.openMenuOnAction(tabs);
     tabs.addListener(
         SWT.MouseUp,
         new Listener() {

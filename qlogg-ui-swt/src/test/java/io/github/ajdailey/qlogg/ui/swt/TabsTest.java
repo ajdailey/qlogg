@@ -29,6 +29,7 @@ import io.github.ajdailey.qlogg.core.model.TextPosition;
 import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
+import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +53,7 @@ import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.ToolBar;
@@ -305,6 +307,35 @@ class TabsTest {
     assertFalse(event.doit);
     Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
     Point at = tabs.toControl(event.x - shift.x, event.y - shift.y);
+    assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
+  }
+
+  @Test
+  void aKeyboardOpenOfTheTabRowOpensTheSelectedTabsMenuBelowIt() {
+    assumeFalse("cocoa".equals(SWT.getPlatform()), "cocoa runs the tab menu in a modal loop");
+    final CTabFolder tabs = window.tabStrip().tabs();
+    tabs.setSelection(1);
+    final Event[] seen = {null};
+    Listener after =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            seen[0] = event;
+          }
+        };
+    tabs.addListener(SWT.MenuDetect, after);
+    try {
+      KeyboardMenu.open(tabs);
+    } finally {
+      tabs.removeListener(SWT.MenuDetect, after);
+      // The strip's one menu, hidden before any dispatch.
+      window.tabStrip().showTabMenu(documentOf(tabs.getItem(1)), 0, 0).setVisible(false);
+    }
+    assertNotNull(seen[0]);
+    assertEquals(SWT.MENU_KEYBOARD, seen[0].detail);
+    assertFalse(seen[0].doit, "the strip shows its own menu");
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = tabs.toControl(seen[0].x - shift.x, seen[0].y - shift.y);
     assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 

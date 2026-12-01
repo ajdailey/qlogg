@@ -374,7 +374,12 @@ some calls only while the pointer was off the window (macOS 27, G2), so
 answering `AXShowMenu`, described as "show menu", that opens the menu through
 `KeyboardMenu.open`: a keyboard `MenuDetect`, then the control's menu at the
 event's point. SWT adds its own `AXShowMenu` after it, so the action list
-names it twice.
+names it twice. `TabStrip` and `ResultTabMenu` give their `CTabFolder` the same
+action, so VoiceOver names a tab's action "show menu"; a tab without it lists
+only `AXPress` with no description, which VoiceOver reads as "action 1"
+(macOS 27, G2). SWT's action event carries no child id, so every tab lists
+the action in place of `AXPress`, and each opens the selected tab's menu
+below it, as the menu key does.
 
 `KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
 Each reads the row after `MenuBehavior.showMenuRow`, which on cocoa and win32
@@ -584,7 +589,7 @@ would choose platform code calls a seam instead.
 | `MenuBehavior` (`menuBehavior`) | `Win32MenuBehavior`: icons, fixed ink of the native side the Display started with | `CocoaMenuBehavior`: no icons; the application menu; the owner's menus on tool windows | `Gtk3MenuBehavior`: icons, blank images, live ink, faded disabled copy | `Gtk4MenuBehavior`: no icons | `MenuIcons`, `ToolIcons`, `MainMenuBar`, `AppMenu`, `Dialogs.shell` ([menus.md](menus.md)) |
 | `KeyBehavior` (`keyBehavior`) | `Win32KeyBehavior`: nothing, SWT sends the keyboard menu | `CocoaKeyBehavior`: nothing | `Gtk3KeyBehavior`: nothing, as win32 | `Gtk4KeyBehavior`: `hookMenuKey` turns Shift+F10 into a keyboard `MenuDetect` | `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: runs the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
-| `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description and group role | nothing | nothing | `AccessibleName.attach` |
+| `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description and group role; the show-menu action | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: places again with the measured trim, then fits the shell into its monitor's work area (`WindowGeometry.fit`), since a placement without a location keeps the position Windows chose; `restore` to the source shell's pixels, `restack` through `moveAbove`, `redrawFrame` through `SWP_FRAMECHANGED` | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: as GTK 3; `afterOpen` maximizes a shell that should be maximized and opened restored | `MainWindow.place`, `MainWindow.open`, `RebuildState`, `PreferencesDialog.openOver` |
 | `GuideDisplay` (`guideDisplay`) | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: a notice names the guide's file, since WebKitGTK 6.0 aborts the JVM under GTK 4 | `MainWindow.showGuide` |
 | `DialogColors` (`dialogColors`) | `Win32DialogColors`: dark surfaces, drawn grid lines and dark header dividers under the dark native setting, native otherwise; at a live switch recolors open dialogs and runs a `replaceOnSwitch` replacement | `NativeDialogColors` | `NativeDialogColors` | `NativeDialogColors` | `DialogColors.platform`: `Dialogs` |

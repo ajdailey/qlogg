@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
+import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.ThemeMode;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
 import io.github.ajdailey.qlogg.core.model.Selection;
@@ -18,6 +19,7 @@ import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
@@ -42,11 +44,12 @@ import org.junit.jupiter.api.io.TempDir;
  * moved up to fit the screen instead, its top above the point: the log view's menu (659 pt on the
  * 768 pt runner screen). The menu's place is read from its window in {@code NSApp.windows} while it
  * tracks. On the log and filtered views, with the pointer moved off the window, the action is
- * listed and three calls in a row each open the menu. Each case records the requested point,
- * AppKit's rise above it and every window frame to {@code target/diagnostics/cocoa-accessible/}.
- * Pins {@link MenuBehavior#popupLocation} against AppKit's rise above the requested point, and
- * against a log view menu that opened on some calls only with the pointer off the window (macOS 27,
- * G2).
+ * listed and three calls in a row each open the menu. Every file and results tab lists QLogg's
+ * {@code AXShowMenu} as its only action, described as {@code ACCESSIBLE_SHOW_MENU}, and the
+ * selected tab's action opens its menu below it. Each case records the requested point, AppKit's
+ * rise above it and every window frame to {@code target/diagnostics/cocoa-accessible/}. Pins {@link
+ * MenuBehavior#popupLocation} against AppKit's rise above the requested point, and against a log
+ * view menu that opened on some calls only with the pointer off the window (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -166,13 +169,59 @@ class CocoaWindowMenuTest {
     check("result-tab", sets, KeyboardMenu.below(sets, sets.getSelection()));
   }
 
+  @Test
+  void eachFileTabsShowMenuActionIsDescribedAndOpensTheSelectedTabsMenu() {
+    CTabFolder tabs = window.tabStrip().tabs();
+    tabs.forceFocus();
+    settle(300);
+    tabActionsOpenTheMenu("file-tab-action", tabs);
+  }
+
+  @Test
+  void eachResultTabsShowMenuActionIsDescribedAndOpensTheSelectedTabsMenu() {
+    CTabFolder sets = window.results().sets();
+    sets.forceFocus();
+    settle(300);
+    tabActionsOpenTheMenu("result-tab-action", sets);
+  }
+
+  /**
+   * Reads each tab element's actions and the description of {@code AXShowMenu}, performs it on the
+   * selected tab's element, and checks the menu's place below that tab.
+   */
+  private void tabActionsOpenTheMenu(String label, CTabFolder folder) {
+    List<Long> tabs = CocoaObjc.children(CocoaObjc.view(folder));
+    List<List<String>> actions = new ArrayList<List<String>>();
+    List<String> descriptions = new ArrayList<String>();
+    for (Long tab : tabs) {
+      actions.add(CocoaObjc.actionNames(tab.longValue()));
+      descriptions.add(CocoaObjc.actionDescription(tab.longValue(), SHOW_MENU));
+    }
+    report.append("tab actions ").append(actions).append(", described ").append(descriptions);
+    report.append('\n');
+    CocoaObjc.save("window-" + label + "-names", report);
+    assertEquals(folder.getItemCount(), tabs.size(), report.toString());
+    for (int i = 0; i < tabs.size(); i++) {
+      assertEquals(List.of(SHOW_MENU), actions.get(i), report.toString());
+      assertEquals(UiText.ACCESSIBLE_SHOW_MENU.text(), descriptions.get(i), report.toString());
+    }
+    check(
+        label,
+        tabs.get(folder.getSelectionIndex()).longValue(),
+        KeyboardMenu.below(folder, folder.getSelection()));
+  }
+
   /**
    * Performs {@code AXShowMenu} on a control and checks the menu's top left against a point, or,
    * when the menu does not fit below the point, its top above the point and its frame on the
    * screen.
    */
   private void check(String label, Control control, Point expected) {
-    long view = CocoaObjc.view(control);
+    check(label, CocoaObjc.view(control), expected);
+  }
+
+  /** Performs {@code AXShowMenu} on an element and checks the menu's place as above. */
+  private void check(String label, long view, Point expected) {
     report.append("actions ").append(CocoaObjc.actionNames(view)).append('\n');
     Point requested = MenuBehavior.PLATFORM.popupLocation(expected);
     Rectangle frame = showMenu(view);

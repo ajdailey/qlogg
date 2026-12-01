@@ -5,6 +5,7 @@ import io.github.ajdailey.qlogg.app.command.MenuTable;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
@@ -57,6 +58,7 @@ final class ResultTabMenu {
           }
         });
     KeyBehavior.PLATFORM.hookMenuKey(sets);
+    AccessibleLabels.PLATFORM.openMenuOnAction(sets);
     sets.addListener(
         SWT.Dispose,
         new Listener() {

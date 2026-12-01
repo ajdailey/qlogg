@@ -44,6 +44,23 @@ public final class CocoaObjc {
     return list;
   }
 
+  /** Returns an element's {@code AXChildren}. */
+  public static List<Long> children(long element) {
+    long children = send(element, "accessibilityAttributeValue:", nsString("AXChildren"));
+    long count = children == 0 ? 0 : send(children, "count", 0);
+    List<Long> list = new ArrayList<Long>();
+    for (long i = 0; i < count; i++) {
+      list.add(Long.valueOf(send(children, "objectAtIndex:", i)));
+    }
+    return list;
+  }
+
+  /** Returns an element's {@code accessibilityActionDescription:} of an action name. */
+  public static String actionDescription(long element, String action) {
+    long description = send(element, "accessibilityActionDescription:", nsString(action));
+    return description == 0 ? null : string(description);
+  }
+
   /** Sends {@code accessibilityPerformAction:} with an action name. */
   public static void perform(long element, String action) {
     send(element, "accessibilityPerformAction:", nsString(action));
