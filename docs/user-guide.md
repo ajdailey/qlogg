@@ -1149,8 +1149,11 @@ On Windows `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
 `.exe`. `qlogg.exe` runs QLogg in its own process and exits with the statuses
 above; a batch file that runs it waits until QLogg closes, unless the launch
 hands its files to a running QLogg, and `start "" qlogg.exe` returns at once.
-`qlogg.cmd` exits 0 once Java starts. Both print `-h`, `-v` and error messages
-only when the output is redirected or piped, as in `qlogg.cmd -v | more`.
+`qlogg.exe` copied out of its folder shows `QLogg cannot find
+<folder>\lib\qlogg.jar.` and exits 1; run it from the QLogg folder or a
+shortcut to it. `qlogg.cmd` exits 0 once Java starts. Both print `-h`, `-v`
+and error messages only when the output is redirected or piped, as in
+`qlogg.cmd -v | more`.
 `qlogg.cmd` passes a file name dropped on it or typed after it as given,
 including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
 is safe. A program that passes an unquoted `|`, `<` or `>` to `qlogg.cmd` has

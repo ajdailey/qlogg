@@ -23,7 +23,8 @@
  * Java: runtime\ beside this exe, else %JAVA_HOME%, else javaw.exe on %PATH%;
  * Java 21 or later, 64-bit, the same architecture as this exe. With none, a
  * dialog names the places searched. A URLClassLoader over lib\qlogg.jar,
- * built through JNI, loads the bootstrap's main.
+ * built through JNI, loads the bootstrap's main. A missing jar, or one main
+ * does not load from, shows a dialog naming it.
  *
  * Built on Linux x86_64 by qlogg-dist with the pinned llvm-mingw toolchain;
  * the output is byte-reproducible (no linker timestamp, PeTimestamp restamps).
@@ -64,6 +65,9 @@ static wchar_t exe_dir[MAX_PATH_W];
 
 /* <exe_dir>\qlogg.vmoptions. */
 static wchar_t vmoptions_file[MAX_PATH_W];
+
+/* <exe_dir>\lib\qlogg.jar. */
+static wchar_t jar_file[MAX_PATH_W];
 
 /* Reads an environment variable into value; false when unset, empty or too long. */
 static BOOL get_env(const wchar_t *name, wchar_t *value) {
@@ -216,19 +220,17 @@ static jobject construct(JNIEnv *env, const char *type, const char *signature, .
 }
 
 /*
- * Loads MAIN_CLASS through a URLClassLoader over new File(<exe dir>\lib\qlogg.jar)
- * .toURI().toURL(), with the platform class loader as parent, and makes that
- * loader the thread's context class loader. The path is a String built from
+ * Loads MAIN_CLASS through a URLClassLoader over new File(jar_file).toURI()
+ * .toURL(), with the platform class loader as parent, and makes that loader
+ * the thread's context class loader. The path is a String built from
  * UTF-16, so no code page applies. NULL with an exception pending on failure.
  */
 static jclass load_main(JNIEnv *env) {
-  wchar_t jar[MAX_PATH_W];
   jobject value, urls, loader;
   jmethodID set_loader;
   jclass url;
-  int n = swprintf(jar, MAX_PATH_W, L"%ls\\lib\\qlogg.jar", exe_dir);
 
-  if (n < 0 || !(value = (*env)->NewString(env, (const jchar *)jar, n)) ||
+  if (!(value = (*env)->NewString(env, (const jchar *)jar_file, (jsize)wcslen(jar_file))) ||
       !(value = construct(env, "java/io/File", "(Ljava/lang/String;)V", value)) ||
       !(value = call(env, value, "toURI", "()Ljava/net/URI;")) ||
       !(value = call(env, value, "toURL", "()Ljava/net/URL;")) ||
@@ -255,6 +257,14 @@ static jclass load_main(JNIEnv *env) {
 static int error(const wchar_t *message) {
   MessageBoxW(NULL, message, L"QLogg", MB_OK | MB_ICONERROR);
   return 1;
+}
+
+/* Shows format with jar_file in place of its one %ls and returns 1. */
+static int jar_error(const wchar_t *format) {
+  static wchar_t message[MAX_PATH_W + 64];
+
+  swprintf(message, sizeof message / sizeof *message, format, jar_file);
+  return error(message);
 }
 
 /*
@@ -458,6 +468,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     return error(L"QLogg needs an " ARCH L" Java 21 or later. None was found in the runtime "
                  L"folder beside qlogg.exe, in JAVA_HOME or on PATH.");
   }
+  if (swprintf(jar_file, MAX_PATH_W, L"%ls\\lib\\qlogg.jar", exe_dir) < 0) {
+    return error(L"QLogg cannot read the path of qlogg.exe.");
+  }
+  if (GetFileAttributesW(jar_file) == INVALID_FILE_ATTRIBUTES) {
+    return jar_error(L"QLogg cannot find %ls.");
+  }
   for (i = 0; i < OPTION_COUNT; i++) {
     options[i].optionString = (char *)OPTIONS[i];
     options[i].extraInfo = NULL;
@@ -488,9 +504,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
   args = main_args(env);
   main = args ? load_main(env) : NULL;
   method = main ? (*env)->GetStaticMethodID(env, main, "main", "([Ljava/lang/String;)V") : NULL;
-  if (method) {
-    (*env)->CallStaticVoidMethod(env, main, method, args);
+  if (!method) {
+    /* Reaches stderr only when the caller redirected it. */
+    (*env)->ExceptionDescribe(env);
+    return jar_error(L"QLogg could not load %ls.");
   }
+  (*env)->CallStaticVoidMethod(env, main, method, args);
   if ((*env)->ExceptionCheck(env)) {
     (*env)->ExceptionDescribe(env);
     status = 1;
