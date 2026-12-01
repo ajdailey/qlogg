@@ -102,6 +102,8 @@
         <!-- The test JVM's user.home under target; the gtk4 profile gives
              GTK 4 its own, since SWT caches shell trims per home. -->
         <qlogg.test.home>test-home</qlogg.test.home>
+        <!-- The test JVM's GTK_IM_MODULE; tools/screenshots.sh sets ibus. -->
+        <qlogg.test.im>gtk-im-context-simple</qlogg.test.im>
         <qlogg.config.dir>${maven.multiModuleProjectDirectory}/config</qlogg.config.dir>
     </properties>
 
@@ -422,9 +424,15 @@
                              setting, so the GUI test modules name Adwaita in
                              src/test/resources/gtk-config. XDG_CONFIG_DIRS leaves
                              ~/.config/ibus reachable, which a posted Alt accelerator needs
-                             under Xvfb; GTK_THEME would ignore the dark setting. -->
+                             under Xvfb when qlogg.test.im is ibus; GTK_THEME would ignore
+                             the dark setting. -->
+                        <!-- GTK's ibus input method holds each key until the desktop
+                             session's ibus-daemon answers, so a slow daemon delays
+                             posted keys past a test's bound. The simple input method
+                             handles keys in process. -->
                         <environmentVariables>
                             <GDK_BACKEND>x11</GDK_BACKEND>
+                            <GTK_IM_MODULE>${qlogg.test.im}</GTK_IM_MODULE>
                             <XDG_CONFIG_DIRS>${project.build.testOutputDirectory}/gtk-config</XDG_CONFIG_DIRS>
                         </environmentVariables>
                     </configuration>

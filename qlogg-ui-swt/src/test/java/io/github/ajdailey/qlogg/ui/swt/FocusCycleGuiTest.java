@@ -129,7 +129,7 @@ class FocusCycleGuiTest {
   void shiftF10AfterF6ToTheFileTabRowOpensTheSelectedTabsMenu() throws IOException {
     PostedInput.assumeGtk();
     openTwoFiles();
-    // Shown in each failure message: this test fails intermittently in the full GUI gate only.
+    // Shown in each failure message, to name a posted key that did not arrive.
     List<String> events = recordInput();
     CTabFolder tabs = window.tabStrip().tabs();
     PostedInput.f6(display, true);

@@ -24,8 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
  * Help > User Guide in portable mode, in a child process with {@code HOME} an empty folder: the
  * guide opens outside the embedded browser, so neither WebKitGTK's {@code QLogg} folders nor Mesa's
  * shader cache appear under {@code HOME}. Fontconfig writes its cache there because the test's data
- * folders hold the fonts under another path, and GTK's input method module creates empty {@code
- * .config/ibus/bus} folders.
+ * folders hold the fonts under another path, and GTK's ibus input method, where {@code
+ * GTK_IM_MODULE} selects it, creates empty {@code .config/ibus/bus} folders.
  */
 @Tag("swt")
 @EnabledOnOs(OS.LINUX)

@@ -26,7 +26,7 @@ Tests tagged `swt` open windows.
 
 | Host | `swt` tests |
 |---|---|
-| Linux | Run when `DISPLAY` is set, skipped otherwise. Surefire sets `GDK_BACKEND=x11`, so under `xvfb-run` the windows go to Xvfb even in a Wayland session |
+| Linux | Run when `DISPLAY` is set, skipped otherwise. Surefire sets `GDK_BACKEND=x11`, so under `xvfb-run` the windows go to Xvfb even in a Wayland session, and `GTK_IM_MODULE=gtk-im-context-simple`, so keys do not pass through the session's `ibus-daemon` |
 | Windows | Always run |
 | macOS | Always run, with `-XstartOnFirstThread` |
 

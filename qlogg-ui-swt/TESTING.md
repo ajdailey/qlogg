@@ -39,6 +39,13 @@ a display; the untagged classes run without one. Module overview:
   not fire under Xvfb, with or without the simple input method (measured on
   GTK 3). `GTK_THEME=Adwaita` is not used: it keeps native controls light under
   the dark setting (measured 246,245,244).
+- The root POM sets `GTK_IM_MODULE` from `qlogg.test.im`, by default
+  `gtk-im-context-simple`. Under the ibus input method a desktop session's
+  `ibus-daemon` holds each key until it answers, so a slow daemon delays
+  posted keys past a test's bound (with the daemon stopped, each posted key
+  arrived 16 s late; measured on GTK 3). No GUI test in the gate posts an Alt
+  accelerator; `tools/screenshots.sh` sets `-Dqlogg.test.im=ibus` for the one
+  that does.
 - GTK's dark-theme preference is process-wide and outlives a `Display`. A
   test that sets it, through `SwtThemeService` or `setDarkThemePreferred`,
   sets it back to false before disposing its `Display`; otherwise later classes
