@@ -641,8 +641,8 @@ $log = Join-Path $portable 'logs\qlogg.log'
 try {
   Wait-Until { (Test-Path $log) -and (Get-Content -LiteralPath $log -Raw).Contains('Main window open') } "portable QLogg wrote no 'Main window open' to $log"
 } finally {
-  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$portable\", [StringComparison]::OrdinalIgnoreCase) } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  # The setup over this folder exits 7 while qlogg.exe or jvm.dll is still loaded.
+  Stop-QLogg $portable
 }
 Write-Output "PASS: portable install with /DESKTOP wrote portable.txt and no qlogg.conf, registered nothing, wrote no shortcut, and QLogg kept its log in $portable"
 
