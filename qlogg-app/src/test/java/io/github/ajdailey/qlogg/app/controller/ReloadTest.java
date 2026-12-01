@@ -83,7 +83,8 @@ class ReloadTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return reloaded.marks().size() == 1;
+            // The indexing worker trims the marks before the comments.
+            return reloaded.marks().size() == 1 && reloaded.document().markComments().size() == 1;
           }
         });
     assertEquals("mock note", reloaded.markComment(5));
