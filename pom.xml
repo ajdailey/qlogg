@@ -42,7 +42,7 @@
              qlogg.exe time stamp. The release commit sets it to the release
              date. ISO-8601 UTC with seconds, the form dist.xml passes to
              Ant, GNU tar and PeTimestamp. -->
-        <project.build.outputTimestamp>2026-11-30T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-01T00:00:00Z</project.build.outputTimestamp>
 
         <!-- ===== Plugin versions (alphabetical). Newest stable; milestones
              and 4.0.0 betas are not targets. ===== -->
