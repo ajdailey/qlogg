@@ -40,4 +40,254 @@ done
 if [ "$(uname -s)" = Darwin ]; then
     exec "$java" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -XstartOnFirstThread -jar "$home/lib/qlogg.jar" "$@"
 fi
-exec "$java" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -jar "$home/lib/qlogg.jar" "$@"
+
+# Appends each option in file $1 to vmopts, single-quoted for eval, with the
+# rules of qlogg.exe's vmoptions.c. One option per line; spaces, tabs, CR, FF
+# and VT around a line are dropped; an empty line or one starting with # is
+# skipped; a UTF-8 BOM is dropped. Limits: 65536 bytes, 4096 bytes a line, 256
+# options. Each memory option is checked by vmoptions_memory. A missing file
+# adds nothing; a fault prints the file and line and exits 1 before any option
+# is used. Lengths are bytes under LC_ALL=C.
+read_vmoptions() {
+    [ -e "$1" ] || [ -h "$1" ] || return 0
+    if [ ! -f "$1" ] || [ ! -r "$1" ]; then
+        vmoptions_fail "$1" 0 'the file cannot be read'
+    fi
+    vm_line=0
+    vm_size=0
+    vm_count=0
+    while :; do
+        if IFS= read -r vm_text; then
+            vm_size=$((vm_size + 1))
+        elif [ -z "$vm_text" ]; then
+            break
+        fi
+        vm_line=$((vm_line + 1))
+        vm_size=$((vm_size + ${#vm_text}))
+        if [ "$vm_line" = 1 ]; then
+            vm_text=${vm_text#"$vm_bom"}
+        fi
+        if [ "$vm_size" -gt 65536 ]; then
+            vmoptions_fail "$1" 0 'the file is over 65536 bytes'
+        fi
+        vm_text=${vm_text%"$vm_cr"}
+        if [ "${#vm_text}" -gt 4096 ]; then
+            vmoptions_fail "$1" "$vm_line" 'the line is over 4096 bytes'
+        fi
+        vm_text=${vm_text#"${vm_text%%[!$vm_space]*}"}
+        vm_text=${vm_text%"${vm_text##*[!$vm_space]}"}
+        case $vm_text in
+            '' | '#'*) continue ;;
+        esac
+        vm_count=$((vm_count + 1))
+        if [ "$vm_count" -gt 256 ]; then
+            vmoptions_fail "$1" "$vm_line" 'the file holds over 256 options'
+        fi
+        vmoptions_memory "$1"
+        vm_quoted=
+        while :; do
+            case $vm_text in
+                *\'*)
+                    vm_quoted=$vm_quoted${vm_text%%\'*}"'\\''"
+                    vm_text=${vm_text#*\'}
+                    ;;
+                *) break ;;
+            esac
+        done
+        vmopts="$vmopts '$vm_quoted$vm_text'"
+    done <"$1"
+}
+
+# Checks option $vm_text at line $vm_line of file $1, as vmoptions_check in
+# vmoptions.c: -Xmx 128m to the physical memory; -Xms and
+# -XX:MaxDirectMemorySize= at most the physical memory; -XX:MaxRAMPercentage=
+# and -XX:InitialRAMPercentage= 1 to 90. Records the last -Xmx, -Xms and
+# -XX:MaxRAMPercentage= for the check of -Xms against the maximum heap.
+vmoptions_memory() {
+    case $vm_text in
+        -Xmx*)
+            vmoptions_kib "$1" "${vm_text#-Xmx}"
+            if [ "$vm_kib" -lt 131072 ] || { [ "$vm_ram" -gt 0 ] && [ "$vm_kib" -gt "$vm_ram" ]; }; then
+                if [ "$vm_ram" -gt 0 ]; then
+                    vmoptions_range "$1" "128m to $((vm_ram / 1024))m"
+                else
+                    vmoptions_range "$1" 'at least 128m'
+                fi
+            fi
+            vm_heap=$vm_kib
+            ;;
+        -Xms* | -XX:MaxDirectMemorySize=*)
+            case $vm_text in
+                -Xms*) vmoptions_kib "$1" "${vm_text#-Xms}" ;;
+                *) vmoptions_kib "$1" "${vm_text#*=}" ;;
+            esac
+            if [ "$vm_ram" -gt 0 ] && [ "$vm_kib" -gt "$vm_ram" ]; then
+                vmoptions_range "$1" "at most $((vm_ram / 1024))m, the physical memory"
+            fi
+            case $vm_text in
+                -Xms*)
+                    vm_start=$vm_kib
+                    vm_start_file=$1
+                    vm_start_line=$vm_line
+                    vm_start_text=$vm_text
+                    ;;
+            esac
+            ;;
+        -XX:MaxRAMPercentage=* | -XX:InitialRAMPercentage=*)
+            vmoptions_milli "$1" "${vm_text#*=}"
+            if [ "$vm_milli" -lt 1000 ] || [ "$vm_milli" -gt 90000 ]; then
+                vmoptions_range "$1" '1 to 90'
+            fi
+            case $vm_text in
+                -XX:Max*) vm_heap_milli=$vm_milli ;;
+            esac
+            ;;
+    esac
+}
+
+# Sets vm_kib from size $2 (digits with an optional k, m, g or t), in KiB
+# rounded up; 999999999999999999 past the digits shell arithmetic holds.
+vmoptions_kib() {
+    vm_n=${2%[kKmMgGtT]}
+    vm_unit=${2#"$vm_n"}
+    case $vm_n in
+        '' | *[!0-9]*) vmoptions_bad "$1" 'is not a size: digits with an optional k, m, g or t' ;;
+    esac
+    vm_n=$(vmoptions_number "$vm_n")
+    case $vm_unit in
+        g | G) vm_digits=12 ;;
+        t | T) vm_digits=9 ;;
+        *) vm_digits=15 ;;
+    esac
+    if [ "${#vm_n}" -gt "$vm_digits" ]; then
+        vm_kib=999999999999999999
+        return
+    fi
+    case $vm_unit in
+        '') vm_kib=$(((vm_n + 1023) / 1024)) ;;
+        k | K) vm_kib=$vm_n ;;
+        m | M) vm_kib=$((vm_n * 1024)) ;;
+        g | G) vm_kib=$((vm_n * 1048576)) ;;
+        *) vm_kib=$((vm_n * 1073741824)) ;;
+    esac
+}
+
+# Sets vm_milli from percentage $2 (digits with an optional fraction), in
+# thousandths.
+vmoptions_milli() {
+    case $2 in
+        '' | .* | *. | *[!0-9.]* | *.*.*) vmoptions_bad "$1" 'is not a percentage: digits with an optional fraction' ;;
+    esac
+    vm_n=$(vmoptions_number "${2%%.*}")
+    vm_f=
+    case $2 in
+        *.*) vm_f=${2#*.} ;;
+    esac
+    vm_f=${vm_f}000
+    vm_f=$(vmoptions_number "${vm_f%"${vm_f#???}"}")
+    if [ "${#vm_n}" -gt 6 ]; then
+        vm_n=999999
+    fi
+    vm_milli=$((vm_n * 1000 + vm_f))
+}
+
+# Prints digits $1 without leading zeros, which shell arithmetic reads as octal.
+vmoptions_number() {
+    vm_d=$1
+    while :; do
+        case $vm_d in
+            0?*) vm_d=${vm_d#0} ;;
+            *) break ;;
+        esac
+    done
+    printf '%s' "$vm_d"
+}
+
+vmoptions_bad() {
+    vmoptions_fail "$1" "$vm_line" "$(vmoptions_shown "$vm_text") $2"
+}
+
+vmoptions_range() {
+    vmoptions_fail "$1" "$vm_line" "$(vmoptions_shown "$vm_text") is out of range: $2"
+}
+
+# Prints option $1, cut to 80 bytes with ... after.
+vmoptions_shown() {
+    if [ "${#1}" -le 80 ]; then
+        printf '%s' "$1"
+    else
+        vm_tail=${1#$vm_80}
+        printf '%s...' "${1%"$vm_tail"}"
+    fi
+}
+
+vmoptions_fail() {
+    if [ "$2" = 0 ]; then
+        printf 'QLogg cannot read %s: %s.\n' "$1" "$3" >&2
+    else
+        printf 'QLogg cannot read %s, line %s: %s.\n' "$1" "$2" "$3" >&2
+    fi
+    exit 1
+}
+
+# qlogg.vmoptions in the installation folder, then in the per-user settings
+# folder ($XDG_CONFIG_HOME/qlogg, else ~/.config/qlogg), so a per-user -Xmx
+# wins. A portable folder, marked as SettingsLocation marks it, is its own
+# settings folder, so the per-user file is not read there. The physical memory
+# is MemTotal in /proc/meminfo; unreadable, it bounds nothing.
+vm_bom=$(printf '\357\273\277')
+vm_cr=$(printf '\r')
+vm_space=" $(printf '\t\r\f\v')"
+vm_80=????????????????????????????????????????????????????????????????????????????????
+vmopts=
+vm_heap=
+vm_heap_milli=50000
+vm_start_line=
+vm_locale_set=${LC_ALL+1}
+vm_locale=${LC_ALL-}
+LC_ALL=C
+vm_ram=0
+if [ -r /proc/meminfo ]; then
+    while read -r vm_key vm_value vm_rest; do
+        if [ "$vm_key" = MemTotal: ]; then
+            case $vm_value in
+                '' | *[!0-9]*) ;;
+                *) vm_ram=$(vmoptions_number "$vm_value") ;;
+            esac
+            break
+        fi
+    done </proc/meminfo
+fi
+read_vmoptions "$home/qlogg.vmoptions"
+portable=
+for vm_marker in "$home/portable.txt" "$home/qlogg.conf" "$home/bin/portable.txt" "$home/bin/qlogg.conf"; do
+    if [ -f "$vm_marker" ]; then
+        portable=1
+    fi
+done
+case ${XDG_CONFIG_HOME:-} in
+    /*) vm_config=$XDG_CONFIG_HOME ;;
+    *) vm_config=${HOME:+$HOME/.config} ;;
+esac
+if [ -z "$portable" ] && [ -n "$vm_config" ]; then
+    read_vmoptions "$vm_config/qlogg/qlogg.vmoptions"
+fi
+# The last -Xms against the last -Xmx, else the last -XX:MaxRAMPercentage= or
+# the built-in 50% of the physical memory.
+if [ -n "$vm_start_line" ]; then
+    if [ -z "$vm_heap" ] && [ "$vm_ram" -gt 0 ]; then
+        vm_heap=$((vm_ram * vm_heap_milli / 100000))
+    fi
+    if [ -n "$vm_heap" ] && [ "$vm_start" -gt "$vm_heap" ]; then
+        vm_line=$vm_start_line
+        vm_text=$vm_start_text
+        vmoptions_range "$vm_start_file" "at most $((vm_heap / 1024))m, the maximum heap"
+    fi
+fi
+if [ -n "$vm_locale_set" ]; then
+    LC_ALL=$vm_locale
+else
+    unset LC_ALL
+fi
+
+eval "exec \"\$java\" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 $vmopts -jar \"\$home/lib/qlogg.jar\" \"\$@\""

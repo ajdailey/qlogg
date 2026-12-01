@@ -710,6 +710,77 @@ function Test-NonAnsiFolder([string] $Bundle) {
   }
 }
 
+# Starts $Exe with no arguments and returns the text of its windows once they hold $Want, waiting
+# up to 30 s. Closes the dialog and returns its exit code, or kills the process when it stays.
+function Get-ExeDialog([string] $Exe, [string] $Want) {
+  $process = Start-Process -FilePath $Exe -PassThru
+  $null = $process.Handle
+  $texts = ''
+  try {
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($texts.IndexOf($Want, [StringComparison]::OrdinalIgnoreCase) -lt 0 -and -not $process.HasExited -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 200
+      $texts = [WindowText]::Of($process.Id)
+    }
+    $null = $process.CloseMainWindow()
+    $ended = $process.WaitForExit(10000)
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  [pscustomobject] @{ Texts = $texts; Ended = $ended; ExitCode = $process.ExitCode }
+}
+
+# qlogg.vmoptions beside $Bundle's qlogg.exe, written UTF-8 with a BOM and CRLF: a comment, a
+# blank line, an indented -Xmx1280m and -XX:+PrintFlagsFinal; -v must print MaxHeapSize
+# 1342177280, so the file's -Xmx wins over the built-in -XX:MaxRAMPercentage=50, then the version.
+# A line over 4096 bytes, -Xmx64m (under the 128m bound) and an option HotSpot rejects each show a
+# dialog naming the file and exit 1. A qlogg.vmoptions in the current directory is not read.
+function Test-VmOptions([string] $Bundle) {
+  $exe = Join-Path $Bundle 'qlogg.exe'
+  $file = Join-Path $Bundle 'qlogg.vmoptions'
+  $bom = New-Object System.Text.UTF8Encoding $true
+  try {
+    [IO.File]::WriteAllText($file, "# mock heap`r`n`r`n  -Xmx1280m  `r`n-XX:+PrintFlagsFinal`r`n", $bom)
+    $v = Invoke-ExeVersion $exe 'vmoptions'
+    $heap = ($v.Stdout -split "`r?`n" | Where-Object { $_ -match '\bMaxHeapSize\b' }) -join ' '
+    $last = ($v.Stdout -split "`r?`n")[-1]
+    if (-not $v.Ended -or $v.ExitCode -ne 0) { throw "qlogg.exe -v with $file ended $($v.Ended), exit $($v.ExitCode), stderr [$($v.Stderr)], windows [$($v.Windows)]" }
+    if ($heap -notmatch 'MaxHeapSize\s+=\s+1342177280\s') { throw "qlogg.exe -v with -Xmx1280m in $file printed MaxHeapSize [$heap]" }
+    if ($last -cne "qlogg $version") { throw "qlogg.exe -v with $file ended its output with [$last]" }
+
+    [IO.File]::WriteAllText($file, "# mock`r`n-D$('x' * 5000)`r`n", $bom)
+    $want = "QLogg cannot read $file, line 2: the line is over 4096 bytes."
+    $dialog = Get-ExeDialog $exe $want
+    if ($dialog.Texts.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "qlogg.exe with a long line showed [$($dialog.Texts)], expected [$want]" }
+    if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "qlogg.exe with a long line ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
+
+    [IO.File]::WriteAllText($file, "-Xmx64m`r`n", $bom)
+    $ram = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1MB)
+    $want = "QLogg cannot read $file, line 1: -Xmx64m is out of range: 128m to "
+    $dialog = Get-ExeDialog $exe $want
+    if ($dialog.Texts.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "qlogg.exe with -Xmx64m showed [$($dialog.Texts)], expected [$want<n>m.]" }
+    Write-Output "MEASURED: qlogg.exe with -Xmx64m showed [$($dialog.Texts)]; Win32_ComputerSystem TotalPhysicalMemory $ram MiB"
+    if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "qlogg.exe with -Xmx64m ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
+
+    [IO.File]::WriteAllText($file, "-XX:+QLoggMockOption`r`n", $bom)
+    $want = "QLogg could not start Java with the options in $file."
+    $dialog = Get-ExeDialog $exe $want
+    if ($dialog.Texts.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "qlogg.exe with an unknown option showed [$($dialog.Texts)], expected [$want]" }
+    if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "qlogg.exe with an unknown option ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
+  } finally {
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+  }
+
+  $folder = Join-Path $work 'vmoptions-cwd'
+  New-Item -ItemType Directory -Path $folder -Force | Out-Null
+  [IO.File]::WriteAllText((Join-Path $folder 'qlogg.vmoptions'), "-XX:+QLoggMockOption`r`n", $bom)
+  Push-Location $folder
+  try { $v = Invoke-ExeVersion $exe 'vmoptions-cwd' }
+  finally { Pop-Location }
+  if ($v.Stdout -cne "qlogg $version") { throw "qlogg.exe -v from $folder printed [$($v.Stdout)] [$($v.Stderr)], windows [$($v.Windows)]" }
+  Write-Output "PASS: qlogg.vmoptions set MaxHeapSize 1342177280 through -v, a long line, -Xmx64m and an unknown option each showed a dialog naming the file and exited 1, and the file in the current directory was not read"
+}
+
 # A CJK name typed after each launcher at a command prompt in a new console, which has the
 # system's OEM code page (no chcp 65001): cmd.exe /k runs a line given in UTF-16 as it runs a
 # typed one. The result is recorded.
@@ -847,6 +918,7 @@ Test-CmdCall $bundle
 Test-TypedName $bundle
 if ($env:QLOGG_HOME) { return }
 Test-NonAnsiFolder $bundle
+Test-VmOptions $bundle
 
 $universal = Get-ChildItem dist -Filter 'qlogg-*.zip' |
   Where-Object { $_.Name -notmatch '-(linux|macos|windows)-' } |

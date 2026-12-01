@@ -786,8 +786,8 @@ FunctionEnd
 
 ; Removes the folder named on the stack, retrying for up to 10 s while a
 ; deleted file in it is still held open. It stops at once when the folder
-; holds an entry the install did not write (portable.txt, qlogg.conf, the
-; user's files), which the uninstall keeps.
+; holds an entry the install did not write (portable.txt, qlogg.conf,
+; qlogg.vmoptions, the user's files), which the uninstall keeps.
 Function un.RMDirWithRetry
   Exch $0
   Push $1

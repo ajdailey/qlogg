@@ -245,7 +245,10 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 
 `qlogg --help` prints every option. The user guide's
 [Command line](docs/user-guide.md#command-line) has the full table, the exit
-statuses and the Windows launchers' rules.
+statuses and the Windows launchers' rules. To raise the maximum heap on Windows
+or Linux, put an option such as `-Xmx8g` in `qlogg.vmoptions` beside
+`qlogg.exe` or in the install folder
+([JVM options file](docs/user-guide.md#jvm-options-file)).
 
 ## Settings directory
 

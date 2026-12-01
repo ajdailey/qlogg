@@ -14,6 +14,9 @@
  *   outside the ANSI code page with no 8.3 short name; java.exe reads -jar
  *   and -cp in that code page.
  *
+ * JVM options: the built-in ones, then each line of qlogg.vmoptions in this
+ * exe's folder (vmoptions.h), so a user -Xmx wins over MaxRAMPercentage.
+ *
  * Java: runtime\ beside this exe, else %JAVA_HOME%, else javaw.exe on %PATH%;
  * Java 21 or later, 64-bit, the same architecture as this exe. With none, a
  * dialog names the places searched. A URLClassLoader over lib\qlogg.jar,
@@ -29,6 +32,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+
+#include "vmoptions.h"
 
 #define MAX_PATH_W 32768
 #define MAIN_CLASS "io.github.ajdailey.qlogg.bootstrap.Main"
@@ -53,6 +58,9 @@ static const char *const OPTIONS[] = {
 
 /* The folder holding this exe, without a trailing backslash. */
 static wchar_t exe_dir[MAX_PATH_W];
+
+/* <exe_dir>\qlogg.vmoptions. */
+static wchar_t vmoptions_file[MAX_PATH_W];
 
 /* Reads an environment variable into value; false when unset, empty or too long. */
 static BOOL get_env(const wchar_t *name, wchar_t *value) {
@@ -246,6 +254,108 @@ static int error(const wchar_t *message) {
   return 1;
 }
 
+/* Shows "QLogg cannot read <vmoptions_file>[, line <line>]: <reason>." and returns 1. */
+static int vmoptions_error(size_t line, const wchar_t *reason) {
+  static wchar_t message[MAX_PATH_W + 256];
+  wchar_t at[32] = L"";
+
+  if (line > 0) {
+    swprintf(at, sizeof at / sizeof *at, L", line %lu", (unsigned long)line);
+  }
+  swprintf(message, sizeof message / sizeof *message, L"QLogg cannot read %ls%ls: %ls.",
+           vmoptions_file, at, reason);
+  return error(message);
+}
+
+/*
+ * Reads vmoptions_file into options, checked against the physical memory
+ * GlobalMemoryStatusEx reports, each converted to the ANSI code page, in
+ * which HotSpot reads an option string. Returns the number of options, 0
+ * when the file does not exist, or -1 after the error dialog; a fault anywhere
+ * in the file passes no option.
+ */
+static int read_vmoptions(JavaVMOption *options) {
+  static unsigned char bytes[VMOPTIONS_MAX_BYTES + 1];
+  static struct vmoptions parsed;
+  /* A UTF-16 unit takes at most 3 bytes in an ANSI code page, UTF-8 included. */
+  static char ansi[3 * (sizeof parsed.text / sizeof *parsed.text)];
+  wchar_t reason[96], reason_wide[256];
+  char check[256];
+  MEMORYSTATUSEX memory;
+  HANDLE file;
+  DWORD read;
+  size_t size = 0, line, used = 0, i;
+  BOOL utf8 = GetACP() == CP_UTF8, lost = FALSE;
+  int n;
+
+  file = CreateFileW(vmoptions_file, GENERIC_READ,
+                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                     FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE) {
+    if (GetLastError() == ERROR_FILE_NOT_FOUND) {
+      return 0;
+    }
+    swprintf(reason, sizeof reason / sizeof *reason, L"Windows error %lu", GetLastError());
+    return -vmoptions_error(0, reason);
+  }
+  /* Reading one byte past the limit shows a file over it. */
+  while (size < sizeof bytes) {
+    if (!ReadFile(file, bytes + size, (DWORD)(sizeof bytes - size), &read, NULL)) {
+      swprintf(reason, sizeof reason / sizeof *reason, L"Windows error %lu", GetLastError());
+      CloseHandle(file);
+      return -vmoptions_error(0, reason);
+    }
+    if (read == 0) {
+      break;
+    }
+    size += read;
+  }
+  CloseHandle(file);
+
+  switch (vmoptions_parse(bytes, size, &parsed, &line)) {
+  case VMOPTIONS_OK:
+    break;
+  case VMOPTIONS_TOO_LARGE:
+    swprintf(reason, sizeof reason / sizeof *reason, L"the file is over %d bytes",
+             VMOPTIONS_MAX_BYTES);
+    return -vmoptions_error(0, reason);
+  case VMOPTIONS_LINE_TOO_LONG:
+    swprintf(reason, sizeof reason / sizeof *reason, L"the line is over %d bytes",
+             VMOPTIONS_MAX_LINE);
+    return -vmoptions_error(line, reason);
+  case VMOPTIONS_NOT_UTF8:
+    return -vmoptions_error(line, L"the line is not UTF-8 text");
+  case VMOPTIONS_TOO_MANY:
+    swprintf(reason, sizeof reason / sizeof *reason, L"the file holds over %d options",
+             VMOPTIONS_MAX_OPTIONS);
+    return -vmoptions_error(line, reason);
+  default:
+    return -vmoptions_error(0, L"the file cannot be parsed");
+  }
+  memory.dwLength = sizeof memory;
+  if (vmoptions_check(&parsed, GlobalMemoryStatusEx(&memory) ? memory.ullTotalPhys / 1024 : 0,
+                      &line, check, sizeof check) != VMOPTIONS_OK) {
+    for (i = 0; check[i]; i++) {
+      reason_wide[i] = (unsigned char)check[i];
+    }
+    reason_wide[i] = 0;
+    return -vmoptions_error(line, reason_wide);
+  }
+  for (i = 0; i < parsed.count; i++) {
+    n = WideCharToMultiByte(CP_ACP, utf8 ? 0 : WC_NO_BEST_FIT_CHARS,
+                            (const wchar_t *)parsed.option[i], -1, ansi + used,
+                            (int)(sizeof ansi - used), NULL, utf8 ? NULL : &lost);
+    if (n == 0 || lost) {
+      return -vmoptions_error(parsed.line[i],
+                              L"the line holds characters outside the Windows code page");
+    }
+    options[i].optionString = ansi + used;
+    options[i].extraInfo = NULL;
+    used += (size_t)n;
+  }
+  return (int)parsed.count;
+}
+
 /* Builds main's String[] from the C runtime's split of the UTF-16 command line. */
 static jobjectArray main_args(JNIEnv *env) {
   jclass string = (*env)->FindClass(env, "java/lang/String");
@@ -269,7 +379,7 @@ static jobjectArray main_args(JNIEnv *env) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show) {
-  JavaVMOption options[OPTION_COUNT + 1];
+  JavaVMOption options[OPTION_COUNT + 1 + VMOPTIONS_MAX_OPTIONS];
   JavaVMInitArgs init;
   CreateJavaVM create;
   JavaVM *vm;
@@ -280,7 +390,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
   jobjectArray args;
   wchar_t *slash;
   size_t i;
-  int status = 0;
+  int status = 0, user;
   (void)instance, (void)previous, (void)command_line, (void)show;
 
   if (GetModuleFileNameW(NULL, exe_dir, MAX_PATH_W) >= MAX_PATH_W ||
@@ -288,6 +398,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     return error(L"QLogg cannot read the path of qlogg.exe.");
   }
   *slash = 0;
+  if (swprintf(vmoptions_file, MAX_PATH_W, L"%ls\\qlogg.vmoptions", exe_dir) < 0) {
+    return error(L"QLogg cannot read the path of qlogg.exe.");
+  }
+  if ((user = read_vmoptions(options + OPTION_COUNT + 1)) < 0) {
+    return 1;
+  }
   jvm = find_jvm();
   if (!jvm) {
     return error(L"QLogg needs an " ARCH L" Java 21 or later. None was found in the runtime "
@@ -302,11 +418,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
   }
   options[i].extraInfo = NULL;
   init.version = JNI_VERSION_21;
-  init.nOptions = OPTION_COUNT + 1;
+  init.nOptions = OPTION_COUNT + 1 + user;
   init.options = options;
   init.ignoreUnrecognized = JNI_FALSE;
   create = (CreateJavaVM)(void *)GetProcAddress(jvm, "JNI_CreateJavaVM");
-  if (!create || create(&vm, (void **)&env, &init) != JNI_OK) {
+  if (!create) {
+    return error(L"QLogg could not start Java.");
+  }
+  if (create(&vm, (void **)&env, &init) != JNI_OK) {
+    if (user > 0) {
+      static wchar_t message[MAX_PATH_W + 64];
+      swprintf(message, sizeof message / sizeof *message,
+               L"QLogg could not start Java with the options in %ls.", vmoptions_file);
+      return error(message);
+    }
     return error(L"QLogg could not start Java.");
   }
 

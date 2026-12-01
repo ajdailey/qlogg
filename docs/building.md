@@ -3,7 +3,9 @@
 QLogg builds with JDK 21 and the Maven wrapper. `verify` runs Spotless,
 Checkstyle, SpotBugs with find-sec-bugs, the ArchUnit rules and every test,
 and builds the universal jar and the bundle for the build host. Fix formatting
-with `./mvnw spotless:apply`. CI jobs, signing and releases are in
+with `./mvnw spotless:apply`. On Linux and macOS the tests also need a C
+compiler as `cc` with AddressSanitizer (`gcc` and `libc6-dev` on Debian and
+Ubuntu), for `VmOptionsTest`. CI jobs, signing and releases are in
 [ci.md](ci.md).
 
 ## Build commands

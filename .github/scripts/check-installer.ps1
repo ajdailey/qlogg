@@ -441,7 +441,7 @@ public static class TokenInfo {
   $process = Start-Process -FilePath $setup -ArgumentList '/S', '/USER' -PassThru
   $process.WaitForExit()
   $result.keptExit = $process.ExitCode
-  Set-Content -LiteralPath (Join-Path $installed 'mine.txt') -Value 'mock'
+  Set-Content -LiteralPath (Join-Path $installed 'qlogg.vmoptions') -Value '-Xmx8g'
   $clock = [Diagnostics.Stopwatch]::StartNew()
   Start-Process -FilePath (Join-Path $installed 'uninstall.exe') -ArgumentList '/S' -Wait
   $deadline = (Get-Date).AddSeconds(120)
@@ -492,7 +492,7 @@ try {
   if (-not $result.removed) { throw "standard user uninstall left the folder, holding [$(@($result.left) -join ', ')]" }
   if ($result.entryAfter) { throw 'standard user uninstall left the Installed apps entry' }
   if ($result.keptExit -ne 0) { throw "standard user reinstall exited $($result.keptExit)" }
-  if ((@($result.keptLeft) -join ',') -ne 'mine.txt') { throw "standard user uninstall around a kept file left [$(@($result.keptLeft) -join ', ')]" }
+  if ((@($result.keptLeft) -join ',') -ne 'qlogg.vmoptions') { throw "standard user uninstall around a kept file left [$(@($result.keptLeft) -join ', ')]" }
   # The folder retry runs for 10 s; a kept file must end it at once.
   if ($result.keptSeconds -ge $result.uninstallSeconds + 8) { throw "standard user uninstall around a kept file took $($result.keptSeconds) s, against $($result.uninstallSeconds) s without it" }
   foreach ($key in @($result.starAfter)) {

@@ -238,6 +238,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg value="-I"/>
         <arg file="${java.home}/include"/>
         <arg file="${basedir}/src/windows/launcher/qlogg.c"/>
+        <arg file="${basedir}/src/windows/launcher/vmoptions.c"/>
         <arg file="${dir}/qlogg.res.o"/>
         <arg value="-o"/>
         <arg file="${dir}/qlogg.exe"/>
