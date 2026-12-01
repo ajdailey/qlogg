@@ -64,7 +64,8 @@ files, the newest is last.
 - `FileCheck` records the digests after each indexing pass, so they extend
   with the member. An indexing pass publishes before it records, and a record
   keeps the previous digests while the file at the member's name is shorter
-  than the indexed bytes or a digest read fails. Right after a rename, the
+  than the indexed bytes, its recorded head reads with another digest, or a
+  digest read fails. Right after a rename, the
   digests of a member whose files all start with the same line (a CSV header,
   a banner) can cover that line alone and match the new file as well;
   `RollOver` settles that case.

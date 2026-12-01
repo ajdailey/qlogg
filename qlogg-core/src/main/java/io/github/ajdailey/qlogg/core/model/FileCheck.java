@@ -59,10 +59,12 @@ final class FileCheck {
 
   /**
    * Takes the modification time, then the digest of the indexed tail, and extends the head digest
-   * over the indexed bytes until it covers {@link FileIdentity#HEAD_BYTES}. A file that holds fewer
-   * than {@code end} bytes before or after the digests, or a read that fails, keeps the previous
-   * record: digests of a file truncated after indexing describe neither the indexed bytes nor a
-   * copy of them, and a {@link ReopeningByteSource} read fails on a truncated file. Blocking.
+   * over the indexed bytes until it covers {@link FileIdentity#HEAD_BYTES}. The previous record
+   * stays when the file holds fewer than {@code end} bytes before or after the digests, when its
+   * recorded head reads with another digest after them, or when a read fails: digests of a file
+   * truncated after indexing describe neither the indexed bytes nor a copy of them, a truncated
+   * file regrown past {@code end} passes both size checks but not the head, and a {@link
+   * ReopeningByteSource} read fails on a truncated file. Blocking.
    *
    * @param path the file's current name, for its modification time
    * @param end the indexed bytes
@@ -73,13 +75,17 @@ final class FileCheck {
         return;
       }
       long modified = Files.getLastModifiedTime(path).toMillis();
-      Head next = head;
-      if (next.bytes() < FileIdentity.HEAD_BYTES && end > next.bytes()) {
+      long digest = ChangeDetector.tailDigest(source, end);
+      Head held = head;
+      Head next = held;
+      if (held.bytes() < FileIdentity.HEAD_BYTES && end > held.bytes()) {
         int bytes = (int) Math.min(end, FileIdentity.HEAD_BYTES);
         next = new Head(bytes, ChangeDetector.headDigest(source, bytes));
       }
-      long digest = ChangeDetector.tailDigest(source, end);
       if (source.size() < end) {
+        return;
+      }
+      if (held.bytes() > 0 && ChangeDetector.headDigest(source, held.bytes()) != held.digest()) {
         return;
       }
       head = next;

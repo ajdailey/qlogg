@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class FileCheckTest {
   @TempDir Path dir;
@@ -111,6 +113,75 @@ class FileCheckTest {
       armed.set(true);
       check.record(file, end);
       assertTrue(reopening.changed());
+      assertEquals(before, check.identity());
+      assertEquals(
+          MemberIdentity.Outcome.FOUND, check.identity().byContent().find(List.of(copy)).outcome());
+    }
+  }
+
+  /**
+   * Regression: with Keep file closed off, a copy-truncate after the first size check whose file
+   * regrew past the indexed end before the second passed both checks, and the record took digests
+   * of the new bytes, which the copy does not hold. Run with the head digest complete and with the
+   * record extending it.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void truncatedFileRegrownPastTheEndKeepsTheIdentityTheCopyMatches(boolean extendsHead)
+      throws Exception {
+    final Path file = dir.resolve("app.log");
+    String text = "app.log line 0\napp.log line 1\napp.log line 2\n";
+    Files.writeString(file, extendsHead ? text.substring(0, 15) : text, StandardCharsets.US_ASCII);
+    final Path copy = dir.resolve("app.log.1");
+    final AtomicBoolean armed = new AtomicBoolean();
+    try (FileByteSource opened = FileByteSource.open(file, null)) {
+      ByteSource source =
+          new ByteSource() {
+            @Override
+            public Path path() {
+              return opened.path();
+            }
+
+            @Override
+            public long size() throws IOException {
+              long size = opened.size();
+              if (armed.getAndSet(false)) {
+                Files.copy(file, copy);
+                try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+                  channel.truncate(0);
+                }
+                Files.writeString(
+                    file,
+                    "new line 0\nnew line 1\nnew line 2\nnew line 3\nnew line 4\n",
+                    StandardCharsets.US_ASCII);
+              }
+              return size;
+            }
+
+            @Override
+            public int read(long position, ByteBuffer dst) throws IOException {
+              return opened.read(position, dst);
+            }
+
+            @Override
+            public FileIdentity identity() {
+              return opened.identity();
+            }
+
+            @Override
+            public void close() {}
+          };
+      FileCheck check = new FileCheck(source);
+      check.record(file, Files.size(file));
+      MemberIdentity before = check.identity();
+      assertNotNull(before);
+      if (extendsHead) {
+        Files.writeString(
+            file, text.substring(15), StandardCharsets.US_ASCII, StandardOpenOption.APPEND);
+      }
+      armed.set(true);
+      check.record(file, text.length());
+      assertTrue(Files.size(file) > text.length());
       assertEquals(before, check.identity());
       assertEquals(
           MemberIdentity.Outcome.FOUND, check.identity().byContent().find(List.of(copy)).outcome());

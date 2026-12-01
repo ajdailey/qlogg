@@ -89,10 +89,13 @@ did not close cleanly.
 
 After each completed or canceled indexing operation `FileCheck` records the
 modification time, then the CRC32C of the indexed tail, and extends the head
-digest over the indexed bytes until it covers 4 KiB. A file that holds fewer
-than the indexed bytes before or after the digests, or a digest read that fails
-(a keepClosed read of a truncated file), keeps the previous record: a rotated
-set matches a copy-truncate's copy by those digests.
+digest over the indexed bytes until it covers 4 KiB. The previous record stays
+when the file holds fewer than the indexed bytes before or after the digests,
+when the recorded head reads with another digest after them (a truncated file
+regrown past the indexed bytes), or when a digest read fails (a keepClosed read
+of a truncated file): a rotated set matches a copy-truncate's copy by those
+digests. A file opened empty has no recorded head, so its first record checks
+the size only.
 
 ### Failed reopen
 
