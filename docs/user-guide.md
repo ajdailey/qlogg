@@ -43,7 +43,8 @@ modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 On Debian, Ubuntu, Fedora and RHEL, QLogg also installs from a signed
 package repository, which the system's updates then keep current. On macOS,
 `brew install --cask ajdailey/tap/qlogg` installs QLogg from Homebrew, puts
-`qlogg` on the path and upgrades with `brew upgrade`; `qlogg@beta` adds the
+`qlogg` on the path and upgrades with `brew upgrade` once `brew trust
+ajdailey/tap` has trusted the tap; `qlogg@beta` adds the
 release candidates. The commands are under Installing in the README at
 `github.com/ajdailey/qlogg`.
 
