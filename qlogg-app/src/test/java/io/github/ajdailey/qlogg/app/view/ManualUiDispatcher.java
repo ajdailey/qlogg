@@ -178,6 +178,27 @@ public final class ManualUiDispatcher implements UiDispatcher {
   }
 
   /**
+   * Runs the tasks queued at the call, in order. A task queued meanwhile, by one of them or by a
+   * worker, stays queued.
+   *
+   * @return the number run
+   */
+  public int runQueued() {
+    checkDrain();
+    int count = 0;
+    for (int left = queue.size(); left > 0; left--) {
+      Runnable task = queue.poll();
+      if (task == null) {
+        break;
+      }
+      task.run();
+      count++;
+    }
+    checkDrain();
+    return count;
+  }
+
+  /**
    * Runs tasks as they arrive until the condition holds, checking it after each task and at least
    * every {@link #RECHECK_MILLIS} ms, so a condition a worker sets ends the wait without a UI task.
    *

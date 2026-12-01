@@ -122,6 +122,25 @@ class SaveRetryTest {
             BOUND));
   }
 
+  /** Waits, on the UI thread, until every worker ended. */
+  private void awaitWorkers() {
+    try {
+      assertTrue(
+          Poll.until(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return workers.liveThreads() == 0;
+                }
+              },
+              BOUND),
+          "the save ended");
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError(e);
+    }
+  }
+
   @Test
   void aFailedSessionSaveRetriesAtADoublingDelayAndReachesTheFileWithoutAChange() throws Exception {
     window.setSessionOwner(true);
@@ -152,18 +171,18 @@ class SaveRetryTest {
     block(SessionStore.FILE);
     set.scheduleSave();
     assertEquals(List.of(ApplicationController.SAVE_DELAY_MILLIS), step());
+    // The retry timer starts the second save. The task after it holds the drain until that save's
+    // worker ended, so its retry is queued during the drain; runPending would run it there.
     ui.runHeldTimers();
-    ui.runPending();
-    assertTrue(
-        Poll.until(
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return workers.liveThreads() == 0 && ui.queued() > 0;
-              }
-            },
-            BOUND),
-        "the failed save posted its retry");
+    ui.asyncExec(
+        new Runnable() {
+          @Override
+          public void run() {
+            awaitWorkers();
+          }
+        });
+    assertEquals(2, ui.runQueued());
+    assertEquals(1, ui.queued(), "the failed save posted its retry");
     quit();
     assertEquals(List.of(), ui.heldDelays());
   }

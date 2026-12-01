@@ -59,6 +59,29 @@ class ManualUiDispatcherTest {
     assertEquals(0, ui.runPending());
   }
 
+  @Test
+  void runQueuedLeavesWhatItsTasksQueue() {
+    final ManualUiDispatcher ui = new ManualUiDispatcher();
+    final List<String> ran = new ArrayList<String>();
+    ui.asyncExec(
+        new Runnable() {
+          @Override
+          public void run() {
+            ran.add("a");
+            ui.asyncExec(
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    ran.add("b");
+                  }
+                });
+          }
+        });
+    assertEquals(1, ui.runQueued());
+    assertEquals(List.of("a"), ran);
+    assertEquals(1, ui.queued());
+  }
+
   /** A timer armed off the UI thread throws there and fails the next drain, though caught. */
   @Test
   void timerExecOffTheUiThreadIsRefused() throws InterruptedException {
