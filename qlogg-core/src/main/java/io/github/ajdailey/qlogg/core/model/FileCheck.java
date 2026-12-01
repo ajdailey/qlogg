@@ -60,9 +60,9 @@ final class FileCheck {
   /**
    * Takes the modification time, then the digest of the indexed tail, and extends the head digest
    * over the indexed bytes until it covers {@link FileIdentity#HEAD_BYTES}. A file that holds fewer
-   * than {@code end} bytes before or after the digests keeps the previous record: digests of a file
-   * truncated after indexing describe neither the indexed bytes nor a copy of them. A read failure
-   * clears the tail record. Blocking.
+   * than {@code end} bytes before or after the digests, or a read that fails, keeps the previous
+   * record: digests of a file truncated after indexing describe neither the indexed bytes nor a
+   * copy of them, and a {@link ReopeningByteSource} read fails on a truncated file. Blocking.
    *
    * @param path the file's current name, for its modification time
    * @param end the indexed bytes
@@ -93,7 +93,7 @@ final class FileCheck {
             tail.digest());
       }
     } catch (IOException e) {
-      tail = Tail.NONE;
+      // The previous record stays.
     }
   }
 
