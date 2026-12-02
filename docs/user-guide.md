@@ -44,8 +44,9 @@ On Debian, Ubuntu, Fedora and RHEL, QLogg also installs from a signed
 package repository, which the system's updates then keep current. On macOS,
 `brew install --cask ajdailey/tap/qlogg` installs QLogg from Homebrew, puts
 `qlogg` on the path and upgrades with `brew upgrade` once `brew trust
-ajdailey/tap` has trusted the tap; `qlogg@beta` adds the
-release candidates. The commands are under Installing in the README at
+ajdailey/tap` has trusted the tap; `qlogg@beta` adds the release
+candidates. The commands are under Installing in the README, and setup's
+command-line switches and exit codes in `docs/installing.md`, at
 `github.com/ajdailey/qlogg`.
 
 Running a newer setup or package upgrades QLogg in place. On Windows, setup
@@ -53,8 +54,8 @@ and the uninstaller ask you to close QLogg when it is running from the install
 folder: close every QLogg window and click Retry, or click Cancel to leave
 QLogg as it is. They ask the same, naming the file, when another program has a
 file in the install folder open. Installed apps lists an install for all users
-as QLogg and one for you only as QLogg (current user); each uninstalls only itself. Uninstalling keeps
-your settings, and an upgrade of a portable copy keeps the settings in its
+as QLogg and one for you only as QLogg (current user); each uninstalls only
+itself. Uninstalling keeps your settings, and an upgrade of a portable copy keeps the settings in its
 folder. Installing QLogg does not set it as the default program for any file
 type. Where `.log` files have no default program chosen, Windows asks which
 app to open them with the next time you open one.
@@ -96,7 +97,8 @@ names a Windows device` for a name such as `CON` or `nul.txt`.
 Reload (`F5`) reopens the shown file and keeps its marks, mark comments and
 color labels.
 QLogg detects the encoding from the byte order mark and the content. A file
-with no byte order mark that is not valid UTF-8 opens in the default encoding
+with no byte order mark that is neither UTF-16 nor valid UTF-8 opens in the
+default encoding
 from Tools > Preferences, File: windows-1252 unless changed, which shows bytes
 0x80 to 0x9F as characters such as curly quotes and the euro sign. The
 Encoding menu forces another encoding, and the choice is remembered for the
@@ -227,7 +229,7 @@ The icon toggles beside the field; the keys work in a log view:
 | Inverse | `6` | Lines that do not match |
 | Combine | `7` | Expressions such as `"error" and not "retry"` |
 | In selection | | Only the selected lines |
-| Auto-refresh | `8` | Search lines appended to a followed file |
+| Auto-refresh | `8` | Search lines appended to a growing file |
 | Keep results | `9` | The next search adds a result tab instead of replacing the results |
 | Range | | Every line from a line matching the pattern through the next line matching the range end |
 
@@ -292,9 +294,10 @@ matching the end, both lines included.
   Auto-refresh, extends as the file grows.
 - Inverse lists the lines outside the ranges.
 - The search start, end and In selection limits apply as for any search.
-- Search > Select Range Around Line (`Ctrl+R` in a log view) selects
-  the range around the current line of the main view: the nearest line above
-  that matches the pattern, through the next line matching the end.
+- Search > Select Range Around Line (`Ctrl+R` in a log view) selects the
+  range around the current line of the main view: the nearest line at or
+  above it that matches the pattern, through the next line matching the end,
+  or the last line when none does.
 
 ### Filter tabs
 
@@ -338,9 +341,10 @@ choosing a row shows that tab, and Stop stops every file's search.
 
 Search > Search in Folder (`Ctrl+Shift+F`, `Cmd+Shift+F` on macOS, or
 `Ctrl+E Ctrl+D`) searches the files of a folder without opening a tab for
-each. It starts with the folder, file names, Include subfolders and Exclude of
-the last folder search, kept between runs of QLogg, and the shown tab's search
-text and toggles.
+each. It opens with the last search of this run. Before the first one, it
+takes the folder, file names, Include subfolders and Exclude of the last folder
+search, kept between runs of QLogg, and the shown tab's search text and
+toggles; with no folder kept, the shown file's folder.
 File names takes globs separated by `;`; the default `*.log*` matches a log
 and its rotated copies. Exclude takes globs the same way and leaves out the
 files they match, such as `*.gz` for compressed rotations. Include subfolders
@@ -400,7 +404,8 @@ the list. It lists the first 10,000 marks.
 Quick find (`Ctrl+F`, `'` forward, `"` backward) searches the shown view from
 the current line without changing the filtered view. Opening it with a
 selection within one line, up to 1,000 characters, puts the selection in the
-field; `Enter` then finds the next occurrence. Match case is off by default.
+field; `Enter` then finds the next occurrence in the direction the bar opened
+with. Match case is off by default.
 `Esc` closes the bar. `*` and `/` find the selected text forward and backward.
 
 ## Highlighters and color labels
@@ -506,8 +511,8 @@ Marks, mark comments and the caret move with their lines either way.
   or copies and truncates the active one, line numbers stay. When a file
   leaves the set or the order changes, the tab reloads with its line numbers
   renumbered: marks, comments, color labels, the caret and Go Back move with
-  their lines, a following tab keeps following, a search with Auto-refresh on runs again, filter tabs follow,
-  and a notice names the files that left and counts the marks that left with
+  their lines, a following tab keeps following, a search with Auto-refresh on
+  runs again, filter tabs follow, and a notice names the files that left and counts the marks that left with
   them.
 - A set opens at its end and remembers no position. Its session marks are kept
   per file and find the file again after a rotation between sessions; marks on
@@ -519,8 +524,8 @@ Marks, mark comments and the caret move with their lines either way.
 Keep file closed opens a file only for each read instead of holding it open
 while its tab is open. It is on by default on Windows, where a file held open
 can refuse a rename over it, so a program that rotates its log by renaming can
-do so while the log is open in QLogg. Windows 11 build 26300 allows the rename,
-the delete and a rename over a held file. It is off by default on Linux and macOS, where
+do so while the log is open in QLogg. Windows 11 build 26300 allows renaming
+and deleting a held file. It is off by default on Linux and macOS, where
 a rename over an open file succeeds.
 
 With it on, the earlier content of a rotated, moved or deleted file cannot be
@@ -634,7 +639,7 @@ default.
 
 The color deepens at 4, 8 and 16 times. Purple rows are places where the time
 goes backward. A click still goes to the line under the pointer. A growing file
-updates every 2 seconds.
+updates at most every 2 seconds.
 
 ![Time spread, Activity: the burst of lines shows dark in the overview bar](images/guide/time-spread-activity.png)
 
@@ -719,8 +724,8 @@ choice for the file:
 
 The header sets the cells for every file of the format:
 
-- Drag the rule after a name to resize the column, to at least 3 characters;
-  double-click it to fit the column to the shown rows.
+- Drag the rule after a name to resize the column, to at least 2 characters
+  of text; double-click it to fit the column to the shown rows.
 - The header's context menu shows or hides each column, and holds Hide
   Column, Freeze Columns Up To Here, Unfreeze, Fit Columns, Reset Columns and
   Search in Column. Frozen columns stay at the left while the rest scroll.
@@ -736,10 +741,10 @@ the header's context menu sets it and moves to the search field. The result
 tab shows the column, such as `[level] ERROR`.
 
 With Combine on, a term can name its own column before its quote, by name or
-number: `level:"ERROR" and message:"timeout"`. A name holds letters, digits,
-`_`, `@`, `.` and `-`; reach any other column, such as `User agent`, by its
-number. The drop-down applies to every term without a column. A search naming
-a column the tab does not have stops with "No column level in this view",
+number: `level:"ERROR" and message:"timeout"`. A name starts with a letter,
+`_` or `@` and holds letters, digits, `_`, `@`, `.` and `-`; reach any other
+column, such as `User agent`, by its number. The drop-down applies to every
+term without a column. A search naming a column the tab does not have stops with "No column level in this view",
 in text view too. Search All Open Files reports it for each tab, and Search
 in Folder refuses column terms. Save as Filter from a drop-down search saves
 the text with the column as a prefix, `level:"ERROR"`; such a filter turns
@@ -792,24 +797,25 @@ it was read.
 ## View options
 
 The View menu holds line numbers in either view, text wrap (`w`, and Wrap New
-Files), Wrap Line (`W`), markers for tabs, trailing spaces and line
-ends, hiding ANSI color sequences (for display, copy and search), syntax
-colors ([Syntax colors](#syntax-colors)), the overview bar, and the light, dark and system themes. Light and dark also apply to scroll bars, menus and
-other controls at once. On Windows the system theme applies them too and
-follows a change of the Windows setting; the title bar, menu bar, buttons,
-scroll bars, lists and dialogs turn dark, and so do the toolbar, search row,
-quick find bar, status bar, splitter and their text fields. On Windows each
-window is rebuilt for a switch, which pauses it for about a third of a second;
-open tabs, searches, marks, tool windows and running work stay. A window with a
-dialog open switches when the dialog closes; its title bar, text fields and log
-view scroll bars change at once, open dialogs change in place, Preferences reopening in place, behind the same windows, with its
-settings and tab, and the menu bar changes once Preferences closes. With no
-file open, the log and
-results areas show the log views' background. On Linux the
-GTK theme must have a dark variant, and the system theme takes the desktop
-setting at start; a change applies at the next start. On macOS every theme applies to windows,
-dialogs and controls at once, and the system theme follows a change of the
-macOS setting; menus and the menu bar follow the macOS setting.
+Files), Wrap Line (`W`), markers for tabs, trailing spaces and line ends,
+hiding ANSI color sequences (for display, copy and search), [syntax
+colors](#syntax-colors), the overview bar, and the light, dark and system
+themes. Light and dark also apply to scroll bars, menus and other controls at
+once. With no file open, the log and results areas show the log views'
+background.
+
+| System | Theme switch |
+|---|---|
+| Windows | The system theme follows a change of the Windows setting. The title bar, menu bar, controls, dialogs, toolbar, search row, quick find bar, status bar and splitter turn dark |
+| Linux | The GTK theme must have a dark variant. The system theme takes the desktop setting at start; a change applies at the next start |
+| macOS | Every theme applies to windows, dialogs and controls at once, and the system theme follows a change of the macOS setting. Menus and the menu bar follow the macOS setting |
+
+On Windows each window is rebuilt for a switch, pausing it for a fraction of a
+second; tabs, searches, marks, tool windows and running work stay. A window
+with a dialog open is rebuilt when the dialog closes. Its title bar, text
+fields and log view scroll bars change at once, and open dialogs change in
+place. Preferences reopens in place with its settings and
+tab, and the menu bar changes once Preferences closes.
 
 With text wrap off, a line that runs past the right edge shows a chevron in a
 narrow strip there. Clicking it, or `W` on the current line, wraps that one
@@ -852,16 +858,18 @@ scheme. A change applies at once.
 | Phosphor | Green on black |
 | Graphite | Gray on black |
 
-Text in every listed scheme reaches a contrast of 4.5:1 on each row color,
-the match highlight and the default color labels; each syntax color reaches
-4.5:1 on the view, the caret's line, context lines and filtered rows, and line
-numbers reach 4.5:1 on the gutter and the view.
+In each scheme in the table, text reaches a contrast of 4.5:1 on each row
+color, the match highlight and the default color labels; each syntax color
+reaches 4.5:1 on the view, the caret's line, context lines and filtered rows,
+and line numbers reach 4.5:1 on the gutter and the view. QLogg does not check
+the contrast of a scheme file you add.
 
 To add a scheme, put a file named `<id>.properties` in the `colors` folder of
 the settings directory ([Settings directory](#settings-directory)); QLogg reads
-the folder at start and lists the schemes after the bundled ones. `<id>` is
-letters, digits, `-` and `_`, and is not `follow`, `light`, `dark` or a bundled
-scheme's id. The file sets `dark=true` or `dark=false`, which picks the color
+the folder at start, at most 64 files in name order, and lists the schemes
+after the bundled ones. `<id>` is 1 to 64 letters, digits, `-` and `_`, and is
+not `follow`, `light`, `dark` or a bundled scheme's id. The file sets
+`dark=true` or `dark=false`, which picks the color
 label variants, an optional `name=` shown in the list, and each of these keys
 as `#rrggbb`:
 
@@ -886,8 +894,8 @@ warning.
 | `token.delimiter`, `token.function` | `[thread]` groups, class names |
 | `token.link`, `token.attribute`, `token.string` | URLs, the names in `key=value` pairs, quoted strings |
 
-A file with a missing or invalid `dark` or color key from the first table is
-skipped, and the log records one warning naming it.
+A file over 64 KiB, or with a missing or invalid `dark` or color key from the
+first table, is skipped, and the log records one warning naming it.
 
 ## Scratchpad
 
@@ -1012,8 +1020,10 @@ menu, where the title bar has them; the command palette and Tools >
 Preferences, Shortcuts still list them, and they act on the window in front.
 
 The log view's context menu holds the copy commands, Locate Source Line, the
-mark, search, selection and save commands, Open Path at Caret, Toggle Fold,
-Wrap Line, Scroll All Tabs to This Time, and the Columns, Time Sync, Highlighters and Color Label cascades. Find Selection Forward and Backward,
+mark, search, search limit, selection and save commands, the Columns cascade,
+Open Path at Caret, Toggle Fold, Wrap Line, Scroll All Tabs to This Time, and
+the Time Sync, Highlighters and Color Label cascades. Find Selection Forward
+and Backward,
 Send Selection to Scratchpad and Replace Scratchpad with Selection are only
 there and on their keys. Rename Tab and Reset Tab Name are only in a tab's
 context menu.
@@ -1039,7 +1049,7 @@ Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) has these tabs:
 | View | View colors | Follow theme | [View colors](#view-colors) |
 | View | Open a file in a detected column format in column view | On | [Column view](#column-view) |
 | File | Default encoding | windows-1252 | Used when detection finds no other encoding |
-| File | Use directory change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS the Java runtime only polls the folder every 2 s, which adds nothing to the check interval |
+| File | Use directory change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS it adds nothing to the check interval |
 | File | Check interval (ms) | 1000 | How often open files are checked for changes, 100 to 60,000 |
 | Shortcuts | The command list | Built-in keys | Add and Remove change the selected command's keys, Default Keys restores them and Restore All Defaults restores every command's; an Add that changes nothing says why, such as keys another command holds |
 | Advanced | Stop a search after this many matches | 0, no limit | Takes effect at the next start |
@@ -1068,18 +1078,15 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qlogg.conf` | Settings (Java properties, `version=1`) |
 | `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and Always on Top |
 | `positions.conf` | Position, encoding override, timestamp and column choices of the last 500 files |
-| `qlogg_error.flag` | Present after a run quit for UI-thread failures, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
+| `qlogg_error.flag` | Present after QLogg closed on an internal error, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
 | `logs/` | Debug log files |
 | `colors/` | User color schemes, `<id>.properties` ([View colors](#view-colors)) |
 | `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
 | `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |
 
-On Linux and macOS a launch hands its files over only when the settings
-directory belongs to the current user and no one else can write it; otherwise
-every launch opens its own window. In explicit and portable mode on Linux,
-QLogg uses the settings directory as its home folder, so GTK's
-`.swt/trims.prefs` lands there too.
+In explicit and portable mode on Linux, QLogg uses the settings directory as
+its home folder, so GTK's `.swt/trims.prefs` lands there too.
 
 In explicit and portable mode, QLogg saves a file or folder path inside the
 installation directory relative to it: tabs, Recent Files, Recently Closed,
@@ -1098,7 +1105,7 @@ driver writes its shader cache to `~/.cache/mesa_shader_cache` on every run.
 
 | Item | Action |
 |---|---|
-| User Guide | This guide, in its own window; when the window cannot show it within 15 seconds, and on Linux in portable and `--settings` mode, in your system browser |
+| User Guide | This guide, in its own window; when the window cannot show it within 15 seconds, and on Linux in portable and `--settings` mode, in your system browser. Under GTK 4 a notice names the guide's file instead |
 | Keyboard Shortcuts (`F1`) | Every binding, with a filter and Copy |
 | Command-Line Options | The `--help` text |
 | Show Log | QLogg's recent log lines |
@@ -1144,17 +1151,17 @@ A command-line error prints a message to stderr.
 | Exit status | Meaning |
 |---|---|
 | `0` | Normal exit, or the files went to the running instance |
-| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, unusable `--settings` |
+| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, unusable `--settings`; or the window or log could not be set up, with `qlogg: <reason>` on stderr |
 | `2` | Unsupported platform or Java, not started from `qlogg.jar`, or the macOS main-thread relaunch failed |
 | `3` | The SWT natives could not be prepared or the display could not start, for example without the GTK libraries |
-| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; the session is saved unless that quit failed too |
+| `4` | An internal error ended the run; the session is saved unless that quit failed too |
 
 On Windows `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
 `.exe`. `qlogg.exe` runs QLogg in its own process and exits with the statuses
 above; a batch file that runs it waits until QLogg closes, unless the launch
 hands its files to a running QLogg, and `start "" qlogg.exe` returns at once.
-`qlogg.exe` copied out of its folder shows `QLogg cannot find
-<folder>\lib\qlogg.jar.` and exits 1; run it from the QLogg folder or a
+`qlogg.exe` copied out of its folder shows that it cannot find Java or
+`<folder>\lib\qlogg.jar` and exits 1; run it from the QLogg folder or a
 shortcut to it. `qlogg.cmd` exits 0 once Java starts. Both print `-h`, `-v`
 and error messages only when the output is redirected or piped, as in
 `qlogg.cmd -v | more`.
@@ -1181,8 +1188,8 @@ programs, such as a Japanese name on an English system:
 
 A launch with that message does not restore the previous session unless `-s`
 is given, and while QLogg runs it opens its own window beside the running one.
-Neither launcher starts from a folder whose path holds `;`, or from a folder
-outside the code page (see [Known issues](#known-issues)).
+Neither launcher starts from a folder outside the code page (see [Known
+issues](#known-issues)).
 
 ### JVM options file
 
@@ -1232,9 +1239,10 @@ The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
 on Linux; both are slightly below the installed amount. When it cannot be read,
 the bounds that use it are dropped.
 
-A file that cannot be read, a line over a limit, or a malformed or
-out-of-range value stops the launch with
-`QLogg cannot read <file>, line <n>: <reason>.`, for example
+A file that cannot be read or is over the size limit stops the launch with
+`QLogg cannot read <file>: <reason>.`; a line over a limit, or a malformed or
+out-of-range value, with `QLogg cannot read <file>, line <n>: <reason>.`, for
+example
 `QLogg cannot read /opt/qlogg/qlogg.vmoptions, line 2: -Xmx64m is out of range: 128m to 15872m.`
 `qlogg.exe` shows the message in a dialog and `bin/qlogg` prints it to
 standard error; both exit 1. An option Java rejects stops `qlogg.exe` with
@@ -1245,9 +1253,7 @@ with Java's own message.
 
 - Windows: QLogg does not start from a folder whose path holds characters
   outside the Windows code page for non-Unicode programs, such as a profile
-  folder with a Japanese user name on an English system. Java 21 does not
-  start its runtime from such a folder or load QLogg's native libraries from
-  it, with or without the folder's 8.3 short name. Setup refuses such a
+  folder with a Japanese user name on an English system. Setup refuses such a
   folder, and `qlogg.exe` started from one, such as an unpacked zip, shows a
   message naming the folder and exits. Install or unpack QLogg in a folder
   whose path the code page can represent.
