@@ -16,6 +16,7 @@ without a display. `qlogg-ui-swt` implements the view contracts and
 | `app.command` | `CommandId`, `CommandGroup`, `Binding`, `Keymap`, `KeySequencer`, `KeyStroke`, `MenuTable`, `ShortcutOverrides` | [Views and commands](docs/views-and-commands.md) |
 | `app.i18n` | `UiText`, `messages.properties`, `WindowTitles` and `Mnemonics` | [Views and commands](docs/views-and-commands.md) |
 | `app.controller` | Windows, tabs, open, reload, close and quit | [Windows and tabs](docs/windows-and-tabs.md) |
+| `app.controller` | `CommandPalette` | [Command palette](docs/views-and-commands.md#command-palette) |
 | `app.controller` | The main and filtered views of one document: rows, copy, save, marks, follow, folds | [Document views](docs/document-views.md) |
 | `app.controller` | Column view: formats, records, cells and layout | [Column view](docs/column-view.md) |
 | `app.controller` | Filter tabs: derivation, growth, chains and sessions | [Filter tabs](docs/filter-tabs.md) |

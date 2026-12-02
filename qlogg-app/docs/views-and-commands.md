@@ -131,22 +131,19 @@ thread. `post()` from any thread schedules at most one flush per interval (50
 ms in `DocumentController` and `SearchController`), and the flush reads the
 latest published state. `close()` stops later flushes.
 
-### Window geometry
+### Window placement
 
-`WindowGeometry.place` sizes and positions the main window before it first
-opens. Per dimension the command line wins over persisted geometry, which wins
-over 1024 x 768. The size is the client area plus the trim.
+`WindowGeometry.place` sizes and positions the main window before it opens. Per
+dimension the command line wins over the remembered geometry, which wins over
+1024 x 768. The size is the client area plus the trim. The monitor is the one
+containing the requested or remembered top-left corner, else the primary; the
+size is clamped to its work area, then the location so the whole window lies
+inside it. Without a position, the window system places the window, and where
+it ignores a position (Wayland) only the size applies.
 
-- The monitor is the one containing the requested or persisted top-left
-  corner, else the primary.
-- Size is clamped to the monitor's work area, then the location is clamped so
-  the window lies inside it.
-- Without a position, or where position is unsupported (Wayland), the window
-  system places the window.
-
-`WindowGeometry.fit(bounds, workArea)` clamps a window's size to a work area,
-then moves the window inside it. Dialogs use it when they open, and the Windows
-placement after the main window opens.
+`WindowGeometry.fit` clamps a window's size to a work area, then moves it
+inside; dialogs, tool windows and the win32 placement before the main window
+opens use it ([Dialog model](../../qlogg-ui-swt/docs/dialogs.md#dialog-model)).
 
 ### Test dispatcher
 
@@ -163,19 +160,16 @@ constructor folds `CONTROL` into `PRIMARY` (`KeyStroke.forPlatform`) and drops
 a binding the fold repeats, so a macOS binding read from `qlogg.conf` becomes
 the `Ctrl` binding.
 
-`Keymap.defaults()` passes `OsTraits.current()` to `defaults(os)`, which
-differs by platform for:
+`Keymap.defaults()` passes `OsTraits.current()` to `defaults(os)`. Platform
+choices in the defaults, with the conflict each avoids:
 
-- Go Back and Go Forward: `Alt+Left` and `Alt+Right`, or `Control+Command+Left`
-  and `Right` on macOS, where `Option`+arrow moves by word in a text field.
-- Find Next and Find Previous: on macOS `Cmd+G` and `Cmd+Shift+G` are window
-  bindings, since a Mac keyboard sends `F3` as a media key; elsewhere `Ctrl+G`
-  and `Ctrl+Shift+G` are log view bindings.
-- Full Screen: `F11`, or `Control+Command+F` on macOS.
-- Minimize: `Cmd+M` on macOS, none elsewhere.
-- Clear Color Labels: `Ctrl+Shift+D`, plus `Ctrl+Shift+0` except on Windows
-  (`OsTraits.takesCtrlShiftZero`), where the input-language hotkey can take
-  that key.
+| Command | Keys | Reason |
+|---|---|---|
+| Go Back, Go Forward | `Alt+Left` and `Alt+Right`; `Control+Command+Left` and `Right` on macOS | macOS `Option`+arrow moves by word in a text field |
+| Find Next, Find Previous | On macOS `Cmd+G` and `Cmd+Shift+G` as window bindings; elsewhere `Ctrl+G` and `Ctrl+Shift+G` as log view bindings | A Mac keyboard sends `F3` as a media key |
+| Full Screen | `F11`; `Control+Command+F` on macOS | - |
+| Minimize | `Cmd+M` on macOS, none elsewhere | - |
+| Clear Color Labels | `Ctrl+Shift+D`, plus `Ctrl+Shift+0` except on Windows (`OsTraits.takesCtrlShiftZero`) | The Windows input-language hotkey can take `Ctrl+Shift+0` |
 
 ### Commands and menus
 
@@ -187,16 +181,13 @@ View, Highlighters, Encoding, Tools, Window and Help. `LOG_VIEW` commands have
 no menu-bar item; some of them are in the log view's context menu.
 
 `MenuTable.commands(group, system)` lists a menu's commands, leaving out the
-ones the system supplies:
-
-| Platform | Left out (`system`) | Supplied by |
-|---|---|---|
-| macOS | `APP_MENU_COMMANDS`: About, Preferences, Exit | The application menu, as About, Preferences and Quit |
-| Others | `TITLE_BAR_COMMANDS`: Minimize, Zoom | The title bar |
-
-Window > Minimize (`MINIMIZE`) and Zoom (`ZOOM_WINDOW`) therefore lead the
-Window menu on macOS only. The command palette and the shortcut editor read the
-whole table and list both on every platform. `MINIMIZE` runs
+ones the system supplies. On macOS About, Preferences and Exit sit in the
+application menu (`MenuTable.APP_MENU_COMMANDS`, there as About, Preferences
+and Quit) and are left out of Help, Tools and File. Outside macOS the title bar
+supplies Minimize (`MINIMIZE`) and Zoom (`ZOOM_WINDOW`), which
+`MenuTable.TITLE_BAR_COMMANDS` leaves out of Window, so they lead the Window
+menu on macOS only. The command palette and the Preferences Shortcuts tab list
+both on every platform. `MINIMIZE` runs
 `MainView.minimize` and is enabled while `MainView.minimizeSupported()` holds,
 which is false only on macOS while the window calls it needs are unavailable.
 `ZOOM_WINDOW` runs `MainView.zoom`, is always enabled and has no key.
@@ -266,14 +257,26 @@ defaults, in `qlogg.conf`: `shortcut.<COMMAND>.count` and
 - `Keymap.conflicts` lists the bindings with the same keys in any scope (a
   window stroke also reaches the log view) and a single stroke that is also
   the first stroke of a sequence.
-- `ShortcutAdd.of` is the shortcut editor's Add. It appends the captured keys,
-  or returns the message for no selected command, no captured keys, a conflict
-  (naming its command), keys the command has, or a command at
+- `ShortcutAdd.of` is the Preferences Shortcuts tab's Add. It appends the
+  captured keys, or returns the message for no selected command, no captured
+  keys, a conflict (naming its command), keys the command has, or a command at
   `MAX_PER_COMMAND` (8) bindings.
 - `ShortcutOverrides.scopeFor` gives `LOG_VIEW` to a sequence, a log view
   command or a plain key; the default binding's scope to a stroke the command
   has by default; and `WINDOW` to any other `Ctrl`, `Command`, `Control` or
   `Alt` stroke or function key.
+
+## Command palette
+
+View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette`
+over `commandPalette()`. `CommandPalette.filter` lists every menu command but
+itself, with its menu path (`Search > Search Options`) and
+`CommandStates.enabled`; Minimize and Zoom are listed on every platform. A
+query matches when its non-blank chars appear in order in the title, ignoring
+case, else in the menu path and title; a char scores 1, 3 more right after the
+previous match, 5 more at a word start. Rows sort by score, then enabled before
+disabled, then menu order. `run` passes an enabled command to `execute` and
+ignores a disabled one.
 
 ## UI text
 

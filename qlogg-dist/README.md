@@ -16,7 +16,7 @@ any other host, or with `-Dqlogg.archives.skip=true`, the module builds
 jars under `META-INF/qlogg/lib/`, the six SWT fragments unmodified under
 `META-INF/qlogg/swt/<target>.jar`, a SHA-256 for every native,
 `index.properties` (layout in `qlogg-bootstrap/README.md`), and `LICENSE`,
-`NOTICE` and `THIRD-PARTY.txt` under `META-INF/`. The maven-shade
+`NOTICE` and `THIRD-PARTY.txt` in `META-INF/`. The maven-shade
 plugin cannot merge the fragments, which share class names.
 
 `qlogg-<version>.zip`, for an installed Java 21, holds `qlogg/lib/qlogg.jar`,

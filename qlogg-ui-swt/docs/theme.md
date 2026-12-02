@@ -69,21 +69,18 @@ It links once per process. Every launcher passes
 `--enable-native-access=ALL-UNNAMED`, so the link prints no restricted-method
 warning. A failed link or call logs one WARN, and menus keep the start side
 (`NativeTheme.startDark`). `Win32MenuThemes.shownDark` reports the side menus
-show; the menu icons' ink follows it. Verified on `windows-2025` at 100%: a
-pop-up menu reads `#f9f9f9` after a switch to dark without the flush and
-`#2c2c2c` with it. Unverified on `windows-11-arm` and at 150%, where the screen
-capture does not reach the menu.
+show; the menu icons' ink follows it.
 
 `WindowViews` implements `WindowRebuild`. The launcher wraps each `MainWindow`
 in a `MainWindowSlot`, which implements `MainView` by forwarding to the current
 window, so `ApplicationController`, its sub-controllers and their hosts keep
 one view. `WindowViews` rebuilds one window per UI turn, starting on the turn
 after the request, so no window is disposed inside its own menu or key handler.
-A window waits, rechecked every 250 ms, while it owns a visible modal shell, a
-native chooser runs over it, a menu bar menu shows, or a modeless window it owns
-holds input (`WindowViews.holdWhile`): Preferences while open, Marks List while
-a comment edit is open, the scratchpad while a transform runs. Disposing any of
-them would drop the user's input or the dialog's result. Every `FileDialog`,
+A window waits, rechecked every 250 ms, while it owns a visible modal shell
+(the command palette included), a native chooser runs over it, a menu bar menu
+shows, or a modeless window it owns holds input (`WindowViews.holdWhile`):
+Preferences while open, Marks List while a comment edit is open, the
+scratchpad while a transform runs. Disposing any of them would drop the user's input or the dialog's result. Every `FileDialog`,
 `DirectoryDialog` and `ColorDialog` opens through `NativeDialogs`, which counts
 it on its top-level shell.
 
@@ -117,7 +114,7 @@ reopened tool windows. The new window's tab strips lay out again once
 | Focus (main view, filtered view, search row, quick find) and the active shell | Restored when the main window or one of its tool windows was active |
 | Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at the old bounds with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
 | Tool window stacking order | `WindowPlacement.restack` in `ActivationOrder`, before the active shell is activated |
-| Command palette, context menus, a status notice | Closed |
+| Context menus, a status notice | Closed |
 
 A rebuild of one window takes 187 to 334 ms on `windows-2025` with 1 to 20
 tabs, over the 100 ms UI bound; a switch is rare and user-initiated, so the
@@ -176,7 +173,7 @@ the rebuild).
   the native `TabFolder` by the side it was created on, and an unreplaced one
   reads light after a switch to dark. On a later UI turn a new Preferences
   opens at the old bounds and stacking place, active only when the old one is
-  (`WindowPlacement.openInPlace`), with the old one's boxes (applied or not),
+  (`WindowPlacement.openInPlace`), with the old one's fields (applied or not),
   shortcut overrides, Shortcuts filter, tab and messages; then the old one is
   disposed. The replacement waits, rechecked every 250 ms, while a native
   chooser or a child shell runs over it, and holds the window's rebuild from its
@@ -238,7 +235,9 @@ Limits on cocoa:
   draws that menu in the pinned appearance, where an explicit white title draws
   `#656565` on `#323232` (2.2:1); with no color the items are readable on both
   pinned sides (measured, macOS 15, SWT 3.135.0).
-- AppKit draws menus and the menu bar whole, so they stay readable.
+- AppKit draws menus and the menu bar whole, so they stay readable. Menus from
+  the menu bar follow the macOS appearance setting, not the QLogg theme:
+  pinning them takes internal SWT members and a deprecated AppKit selector.
 - `Display.getSystemColor` returns the cached side for the life of the
   process: `COLOR_WIDGET_NORMAL_SHADOW` (the sash grip) is one gray on both
   sides, and `NativeDialogColors.disabledText` keeps the start side, which

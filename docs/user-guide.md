@@ -162,9 +162,6 @@ file shows a notice in the status bar.
 - The status bar shows indexing, follow, compressed files a [rotated
   set](#rotated-files) leaves out, and notices. A warning marker appears
   when QLogg logs a warning; a click opens Help > Show Log.
-- Dialogs and tool windows open inside the screen's work area, clear of the
-  taskbar or Dock. Tool windows and the Highlighters, Filters and Edit Search
-  History dialogs reopen at their last size.
 - A screen reader reads the log view as Log, the filtered view as Filtered
   results with its match count, the overview bar as Overview, the column header
   as Columns, and the tab row's buttons by their names.
@@ -953,18 +950,21 @@ adds, removes and opens favorite files.
 
 Window > New Window opens another main window.
 
-On macOS, while a tool window such as Preferences, Marks or Scratchpad is in
-front, the menu bar keeps the main window's menus and shortcuts, which act on
-the window that opened it; File > Close (`Cmd+W`), Minimize and Zoom act on the
-tool window, and minimizing a tool window, from the menu or its title bar,
-leaves the main window on screen. Elsewhere Minimize and Zoom are not in the
-Window menu, where the title bar has them; the command palette and Tools >
-Preferences, Shortcuts still list them, and they act on the window in front.
+On macOS the Window menu starts with Minimize (`Cmd+M`) and Zoom, which
+switches the window between its size and filling the screen; while a tool
+window such as Preferences, Marks or Scratchpad is in front, the menu bar keeps
+the main window's menus and shortcuts, which act on the window that opened it,
+and File > Close (`Cmd+W`), Minimize and Zoom act on the tool window.
+Minimizing a tool window, from the menu or its title bar, leaves the main
+window on screen. Elsewhere the title bar has Minimize and Zoom and the Window
+menu leaves them out; the command palette and Tools > Preferences, Shortcuts
+still list them, and they act on the window in front.
 
 View > Always on Top keeps a window above other windows; each window has its
 own setting, and a new window starts without it. Dialogs the window opens stay
-above it. On Linux under Wayland or GTK 4 the item is gray; use Always on Top
-in the window manager's window menu (`Alt+Space`) instead.
+above it. On Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is
+disabled, and the window manager's window menu (`Alt+Space` on most desktops)
+offers the same.
 
 View > Full Screen (`F11`; `Ctrl+Cmd+F` on macOS) fills the screen with the
 window; the same command returns it. Each window has its own state, and none is
@@ -972,6 +972,11 @@ saved. On Linux and Windows the menu bar stays; on macOS the window moves to its
 own space, the menu bar shows at the top edge, and the window's green button
 does the same. `Esc` does not leave full screen. A restart opens each window at
 its size before full screen.
+
+Dialogs and tool windows open centered over their window and inside the
+screen's work area, clear of the taskbar or Dock. Tool windows and the
+Highlighters, Filters and Edit Search History dialogs reopen at their last
+size.
 
 ### Moving tabs between windows
 
@@ -1034,7 +1039,8 @@ context menu.
 
 ## Preferences
 
-Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) has these tabs:
+Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) applies to the
+running windows without a restart. Its tabs:
 
 | Tab | Setting | Default | Effect |
 |---|---|---|---|
@@ -1106,15 +1112,18 @@ installation, and every path in per-user mode, is saved in full.
 
 | Item | Action |
 |---|---|
-| User Guide | This guide, in its own window; when the window cannot show it within 15 seconds, and on Linux in portable and `--settings` mode, in the system's HTML application. Under GTK 4 a notice names the guide's file instead |
-| Keyboard Shortcuts (`F1`) | Every binding, with a filter and Copy |
+| User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
+| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
 | Command-Line Options | The `--help` text |
 | Show Log | QLogg's recent log lines; clears the Warnings link |
-| Debug Log File | Writes the log at DEBUG to `qlogg.log` in the settings directory's `logs` folder; a QLogg started with `-m`, or one that could not reach the running instance, writes `qlogg-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
+| Debug Log File | Writes the log at DEBUG to `qlogg.log` in the settings directory's `logs` folder until turned off; a QLogg started with `-m`, or one that could not reach the running instance, writes `qlogg-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
 | Open Log Folder, Open Settings Folder | The folder in the file manager |
 | Report an Issue | Copies the About details, then opens the project's issue page in the browser |
 | Check for Updates | Opens the project's latest release page in the browser; QLogg itself connects to nothing |
-| About QLogg | Version, license and runtime details; on macOS in the QLogg menu |
+| About QLogg | Version, runtime and settings directory; Licenses shows the license notices and Copy Details copies the details |
+
+QLogg opens a web address only when you pick Report an Issue, Check for
+Updates or the project link in About.
 
 ![Keyboard Shortcuts](images/guide/shortcuts.png)
 
@@ -1137,10 +1146,10 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | `-f`, `--follow` | Follow the files given |
 | `--rotated` | Open each file with its [rotated files](#rotated-files) (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first; without it a file opens alone |
 | `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each independently, not saved; without them, the size at the last exit, else 1024 x 768 |
-| `--window-x <px>`, `--window-y <px>` | Window position; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
-| `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing |
+| `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
+| `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing; holds `qlogg.conf` and QLogg's SWT native cache |
 | `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
-| `--gtk4` | Linux, `bin/qlogg` only: use the experimental GTK 4 backend (linux-x86_64) by setting `SWT_GTK4=1`; without the GTK 4 libraries QLogg runs on GTK 3 and logs a warning. It is not passed to Java, so `qlogg.jar`, `qlogg.exe` and `qlogg.cmd` reject it |
+| `--gtk4` | Linux, `bin/qlogg` only: start with the experimental GTK 4 backend (linux-x86_64) by setting `SWT_GTK4=1`; without the GTK 4 libraries QLogg starts on GTK 3 and logs a warning. It is not passed to Java, so `java -jar`, `qlogg.exe` and `qlogg.cmd` reject it; after `--` it is a file name |
 | `--` | End of options; the remaining arguments are files |
 | `file` | Files to open, a tab each; the last one is shown. Without `-m` they go, with `-f`, `--rotated` and `+line:N`, to the [running instance](#launching-qlogg-again) for the same settings directory; a running instance without rotated sets refuses `--rotated`, and the launch opens its own window |
 

@@ -29,6 +29,7 @@ account:
 |---|---|
 | POSIX | Another user owns it, or it has any group or other permission bit |
 | ACLs without POSIX (Windows) | `AclCheck`: another account owns it, or an allow entry that applies to it is for an untrusted account |
+| Neither | Never; only the file type is checked |
 
 `AclCheck` trusts the user, and the owner of the profile directory
 (`USERPROFILE`) and the accounts its allow entries give write, append, delete,
@@ -44,9 +45,10 @@ and a rename sets `ctime`.
 
 `InstanceClient` waits on an untrusted endpoint, or one replaced while it is
 read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
-replace the file during the read. A refusal that outlasts the wait, or a step
-that fails (the user name does not resolve, `USERPROFILE` is not absolute),
-fails the handoff, and the launcher's WARN names the step and the exception.
+replace the file during the read. A step that fails (the user name does not
+resolve, `USERPROFILE` is not absolute) is not waited on. That failure, or a
+refusal that outlasts the wait, fails the handoff, and the launcher's WARN
+names the step and the exception.
 
 The settings directory is not checked. Another account that can write it can
 delete or rename the endpoint but cannot create a file the user owns. Deleting
@@ -119,6 +121,8 @@ S: OK | ERR
   lines) gets `ERR` after the server reads its remaining lines up to `END`: a
   socket closed with unread bytes sends a reset, and on Windows the reset
   discards the `ERR` before the client reads it.
+- A launch naming more than 256 files is not handed off; it opens its own
+  window.
 - Every step throws `IOException`. The launcher then waits for a successor
   primary (`InstanceClient.endpointId` tells a new endpoint from the one that
   failed) and opens its own window when none comes

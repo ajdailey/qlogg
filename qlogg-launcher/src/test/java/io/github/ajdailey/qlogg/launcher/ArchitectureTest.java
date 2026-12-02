@@ -226,9 +226,8 @@ class ArchitectureTest {
   // Platform traits.
 
   /**
-   * Only {@code ui.swt.platform} reads {@code SWT.getPlatform()}, names {@code SWT_GTK4} or an
-   * {@code org.eclipse.swt.internal} property or class, or, among view and launcher classes, reads
-   * the environment, where SWT takes {@code SWT_GTK4}.
+   * Only {@code ui.swt.platform} reads {@code SWT.getPlatform()} or names {@code SWT_GTK4}, or,
+   * among view and launcher classes, reads the environment, where SWT takes {@code SWT_GTK4}.
    */
   @Test
   void platformOnlyInTraits() {
@@ -242,7 +241,6 @@ class ArchitectureTest {
         ROOT + ".ui.swt.archfixture.ViewViolations$ReadsPlatform",
         "SWT.getPlatform",
         "System.getenv",
-        "ReadsPlatform holds a string starting \"org.eclipse.swt.internal.\"",
         "ReadsPlatform holds \"SWT_GTK4\"");
   }
 
@@ -264,10 +262,45 @@ class ArchitectureTest {
                         .matches(".*\\.(ui\\.swt|launcher)(\\..*)?");
               }
             })
-        .orShould(holdAStringStarting("org.eclipse.swt.internal."))
         .orShould(holdTheString("SWT_GTK4"))
         .because(
             "view-layer platform code stays in ui.swt.platform, behind a seam PlatformTraits chooses");
+  }
+
+  /**
+   * Only {@code ui.swt.platform} and the reflection exception classes name an {@code
+   * org.eclipse.swt.internal} property or class, which no import shows.
+   */
+  @Test
+  void swtInternalNamesOnlyInPlatformClasses() {
+    swtInternalNamesOnlyInPlatformClassesRule().check(classes);
+  }
+
+  @Test
+  void swtInternalNameRuleFailsOnItsFixture() throws ClassNotFoundException {
+    assertViolations(
+        swtInternalNamesOnlyInPlatformClassesRule(),
+        ROOT + ".ui.swt.archfixture.ViewViolations$ReadsPlatform",
+        "ReadsPlatform holds a string starting \"org.eclipse.swt.internal.\"");
+  }
+
+  private static ArchRule swtInternalNamesOnlyInPlatformClassesRule() {
+    return noClasses()
+        .that()
+        .resideOutsideOfPackage(ROOT + ".ui.swt.platform..")
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[0])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[1])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[2])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[3])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[4])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[5])
+        .should(holdAStringStarting("org.eclipse.swt.internal."));
   }
 
   /**

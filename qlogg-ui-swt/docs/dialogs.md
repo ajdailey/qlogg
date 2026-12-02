@@ -36,10 +36,9 @@ mnemonic marker and a trailing ellipsis: Rename Tab reads "Rename Tab", not
 too.
 
 `Dialogs.open` packs a dialog and centers it over its owner, and
-`Dialogs.center` places a remembered size the same way; both clamp the size to
-the work area of the owner's monitor (`Monitor.getClientArea`) and move the
-window inside it (`WindowGeometry.fit`), so a preferred height past the
-taskbar does not put the buttons out of reach.
+`Dialogs.center` places a given size the same way. Both clamp the size to the
+work area of the owner's monitor and move the window inside it
+(`WindowGeometry.fit`).
 
 Keyboard Shortcuts, without a remembered size, and Command Palette open wide
 enough for every packed column, within the monitor's client area
@@ -124,7 +123,7 @@ because a GTK 4 `TabFolder` measures a wrapping label on one line.
 |---|---|
 | View | The family list is `Display.getFontList`. Changing the size or family clears the zoom |
 | File | The default encoding box (`EncodingCombo`) lists the common charsets and the current one at once, then every `EncodingChoices` charset when `loadEncodingChoices` delivers them, keeping the selection |
-| Shortcuts | Every command with its keys, an override marked `(changed)`. The key field records one or two strokes. While it has focus it takes every key stroke but Tab and Shift+Tab (`KeyCapture`): every menu item of the Display's menu bars and of `MenuBehavior.applicationMenuItems` holds no accelerator until focus leaves or the field is disposed, so a menu key such as `Cmd+S` reaches the field; on macOS the menu bar takes a key equivalent before the focused control. Add appends the strokes through `ShortcutAdd`, and an Add that changes nothing shows why below the editor |
+| Shortcuts | Every command with its keys, an override marked `(changed)`. The key field records one or two strokes and takes every key stroke while focused (`KeyCapture`): every item of the display's menu bars and of `MenuBehavior.applicationMenuItems` holds no accelerator from focus in to focus out, and a traversal key other than Tab and Shift+Tab arrives as a key. Otherwise the macOS menu bar takes a key equivalent such as Cmd+S first. `applicationMenuItems` are the macOS application menu's Preferences, Hide, Hide Others and Quit, whose keys SWT sets natively (`getAccelerator` reads 0); `CocoaMenuBehavior` sets them through SWT first. Add appends the strokes through `ShortcutAdd`, and an Add that changes nothing shows why below the editor |
 | Folding | OK and Apply check the patterns first (`FoldRulesText`); a refused pattern applies nothing, selects the tab and shows the reason under the patterns |
 
 ## Timestamp dialogs

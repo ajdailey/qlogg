@@ -96,8 +96,9 @@ then all users (the current user for `/S`).
   page shows a message suggesting all users or another folder, also for the
   per-user default under a profile folder with such a name; silent setup exits
   6 and writes the reason to standard error.
-- Open With covers `.log` and `.txt` and never a script type: a ProgID in the
-  `OpenWithProgids` of `.cmd` or `.bat` stops ShellExecute running batch files.
+- Open With covers `.log` and `.txt`, in `qlogg.nsi` and in
+  `register-associations.cmd`. Neither list holds `.bat` or `.cmd`: a ProgID in
+  their `OpenWithProgids` stops ShellExecute running batch files.
 - The components page holds one choice, "Add to Explorer right-click menu"
   (the `ExplorerMenu` string), checked; portable skips the page, and
   `/NOEXPLORERMENU` clears it in a silent install. It writes the static verb

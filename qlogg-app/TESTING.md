@@ -179,7 +179,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `WildcardExpansionTest` | Detecting arguments the Windows launcher expanded, against the measured `-jar` and DataSync+ monitor command lines |
 | `KeymapTest` | Default keymaps on every platform: no collisions or prefix conflicts, every command labeled and bound, platform-specific keys, the shortcuts reference, `KeySequencer` |
 | `ShortcutOverridesTest` | Binding text round trips, window bindings, overrides and conflicts |
-| `ShortcutAddTest` | The shortcut editor's Add and its messages |
+| `ShortcutAddTest` | The Preferences Shortcuts tab's Add and its messages |
 | `UiTextTest` | `UiText` constants and bundle entries matching one to one; each pattern formatting |
 | `MnemonicsTest` | `Mnemonics.literal` doubling every `&`, round-tripping through `WindowTitles.plain` |
 | `WindowTitlesTest` | `WindowTitles.plain` and every `CommandId.title` |
@@ -215,7 +215,7 @@ java -Duser.language=en -Duser.country=XA \
 
 | Class | Guards |
 |---|---|
-| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints (the 2 s wait), concurrent launches up to `MAX_CONNECTIONS`, held launches, close, the `rw-------` endpoint. `aKilledPrimaryReleasesTheLock` kills a child JVM (`ClaimMain`) holding the lock and checks the next launch becomes the primary |
+| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints (the 2 s wait), concurrent launches up to `MAX_CONNECTIONS`, held launches, close, the `rw-------` endpoint, a killed child JVM (`ClaimMain`) releasing the lock |
 | `EndpointFileTest` | Endpoint file checks: owner-only permissions, links, directories, other owners, a missing endpoint; Windows ACL entries (skipped where group names are localized) |
 | `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`, `MAX_CONNECTIONS`), then a launch served. The closed connection is the refusal, not the 5 s deadline |
 | `InstanceServerInterruptTest` | An interrupt ending the accept loop and refusing a held handoff, with the flag still set |

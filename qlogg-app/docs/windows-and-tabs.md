@@ -348,18 +348,6 @@ and key; without one, the main view is focused. A command in
 - Go Back and Go Forward move the shown document's main view whichever view has
   focus.
 
-### Command palette
-
-View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette`
-over `commandPalette()`. `CommandPalette.filter` lists every menu command but
-itself, with its menu path (`Search > Search Options`) and
-`CommandStates.enabled`; Minimize and Zoom are listed on every platform. A
-query matches when its non-blank chars appear in order in the title, ignoring
-case, else in the menu path and title. A char scores 1, 3 more right after the
-previous match and 5 more at a word start; rows sort by score, then enabled
-before disabled, then menu order. `run` passes an enabled command to `execute`
-and ignores a disabled one.
-
 ### Menu state
 
 `CommandStates` maps each `CommandId` to its menu item's checked and enabled

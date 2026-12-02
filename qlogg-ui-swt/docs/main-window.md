@@ -256,16 +256,6 @@ shows that set. The search row's status reports the search that row ran
 The current search's tab shows a close button while it holds a search; closing
 it runs `SearchController.clear` and the tab stays.
 
-The main view's canvas, the filtered view's canvas and the overview bar carry
-accessible names through `AccessibleName` (`UiText.ACCESSIBLE_*`): Log,
-Overview, and Filtered results, which adds the shown set's match count once a
-search has run. Each view's column header is Columns, with a child per header
-cell ([column view](log-view.md#column-view)). A screen reader reads the name
-on request; no name-change event is sent. On cocoa `CocoaAccessibleLabels`
-also sets the name as the accessible description and reports
-`ACC.ROLE_GROUP`, because VoiceOver reads a `Canvas` without a role as
-`SWTComposite` with a blank description.
-
 ### Quick find bar
 
 `QuickFindBar` is the row above the status bar while quick find is open: the
@@ -339,9 +329,9 @@ VO+Shift+M) sends a keyboard `MenuDetect`. `AccessibleLabels.openMenuOnAction`
 gives the log views' canvases and the `TabStrip` and `ResultTabMenu` folders an
 accessible action answering `AXShowMenu`, described as "show menu", that opens
 the menu through `KeyboardMenu.open`: a keyboard `MenuDetect`, then the
-control's menu at the event's point. Regression: on macOS 27 SWT's own action
-opened the log views' menu only on some calls with the pointer off the window,
-and VoiceOver named a tab's only action, an undescribed `AXPress`, "action 1".
+control's menu at the event's point. On macOS 27 SWT's own action opens the
+log views' menu only on some calls with the pointer off the window, and
+VoiceOver names a tab's only action, an undescribed `AXPress`, "action 1".
 On a canvas SWT adds its own `AXShowMenu` after QLogg's, so the action list
 names it twice. SWT's action event carries no child id, so every tab lists the
 action in place of `AXPress` and each opens the selected tab's menu below it.
@@ -439,11 +429,11 @@ foreign-function callers `Win32MenuThemes` and `WindowsForegroundRights`
 
 ### Minimize
 
-`CommandId.MINIMIZE` is a Window menu item on cocoa only; the command palette
-runs it on every platform. `MainWindow.minimize` calls
-`WindowStacking.minimize` on the active shell when the window owns it at any
-depth (`ActiveWindow.ownedBy`), else on the window; outside cocoa that is
-`Shell.setMinimized(true)`. Menu sync enables it from
+`CommandId.MINIMIZE` is a Window menu item on cocoa only
+([qlogg-app](../../qlogg-app/docs/views-and-commands.md#commands-and-menus)).
+`MainWindow.minimize` calls `WindowStacking.minimize` on the active shell when
+the window owns it at any depth (`ActiveWindow.ownedBy`), else on the window;
+outside cocoa that is `Shell.setMinimized(true)`. Menu sync enables it from
 `WindowStacking.minimizeSupported`, false only on cocoa while the stacking is
 unsupported.
 
@@ -484,6 +474,24 @@ QLogg calls neither on a main shell after it opens: `place`, the command-line
 size, a session window's saved bounds and the maximized state apply before
 `open`, and Move to New Window places a new shell.
 
+## Accessible names
+
+`AccessibleName` sets the name a screen reader reads for a control
+(`UiText.ACCESSIBLE_*`), and passes a description listener to
+`AccessibleLabels.describe`. On cocoa (`CocoaAccessibleLabels`) the name is
+also the accessible description, and the control reports `ACC.ROLE_GROUP`:
+VoiceOver reads a `Canvas` without a role as `SWTComposite` with a blank
+description and does not read its name. A screen reader reads the name on
+request; no name-change event is sent.
+
+| Control | Name | Role on cocoa |
+|---|---|---|
+| Main view `LogCanvas` | Log | group |
+| Filtered view `LogCanvas` (`ResultsPane`) | Filtered results; once a search has run, with the shown set's match count, such as `Filtered results, 1,234 matches` (`ResultTabs.accessibleName`) | group |
+| `OverviewBar` | Overview | group |
+| `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
+| `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
+
 ## Platform traits
 
 `PlatformTraits` holds the view layer's platform differences, answered by
@@ -515,10 +523,12 @@ checks every value and seam class on Linux; `PlatformSeamsTest` and
 
 | Rule | Fails on |
 |---|---|
-| `platformOnlyInTraits` | outside `ui.swt.platform`: a `SWT.getPlatform()` call, a `SWT_GTK4` string or a string starting `org.eclipse.swt.internal.`; in `ui.swt` outside that package or in the launcher: a `System.getenv` call |
-| `behaviorOnlyThroughSeams` | outside the two platform packages: a call to a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `macKeymap`, `takesCtrlShiftZero`, `runsInsteadOfOpening`, `keepFileClosedByDefault`, `watchServiceByDefault` and `fileNamesIgnoreCase` |
-| `valueTraitsOnlyInReviewedCallers` | a value trait called outside its listed callers (`VALUE_TRAIT_CALLERS`: `SwtKeys`, `Keymap`, `PathCommands`, `FollowSettings`, `MonitorSettings`, `PathCase`) |
-| `platformQueriesOnlyInThePlatformPackage` | outside `ui.swt.platform`: `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram` |
+| `platformOnlyInTraits` | A `SWT.getPlatform()` call or an `SWT_GTK4` string outside `ui.swt.platform`, or a `System.getenv` call in `ui.swt` or the launcher outside it |
+| `swtInternalNamesOnlyInPlatformClasses` | A string starting `org.eclipse.swt.internal.`, such as a GTK property name, in a class outside that package and the reflection classes |
+| `behaviorOnlyThroughSeams` | A call outside `ui.swt.platform` and `core.util.os` of a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `macKeymap`, `takesCtrlShiftZero`, `runsInsteadOfOpening`, `keepFileClosedByDefault`, `watchServiceByDefault` and `fileNamesIgnoreCase` |
+| `platformQueriesOnlyInThePlatformPackage` | A call outside `ui.swt.platform` of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram` |
+| `valueTraitsOnlyInReviewedCallers` | A caller of a value trait not listed in `VALUE_TRAIT_CALLERS` (`SwtKeys`, `Keymap`, `PathCommands`, `FollowSettings`, `MonitorSettings`, `PathCase`) |
+| `osNameOnlyInTheOsSeam` | An `os.name` read outside `core.util.os`; `Target` (bootstrap) reads it before the launcher loads |
 
 `SwtThemeService` reads the system setting through `NativeTheme.systemDark`,
 and `MainWindow.launchAsText` finds the text program through

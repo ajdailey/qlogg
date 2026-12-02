@@ -18,15 +18,15 @@ Favorites, Search > Search Options, View > Folding).
   command's first single-stroke binding, none when it has only sequences. GTK 3
   and GTK 4 parse that text as one accelerator, so a list (`F3, N, Ctrl+G`)
   would show another command's key and a sequence its second stroke alone.
-  Tooltips, Keyboard Shortcuts and the Preferences shortcut editor list every
+  Tooltips, Keyboard Shortcuts and the Preferences Shortcuts tab list every
   key. The log view's context menu follows the same rule.
 - Only a `WINDOW` binding becomes an SWT accelerator (`Keymap.accelerator`),
   so `LOG_VIEW` keys such as `Ctrl+C` reach the log view and never a text
   field.
 - `build` runs once per bar. A new keymap keeps the bar (`MainMenuBar.apply`):
   each item takes its new key text and accelerator. Do not replace the bar: on
-  GTK 4 a replaced bar followed by a dialog closing fails
-  `gtk_widget_has_focus` and can crash the JVM (measured under Xvfb).
+  GTK 4 a replaced bar followed by a dialog closing crashes the JVM in
+  `gtk_widget_has_focus`.
 - Every accelerator is 0 while a log view's key sequence is pending
   (`AcceleratorHold`, [main-window.md](main-window.md#input-and-commands)).
   The default second strokes that are also window keys: `Ctrl+,`
@@ -154,10 +154,8 @@ in a group. `&` in a title is escaped.
 `AppMenu.hook` calls `MenuBehavior.hookAppMenu` on every platform:
 `CocoaMenuBehavior` connects the system application menu, and the win32 and GTK
 classes do nothing. `MainMenuBar` passes `MenuBehavior.systemCommands` to
-`MenuTable.commands`, which leaves those commands out: About, Preferences and
-Quit on cocoa when SWT supplies the system menu; elsewhere Minimize and Zoom
-(`MenuTable.TITLE_BAR_COMMANDS`), so the menu bar keeps About, Preferences and
-Exit.
+`MenuTable.commands`, which leaves those commands out of the menu bar
+([qlogg-app](../../qlogg-app/docs/views-and-commands.md#commands-and-menus)).
 
 | Event | Action |
 |---|---|
@@ -167,10 +165,9 @@ Exit.
 
 On cocoa the Window menu starts with Minimize (`CommandId.MINIMIZE`, `Cmd+M`)
 and Zoom (`CommandId.ZOOM_WINDOW`, no key, toggles `Shell.setMaximized`), then
-a separator; SWT adds neither to an application-defined Window menu. Elsewhere
-the menu leaves both out and the command palette runs them. Both act on the
-active shell the window owns (`ActiveWindow.ownedBy`), so on a tool window
-they act on the tool window and minimizing it leaves the main window on
+a separator; SWT adds neither to an application-defined Window menu. Both act
+on the active shell the window owns (`ActiveWindow.ownedBy`), so on a tool
+window they act on the tool window and minimizing it leaves the main window on
 screen. Minimize is disabled only while the macOS window calls are unavailable
 ([Minimize](main-window.md#minimize)).
 

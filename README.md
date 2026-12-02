@@ -169,10 +169,11 @@ the split gate, coverage, archives and the container build;
   [portable mode](#settings-directory); the universal zip and the macOS
   bundles hold no marker.
 - Linux targets need the system GTK 3 libraries. GTK 4 is an experimental
-  opt-in on linux-x86_64: start QLogg with `bin/qlogg --gtk4` or `SWT_GTK4=1`
-  (GTK 4 libraries required; without them QLogg runs on GTK 3 and logs a
-  WARN). Open SWT GTK 4 defects affect scrolling and painting in the log view,
-  and Help > User Guide shows no guide window.
+  opt-in on linux-x86_64: start QLogg with `bin/qlogg --gtk4` or
+  `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a
+  warning. Open SWT GTK 4 defects affect scrolling and painting in the log
+  view. Under GTK 4 Help > User Guide shows no guide window; a notice names the
+  guide's file instead.
 - On Windows, `qlogg.exe` runs QLogg in its own process, one build per
   architecture, and passes file names as given, also names outside the
   Windows code page for non-Unicode programs. `qlogg.cmd` beside it does the
@@ -215,8 +216,8 @@ or Linux, put an option such as `-Xmx8g` in `qlogg.vmoptions` beside
 ## Settings directory
 
 QLogg keeps its settings, session, logs and cache per user (Linux
-`~/.config/qlogg`, Windows `%APPDATA%\QLogg`, macOS
-`~/Library/Application Support/QLogg`), in the installation directory or on
+`$XDG_CONFIG_HOME/qlogg`, default `~/.config/qlogg`; Windows
+`%APPDATA%\QLogg`; macOS `~/Library/Application Support/QLogg`), in the installation directory or on
 Linux beside `bin/qlogg` when `portable.txt` or `qlogg.conf` is there, or in
 `--settings <dir>`. The user guide's
 [Settings directory](docs/user-guide.md#settings-directory) has the rules and
@@ -239,7 +240,7 @@ the files.
 | `tools/icons.sh` | Renders the application icon from `qlogg-dist/src/icons/*.svg` |
 | `docs/installing.md` | Downloads, Windows setup, silent setup |
 | `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap, WinGet |
-| `docs/user-guide.md`, `docs/images/guide/` | The user guide Help > User Guide shows, and its screenshots |
+| `docs/user-guide.md`, `docs/images/guide/` | The user guide and its screenshots; the build converts it to the page Help > User Guide shows |
 | `docs/command-line.md` | Exit statuses, Windows launchers, JVM options file |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock logs (Linux) |
 

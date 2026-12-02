@@ -190,7 +190,9 @@ native selection stays and `Win32ListSelectionTest` fails on win32.
 ## Dialog colors
 
 `Dialogs.shell` calls `DialogColors.apply` on every dialog and tool window
-shell before its children exist; a shell built another way calls it too.
+shell before its children exist; a shell built another way calls it too, and
+`ArchitectureTest.ownedShellsTakeDialogColors` fails an owned `new Shell`
+without it.
 `DialogColors.platform` returns `PlatformTraits.dialogColors` of the running
 platform:
 
@@ -225,8 +227,10 @@ dialog set stays. A control created after the dialog opens is colored at its
   `#f0f0f0`.
 
 A table with grid lines calls `Dialogs.gridLines` in place of
-`setLinesVisible(true)`. The win32 list view draws its native grid lines in
-`COLOR_3DFACE`, `#f0f0f0` under dark, and no public API colors them. While
+`setLinesVisible(true)`; `ArchitectureTest.gridLinesOnlyThroughDialogColors`
+fails a `setLinesVisible` call outside `ui.swt.platform`. The win32 list view
+draws its native grid lines in `COLOR_3DFACE`, `#f0f0f0` under dark, and no
+public API colors them. While
 `Win32DialogColors` colors the dialog, the native lines are off and
 `Win32GridLines`, an `SWT.Paint` listener, draws `#404040` rules one point
 above each shown item's top after the first (from `TableItem.getBounds`) and on
