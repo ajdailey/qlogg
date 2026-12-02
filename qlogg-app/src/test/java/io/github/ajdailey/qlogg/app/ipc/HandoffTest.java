@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -321,9 +322,11 @@ class HandoffTest {
       gone.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
       deadPort = ((InetSocketAddress) gone.getLocalAddress()).getPort();
     }
-    new Endpoint(deadPort, Protocol.secret()).write(temp);
+    byte[] staleToken = Protocol.secret();
+    new Endpoint(deadPort, staleToken).write(temp);
     startPrimary();
-    assertTrue(Endpoint.read(temp).port() != deadPort);
+    // The new server may bind the freed port again, so the token shows the replacement.
+    assertFalse(Arrays.equals(staleToken, Endpoint.read(temp).token()));
     InstanceClient.handOff(temp, files("a.log"), false);
     assertEquals(1, received.size());
   }
