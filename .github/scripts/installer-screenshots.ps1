@@ -14,13 +14,15 @@
 # makes this the unelevated check; on a runner whose shell is elevated it
 # checks the launch path only. Pages are driven by window messages (the Next button's
 # WM_COMMAND, BM_CLICK on a radio button or check box, WM_SETTEXT on the
-# folder box) and captured with PrintWindow, so no window needs the focus. Run
+# folder box) and captured with PrintWindow, so no window needs the focus. A
+# held-file or running-QLogg box gets Retry, up to 10 times. Run
 # with Windows PowerShell from the repository root on a runner with a
 # desktop, with no QLogg installed.
 $ErrorActionPreference = 'Stop'
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -128,7 +130,46 @@ public static class SetupUi {
   static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
 
   // Posted, so a page that opens a message box does not block the caller.
-  public static void Next(IntPtr hwnd) { PostMessage(hwnd, 0x0111, (IntPtr) 1, IntPtr.Zero); }
+  public static void Next(IntPtr hwnd) { Command(hwnd, 1); }
+
+  // Posts WM_COMMAND for control id id, as a click on that button does.
+  public static void Command(IntPtr hwnd, int id) { PostMessage(hwnd, 0x0111, (IntPtr) id, IntPtr.Zero); }
+
+  public static bool Visible(IntPtr hwnd) { return IsWindowVisible(hwnd); }
+
+  public static int ProcessOf(IntPtr hwnd) {
+    int pid;
+    GetWindowThreadProcessId(hwnd, out pid);
+    return pid;
+  }
+
+  // The top-level windows, visible or not, of the processes in pids.
+  public static IntPtr[] WindowsOf(int[] pids) {
+    List<IntPtr> found = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
+      if (Array.IndexOf(pids, ProcessOf(hwnd)) >= 0) { found.Add(hwnd); }
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+
+  public static string ClassOf(IntPtr hwnd) {
+    StringBuilder cls = new StringBuilder(64);
+    GetClassName(hwnd, cls, cls.Capacity);
+    return cls.ToString();
+  }
+
+  // hwnd's class, caption and visibility, then each child's class, control id
+  // and text, one per line.
+  public static string Describe(IntPtr hwnd) {
+    StringBuilder all = new StringBuilder();
+    all.AppendFormat("{0} [{1}] \"{2}\" {3}\n", hwnd, ClassOf(hwnd), TextOf(hwnd), IsWindowVisible(hwnd) ? "visible" : "hidden");
+    EnumChildWindows(hwnd, delegate(IntPtr child, IntPtr data) {
+      all.AppendFormat("  [{0}] {1} \"{2}\"{3}\n", ClassOf(child), GetDlgCtrlID(child), TextOf(child), IsWindowVisible(child) ? "" : " hidden");
+      return true;
+    }, IntPtr.Zero);
+    return all.ToString();
+  }
 
   static string TextOf(IntPtr hwnd) {
     StringBuilder text = new StringBuilder(1024);
@@ -215,6 +256,7 @@ if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Path $out | Out-Null
 $setup = (Get-Item "dist\qlogg-*-$env:TARGET-setup.exe").FullName
 $script:n = 0
+$script:heldSaved = $false
 $shellPid = [SetupUi]::ShellPid()
 if ($shellPid -eq 0) { throw 'no desktop shell window' }
 $shellElevation = [SetupUi]::TokenValue($shellPid, 20)
@@ -266,16 +308,77 @@ function Wait-Window([string] $Title) {
   throw "no window titled $Title within 60 s"
 }
 
+# Logs each top-level window of the process that owns $Hwnd and of its
+# descendants, with its controls, and saves each visible one as diag-*.png. The
+# uninstaller's window belongs to its Au_.exe copy in %TEMP%.
+function Write-Windows([IntPtr] $Hwnd) {
+  $pids = @([SetupUi]::ProcessOf($Hwnd))
+  $processes = @(Get-CimInstance Win32_Process)
+  for ($i = 0; $i -lt $pids.Count; $i++) {
+    foreach ($process in $processes) {
+      if ($process.ParentProcessId -eq $pids[$i] -and $pids -notcontains [int] $process.ProcessId) { $pids += [int] $process.ProcessId }
+    }
+  }
+  foreach ($process in @($processes | Where-Object { $pids -contains [int] $_.ProcessId })) {
+    Write-Host "process $($process.ProcessId) parent $($process.ParentProcessId) $($process.ExecutablePath)"
+  }
+  $windows = [SetupUi]::WindowsOf([int[]] $pids)
+  for ($i = 0; $i -lt $windows.Count; $i++) {
+    Write-Host ([SetupUi]::Describe($windows[$i]))
+    if ([SetupUi]::Visible($windows[$i])) { Save-Diagnostic $windows[$i] "window-$i" }
+  }
+}
+
+function Save-Diagnostic([IntPtr] $Hwnd, [string] $Name) {
+  $file = Join-Path $out "diag-$Name.png"
+  [SetupUi]::Capture($Hwnd, $file)
+  Write-Host "saved $file"
+}
+
+# The visible #32770 box, other than $Hwnd, of the process that owns $Hwnd and
+# shows the held-file or running-QLogg text of CloseHeld or CloseRunning;
+# IntPtr.Zero without one.
+function Find-HeldBox([IntPtr] $Hwnd) {
+  foreach ($window in [SetupUi]::WindowsOf(@([SetupUi]::ProcessOf($Hwnd)))) {
+    if ($window -ne $Hwnd -and [SetupUi]::Visible($window) -and [SetupUi]::ClassOf($window) -eq '#32770') {
+      $text = [SetupUi]::Texts($window)
+      if ($text.Contains('Another program has ') -or $text.Contains('QLogg is running from ')) { return $window }
+    }
+  }
+  [IntPtr]::Zero
+}
+
 # Waits up to 180 s for a page other than $Previous whose text has not changed
 # for 1.5 s with Next enabled, and returns its text; $null once the window
 # $Hwnd is gone. Pages may change the window's caption, so the window is
-# tracked by handle.
+# tracked by handle. A held-file or running-QLogg box gets Retry after 2 s, as
+# a user would press it, up to 10 times; the first is saved as diag-held.png.
+# A timeout logs and saves the process's windows first.
 function Wait-Page([IntPtr] $Hwnd, [string] $Previous) {
   $deadline = (Get-Date).AddSeconds(180)
   $last = $null
   $since = Get-Date
+  $retries = 0
   while ((Get-Date) -lt $deadline) {
     if (-not [SetupUi]::IsWindow($Hwnd)) { return $null }
+    $box = Find-HeldBox $Hwnd
+    if ($box -ne [IntPtr]::Zero) {
+      $boxText = [SetupUi]::Texts($box)
+      if ($retries -eq 10) { throw "the box stayed after 10 retries:`n$boxText" }
+      $retries++
+      $held = if ($boxText -match 'Another program has (.+?) open in ') { "held file $($Matches[1])" } else { 'QLogg running' }
+      Write-Host "$(Get-Date -Format o) retry $retries`: $held"
+      if (-not $script:heldSaved) {
+        $script:heldSaved = $true
+        Save-Diagnostic $box 'held'
+      }
+      Start-Sleep -Seconds 2
+      # IDRETRY
+      [SetupUi]::Command($box, 4)
+      $closed = (Get-Date).AddSeconds(10)
+      while ([SetupUi]::IsWindow($box) -and (Get-Date) -lt $closed) { Start-Sleep -Milliseconds 100 }
+      continue
+    }
     $text = [SetupUi]::Texts($Hwnd)
     if ($text -cne $last) {
       $last = $text
@@ -285,6 +388,7 @@ function Wait-Page([IntPtr] $Hwnd, [string] $Previous) {
     }
     Start-Sleep -Milliseconds 200
   }
+  Write-Windows $Hwnd
   throw "the window showed no new settled page within 180 s; last text:`n$last"
 }
 
