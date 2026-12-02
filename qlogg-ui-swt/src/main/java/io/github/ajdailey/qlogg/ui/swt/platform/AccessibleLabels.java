@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import org.eclipse.swt.accessibility.AccessibleListener;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Control;
 
 /**
@@ -27,11 +28,20 @@ public interface AccessibleLabels {
    * through {@link KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu}
    * (VoiceOver's VO+Shift+M), described as {@code ACCESSIBLE_SHOW_MENU}. SWT lists its own {@code
    * AXShowMenu} for the control too, which opens the log view's menu on some calls only while the
-   * pointer is off the window. SWT's action event carries no child id, so on a {@code CTabFolder}
-   * every tab lists the action in place of its {@code AXPress}, and each opens the menu its
-   * keyboard {@code MenuDetect} opens: the selected tab's. Elsewhere nothing is added.
+   * pointer is off the window. Elsewhere nothing is added.
    *
    * @param control the control
    */
   void openMenuOnAction(Control control);
+
+  /**
+   * Makes a screen reader's show-menu action on a tab select that tab and open its menu below it,
+   * and the action on the folder open the selected tab's menu, both through {@link
+   * KeyboardMenu#open}. On cocoa SWT's action event carries no child id, so each tab gets an
+   * element of its own ({@link CocoaTabElements}) in the folder's {@code AXChildren} and hit test;
+   * the folder takes {@link #openMenuOnAction}. Elsewhere nothing is added.
+   *
+   * @param folder the folder
+   */
+  void openTabMenuOnAction(CTabFolder folder);
 }

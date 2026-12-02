@@ -9,6 +9,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.accessibility.ACC;
 import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.accessibility.AccessibleListener;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -66,6 +67,9 @@ class AccessibleNameTest {
 
               @Override
               public void openMenuOnAction(Control control) {}
+
+              @Override
+              public void openTabMenuOnAction(CTabFolder folder) {}
             });
     AccessibleEvent event = new AccessibleEvent(plain.getAccessible());
     event.childID = ACC.CHILDID_SELF;

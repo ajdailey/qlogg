@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * has written its endpoint, and becomes the primary when it claims the lock a quitting primary
  * released. A {@link HandoffConfigurationException} skips that wait. A handoff that fails with no
  * successor, or a settings directory another user owns or can write, logs one WARN and the launch
- * opens its own window, as with {@code -m}. A handing launch without file arguments first collects
+ * opens its own window without the handoff. A handing launch without file arguments first collects
  * the files the platform sends as open-document events ({@link OpenDocuments}); a primary receives
  * them through {@code AppMenu}.
  *
@@ -218,7 +218,7 @@ public final class Launcher {
     HANDED,
     /** This launch is the primary; {@link #primary} holds the listener. */
     PRIMARY,
-    /** This launch runs on its own, as with {@code -m}. */
+    /** This launch opens its own window without the handoff. */
     ALONE
   }
 

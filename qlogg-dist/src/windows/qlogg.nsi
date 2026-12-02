@@ -136,6 +136,8 @@ Page custom ScopePage ScopePageLeave
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.FinishShow
+; NSIS's English default ends with "Click Finish to close Setup."
+!define MUI_FINISHPAGE_TEXT "QLogg has been uninstalled from your computer.$\r$\n$\r$\nClick Finish to close the uninstaller."
 !insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "English"

@@ -327,15 +327,24 @@ so its menu opens from the pointer only.
 
 cocoa has no menu key; VoiceOver's show-menu action (`AXShowMenu`,
 VO+Shift+M) sends a keyboard `MenuDetect`. `AccessibleLabels.openMenuOnAction`
-gives the log views' canvases and the `TabStrip` and `ResultTabMenu` folders an
-accessible action answering `AXShowMenu`, described as "show menu", that opens
-the menu through `KeyboardMenu.open`: a keyboard `MenuDetect`, then the
-control's menu at the event's point. On macOS 27 SWT's own action opens the
-log views' menu only on some calls with the pointer off the window, and
-VoiceOver names a tab's only action, an undescribed `AXPress`, "action 1".
-On a canvas SWT adds its own `AXShowMenu` after QLogg's, so the action list
-names it twice. SWT's action event carries no child id, so every tab lists the
-action in place of `AXPress` and each opens the selected tab's menu below it.
+gives the log views' canvases an accessible action answering `AXShowMenu`,
+described as "show menu", that opens the menu through `KeyboardMenu.open`: a
+keyboard `MenuDetect`, then the control's menu at the event's point. On macOS
+27 SWT's own action opens the log views' menu only on some calls with the
+pointer off the window. On a canvas SWT adds its own `AXShowMenu` after
+QLogg's, so the action list names it twice.
+
+`AccessibleLabels.openTabMenuOnAction` gives the `TabStrip` and `ResultTabMenu`
+folders that action, and each tab an action of its own: it selects that tab
+with the `Selection` event a click sends, then opens the tab's menu below it.
+Without it VoiceOver names a tab's only action, an undescribed `AXPress`,
+"action 1" (macOS 27). SWT's `AccessibleActionEvent` carries no child id, so a
+listener on the folder cannot tell which tab element VoiceOver acted on. On
+cocoa `CocoaTabElements` puts one lightweight `Accessible` per tab in the
+folder's `AXChildren` and hit test, answering what `CTabFolder` answers for the
+tab's child id: role, name, tool tip, bounds, state and selection. `AXTabs` and
+the focused element stay SWT's child-id elements, whose action is the folder's
+and opens the selected tab's menu.
 
 `KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
 Each reads the row after `MenuBehavior.showMenuRow`, which on cocoa and win32
@@ -573,7 +582,7 @@ choose platform code calls a seam instead.
 | `MenuBehavior` (`menuBehavior`) | `Win32MenuBehavior`: icons, fixed ink of the start side | `CocoaMenuBehavior`: no icons; the application menu; the owner's menus on tool windows | `Gtk3MenuBehavior`: icons, blank images, live ink, faded disabled copy | `Gtk4MenuBehavior`: no icons | `MenuIcons`, `ToolIcons`, `MainMenuBar`, `AppMenu`, `Dialogs.shell` ([menus.md](menus.md)) |
 | `KeyBehavior` (`keyBehavior`) | `Win32KeyBehavior`: nothing | `CocoaKeyBehavior`: nothing | `Gtk3KeyBehavior`: nothing | `Gtk4KeyBehavior`: Shift+F10 to a keyboard `MenuDetect` | `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
-| `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description, group role, show-menu action | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` |
+| `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description, group role, show-menu action; `CocoaTabElements` per tab | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` |
 | `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: see below | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: as GTK 3; `afterOpen` maximizes again | `MainWindow`, `RebuildState`, `PreferencesDialog`, `WindowDialogs` |
 | `GuideDisplay` (`guideDisplay`) | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: names the guide's file | `MainWindow.showGuide` |
 | `DialogColors` (`dialogColors`) | `Win32DialogColors`: dark dialogs under the dark native setting; recolors open dialogs at a live switch | `NativeDialogColors` | `NativeDialogColors` | `NativeDialogColors` | `Dialogs` ([win32-dark.md](win32-dark.md#dialog-colors)) |

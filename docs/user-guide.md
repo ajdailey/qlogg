@@ -187,7 +187,7 @@ file shows a notice in the status bar.
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |
-| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key, and VoiceOver's `VO+Shift+M` opens the same menus |
+| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key, and VoiceOver's `VO+Shift+M` opens the same menus; on a tab it selects that tab and opens its menu |
 | `F11` (macOS: `Ctrl+Cmd+F`) | Full screen |
 | `Cmd+M` (macOS) | Minimize the window in front, a tool window included |
 
@@ -949,7 +949,8 @@ adds, removes and opens favorite files.
 
 ## Windows and the running instance
 
-Window > New Window opens another main window.
+Window > New Window opens another main window. Settings, the theme, key
+bindings and Recent Files are shared; each window has its own tabs.
 
 On macOS the Window menu starts with Minimize (`Cmd+M`) and Zoom, which
 switches the window between its size and filling the screen; while a tool
@@ -961,9 +962,9 @@ window on screen. Elsewhere the title bar has Minimize and Zoom and the Window
 menu leaves them out; the command palette and Tools > Preferences, Shortcuts
 still list them, and they act on the window in front.
 
-View > Always on Top keeps a window above other windows; each window has its
-own setting, and a new window starts without it. Dialogs the window opens stay
-above it. On Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is
+View > Always on Top keeps a window above other windows, with its dialogs
+above it. Each window has its own setting, which the session restores; a new
+window starts without it. It has no default key. On Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is
 disabled, and the window manager's window menu (`Alt+Space` on most desktops)
 offers the same.
 
@@ -974,8 +975,9 @@ own space, the menu bar shows at the top edge, and the window's green button
 does the same. `Esc` does not leave full screen. A restart opens each window at
 its size before full screen.
 
-Dialogs and tool windows open centered over their window and inside the
-screen's work area, clear of the taskbar or Dock. Tool windows and the
+Dialogs and tool windows open centered over their window, inside the screen's
+work area clear of the taskbar or Dock, and shrunk to fit when the work area is
+smaller. Tool windows and the
 Highlighters, Filters and Edit Search History dialogs reopen at their last
 size.
 
@@ -1001,7 +1003,11 @@ A launch without `-m` hands its files to the QLogg already running for the
 same settings directory and exits. The files open in the window used last,
 which comes to the front. A file a window shows already is shown in that tab
 instead of a second one, with `+line:N` and `-f` applied. On macOS, files
-opened from the Finder or dropped on the Dock icon arrive the same way.
+opened from the Finder or dropped on the Dock icon arrive the same way, also
+when Finder's Open With starts another copy of QLogg, such as one installed at
+another path. Launches at the same moment queue, and each file becomes a tab in
+the one instance. `-m` runs an independent instance that saves no window
+placement or session.
 
 When the running QLogg's `instance.endpoint` file is not owned by the user or
 is open to other accounts, the launch opens its own window and QLogg's log
@@ -1041,7 +1047,7 @@ context menu.
 ## Preferences
 
 Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) applies to the
-running windows without a restart. Its tabs:
+running windows without a restart.
 
 | Tab | Setting | Default | Effect |
 |---|---|---|---|
@@ -1062,7 +1068,7 @@ running windows without a restart. Its tabs:
 | File | Default encoding | windows-1252 | Used when detection finds no other encoding |
 | File | Use directory change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS it adds nothing to the check interval |
 | File | Check interval (ms) | 1000 | How often open files are checked for changes, 100 to 60,000 |
-| Shortcuts | The command list | Built-in keys | The key field takes every key while it has focus, a menu key such as `Ctrl+S` included; Add and Remove change the selected command's keys, Default Keys restores them and Restore All Defaults restores every command's; an Add that changes nothing says why, such as keys another command holds |
+| Shortcuts | The command list | Built-in keys | The key field takes every key while it has focus, a menu key such as `Ctrl+S` included; Add and Remove change the selected command's keys, Default Keys restores them and Restore All Defaults restores every command's; Add refuses keys another command holds and names it, and says why it changes nothing otherwise; a command holds at most eight keys. A changed command reads "(changed)" |
 | Advanced | Stop a search after this many matches | 0, no limit | Takes effect at the next start |
 | Advanced | Keep file closed | On (Windows), Off (Linux, macOS) | [Keep file closed](#keep-file-closed) |
 | Folding | Entry start pattern, Continuation patterns | The rules in [Folding multi-line entries](#folding-multi-line-entries) | Restore Defaults brings the built-in rules back |

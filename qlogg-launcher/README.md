@@ -32,17 +32,15 @@ from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application |
 
-`Main` calls `System.exit` only for a nonzero status. After a normal close
-`main` returns and the JVM exits on its own.
+`Main` calls `System.exit` only for a nonzero status, which arises before the
+Display exists or, for 4, after the quit. After a normal close `main` returns
+and the JVM exits on its own.
 
 ## Before the Display
 
 `Launcher` resolves the settings directory (`SettingsLocation.fromSystem`) and
-loads `qlogg.conf`, `positions.conf`, and `qlogg_session.conf` when the session
-is restored: with `-s`, or with neither `-s` nor `-n`, no file given, no name
-left unopened (`UnopenedNames`) and `session.loadLast` on.
-
-`PlatformSetup` then sets, from `OsTraits.current()`:
+loads `qlogg.conf`. Before the load, `PlatformSetup` sets, from
+`OsTraits.current()`:
 
 | Property | When | Value | Why |
 |---|---|---|---|
@@ -51,11 +49,13 @@ left unopened (`UnopenedNames`) and `session.loadLast` on.
 
 ### Single-instance handoff
 
-Without `-m`, `Launcher` runs the handoff (`app.ipc`). It creates the settings
-directory owner-only if missing. `InstanceServer.claim` either makes this
-launch the primary, or `InstanceClient.handOff` sends the files, `-f` and
-`+line:N` to the primary and `run` returns 0. The primary may still be
-starting; the client then waits for its first window, up to 35 s.
+Without `-m`, `Launcher` runs the handoff
+([single instance](../qlogg-app/docs/single-instance.md)). It creates the
+settings directory owner-only if missing. `InstanceServer.claim` either makes
+this launch the primary, or `InstanceClient.handOff` sends the launch to the
+primary and `run` returns 0, before `-l` attaches a log file. The primary may
+still be starting; the client then waits for its first window, up to 35 s. A
+failed claim or settings directory logs one WARN and runs `ALONE` at once.
 
 Before `InstanceClient.handOff` the launch calls `ForegroundRights.grantAny`
 (`OsTraits.foregroundRights`). On Windows only the foreground process, or one
@@ -63,18 +63,16 @@ it permits, brings a window to the front, and a launch from Explorer's Open
 With holds that right while the primary does not: without the grant, the
 primary's raise only flashes its taskbar button. `WindowsForegroundRights`
 calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
-the handoff goes ahead. Verified in QCaret on Windows 11 (Open With raised the
-running window with the grant and flashed its taskbar button without it);
-unverified in QLogg.
+the handoff goes ahead (measured in QCaret on Windows 11; unverified in QLogg).
 
-A handing launch without file arguments first calls `OpenDocuments.await`
-(`qlogg-ui-swt`) through the `LaunchDocuments` seam (`CocoaLaunchDocuments`,
-`NativeLaunchDocuments` elsewhere). On cocoa, Finder Open With can start a
-second copy of the bundle with no arguments and send the file as
-`SWT.OpenDocument` once a Display exists, so `await` creates the Display and dispatches events until
-files arrive and 200 ms pass with no further one, or 1 s passes with none, and
-the launch hands off what came, possibly nothing. Elsewhere `await` returns no
-files at once. The bounds are unmeasured.
+A handing launch that names no file first calls `LaunchDocuments.await`
+through `OpenDocuments.await` (`qlogg-ui-swt`). On cocoa
+(`CocoaLaunchDocuments`) Finder Open With can start a second copy of the bundle
+with no arguments and send the files as `SWT.OpenDocument` once a Display
+exists, so the wait creates a Display without a window, dispatches events until
+200 ms pass after the last file or 1 s passes with none, disposes the Display,
+and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
+returns none at once without a Display. The bounds are unmeasured on a Mac.
 
 After a failed handoff `Launcher.awaitSuccessor` polls for up to 2 s, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -82,18 +80,19 @@ it:
 
 | Poll result | Launch |
 |---|---|
-| `InstanceServer.claim` succeeds | Primary |
+| `InstanceServer.claim` succeeds | Primary: restores and saves as any primary |
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
-| Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window, as with `-m` |
+| Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window, which restores and saves the session and window placement as a primary does |
 
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
 check) skips the poll: one WARN, then `Handoff.ALONE` at once.
 
 An endpoint file another account could have written (`EndpointFile`) is
 waited on for 2 s and polled for 2 s more, so the launch opens its own window
-after 4 s. A failed claim or settings directory logs one WARN and runs `ALONE`
-at once. A launch that stays opens the debug log file when `-l` or `log.file`
-asks for it.
+after 4 s. A primary that never answers costs a launch 37 s before its window.
+`-d` and `-l` of a launch that hands off apply to that process only. A launch
+that does not hand off opens the debug log file when `-l` or `log.file` asks
+for it.
 
 ### Names a launch does not open
 
@@ -121,12 +120,17 @@ window is open, so a caller reading them through a pipe reaches the end;
 
 1. Creates `Workers` and starts the primary's `InstanceServer` on them, so
    handoffs are accepted before the Display exists.
-2. Creates the `MemoryBudget` from `Runtime.maxMemory()` and the document
+2. Loads `positions.conf`, the view color schemes and, when the session is
+   restored, `qlogg_session.conf`, and reads the error-exit marker. The session
+   is restored with `-s`, or with neither `-s` nor `-n`, no file given, no name
+   left unopened (`UnopenedNames`) and `session.loadLast` on.
+3. Sets the app name and creates the Display.
+4. Creates the `MemoryBudget` from `Runtime.maxMemory()` and the document
    services: an `Indexer` with default settings, a `BlockCache` of 64 KiB
    blocks holding the `BLOCK_CACHE` share up to 64 MiB, and
    `encoding.default` as the fallback charset, and the primary server's held
    lock (null without one).
-3. Resolves `ui.theme` before the first Shell. `SwtThemeService.open` starts
+5. Resolves `ui.theme` before the first Shell. `SwtThemeService.open` starts
    the platform's `ThemeFollow` (`GtkThemeFollow`, `Win32ThemeFollow`,
    `CocoaThemeFollow`): GTK sets the native theme for light and dark and
    leaves system to the OS; win32 sets it for every mode, and a later change
@@ -134,23 +138,23 @@ window is open, so a caller reading them through a pipe reaches the end;
    `WindowViews` that wraps every window in a `MainWindowSlot`; cocoa pins the
    application appearance to the resolved side, and menus follow the system
    appearance.
-4. Loads the default time zone's rules on a `qlogg-lifecycle-` worker, so the
+6. Loads the default time zone's rules on a `qlogg-lifecycle-` worker, so the
    first open does not read the JDK time-zone data on the UI thread.
-5. Creates the dispatcher and the `WindowSet` with `LogConfigurator.RECENT` and
+7. Creates the dispatcher and the `WindowSet` with `LogConfigurator.RECENT` and
    the `FileLog`, and connects the macOS application menu (`AppMenu.hook`, a
    no-op elsewhere).
-6. Creates the first window with the default `Keymap`, the user's overrides and
+8. Creates the first window with the default `Keymap`, the user's overrides and
    its `ApplicationController`. It places the window (the `--window-*`
    options, else the remembered bounds), maximizes it when it was maximized and
    no `--window-*` option is given, opens it, and logs `Main window open:
    client area <w>x<h>, location <x>,<y>` at INFO.
-7. Restores the session: the first window takes `window.0`'s tabs and each
+9. Restores the session: the first window takes `window.0`'s tabs and each
    further session window opens a window with its own. Then the command-line
    files open in the first window on workers, a tab each, following with `-f`.
    When `qlogg_error.flag` exists, the session's tabs and windows are skipped
    (see [UI-thread failures](#ui-thread-failures)).
-8. Runs the event loop (`Gui.loop`) until every window is disposed, or until
-   a quit `UiFailures` ran throws, then disposes the Display and returns.
+10. Runs the event loop (`Gui.loop`) until every window is disposed, or until
+    a quit `UiFailures` ran throws, then disposes the Display and returns.
 
 The instance saves the tab list only when it restored the session without
 `-m`. New Window goes through the set's `Factory` in `Gui`: a window at the
@@ -159,12 +163,11 @@ that window (`closeWindow`); the last one quits.
 
 ### Handed files
 
-A primary's `InstanceServer` holds handed files until the first window is open
-and the command-line files are on their way; then `deliverTo` releases them in
-arrival order. Its receiver answers `ERR` once quit has begun and otherwise
-posts `WindowSet.openHandoff`.
-
-Quit closes the server first on its lifecycle worker. `Gui` closes it on exit
+On the primary, `InstanceServer` holds handed launches until the first window
+is open and the command-line files are on their way; then `deliverTo` releases
+them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+answers `ERR` once quit has begun. Quit closes the server first on its
+lifecycle worker, before the session is written. `Gui` also closes it on exit,
 before `Workers.close`, including an exit before the first window (SWT failed
 to load), so held launches get `ERR` and go to a successor or their own
 windows (`awaitSuccessor`).
@@ -174,28 +177,25 @@ windows (`awaitSuccessor`).
 `Gui` registers a JVM shutdown hook (`ShutdownHook`, thread `qlogg-shutdown`
 from `Workers.shutdownHook`) and removes it when the event loop ends. On
 SIGTERM, logoff or a parent ending the process, the hook posts `WindowSet.quit`
-through the dispatcher and waits up to 3 s for the quit's finish listener. On
-timeout it logs the surviving `qlogg-` threads at WARN. It then closes the
-handoff listener, which deletes the endpoint file.
+through the dispatcher and waits up to 3 s for the quit's finish listener; on
+timeout it logs the surviving `qlogg-` threads at WARN. It touches no widget.
+It then closes the `InstanceServer`, which deletes the endpoint file.
 
 ### UI-thread failures
 
-`Gui` sets `UiFailures` as the Display's runtime-exception and error handlers,
-which SWT calls for a failure of a listener, `asyncExec` or timer task. Each
-failure is logged at ERROR with its stack, so the recent-log warning marker
-shows, and the event loop continues. More than 10 runtime exceptions within
-1 s, or any `Error`, writes `qlogg_error.flag` in the settings directory
-(`ErrorExitMarker`), runs `WindowSet.quit` once, which saves the session, and
-`Gui.run` returns status 4. No dialog is shown. The marker write runs on the UI
+`Gui` sets `UiFailures` as the Display's runtime-exception and error handlers
+(`Display.setRuntimeExceptionHandler`, `setErrorHandler`), which SWT calls for
+a failure of a listener, `asyncExec` or timer task; the event loop passes it
+any failure out of `readAndDispatch` as well. Each failure is logged at ERROR
+with its stack, so the recent-log warning marker shows, and the loop continues.
+More than 10 runtime exceptions within 1 s, or any `Error`, writes
+`qlogg_error.flag` in the settings directory (`ErrorExitMarker`), runs
+`WindowSet.quit` once and makes `Gui.run` return 4. That quit saves the session
+and shows no dialog. A failure during the quit is logged and starts no second
+one. When the quit throws, `UiFailures` logs it at ERROR and the loop ends at
+once with status 4 and the marker written; the session is not saved; disposing
+the Display disposes the windows left open. The marker write runs on the UI
 thread without SWT, because a dialog or a worker may not run after an `Error`.
-
-`Gui.loop` also catches a runtime exception or `Error` that leaves
-`readAndDispatch` and passes it to `UiFailures`, which counts it the same way.
-When the quit `UiFailures` runs throws, `UiFailures` logs it at ERROR and the
-loop ends at once with status 4: the marker is written and the session is not
-saved. `Gui.run` then closes the workers within their bound and disposes the
-Display, which disposes the windows left open, and `Main` exits with
-`System.exit`.
 
 `Gui.run` reads the marker before the Display opens:
 
@@ -276,8 +276,8 @@ not change stderr or Show Log.
 
 | Event | Action |
 |---|---|
-| A write would take `qlogg.log` past 10 MiB | Moves the file to `qlogg.log.1` and starts a new one |
-| The move fails | Reopens `qlogg.log` and keeps appending; the move is tried again once the file has grown another 10 MiB, or at the next start. The first failure after a successful move logs a WARN |
+| A write would take the file past 10 MiB | Moves the file to `<name>.1` and starts a new one |
+| The move fails | Reopens the file and keeps appending; the move is tried again once the file has grown another 10 MiB, or at the next start. The first failure after a successful move logs a WARN |
 | A write or open fails | Detaches the file and logs an ERROR |
 
 ### Pruning

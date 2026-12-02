@@ -1,0 +1,165 @@
+package io.github.ajdailey.qlogg.ui.swt.platform;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.ajdailey.qlogg.app.i18n.UiText;
+import java.util.ArrayList;
+import java.util.List;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.accessibility.ACC;
+import org.eclipse.swt.accessibility.AccessibleActionEvent;
+import org.eclipse.swt.accessibility.AccessibleControlEvent;
+import org.eclipse.swt.accessibility.AccessibleEvent;
+import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Shell;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The per-tab elements {@link CocoaTabElements} answers on every platform: {@code AXChildren} and
+ * the hit test take them in place of the tabs' child ids, {@code AXTabs} keeps the child ids, and a
+ * tab's show-menu action selects that tab before the keyboard {@code MenuDetect}. Pins against the
+ * action on any tab opening the selected tab's menu.
+ */
+@Tag("swt")
+class CocoaTabElementsTest {
+  private Display display;
+  private Shell shell;
+  private CTabFolder folder;
+
+  @BeforeEach
+  void open() {
+    display = new Display();
+    shell = new Shell(display);
+    shell.setLayout(null);
+    shell.setBounds(100, 100, 480, 320);
+    folder = new CTabFolder(shell, SWT.TOP | SWT.FLAT);
+    folder.setBounds(10, 10, 440, 260);
+    for (int i = 0; i < 2; i++) {
+      CTabItem item = new CTabItem(folder, SWT.NONE);
+      item.setText("tab && " + i);
+      item.setControl(new Composite(folder, SWT.NONE));
+    }
+    folder.setSelection(0);
+    shell.open();
+  }
+
+  @AfterEach
+  void close() {
+    display.dispose();
+  }
+
+  @Test
+  void axChildrenAndTheHitTestAnswerEachTabsElementAndAxTabsKeepsTheIds() {
+    CocoaTabElements elements = new CocoaTabElements(folder);
+    AccessibleControlEvent event = new AccessibleControlEvent(folder.getAccessible());
+    event.childID = ACC.CHILDID_SELF;
+    event.detail = 2;
+    elements.getChildCount(event);
+    assertTrue(event.detail >= CocoaAccessibleLabels.TABS_MARK);
+    Object other = new Object();
+    Object[] ids = {Integer.valueOf(0), Integer.valueOf(1), other};
+    event.children = ids.clone();
+    elements.getChildren(event);
+    assertArrayEquals(ids, event.children, "AXTabs keeps the child ids");
+    event.detail = ACC.VISIBLE;
+    elements.getChildren(event);
+    Object[] expected = {
+      elements.element(folder.getItem(0)), elements.element(folder.getItem(1)), other
+    };
+    assertArrayEquals(expected, event.children);
+    AccessibleControlEvent hit = new AccessibleControlEvent(folder.getAccessible());
+    hit.childID = 1;
+    elements.getChildAtPoint(hit);
+    assertSame(elements.element(folder.getItem(1)), hit.accessible);
+  }
+
+  @Test
+  void aTabsElementAnswersItsNameRoleBoundsAndSelection() {
+    CTabItem second = folder.getItem(1);
+    AccessibleEvent name = new AccessibleEvent(folder.getAccessible());
+    name.childID = ACC.CHILDID_SELF;
+    new CocoaTabElements.TabText(second).getName(name);
+    assertEquals("tab & 1", name.result);
+    CocoaTabElements.TabState state = new CocoaTabElements.TabState(folder, second);
+    AccessibleControlEvent event = new AccessibleControlEvent(folder.getAccessible());
+    event.childID = ACC.CHILDID_SELF;
+    state.getRole(event);
+    assertEquals(ACC.ROLE_TABITEM, event.detail);
+    state.getSelection(event);
+    assertEquals(ACC.CHILDID_NONE, event.childID, "the unselected tab");
+    folder.setSelection(1);
+    state.getSelection(event);
+    assertEquals(ACC.CHILDID_SELF, event.childID, "the selected tab");
+    // CTabFolder lays the selected tab out again, and marks it showing, on its next layout.
+    folder.layout(true, true);
+    while (display.readAndDispatch()) {
+      // drain
+    }
+    event.width = -1;
+    state.getLocation(event);
+    Rectangle bounds = second.getBounds();
+    Point at = folder.toDisplay(bounds.x, bounds.y);
+    assertEquals(new Rectangle(at.x, at.y, bounds.width, bounds.height), bounds(event));
+  }
+
+  @Test
+  void anUnselectedTabsShowMenuActionSelectsItBeforeTheKeyboardMenuDetect() {
+    final CTabItem second = folder.getItem(1);
+    final List<String> seen = new ArrayList<String>();
+    folder.addListener(
+        SWT.Selection,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            seen.add("selection " + (event.item == second));
+          }
+        });
+    folder.addListener(
+        SWT.MenuDetect,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            seen.add(
+                "menu "
+                    + (event.detail == SWT.MENU_KEYBOARD)
+                    + " "
+                    + (folder.getSelection() == second));
+            event.doit = false;
+          }
+        });
+    CocoaTabElements.TabMenu menu = new CocoaTabElements.TabMenu(folder, second);
+    AccessibleActionEvent event = new AccessibleActionEvent(folder.getAccessible());
+    menu.getActionCount(event);
+    assertEquals(1, event.count);
+    event.index = 0;
+    menu.getName(event);
+    assertEquals(CocoaAccessibleLabels.SHOW_MENU, event.result);
+    menu.getDescription(event);
+    assertEquals(UiText.ACCESSIBLE_SHOW_MENU.text(), event.result);
+    event.result = null;
+    menu.doAction(event);
+    assertEquals(ACC.OK, event.result);
+    assertSame(second, folder.getSelection());
+    assertEquals(List.of("selection true", "menu true true"), seen);
+    seen.clear();
+    menu.doAction(event);
+    assertEquals(List.of("menu true true"), seen, "the selected tab sends no selection");
+  }
+
+  private static Rectangle bounds(AccessibleControlEvent event) {
+    return new Rectangle(event.x, event.y, event.width, event.height);
+  }
+}

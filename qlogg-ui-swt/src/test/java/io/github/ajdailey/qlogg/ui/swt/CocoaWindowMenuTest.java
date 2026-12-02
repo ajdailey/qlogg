@@ -46,10 +46,12 @@ import org.junit.jupiter.api.io.TempDir;
  * tracks. On the log and filtered views, with the pointer moved off the window, the action is
  * listed and three calls in a row each open the menu. Every file and results tab lists QLogg's
  * {@code AXShowMenu} as its only action, described as {@code ACCESSIBLE_SHOW_MENU}, and the
- * selected tab's action opens its menu below it. Each case records the requested point, AppKit's
- * rise above it and every window frame to {@code target/diagnostics/cocoa-accessible/}. Pins {@link
+ * selected tab's action opens its menu below it; an unselected file tab's selects that tab and
+ * opens its menu below it. Each case records the requested point, AppKit's rise above it and every
+ * window frame to {@code target/diagnostics/cocoa-accessible/}. Pins {@link
  * MenuBehavior#popupLocation} against AppKit's rise above the requested point, and against a log
- * view menu that opened on some calls only with the pointer off the window (macOS 27, G2).
+ * view menu that opened on some calls only with the pointer off the window (macOS 27, G2), and
+ * against an unselected tab's action opening the selected tab's menu.
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -63,6 +65,7 @@ class CocoaWindowMenuTest {
   private Display display;
   private SlotWindows windows;
   private MainWindow window;
+  private ApplicationController controller;
   private DocumentController document;
   private final StringBuilder report = new StringBuilder();
 
@@ -71,7 +74,7 @@ class CocoaWindowMenuTest {
     assumeTrue("cocoa".equals(SWT.getPlatform()), "AXShowMenu and NSApp.windows are cocoa");
     display = new Display();
     windows = new SlotWindows(display, temp.resolve("config"), ThemeMode.LIGHT, null);
-    final ApplicationController controller = windows.open(40, 40, 1000, 640);
+    controller = windows.open(40, 40, 1000, 640);
     final MainWindowSlot slot = windows.slots.get(0);
     Path file =
         Files.writeString(
@@ -185,6 +188,34 @@ class CocoaWindowMenuTest {
     tabActionsOpenTheMenu("result-tab-action", sets);
   }
 
+  @Test
+  void anUnselectedTabsShowMenuActionSelectsItAndOpensItsMenuBelowIt() throws Exception {
+    Path second = Files.writeString(temp.resolve("second.log"), "mock line e\n");
+    controller.open(List.of(new FileRequest(second, 0)));
+    final CTabFolder tabs = window.tabStrip().tabs();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tabs.getItemCount() == 2;
+          }
+        },
+        "second document open");
+    tabs.setSelection(0);
+    tabs.forceFocus();
+    settle(300);
+    List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
+    assertTrue(elements.size() > 1, report.toString());
+    report.append("actions ").append(CocoaObjc.actionNames(elements.get(1).longValue()));
+    report.append('\n');
+    Rectangle frame = showMenu(elements.get(1).longValue());
+    report.append("selected after the action ").append(tabs.getSelectionIndex()).append('\n');
+    assertEquals(1, tabs.getSelectionIndex(), report.toString());
+    assertTrue(
+        near("file-tab-unselected-action", KeyboardMenu.below(tabs, tabs.getItem(1)), frame),
+        report.toString());
+  }
+
   /**
    * Reads each tab element's actions and the description of {@code AXShowMenu}, performs it on the
    * selected tab's element, and checks the menu's place below that tab.
@@ -223,8 +254,12 @@ class CocoaWindowMenuTest {
   /** Performs {@code AXShowMenu} on an element and checks the menu's place as above. */
   private void check(String label, long view, Point expected) {
     report.append("actions ").append(CocoaObjc.actionNames(view)).append('\n');
+    assertTrue(near(label, expected, showMenu(view)), report.toString());
+  }
+
+  /** Checks a menu window's place against a point, as above, and records both. */
+  private boolean near(String label, Point expected, Rectangle frame) {
     Point requested = MenuBehavior.PLATFORM.popupLocation(expected);
-    Rectangle frame = showMenu(view);
     Rectangle screen = display.getPrimaryMonitor().getBounds();
     boolean fits = frame != null && expected.y + frame.height <= screen.y + screen.height;
     boolean near =
@@ -253,7 +288,7 @@ class CocoaWindowMenuTest {
     }
     report.append(near ? "" : " FAR").append('\n');
     CocoaObjc.save("window-" + label + "-menu-place", report);
-    assertTrue(near, report.toString());
+    return near;
   }
 
   /**
