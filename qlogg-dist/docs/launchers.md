@@ -87,8 +87,8 @@ message, pauses and exits 1.
 ## JVM options file
 
 `qlogg.exe` and, outside Darwin, `bin/qlogg` append the options of
-`qlogg.vmoptions` to their own. File locations, format and bounds are in the
-user guide's [JVM options file](../../docs/user-guide.md#jvm-options-file).
+`qlogg.vmoptions` to their own. File locations, format and bounds are in
+[JVM options file](../../docs/command-line.md#jvm-options-file).
 
 | | `qlogg.exe` | `bin/qlogg` |
 |---|---|---|
@@ -104,8 +104,7 @@ each file is read and checked, so a fault passes none of them.
 an out-of-range flag; an option HotSpot refuses after parsing ends the process
 itself (`vm_exit_during_initialization`), with its message on stderr, exit 1
 and no dialog. The jpackage launcher of `QLogg.app` ignores
-`JDK_JAVA_OPTIONS`, so the macOS app reads no options file. The `.deb` and
-`.rpm` do not list the file, so a package removal leaves it.
+`JDK_JAVA_OPTIONS`, so the macOS app reads no options file.
 
 ## Names outside the ANSI code page
 

@@ -176,8 +176,8 @@ the split gate, coverage, archives and the container build;
 - On Windows, `qlogg.exe` runs QLogg in its own process, one build per
   architecture, and passes file names as given, also names outside the
   Windows code page for non-Unicode programs. `qlogg.cmd` beside it does the
-  same where Windows blocks the `.exe`; rules and limits are in the user
-  guide's [Command line](docs/user-guide.md#command-line).
+  same where Windows blocks the `.exe`; rules and limits are in
+  [Windows launchers](docs/command-line.md#windows-launchers).
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
   setups with Authenticode; `qlogg.cmd` and local builds carry no signature.
   See [First launch](#first-launch).
@@ -200,11 +200,12 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | `+line:N` | Open the next file at line N |
 
 `qlogg --help` prints every option. The user guide's
-[Command line](docs/user-guide.md#command-line) has the full table, the exit
-statuses and the Windows launchers' rules. To raise the maximum heap on Windows
+[Command line](docs/user-guide.md#command-line) has the full table;
+[Command line](docs/command-line.md) has the exit statuses, the Windows
+launchers' rules and the JVM options file. To raise the maximum heap on Windows
 or Linux, put an option such as `-Xmx8g` in `qlogg.vmoptions` beside
 `qlogg.exe` or in the install folder
-([JVM options file](docs/user-guide.md#jvm-options-file)).
+([JVM options file](docs/command-line.md#jvm-options-file)).
 
 ## Settings directory
 
@@ -224,7 +225,7 @@ the files.
 | `qlogg-core/` | Threads, memory budget, file access, encoding, line index, documents and viewport; no SWT, no logging dependency |
 | `qlogg-app/` | Command line, key bindings, controllers, view contracts, settings, search history and filters, About facts; no SWT |
 | `qlogg-ui-swt/` | SWT views: main window, log views, search and quick find bars, dialogs; the toolbar and menu icon set (`src/icons/*.svg`), rendered to PNG at build time |
-| `qlogg-launcher/` | Composition, logging configuration, architecture rules |
+| `qlogg-launcher/` | Composition, logging configuration, architecture rules (`qlogg-launcher/docs/architecture-rules.md`) |
 | `qlogg-dist/` | Universal jar, launchers, runtimes, archives, Windows installers and Linux packages; icons |
 | `qlogg-bench/` | Benchmark harness, JMH probes and comparison scripts; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
@@ -234,6 +235,7 @@ the files.
 | `docs/installing.md` | Downloads, Windows setup, silent setup |
 | `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap, WinGet |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide Help > User Guide shows, and its screenshots |
+| `docs/command-line.md` | Exit statuses, Windows launchers, JVM options file |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock logs (Linux) |
 
 ## Documents
@@ -241,12 +243,14 @@ the files.
 | Document | Covers |
 |---|---|
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
-| [`qlogg-core/TESTING.md`](qlogg-core/TESTING.md), [`qlogg-app/TESTING.md`](qlogg-app/TESTING.md), [`qlogg-ui-swt/TESTING.md`](qlogg-ui-swt/TESTING.md), [`qlogg-dist/TESTING.md`](qlogg-dist/TESTING.md) | Test strategy and coverage by class |
+| [`qlogg-core/TESTING.md`](qlogg-core/TESTING.md), [`qlogg-app/TESTING.md`](qlogg-app/TESTING.md), [`qlogg-ui-swt/TESTING.md`](qlogg-ui-swt/TESTING.md), [`qlogg-launcher/TESTING.md`](qlogg-launcher/TESTING.md), [`qlogg-dist/TESTING.md`](qlogg-dist/TESTING.md) | Test strategy and coverage by class |
 | [`docs/user-guide.md`](docs/user-guide.md) | The user guide |
+| [`docs/command-line.md`](docs/command-line.md) | Usage lines, exit statuses, Windows launchers, JVM options file |
 | [`docs/installing.md`](docs/installing.md) | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
 | [`docs/building.md`](docs/building.md) | Build commands, GUI tests, split gate, coverage, archives, container build |
 | [`docs/ci.md`](docs/ci.md) | CI jobs, signing and its setup, releases, code scanning, dependency checks |
 | [`docs/distribution.md`](docs/distribution.md) | Package repository, Homebrew tap, WinGet |
 | [`qlogg-dist/docs/windows-setup.md`](qlogg-dist/docs/windows-setup.md) | The NSIS setup and uninstaller |
+| [`qlogg-launcher/docs/architecture-rules.md`](qlogg-launcher/docs/architecture-rules.md) | ArchUnit rules, their reasons and fixtures |
 | [`qlogg-dist/docs/launchers.md`](qlogg-dist/docs/launchers.md) | `qlogg.exe`, `qlogg.cmd`, the JVM options file, names outside the ANSI code page |
 | [`NOTICE`](NOTICE), [`qlogg-dist/src/dist/THIRD-PARTY.txt`](qlogg-dist/src/dist/THIRD-PARTY.txt) | Licenses of shipped components |
