@@ -41,9 +41,9 @@ import org.eclipse.swt.widgets.Shell;
  * <p>Showing a top menu syncs that menu's items and its listed entries only. Enablement of every
  * item also follows each document event ({@link #syncEnablement}), because a disabled item's
  * accelerator does not fire. The Encoding menu's common charsets are created with the menu bar and
- * the Other cascade, disabled and empty, is filled once by {@link #encodingsLoaded}; neither is
- * rebuilt, and a show updates their enablement and radio selection. {@link #apply} changes the keys
- * of the built bar and never replaces it. Call on the UI thread.
+ * the Other cascade, disabled and empty, is filled once by {@link #encodingsLoaded} over several UI
+ * turns; neither is rebuilt, and a show updates their enablement and radio selection. {@link
+ * #apply} changes the keys of the built bar and never replaces it. Call on the UI thread.
  */
 final class MainMenuBar {
   /** Widget data of the items the menus list after their commands. */
@@ -62,6 +62,7 @@ final class MainMenuBar {
 
   private MenuItem otherEncodings;
   private boolean otherLoaded;
+  private EncodingSlices otherFill;
   private Menu openedFilesMenu;
   private CommandGroup openedFilesGroup;
   private Menu recentMenu;
@@ -141,6 +142,10 @@ final class MainMenuBar {
     commonEncodingItems.clear();
     selectedEncodings.clear();
     otherLoaded = false;
+    if (otherFill != null) {
+      otherFill.stop();
+      otherFill = null;
+    }
     openedFilesMenu = null;
     recentMenu = null;
     // Recently Closed.
@@ -608,23 +613,35 @@ final class MainMenuBar {
   }
 
   /**
-   * Fills the Other cascade with every charset not listed above it and applies the current check.
-   * Later calls for the same menu bar do nothing.
+   * Fills the Other cascade with every charset not listed above it, {@link EncodingSlices#SLICE}
+   * per UI turn, then applies the current enablement and check. Later calls for the same menu bar
+   * do nothing; {@link #build} stops a running fill.
    *
    * @param choices the runtime's choices
    */
   void encodingsLoaded(EncodingChoices choices) {
-    if (otherLoaded || otherEncodings == null || otherEncodings.isDisposed()) {
+    if (otherLoaded || otherFill != null || otherEncodings == null || otherEncodings.isDisposed()) {
       return;
     }
-    Menu all = otherEncodings.getMenu();
+    List<Charset> pending = new ArrayList<Charset>();
     for (Charset charset : choices.other()) {
       if (!encodingItems.containsKey(charset.name())) {
-        encodingItem(all, charset);
+        pending.add(charset);
       }
     }
-    otherLoaded = true;
-    syncEncodings();
+    otherFill =
+        EncodingSlices.start(
+            otherEncodings,
+            pending,
+            this::encodingItem,
+            new Runnable() {
+              @Override
+              public void run() {
+                otherFill = null;
+                otherLoaded = true;
+                syncEncodings();
+              }
+            });
   }
 
   private MenuItem encodingItem(Menu menu, final Charset charset) {

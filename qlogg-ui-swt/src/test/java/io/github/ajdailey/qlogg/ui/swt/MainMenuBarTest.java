@@ -51,9 +51,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * {@link MainMenuBar}: showing a top menu syncs that menu only, and the Encoding menu's charset
  * items survive every show while the radio selection follows the shown file's forced charset, and
- * the Other cascade stays disabled and empty until the charset list arrives from its worker. The
- * command items carry their icons where the platform shows menu images: on GTK 3, and on no item on
- * GTK 4.
+ * the Other cascade stays disabled and empty until the charset list arrives from its worker, then
+ * fills {@link EncodingSlices#SLICE} items per UI turn. The command items carry their icons where
+ * the platform shows menu images: on GTK 3, and on no item on GTK 4.
  */
 @Tag("swt")
 class MainMenuBarTest {
@@ -245,7 +245,8 @@ class MainMenuBarTest {
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
-                return all.getItemCount() > 0;
+                return EncodingChoices.loaded() != null
+                    && all.getItemCount() == otherNames(EncodingChoices.loaded()).size();
               }
             },
             BOUND));
@@ -319,12 +320,89 @@ class MainMenuBarTest {
         new EncodingChoices(
             List.of(StandardCharsets.UTF_8, StandardCharsets.UTF_16LE), List.of(extra));
     waiting.get(0).loaded(choices);
-    assertTrue(other.getEnabled());
+    assertEquals(0, other.getMenu().getItemCount());
+    awaitEnabled(other);
     assertEquals(1, other.getMenu().getItemCount());
     assertEquals(extra, other.getMenu().getItem(0).getData());
     waiting.get(0).loaded(choices);
+    drain();
     assertEquals(1, other.getMenu().getItemCount());
     assertEquals(List.of("UTF-16LE"), selected(encoding));
+  }
+
+  /** Regression: one UI task added every charset, 180 to 240 ms on GTK 4. */
+  @Test
+  void otherFillsInOrderASliceAtATime() throws Exception {
+    final List<EncodingChoices.Listener> waiting = new ArrayList<EncodingChoices.Listener>();
+    window.setEncodingSource(
+        new MainWindow.EncodingSource() {
+          @Override
+          public void load(EncodingChoices.Listener listener) {
+            waiting.add(listener);
+          }
+        });
+    attach();
+    Menu encoding = window.encodingMenu();
+    MenuItem other = encoding.getItem(encoding.getItemCount() - 1);
+    Menu all = other.getMenu();
+    EncodingChoices choices = EncodingChoices.available();
+    List<String> expected = otherNames(choices);
+    assertTrue(expected.size() > EncodingSlices.SLICE, expected.toString());
+    waiting.get(0).loaded(choices);
+    waiting.get(0).loaded(choices);
+    assertEquals(0, all.getItemCount());
+    int previous = 0;
+    int turns = 0;
+    while (all.getItemCount() < expected.size()) {
+      display.readAndDispatch();
+      int count = all.getItemCount();
+      assertTrue(count - previous <= EncodingSlices.SLICE, (count - previous) + " in one turn");
+      previous = count;
+      turns++;
+      assertTrue(turns < 10_000, "Other still filling at " + count + " items");
+    }
+    assertTrue(turns > 1, turns + " turns");
+    drain();
+    List<String> names = new ArrayList<String>();
+    for (MenuItem item : all.getItems()) {
+      names.add(((Charset) item.getData()).name());
+    }
+    assertEquals(expected, names);
+  }
+
+  /** The names of the charsets Other lists: those the common items do not. */
+  private static List<String> otherNames(EncodingChoices choices) {
+    List<String> common = new ArrayList<String>();
+    for (Charset charset : EncodingChoices.commonCharsets()) {
+      common.add(charset.name());
+    }
+    List<String> names = new ArrayList<String>();
+    for (Charset charset : choices.other()) {
+      if (!common.contains(charset.name()) && !names.contains(charset.name())) {
+        names.add(charset.name());
+      }
+    }
+    return names;
+  }
+
+  private void awaitEnabled(final MenuItem item) {
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return item.getEnabled();
+              }
+            },
+            BOUND),
+        "enabled");
+  }
+
+  private void drain() {
+    while (display.readAndDispatch()) {
+      // Runs queued work.
+    }
   }
 
   // Menu item icons.

@@ -1,23 +1,28 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
+import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A launch's side of the single-instance handoff: reads {@code instance.endpoint}, connects to the
  * loopback port, proves the token through HMAC over fresh nonces after the primary has proved it,
  * and sends the files. Blocking; the launcher calls it before the Display exists. A client that
  * receives anything but a valid proof sends nothing further, so no file reaches a process that does
- * not hold the token. An endpoint {@link EndpointFile} does not trust ends the handoff as a missing
- * one does.
+ * not hold the token. An endpoint {@link EndpointFile} refuses is waited on as a missing one is.
  */
 public final class InstanceClient {
-  /** How long a missing endpoint file is waited for: the primary writes it right after binding. */
+  /**
+   * How long a missing endpoint file, or one {@link EndpointFile} refuses, is waited for: the
+   * primary writes it right after binding.
+   */
   public static final Duration ENDPOINT_WAIT = Duration.ofSeconds(2);
 
   /** Longest connect. */
@@ -30,6 +35,8 @@ public final class InstanceClient {
   public static final Duration EXCHANGE_BOUND = Duration.ofSeconds(35);
 
   private static final long ENDPOINT_POLL_MILLIS = 50;
+
+  private static final Logger LOG = LoggerFactory.getLogger(InstanceClient.class);
 
   private InstanceClient() {}
 
@@ -106,14 +113,35 @@ public final class InstanceClient {
     }
   }
 
+  /**
+   * Identifies the primary {@code instance.endpoint} names now, so a launch whose handoff failed
+   * can tell a new primary from the one that failed it.
+   *
+   * @param directory the settings directory
+   * @return a value each claim changes; null when no endpoint can be read
+   */
+  public static String endpointId(Path directory) {
+    try {
+      Endpoint endpoint = Endpoint.read(directory);
+      return endpoint.port() + " " + Protocol.encode(endpoint.token());
+    } catch (IOException e) {
+      if (LOG.isDebugEnabled()) {
+        LOG.debug("No endpoint to read: {}", LogText.oneLine(e.getMessage()));
+      }
+      return null;
+    }
+  }
+
   private static Endpoint awaitEndpoint(Path directory) throws IOException {
     long deadline = System.nanoTime() + ENDPOINT_WAIT.toNanos();
     while (true) {
       try {
         return Endpoint.read(directory);
-      } catch (NoSuchFileException e) {
+      } catch (NoSuchFileException | EndpointFile.EndpointRefusal e) {
         if (System.nanoTime() >= deadline) {
-          throw new IOException("No endpoint file", e);
+          throw e instanceof EndpointFile.EndpointRefusal
+              ? e
+              : new IOException("No endpoint file", e);
         }
         try {
           Thread.sleep(ENDPOINT_POLL_MILLIS);

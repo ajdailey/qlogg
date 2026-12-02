@@ -33,8 +33,9 @@ import org.slf4j.LoggerFactory;
  * <p>The file is Java properties with {@code version=1}; a file without {@code version} is read as
  * version 1, so an empty portable marker is valid. A file that cannot be read, is over {@link
  * #MAX_BYTES}, does not parse or has another version is malformed: defaults apply, one WARN names
- * it, and the first save copies it to {@code qlogg.conf.invalid} before replacing it. A value that
- * does not parse falls back to its default. A read-only settings directory disables saving with one
+ * it, and the first save copies it to {@code qlogg.conf.invalid} before replacing it. A save whose
+ * content is over {@link #MAX_BYTES} is refused with one WARN and the file stays. A value that does
+ * not parse falls back to its default. A read-only settings directory disables saving with one
  * WARN; other failed writes log through {@link FailedWrites}. Only file names and keys are logged,
  * never values.
  *
@@ -47,7 +48,7 @@ import org.slf4j.LoggerFactory;
  * differently sets {@link #pathsStale}, and the next save rewrites those keys in the file.
  */
 public final class ConfigStore {
-  /** Largest file read; a longer one is malformed. */
+  /** Largest file read or written; a longer one is malformed. */
   public static final int MAX_BYTES = 1 << 20;
 
   /** The format version written. */
@@ -253,7 +254,8 @@ public final class ConfigStore {
    *
    * @param before the settings the change started from
    * @param after the settings to save
-   * @return {@link SaveResult#REFUSED} when saving is disabled
+   * @return {@link SaveResult#REFUSED} when saving is disabled or the content is over {@link
+   *     #MAX_BYTES}
    */
   public SaveResult write(Preferences before, Preferences after) {
     lock.lock();
@@ -284,12 +286,21 @@ public final class ConfigStore {
         }
       }
       properties.setProperty(VERSION_KEY, VERSION);
+      byte[] content = format(properties);
+      if (content.length > MAX_BYTES) {
+        LOG.warn(
+            "{} not saved: {} bytes is over the {} bytes a load reads; the last save stays",
+            SettingsLocation.SETTINGS_FILE,
+            content.length,
+            MAX_BYTES);
+        return SaveResult.REFUSED;
+      }
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
         Files.copy(file, invalid, StandardCopyOption.REPLACE_EXISTING);
       }
       keepInvalid = false;
-      AtomicFiles.write(file, format(properties));
+      AtomicFiles.write(file, content);
       pathsStale = false;
       failures.written();
       return SaveResult.WRITTEN;

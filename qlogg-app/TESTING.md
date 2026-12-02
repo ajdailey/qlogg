@@ -111,7 +111,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `StateStoresTest` | Session and position keys round-tripping (time offset, sync group, columns, rotated and filter tabs, Search in Folder fields, window bounds), malformed values as defaults, the 4 MiB session load cap, file-name case rules |
 | `ErrorExitMarkerTest` | The error-exit marker's write, `markShown`, `clear`, and a write that fails |
 | `ColumnFileTest` | `columns.*` keys round-tripping, 256 names per format with the least recently shown dropped, invalid entries skipped on load |
-| `ConfigStoreTest` | `qlogg.conf` per-OS defaults (`follow.keepClosed`, `monitor.watchService`, `windows-1252`), view and timestamp settings round-tripping, invalid values falling back, a refused save leaving saving on |
+| `ConfigStoreTest` | `qlogg.conf` per-OS defaults (`follow.keepClosed`, `monitor.watchService`, `windows-1252`), view and timestamp settings round-tripping, invalid values falling back, a refused save leaving saving on, a save over 1 MiB refused with the file kept |
 | `SettingsLocationTest` | Settings directory choice: `--settings`, the portable markers, the per-user directory per OS, `qlogg.home` |
 | `InstallPathsTest` | Paths written relative under a portable or explicit installation and absolute otherwise, through links and `..`; `stale` |
 | `SavedPathsTest` | Every path key read back after a portable installation moves; absolute keys from an earlier version rewritten once |

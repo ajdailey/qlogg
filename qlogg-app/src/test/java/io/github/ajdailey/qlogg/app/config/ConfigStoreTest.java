@@ -249,6 +249,19 @@ class ConfigStoreTest {
   }
 
   @Test
+  void aSaveOverTheLimitIsRefusedAndTheFileStays() throws IOException {
+    String big = "future.key=" + "x".repeat(ConfigStore.MAX_BYTES - 100) + "\n";
+    Files.writeString(conf(), big);
+    ConfigStore store = store(temp);
+    Preferences loaded = store.load();
+    Preferences longer = loaded.withSearchHistory(List.of("y".repeat(200)));
+    assertEquals(SaveResult.REFUSED, store.write(loaded, longer));
+    assertEquals(big, Files.readString(conf()));
+    assertEquals(loaded, store(temp).load());
+    assertFalse(Files.exists(invalid()));
+  }
+
+  @Test
   void aReadOnlyDirectoryDisablesSaving() throws IOException {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
     Path dir = Files.createDirectory(temp.resolve("read-only"));

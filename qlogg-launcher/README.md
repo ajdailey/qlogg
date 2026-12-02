@@ -76,10 +76,21 @@ files arrive and 200 ms pass with no further one, or 1 s passes with none, and
 the launch hands off what came, possibly nothing. Elsewhere `await` returns no
 files at once. The bounds are unmeasured.
 
-A failure at any step, an endpoint file another account could have written
-included (`EndpointFile`), logs one WARN, and the launch opens its own window
-as with `-m`. A launch that stays opens the debug log file when `-l` or
-`log.file` asks for it.
+After a failed handoff `Launcher.awaitSuccessor` polls for up to 2 s, so when a
+primary quits or dies one launch becomes the primary and the others hand over to
+it:
+
+| Poll result | Launch |
+|---|---|
+| `InstanceServer.claim` succeeds | Primary |
+| A different endpoint appears | Hands off again, at most 3 attempts in all |
+| Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window, as with `-m` |
+
+An endpoint file another account could have written (`EndpointFile`) is
+waited on for 2 s and polled for 2 s more, so the launch opens its own window
+after 4 s. A failed claim or settings directory logs one WARN and runs `ALONE`
+at once. A launch that stays opens the debug log file when `-l` or `log.file`
+asks for it.
 
 ### Names a launch does not open
 
@@ -152,7 +163,8 @@ posts `WindowSet.openHandoff`.
 
 Quit closes the server first on its lifecycle worker. `Gui` closes it on exit
 before `Workers.close`, including an exit before the first window (SWT failed
-to load), so held launches get `ERR` and open their own windows.
+to load), so held launches get `ERR` and go to a successor or their own
+windows (`awaitSuccessor`).
 
 ### Shutdown hook
 

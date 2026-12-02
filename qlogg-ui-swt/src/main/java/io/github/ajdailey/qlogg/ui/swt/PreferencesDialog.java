@@ -53,9 +53,9 @@ import org.eclipse.swt.widgets.Text;
  * Tools > Preferences: General, View, File, Shortcuts and Advanced tabs over the settings. OK and
  * Apply hand the settings changed in the dialog to the controller, which saves them and applies
  * them at once, except the result limit, read at the next start. The Shortcuts tab edits overrides
- * on top of the default keymap: a key field records one or two strokes, Add refuses keys another
- * command holds, Default Keys returns the selected command to its defaults and Restore All Defaults
- * drops every override. Modeless; it returns at once.
+ * on top of the default keymap: a key field records one or two strokes, menu keys included ({@link
+ * KeyCapture}), Add refuses keys another command holds, Default Keys returns the selected command
+ * to its defaults and Restore All Defaults drops every override. Modeless; it returns at once.
  */
 final class PreferencesDialog {
   /**
@@ -344,6 +344,7 @@ final class PreferencesDialog {
     GridData captureData = new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1);
     captureData.widthHint = 160;
     capture.setLayoutData(captureData);
+    KeyCapture.install(capture);
     Button clear =
         Dialogs.button(
             editor,
@@ -410,16 +411,6 @@ final class PreferencesDialog {
             }
             event.doit = false;
             record(stroke);
-          }
-        });
-    capture.addListener(
-        SWT.Traverse,
-        new Listener() {
-          @Override
-          public void handleEvent(Event event) {
-            if (event.detail == SWT.TRAVERSE_ESCAPE || event.detail == SWT.TRAVERSE_RETURN) {
-              event.doit = false;
-            }
           }
         });
     filter.addListener(

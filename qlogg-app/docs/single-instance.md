@@ -42,10 +42,11 @@ and must name the same file. Windows opens it without delete sharing, so it
 cannot be renamed while open; on POSIX the file key and `ctime` must match,
 and a rename sets `ctime`.
 
-An untrusted endpoint, or a step that fails (the user name does not resolve,
-`USERPROFILE` is not absolute, an ACL cannot be read), ends the handoff as a
-missing endpoint does: the launch opens its own window and the WARN names the
-step and the exception.
+`InstanceClient` waits on an untrusted endpoint, or one replaced while it is
+read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
+replace the file during the read. A refusal that outlasts the wait, or a step
+that fails (the user name does not resolve, `USERPROFILE` is not absolute),
+fails the handoff, and the launcher's WARN names the step and the exception.
 
 The settings directory is not checked. Another account that can write it can
 delete or rename the endpoint but cannot create a file the user owns. Deleting
@@ -77,11 +78,13 @@ that exits 0 knows the receiver has its files.
 - Held files are bounded by the connection cap: 4 requests of at most 256 files
   and 1 MiB.
 - `close`, or 30 s after `claim` without `deliverTo`, answers the held requests
-  `ERR`. A primary that dies closes the connections. Either way the client
-  opens its own window, so a held file is not lost.
+  `ERR`. A primary that dies closes the connections. Either way the launch
+  hands off to the next primary, becomes it, or opens its own window, so a
+  held file is not lost.
 - An interrupt of the accept thread ends it; an interrupt during a held wait
   answers that request `ERR`. Either leaves the interrupt flag set.
-- Past the backlog a connect fails and the launch opens its own window.
+- Past the backlog a connect fails; with no new primary the launch opens its
+  own window.
 
 `close` stops accepting, deletes the endpoint, then releases the lock. Call it
 before `Workers.close`, which waits for the accept thread.
@@ -89,8 +92,8 @@ before `Workers.close`, which waits for the accept thread.
 ## Handing off
 
 `InstanceClient.handOff` reads the endpoint, waiting up to 2 s while it is
-missing, connects within 1 s and runs the exchange within 35 s. The 35 s bound
-outlasts the 30 s hold, so the client reads the `ERR`.
+missing or refused, connects within 1 s and runs the exchange within 35 s. The
+35 s bound outlasts the 30 s hold, so the client reads the `ERR`.
 
 ```text
 C: QLOGG 1 HELLO nonceC
@@ -116,7 +119,10 @@ S: OK | ERR
   lines) gets `ERR` after the server reads its remaining lines up to `END`: a
   socket closed with unread bytes sends a reset, and on Windows the reset
   discards the `ERR` before the client reads it.
-- Every step throws `IOException`, and the launcher then opens its own window.
+- Every step throws `IOException`. The launcher then waits for a successor
+  primary (`InstanceClient.endpointId` tells a new endpoint from the one that
+  failed) and opens its own window when none comes
+  ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one
 deadline, because `ArchitectureTest` bans `java.net.Socket`, whose timeouts a

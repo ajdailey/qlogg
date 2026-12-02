@@ -36,6 +36,24 @@ class NsisFilesTest {
   }
 
   @Test
+  void uninstallListDeletesEachFileThenEachFolderDeepestFirstWithRebootFallback() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QLOGG_UNINSTALL_FILES\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QLOGG_UNINSTALL_FILES\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\$$mock.txt\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\lib\\qlogg.jar\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\qlogg.exe\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\runtime\\bin\\java.exe\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\runtime\\bin\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\runtime\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\lib\"\n"
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start, nsh.indexOf("!macroend\n", start) + 10));
+  }
+
+  @Test
   void findHeldCallsTheFunctionForEachFileByRelativePath() throws Exception {
     String nsh = generate();
     int start = nsh.indexOf("!macro QLOGG_FIND_HELD FUNC\n");

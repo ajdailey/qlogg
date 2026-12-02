@@ -124,7 +124,7 @@ because a GTK 4 `TabFolder` measures a wrapping label on one line.
 |---|---|
 | View | The family list is `Display.getFontList`. Changing the size or family clears the zoom |
 | File | The default encoding box (`EncodingCombo`) lists the common charsets and the current one at once, then every `EncodingChoices` charset when `loadEncodingChoices` delivers them, keeping the selection |
-| Shortcuts | Every command with its keys, an override marked `(changed)`. The key field records one or two strokes; Add appends them through `ShortcutAdd`, and an Add that changes nothing shows why below the editor |
+| Shortcuts | Every command with its keys, an override marked `(changed)`. The key field records one or two strokes. While it has focus it takes every key stroke but Tab and Shift+Tab (`KeyCapture`): every menu item of the Display's menu bars and of `MenuBehavior.applicationMenuItems` holds no accelerator until focus leaves or the field is disposed, so a menu key such as `Cmd+S` reaches the field; on macOS the menu bar takes a key equivalent before the focused control. Add appends the strokes through `ShortcutAdd`, and an Add that changes nothing shows why below the editor |
 | Folding | OK and Apply check the patterns first (`FoldRulesText`); a refused pattern applies nothing, selects the tab and shows the reason under the patterns |
 
 ## Timestamp dialogs

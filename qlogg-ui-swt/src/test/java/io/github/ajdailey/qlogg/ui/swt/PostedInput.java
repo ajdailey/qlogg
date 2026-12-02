@@ -18,7 +18,7 @@ import org.eclipse.swt.widgets.Event;
  * and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code Display.post}
  * fails. Posts a primary-button click through XTest on both, since a posted mouse event does not
  * reach a {@code CTabFolder} under Xvfb on GTK 3. Skips the test where neither reaches the display.
- * Callers run on GTK only.
+ * Callers run on GTK only, apart from {@link #ctrl}, which also posts on win32.
  */
 final class PostedInput {
   private static final Duration SETTLE = Duration.ofMillis(20);
@@ -77,6 +77,29 @@ final class PostedInput {
    */
   static void f6(Display display, boolean shift) {
     press(display, shift, SWT.F6, "ffc3");
+  }
+
+  /**
+   * Presses Ctrl and a lower-case letter together, then releases them.
+   *
+   * @param display the Display
+   * @param letter the letter, {@code a} to {@code z}
+   */
+  static void ctrl(Display display, char letter) {
+    if (Gtk4.active()) {
+      xtest(display, XTEST, "ffe3", Integer.toHexString(letter));
+      return;
+    }
+    post(display, key(SWT.KeyDown, SWT.CTRL));
+    Event down = new Event();
+    down.type = SWT.KeyDown;
+    down.character = letter;
+    post(display, down);
+    Event up = new Event();
+    up.type = SWT.KeyUp;
+    up.character = letter;
+    post(display, up);
+    post(display, key(SWT.KeyUp, SWT.CTRL));
   }
 
   /**

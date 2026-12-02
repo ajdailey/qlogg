@@ -36,9 +36,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Without {@code -m}, a launch that takes the instance lock becomes the primary and {@link Gui}
  * accepts handoffs; otherwise it hands its files to the primary, waiting for a primary still
- * starting, and exits 0. Any handoff failure, or a settings directory another user owns or can
- * write, logs one WARN and the launch opens its own window, as with {@code -m}. A handing launch
- * without file arguments first collects the files the platform sends as open-document events
+ * starting, and exits 0. A launch tries up to 3 handoffs, each after the first once a new primary
+ * has written its endpoint, and becomes the primary when it claims the lock a quitting primary
+ * released. A handoff that fails with no successor, or a settings directory another user owns or
+ * can write, logs one WARN and the launch opens its own window, as with {@code -m}. A handing
+ * launch without file arguments first collects the files the platform sends as open-document events
  * ({@link OpenDocuments}); a primary receives them through {@code AppMenu}.
  *
  * <p>Records logged after the command line parses and before the debug log file opens are kept
@@ -49,6 +51,11 @@ public final class Launcher {
   static final int EXIT_USAGE = 1;
   static final int EXIT_SWT = 3;
   static final int EXIT_UI_FAILURE = 4;
+
+  /** Handoffs one launch tries; each one after the first needs a new primary. */
+  private static final int HANDOFF_ATTEMPTS = 3;
+
+  private static final long SUCCESSOR_POLL_MILLIS = 50;
 
   private static final Logger LOG = LoggerFactory.getLogger(Launcher.class);
 
@@ -241,25 +248,75 @@ public final class Launcher {
     }
     try {
       primary = InstanceServer.claim(directory);
-      if (primary != null) {
-        return Handoff.PRIMARY;
-      }
-      if (showsMessage) {
-        LOG.info("An instance is running; this launch opens its own window for its message");
-        return Handoff.ALONE;
-      }
-      List<FileRequest> files = request.files().isEmpty() ? openedDocuments() : request.files();
-      grantForeground();
-      InstanceClient.handOff(directory, files, request.follow());
-      if (LOG.isInfoEnabled()) {
-        LOG.info("Handed {} files to the running instance", files.size());
-      }
-      return Handoff.HANDED;
     } catch (IOException e) {
-      LOG.warn(
-          "Handoff to the running instance failed; opening a window: {}",
-          LogText.oneLine(e.getMessage()));
+      LOG.warn("Single-instance handoff off: {}", LogText.oneLine(e.getMessage()));
       return Handoff.ALONE;
+    }
+    if (primary != null) {
+      return Handoff.PRIMARY;
+    }
+    if (showsMessage) {
+      LOG.info("An instance is running; this launch opens its own window for its message");
+      return Handoff.ALONE;
+    }
+    List<FileRequest> files = request.files().isEmpty() ? openedDocuments() : request.files();
+    grantForeground();
+    for (int attempt = 1; ; attempt++) {
+      String tried = InstanceClient.endpointId(directory);
+      try {
+        InstanceClient.handOff(directory, files, request.follow());
+        if (LOG.isInfoEnabled()) {
+          LOG.info("Handed {} files to the running instance", files.size());
+        }
+        return Handoff.HANDED;
+      } catch (IOException e) {
+        boolean next = attempt < HANDOFF_ATTEMPTS && awaitSuccessor(directory, tried);
+        if (primary != null) {
+          return Handoff.PRIMARY;
+        }
+        if (!next) {
+          LOG.warn(
+              "Handoff to the running instance failed; opening a window: {}",
+              LogText.oneLine(e.getMessage()));
+          return Handoff.ALONE;
+        }
+      }
+    }
+  }
+
+  /**
+   * Polls for what follows a failed handoff: this launch claims the lock, leaving {@link #primary}
+   * set, or another launch claims it and writes a new endpoint. Launches fail together when a
+   * primary ends, some before it releases the lock, so one claim attempt is not enough.
+   *
+   * @return false when neither happened within {@link InstanceClient#ENDPOINT_WAIT}, so the primary
+   *     that failed the handoff still holds the lock
+   */
+  private boolean awaitSuccessor(Path directory, String tried) {
+    long deadline = System.nanoTime() + InstanceClient.ENDPOINT_WAIT.toNanos();
+    try {
+      while (true) {
+        primary = InstanceServer.claim(directory);
+        if (primary != null) {
+          return true;
+        }
+        String now = InstanceClient.endpointId(directory);
+        if (now != null && !now.equals(tried)) {
+          return true;
+        }
+        if (System.nanoTime() >= deadline) {
+          return false;
+        }
+        Thread.sleep(SUCCESSOR_POLL_MILLIS);
+      }
+    } catch (IOException e) {
+      if (LOG.isDebugEnabled()) {
+        LOG.debug("No claim after the failed handoff: {}", LogText.oneLine(e.getMessage()));
+      }
+      return false;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
     }
   }
 

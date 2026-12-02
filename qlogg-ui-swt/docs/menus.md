@@ -31,6 +31,8 @@ Favorites, Search > Search Options, View > Folding).
   (`AcceleratorHold`, [main-window.md](main-window.md#input-and-commands)).
   The default second strokes that are also window keys: `Ctrl+,`
   (Preferences) on every platform and `Cmd+M` (Minimize) on macOS.
+- Every accelerator is 0 while the Preferences key field has focus
+  (`KeyCapture`, [dialogs.md](dialogs.md#preferences)).
 - A `check()` command is a check item, or a radio item when `MenuTable.radio`
   holds it
   ([qlogg-app](../../qlogg-app/docs/views-and-commands.md#commands-and-menus)
@@ -82,7 +84,7 @@ view's context menu. `MenuIcons.icon` maps each command to a `ToolIcons` name:
 | `toolWindowMenus` | nothing | nothing | nothing | the owner's menus on a tool window |
 | `systemCommands` | Minimize, Zoom | Minimize, Zoom | Minimize, Zoom | About, Preferences, Quit; none without a system menu |
 | `hookAppMenu` | nothing | nothing | nothing | connects the system application menu |
-| `applicationMenuItems` | none | none | none | the system menu's items |
+| `applicationMenuItems` | none | none | none | the system menu's items; on the first call Preferences, Hide, Hide Others and Quit take their native keys as accelerators, which SWT otherwise reads as 0, and a later call leaves them as a hold left them |
 | `popupLocation` | the point | the point | the point | moved down by `POPUP_RISE`: 6 pt through macOS 15, else 1 pt |
 | `showMenuRow` | `showSelection` / `showItem` | nothing | nothing | `showSelection` / `showItem` |
 
@@ -124,10 +126,13 @@ clipboard.
 
 The common items are created with the menu bar. Other stays empty and
 disabled until `ApplicationController.loadEncodingChoices` delivers the full
-list from a worker; `encodingsLoaded` then fills it once. A show sets the
-items' enablement and checks the shown file's forced charset, else Auto. The
-items under Other stay enabled; the disabled Other item keeps them out of
-reach. Each show keeps the same item objects.
+list from a worker; `encodingsLoaded` then fills it once through
+`EncodingSlices`, `SLICE` (5) charsets per posted task, and Other stays
+disabled until the last: one task adding all 152 held the GTK 4 UI thread
+180 to 240 ms (measured under Xvfb). `build` stops a running fill. A show
+sets the items' enablement and checks the shown file's forced charset, else
+Auto. The items under Other stay enabled; the disabled Other item keeps them
+out of reach. Each show keeps the same item objects.
 
 ### Radio items
 

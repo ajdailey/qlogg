@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.command.MenuTable;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
@@ -39,6 +40,20 @@ final class CocoaMenuBehavior implements MenuBehavior {
   /** This system's rise, from {@link #riseFor} of the OS seam's macOS major version. */
   static final int POPUP_RISE = riseFor(OsTraits.current().macMajorVersion());
 
+  /**
+   * The application-menu keys SWT sets natively, so {@link MenuItem#getAccelerator} reads 0 until
+   * {@link #applicationMenuItems} sets the same key through SWT.
+   */
+  private static final Map<Integer, Integer> APP_MENU_KEYS =
+      Map.of(
+          SWT.ID_PREFERENCES, SWT.MOD1 | ',',
+          SWT.ID_HIDE, SWT.MOD1 | 'h',
+          SWT.ID_HIDE_OTHERS, SWT.MOD1 | SWT.ALT | 'h',
+          SWT.ID_QUIT, SWT.MOD1 | 'q');
+
+  /** Item data marking an application-menu item whose native key is set through SWT. */
+  private static final String KEY_SET = "qlogg.appMenuKeySet";
+
   @Override
   public void decorate(Menu menu, ItemImages images) {}
 
@@ -62,10 +77,29 @@ final class CocoaMenuBehavior implements MenuBehavior {
     return display.getSystemMenu() != null ? MenuTable.APP_MENU_COMMANDS : Set.of();
   }
 
+  /**
+   * {@inheritDoc} On the first call Preferences, Hide, Hide Others and Quit get their native keys
+   * (Cmd+,, Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators, so a caller can clear and restore them as it
+   * does a menu bar's. A later call leaves the accelerators alone: setting them again would undo a
+   * caller's clear while it holds them.
+   */
   @Override
   public List<MenuItem> applicationMenuItems(Display display) {
     Menu menu = display.getSystemMenu();
-    return menu == null ? List.of() : List.of(menu.getItems());
+    if (menu == null) {
+      return List.of();
+    }
+    MenuItem[] items = menu.getItems();
+    for (MenuItem item : items) {
+      Integer key = APP_MENU_KEYS.get(item.getID());
+      if (key != null && item.getData(KEY_SET) == null) {
+        item.setData(KEY_SET, Boolean.TRUE);
+        if (item.getAccelerator() == 0) {
+          item.setAccelerator(key);
+        }
+      }
+    }
+    return List.of(items);
   }
 
   @Override

@@ -56,7 +56,8 @@ final class EndpointFile {
    * @param limit the most bytes
    * @return the content
    * @throws NoSuchFileException when there is no file
-   * @throws IOException when it is not trusted or cannot be read, naming the step and its exception
+   * @throws EndpointRefusal when it is not trusted or changed while it was read, naming the step
+   * @throws IOException when it cannot be read, naming the step and its exception
    */
   static byte[] read(Path file, int limit) throws IOException {
     return read(
@@ -76,7 +77,8 @@ final class EndpointFile {
    *     are ACLs, null when it is not an absolute path
    * @return the content
    * @throws NoSuchFileException when there is no file
-   * @throws IOException when it is not trusted or cannot be read, naming the step and its exception
+   * @throws EndpointRefusal when it is not trusted or changed while it was read, naming the step
+   * @throws IOException when it cannot be read, naming the step and its exception
    */
   static byte[] read(Path file, int limit, String user, Path profile) throws IOException {
     if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
@@ -109,13 +111,13 @@ final class EndpointFile {
     try (SeekableByteChannel channel = Files.newByteChannel(file, options(acl))) {
       bytes = Streams.readLimited(Channels.newInputStream(channel), limit);
       after = check(file, posix, acl, me, trusted);
-    } catch (EndpointRefusal e) {
+    } catch (EndpointRefusal | NoSuchFileException e) {
       throw e;
     } catch (IOException e) {
       throw new IOException("the endpoint file cannot be read: " + e, e);
     }
     if (!before.equals(after)) {
-      throw new IOException("the endpoint file was replaced while it was read");
+      throw new EndpointRefusal("the endpoint file was replaced while it was read");
     }
     return bytes;
   }
@@ -171,8 +173,11 @@ final class EndpointFile {
     }
   }
 
-  /** A refusal whose message already names its step. */
-  private static final class EndpointRefusal extends IOException {
+  /**
+   * A refused endpoint file, its message naming the step. {@link InstanceClient} waits on it as on
+   * a missing file: a new primary can replace the file while it is read.
+   */
+  static final class EndpointRefusal extends IOException {
     private static final long serialVersionUID = 1L;
 
     EndpointRefusal(String message) {
