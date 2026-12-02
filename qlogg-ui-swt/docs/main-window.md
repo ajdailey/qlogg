@@ -324,6 +324,16 @@ activates it.
   starts `ApplicationController.checkDragged` on a worker and a drag of folders
   only gets no-drop. SWT GTK receives the data only at the drop, so there a
   folder drag shows Copy and the drop shows the notice.
+- UIPI blocks an OLE drop from unelevated Explorer into an elevated QLogg.
+  `ElevatedDrop.register` gives each main window the classic drop beside the
+  `DropTarget`: on win32, when the process token is elevated,
+  `Win32ElevatedDrop` subclasses the shell's window, lets `WM_DROPFILES`,
+  `WM_COPYDATA` and `WM_COPYGLOBALDATA` through the message filter, calls
+  `DragAcceptFiles`, and passes the names of a `WM_DROPFILES` to
+  `MainWindow.dropped`, the path an OLE drop takes. An unelevated window gets
+  none of this, so a drop arrives once, through OLE. A failure logs one WARN
+  and leaves the `DropTarget` alone. `TabsTest` posts a `WM_DROPFILES` on the
+  elevated Windows CI runners; a drop from Explorer is unverified.
 
 ### Keyboard context menus
 
@@ -427,9 +437,10 @@ product compiles against every platform's SWT jar.
 these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (combo list and list
 selection), `Win32FieldTheme` (field, combo and button themes),
 `Gtk3NativeNames` ([tool item names](#tool-item-names)), `GtkX11Raise`
-([Raise](#raise)), and the
-foreign-function callers `Win32MenuThemes` and `WindowsForegroundRights`
-(`qlogg-core`); `noSwtInternals` still rejects a compile-time dependency.
+([Raise](#raise)), `Win32ElevatedDrop` ([input and
+commands](#input-and-commands)), and the foreign-function callers
+`Win32MenuThemes` and `WindowsForegroundRights` (`qlogg-core`);
+`noSwtInternals` still rejects a compile-time dependency.
 
 | Platform | Class | Call | Test |
 |---|---|---|---|
@@ -559,9 +570,10 @@ load, and QLogg uses the GTK 4 traits with no WARN. When neither loads,
 `LoadedToolkit` logs the failure at DEBUG and chooses the GTK 3 traits, and
 `Gui` exits 3 (`Launcher.EXIT_SWT`).
 
-`AccessibleLabels`, `ComboListSelection`, `KeyBehavior`, `LaunchDocuments`,
-`ListSelection`, `MenuBehavior`, `NativeNames`, `ToolItemSizing`,
-`WindowPlacement` and `WindowStacking` hold the running platform's instance as `PLATFORM`.
+`AccessibleLabels`, `ComboListSelection`, `ElevatedDrop`, `KeyBehavior`,
+`LaunchDocuments`, `ListSelection`, `MenuBehavior`, `NativeNames`,
+`ToolItemSizing`, `WindowPlacement` and `WindowStacking` hold the running
+platform's instance as `PLATFORM`.
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest`
 checks every value and seam class on Linux; `PlatformSeamsTest` and
@@ -604,6 +616,7 @@ choose platform code calls a seam instead.
 | `MenuBehavior` (`menuBehavior`) | `Win32MenuBehavior`: icons, fixed ink of the start side | `CocoaMenuBehavior`: no icons; the application menu; the owner's menus on tool windows | `Gtk3MenuBehavior`: icons, blank images, live ink, faded disabled copy | `Gtk4MenuBehavior`: no icons | `MenuIcons`, `ToolIcons`, `MainMenuBar`, `AppMenu`, `Dialogs.shell` ([menus.md](menus.md)) |
 | `KeyBehavior` (`keyBehavior`) | `Win32KeyBehavior`: nothing | `CocoaKeyBehavior`: nothing | `Gtk3KeyBehavior`: nothing | `Gtk4KeyBehavior`: Shift+F10 to a keyboard `MenuDetect` | `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
+| `ElevatedDrop` (`elevatedDrop`) | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([Input and commands](#input-and-commands)) |
 | `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description, group role, show-menu action; `CocoaTabElements` per tab | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` |
 | `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: see below | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: as GTK 3; `afterOpen` maximizes again | `MainWindow`, `RebuildState`, `PreferencesDialog`, `WindowDialogs` |
 | `GuideDisplay` (`guideDisplay`) | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: names the guide's file | `MainWindow.showGuide` |

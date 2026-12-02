@@ -203,6 +203,13 @@ public interface PlatformTraits {
   LaunchDocuments launchDocuments();
 
   /**
+   * Returns the classic file drop beside a main window's {@code DropTarget}.
+   *
+   * @return {@link Win32ElevatedDrop} on win32, else {@link NativeElevatedDrop}
+   */
+  ElevatedDrop elevatedDrop();
+
+  /**
    * Returns how a screen reader takes a custom control's label.
    *
    * @return {@link CocoaAccessibleLabels} on cocoa, else {@link NativeAccessibleLabels}

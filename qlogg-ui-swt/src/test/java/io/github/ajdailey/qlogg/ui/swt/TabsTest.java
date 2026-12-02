@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.command.CommandId;
@@ -31,6 +32,7 @@ import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
 import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
+import io.github.ajdailey.qlogg.ui.swt.platform.Win32Windows;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +64,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /** One tab per file: switching, dragging, closing, and the follow key, under Xvfb. */
@@ -481,6 +485,24 @@ class TabsTest {
                 return window.tabStrip().tabs().getItemCount() == 3;
               }
             }));
+  }
+
+  /** The GitHub runners run elevated, so the window takes the classic drop there. */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void anElevatedWindowOpensAFileDroppedThroughWmDropfiles() throws Exception {
+    assumeTrue(Win32Windows.takesClassicDrop(window.shell()), "elevated");
+    Path third = Files.writeString(temp.resolve("third.log"), "z\n");
+    Win32Windows.postDrop(window.shell(), third);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.tabStrip().tabs().getItemCount() == 3;
+              }
+            }));
+    assertEquals("third.log", window.tabStrip().tabs().getItem(2).getText());
   }
 
   /** A drag gets Copy unless every dragged path is a folder, which gets no drop. */

@@ -107,6 +107,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public ElevatedDrop elevatedDrop() {
+    return new NativeElevatedDrop();
+  }
+
+  @Override
   public AccessibleLabels accessibleLabels() {
     return new CocoaAccessibleLabels();
   }

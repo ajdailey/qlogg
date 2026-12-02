@@ -66,6 +66,7 @@ no other view class and the header line key in no class but
 | `Win32FieldTheme` | Field, combo and button themes of a window waiting for its rebuild | [text fields](docs/win32-dark.md#chrome-colors) |
 | `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` for dark dialog header dividers (no reflection) | [win32 dark](docs/win32-dark.md#dialog-colors) |
 | `Win32MenuThemes` | uxtheme `FlushMenuThemes` through `java.lang.foreign`, by reflection, after a live theme switch | [theme](docs/theme.md#window-rebuild) |
+| `Win32ElevatedDrop` | SWT internals, by reflection, and shell32, user32, advapi32 and kernel32 through `java.lang.foreign`, for the classic file drop on an elevated window | [main window](docs/main-window.md#input-and-commands) |
 
 ### GTK 4
 

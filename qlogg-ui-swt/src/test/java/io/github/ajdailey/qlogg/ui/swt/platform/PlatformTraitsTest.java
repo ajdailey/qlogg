@@ -39,7 +39,8 @@ class PlatformTraitsTest {
     "launchDocuments",
     "accessibleLabels",
     "windowPlacement",
-    "guideDisplay"
+    "guideDisplay",
+    "elevatedDrop"
   };
 
   private static List<Object> answers(PlatformTraits traits) {
@@ -57,6 +58,7 @@ class PlatformTraitsTest {
     answers.add(traits.accessibleLabels().getClass());
     answers.add(traits.windowPlacement().getClass());
     answers.add(traits.guideDisplay().getClass());
+    answers.add(traits.elevatedDrop().getClass());
     return answers;
   }
 
@@ -83,7 +85,8 @@ class PlatformTraitsTest {
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         Win32WindowPlacement.class,
-        BrowserGuideDisplay.class);
+        BrowserGuideDisplay.class,
+        Win32ElevatedDrop.class);
   }
 
   @Test
@@ -102,7 +105,8 @@ class PlatformTraitsTest {
         CocoaLaunchDocuments.class,
         CocoaAccessibleLabels.class,
         NativeWindowPlacement.class,
-        BrowserGuideDisplay.class);
+        BrowserGuideDisplay.class,
+        NativeElevatedDrop.class);
   }
 
   @Test
@@ -121,7 +125,8 @@ class PlatformTraitsTest {
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         GtkWindowPlacement.class,
-        BrowserGuideDisplay.class);
+        BrowserGuideDisplay.class,
+        NativeElevatedDrop.class);
     assertSame(NativeToolItemSizing.INSTANCE, PlatformTraits.of("gtk", false).toolItemSizing());
   }
 
@@ -141,7 +146,8 @@ class PlatformTraitsTest {
         NativeLaunchDocuments.class,
         NativeAccessibleLabels.class,
         Gtk4WindowPlacement.class,
-        NoticeGuideDisplay.class);
+        NoticeGuideDisplay.class,
+        NativeElevatedDrop.class);
     assertTrue(PlatformTraits.of("gtk", true).stacking() instanceof WindowManagerStacking);
   }
 

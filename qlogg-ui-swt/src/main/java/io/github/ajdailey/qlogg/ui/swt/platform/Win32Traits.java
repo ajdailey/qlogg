@@ -109,6 +109,11 @@ final class Win32Traits implements PlatformTraits {
   }
 
   @Override
+  public ElevatedDrop elevatedDrop() {
+    return new Win32ElevatedDrop();
+  }
+
+  @Override
   public AccessibleLabels accessibleLabels() {
     return new NativeAccessibleLabels();
   }

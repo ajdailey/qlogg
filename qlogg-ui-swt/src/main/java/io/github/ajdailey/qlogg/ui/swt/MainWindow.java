@@ -33,6 +33,7 @@ import io.github.ajdailey.qlogg.core.time.TimeContext;
 import io.github.ajdailey.qlogg.core.time.UserFormat;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.platform.ChromeColors;
+import io.github.ajdailey.qlogg.ui.swt.platform.ElevatedDrop;
 import io.github.ajdailey.qlogg.ui.swt.platform.FullScreen;
 import io.github.ajdailey.qlogg.ui.swt.platform.GuideDisplay;
 import io.github.ajdailey.qlogg.ui.swt.platform.NativePrograms;
@@ -626,7 +627,10 @@ public final class MainWindow implements MainView, ApplicationListener {
     return toolBar;
   }
 
-  /** Opens the files dropped on the window, a tab each; the controller opens them on a worker. */
+  /**
+   * Opens the files dropped on the window, through the {@code DropTarget} and {@link ElevatedDrop},
+   * a tab each; the controller opens them on a worker.
+   */
   private void acceptDroppedFiles() {
     final FileTransfer files = FileTransfer.getInstance();
     DropTarget target = new DropTarget(shell, DND.DROP_COPY | DND.DROP_MOVE | DND.DROP_DEFAULT);
@@ -658,6 +662,7 @@ public final class MainWindow implements MainView, ApplicationListener {
             }
           }
         });
+    ElevatedDrop.PLATFORM.register(shell, this::dropped);
   }
 
   /**
