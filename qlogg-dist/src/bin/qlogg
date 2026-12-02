@@ -24,13 +24,22 @@ else
     java=java
 fi
 
+# explicit is the last --settings value before --, read as Boot.settingsArgument
+# reads it.
 ended=
+explicit=
+explicit_next=
 for arg do
     shift
-    if [ -z "$ended" ]; then
+    if [ -n "$explicit_next" ]; then
+        explicit=$arg
+        explicit_next=
+    elif [ -z "$ended" ]; then
         case $arg in
             --gtk4) SWT_GTK4=1; export SWT_GTK4; continue ;;
             --) ended=1 ;;
+            --settings) explicit_next=1 ;;
+            --settings=*) explicit=${arg#--settings=} ;;
         esac
     fi
     set -- "$@" "$arg"
@@ -262,7 +271,8 @@ read_vmoptions "$home/qlogg.vmoptions"
 portable=
 for vm_marker in "$home/portable.txt" "$home/qlogg.conf" "$home/bin/portable.txt" "$home/bin/qlogg.conf"; do
     if [ -f "$vm_marker" ]; then
-        portable=1
+        portable=${vm_marker%/*}
+        break
     fi
 done
 case ${XDG_CONFIG_HOME:-} in
@@ -288,6 +298,32 @@ if [ -n "$vm_locale_set" ]; then
     LC_ALL=$vm_locale
 else
     unset LC_ALL
+fi
+
+# In explicit and portable mode, Mesa and the NVIDIA driver keep their shader
+# caches in <settings>/cache/shaders, not ~/.cache; a variable already set, even
+# empty, stands. The settings directory is the one SettingsLocation picks, a
+# relative --settings taken from the working directory. cache/shaders is made
+# owner-only in an existing settings directory this user owns, before the
+# drivers write in it.
+settings=
+case $explicit in
+    '') settings=$portable ;;
+    /*) settings=$explicit ;;
+    *) settings=$(pwd -P)/$explicit ;;
+esac
+if [ -n "$settings" ]; then
+    if [ -d "$settings" ] && [ -O "$settings" ]; then
+        (umask 077 && mkdir -p "$settings/cache/shaders") 2>/dev/null
+    fi
+    if [ -z "${MESA_SHADER_CACHE_DIR+x}" ]; then
+        MESA_SHADER_CACHE_DIR=$settings/cache/shaders
+        export MESA_SHADER_CACHE_DIR
+    fi
+    if [ -z "${__GL_SHADER_DISK_CACHE_PATH+x}" ]; then
+        __GL_SHADER_DISK_CACHE_PATH=$settings/cache/shaders
+        export __GL_SHADER_DISK_CACHE_PATH
+    fi
 fi
 
 eval "exec \"\$java\" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 $vmopts -jar \"\$home/lib/qlogg.jar\" \"\$@\""

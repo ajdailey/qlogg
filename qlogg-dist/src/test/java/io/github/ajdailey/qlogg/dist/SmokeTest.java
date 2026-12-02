@@ -313,6 +313,7 @@ class SmokeTest {
     Path bin = Files.createDirectory(temp.resolve("path"));
     Files.createSymbolicLink(bin.resolve("uname"), Path.of("/usr/bin/uname"));
     Files.createSymbolicLink(bin.resolve("readlink"), Path.of("/usr/bin/readlink"));
+    Files.createSymbolicLink(bin.resolve("mkdir"), Path.of("/usr/bin/mkdir"));
     List<String> command = new ArrayList<String>();
     command.add(home.resolve("bin").resolve("qlogg").toString());
     Path log = Files.writeString(temp.resolve("bundle.log"), "mock line\n");

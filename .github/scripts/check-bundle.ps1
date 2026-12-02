@@ -151,7 +151,9 @@ function Test-Exe([string] $Exe, [string] $JavaHome, [string] $Machine, [string]
       $process.WaitForExit(10000) | Out-Null
       throw "$Name qlogg.exe opened no main window within 60 s; stderr:`n$([IO.File]::ReadAllText($firstErr))`nlog:`n$(Read-Log $logFile)"
     }
-    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)")
+    # A process that started before qlogg.exe names a parent ID Windows reused, not qlogg.exe.
+    $started = (Get-CimInstance Win32_Process -Filter "ProcessId = $($process.Id)").CreationDate
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" | Where-Object { $_.CreationDate -ge $started })
     $second = Start-Process -FilePath $Exe -ArgumentList @('--settings', "`"$settings`"", "`"$handed`"") -RedirectStandardError $secondErr -PassThru
     # ExitCode reads null unless the handle was taken while the process ran.
     $null = $second.Handle

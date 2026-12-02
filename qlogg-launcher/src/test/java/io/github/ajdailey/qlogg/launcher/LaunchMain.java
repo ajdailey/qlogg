@@ -22,6 +22,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * result. A {@code PRIMARY} takes launches. A line {@link #ROUTE} and a route name runs that route
  * on {@code instance.lock} and prints {@link #DONE} and the name; any other line or end of input
  * closes and prints {@link #RECEIVED} and the count.
+ *
+ * <p>With a second argument {@link #HOLD} it claims the lock, starts the listener, prints {@link
+ * #HOLDING} and never delivers, so every handoff stays open until the test kills it.
  */
 public final class LaunchMain {
   static final String READY = "ready";
@@ -29,17 +32,23 @@ public final class LaunchMain {
   static final String RECEIVED = "received ";
   static final String ROUTE = "route ";
   static final String DONE = "done ";
+  static final String HOLD = "hold";
+  static final String HOLDING = "holding";
 
   private LaunchMain() {}
 
   /**
    * Runs one launch.
    *
-   * @param args the settings directory
+   * @param args the settings directory, then optionally {@link #HOLD}
    * @throws IOException when standard input fails
    */
   public static void main(String[] args) throws IOException {
     Path directory = Path.of(args[0]);
+    if (args.length > 1) {
+      hold(directory);
+      return;
+    }
     BufferedReader in =
         new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
     say(READY);
@@ -84,6 +93,15 @@ public final class LaunchMain {
       }
     }
     say(RECEIVED + received.get());
+  }
+
+  private static void hold(Path directory) throws IOException {
+    try (Workers workers = new Workers(1, new Launcher.FailureLogger());
+        InstanceServer server = InstanceServer.claim(directory)) {
+      server.start(workers);
+      say(HOLDING);
+      System.in.read();
+    }
   }
 
   /** Runs one way a QLogg process reaches a file the user names, on the lock file. */

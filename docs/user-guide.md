@@ -1093,15 +1093,17 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
 | `logs/` | Debug log files |
 | `colors/` | User color schemes, `<id>.properties` ([View colors](#view-colors)) |
-| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
+| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qlogg`); on Windows, the guide browser's data in `cache\webview2` |
 | `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |
 
 In explicit and portable mode on Linux, QLogg uses the settings directory as
 its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
 opens the guide in the system's HTML application instead of its own window.
-Outside the settings directory QLogg then writes only an empty
-`~/.config/ibus/bus`, and with `--gtk4` the graphics driver's shader cache in
-`~/.cache/mesa_shader_cache`.
+`bin/qlogg` sets `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` to
+`cache/shaders` in the settings directory, unless either is already set, so the
+graphics driver's shader cache lands there too; programs QLogg starts inherit
+both. Outside the settings directory QLogg then writes only an empty
+`~/.config/ibus/bus`.
 
 In explicit and portable mode, QLogg saves a file or folder path inside the
 installation directory relative to it: tabs, Recent Files, Recently Closed,

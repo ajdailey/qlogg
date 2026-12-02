@@ -36,12 +36,13 @@ import java.util.Set;
 /**
  * Replaces a file in one step: the content goes to a temporary file in the target's directory,
  * which then moves over the target with {@code ATOMIC_MOVE}. A reader sees the old file or the new
- * one, never a partial write. Nothing goes to {@code java.io.tmpdir}. A target that is a symbolic
- * link is resolved first, dangling or not, so the link stays a link and the file it names is
- * replaced. Where POSIX permissions do not exist (Windows), a move that throws a {@code
- * FileSystemException} is tried up to {@value #MOVE_ATTEMPTS} times, {@value #MOVE_RETRY_MILLIS} ms
- * apart: a target another process holds open without delete sharing refuses the move for that
- * moment.
+ * one, never a partial write. Nothing goes to {@code java.io.tmpdir}. {@link #write} and {@link
+ * #writeUserFile} resolve a target that is a symbolic link first, dangling or not, so the link
+ * stays a link and the file it names is replaced. {@link #writeOwnerOnly} replaces the link itself,
+ * so a secret is never written where a link points. Where POSIX permissions do not exist (Windows),
+ * a move that throws a {@code FileSystemException} is tried up to {@value #MOVE_ATTEMPTS} times,
+ * {@value #MOVE_RETRY_MILLIS} ms apart: a target another process holds open without delete sharing
+ * refuses the move for that moment.
  *
  * <p>{@link #write} and {@link #writeOwnerOnly} write QLogg's own files, owner-only where POSIX
  * permissions exist. {@link #writeUserFile} writes a file the user names and keeps the target's
@@ -102,10 +103,11 @@ public final class AtomicFiles {
   }
 
   /**
-   * Writes a secret atomically: as {@link #write}, and where the file system has ACLs but no POSIX
-   * permissions (Windows), the temporary file is created in a new directory beside the target whose
-   * ACL is first replaced by one inheritable entry for the current user, so the file has that one
-   * entry from creation and no other account can open it. The file's ACL is then set to that entry
+   * Writes a secret atomically: as {@link #write}, except that a target that is a symbolic link is
+   * replaced instead of followed. Where the file system has ACLs but no POSIX permissions
+   * (Windows), the temporary file is created in a new directory beside the target whose ACL is
+   * first replaced by one inheritable entry for the current user, so the file has that one entry
+   * from creation and no other account can open it. The file's ACL is then set to that entry
    * explicitly, its owner is set to the user, and the directory is deleted after the move.
    *
    * @param file the target, in an existing directory
@@ -198,7 +200,7 @@ public final class AtomicFiles {
 
   private static void write(Path target, byte[] content, InputStream source, boolean restrict)
       throws IOException {
-    Path file = linkEnd(target);
+    Path file = restrict ? target.toAbsolutePath() : linkEnd(target);
     Path dir = file.getParent();
     if (dir == null) {
       throw new IOException("No parent directory");

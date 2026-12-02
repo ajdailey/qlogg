@@ -57,6 +57,8 @@ final class EndpointFile {
    * @return the content
    * @throws NoSuchFileException when there is no file
    * @throws EndpointRefusal when it is not trusted or changed while it was read, naming the step
+   * @throws HandoffConfigurationException when the user name, {@code USERPROFILE} or the profile
+   *     directory's ACL fails the check
    * @throws IOException when it cannot be read, naming the step and its exception
    */
   static byte[] read(Path file, int limit) throws IOException {
@@ -78,6 +80,8 @@ final class EndpointFile {
    * @return the content
    * @throws NoSuchFileException when there is no file
    * @throws EndpointRefusal when it is not trusted or changed while it was read, naming the step
+   * @throws HandoffConfigurationException when the user name, {@code USERPROFILE} or the profile
+   *     directory's ACL fails the check
    * @throws IOException when it cannot be read, naming the step and its exception
    */
   static byte[] read(Path file, int limit, String user, Path profile) throws IOException {
@@ -94,13 +98,14 @@ final class EndpointFile {
       try {
         me = Accounts.user(system, user);
       } catch (IOException e) {
-        throw new IOException("the user name " + user + " does not resolve: " + e, e);
+        throw new HandoffConfigurationException(
+            "the user name " + user + " does not resolve: " + e, e);
       }
       trusted = new HashSet<UserPrincipal>();
       trusted.add(me);
       if (acl) {
         if (profile == null) {
-          throw new IOException("USERPROFILE is not an absolute path");
+          throw new HandoffConfigurationException("USERPROFILE is not an absolute path", null);
         }
         trusted.addAll(AclCheck.trusted(profile));
       }

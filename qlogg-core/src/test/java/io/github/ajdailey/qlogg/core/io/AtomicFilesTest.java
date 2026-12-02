@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.core.io;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -289,6 +290,16 @@ class AtomicFilesTest {
     AtomicFiles.writeUserFile(dangling, ascii("new"));
     assertTrue(Files.isSymbolicLink(dangling));
     assertEquals("new", read(temp.resolve("made.conf")));
+  }
+
+  @Test
+  void aSecretReplacesTheLinkAndLeavesTheFileItNamed() throws IOException {
+    Path target = Files.writeString(temp.resolve("elsewhere"), "old");
+    Path link = symbolicLink(temp.resolve("instance.endpoint"), target);
+    AtomicFiles.writeOwnerOnly(link, ascii("secret"));
+    assertFalse(Files.isSymbolicLink(link));
+    assertEquals("secret", read(link));
+    assertEquals("old", read(target));
   }
 
   @Test

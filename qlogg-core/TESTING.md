@@ -243,7 +243,7 @@ from a parser.
 
 | Class | Covers |
 |---|---|
-| `AtomicFilesTest` | No temporary file left; a failed move or read keeping the target; the Windows move retry, run on every host through `AtomicFiles.tryMove` with a throwing `Move`; on Windows, the secret's and `privateDirectory`'s single ACL entry; `writeUserFile` keeping mode and links, writing in place for a hard link or a read-only folder, refusing a read-only file |
+| `AtomicFilesTest` | No temporary file left; a failed move or read keeping the target; the Windows move retry, run on every host through `AtomicFiles.tryMove` with a throwing `Move`; on Windows, the secret's and `privateDirectory`'s single ACL entry; a secret replacing a symbolic link and leaving the file it named; `writeUserFile` keeping mode and links, writing in place for a hard link or a read-only folder, refusing a read-only file |
 
 ## Operating system seam
 

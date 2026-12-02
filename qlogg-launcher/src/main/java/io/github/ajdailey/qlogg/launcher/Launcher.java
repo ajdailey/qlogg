@@ -9,6 +9,7 @@ import io.github.ajdailey.qlogg.app.cli.Version;
 import io.github.ajdailey.qlogg.app.config.ConfigStore;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
+import io.github.ajdailey.qlogg.app.ipc.HandoffConfigurationException;
 import io.github.ajdailey.qlogg.app.ipc.InstanceClient;
 import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
@@ -38,10 +39,11 @@ import org.slf4j.LoggerFactory;
  * accepts handoffs; otherwise it hands its files to the primary, waiting for a primary still
  * starting, and exits 0. A launch tries up to 3 handoffs, each after the first once a new primary
  * has written its endpoint, and becomes the primary when it claims the lock a quitting primary
- * released. A handoff that fails with no successor, or a settings directory another user owns or
- * can write, logs one WARN and the launch opens its own window, as with {@code -m}. A handing
- * launch without file arguments first collects the files the platform sends as open-document events
- * ({@link OpenDocuments}); a primary receives them through {@code AppMenu}.
+ * released. A {@link HandoffConfigurationException} skips that wait. A handoff that fails with no
+ * successor, or a settings directory another user owns or can write, logs one WARN and the launch
+ * opens its own window, as with {@code -m}. A handing launch without file arguments first collects
+ * the files the platform sends as open-document events ({@link OpenDocuments}); a primary receives
+ * them through {@code AppMenu}.
  *
  * <p>Records logged after the command line parses and before the debug log file opens are kept
  * ({@link LogConfigurator#holdForFile}) and written into the file first; a launch that hands off or
@@ -270,7 +272,10 @@ public final class Launcher {
         }
         return Handoff.HANDED;
       } catch (IOException e) {
-        boolean next = attempt < HANDOFF_ATTEMPTS && awaitSuccessor(directory, tried);
+        boolean next =
+            !(e instanceof HandoffConfigurationException)
+                && attempt < HANDOFF_ATTEMPTS
+                && awaitSuccessor(directory, tried);
         if (primary != null) {
           return Handoff.PRIMARY;
         }

@@ -84,9 +84,10 @@ collection, and on Windows a live mapping blocks the writer's truncation.
 `AtomicFiles.write` puts the content in a temporary file in the target's
 directory (POSIX `rw-------`), then moves it over the target with
 `ATOMIC_MOVE`. On failure the target is unchanged and the temporary file is
-deleted. Nothing goes to `java.io.tmpdir`. A target that is a symbolic link is
-resolved first, dangling or not, so the link stays and the file it names is
-replaced. Where POSIX permissions do not exist (Windows), a move that throws a
+deleted. Nothing goes to `java.io.tmpdir`. `write` and `writeUserFile` resolve
+a target that is a symbolic link first, dangling or not, so the link stays and
+the file it names is replaced. `writeOwnerOnly` replaces the link itself, so a
+secret is never written where a link points. Where POSIX permissions do not exist (Windows), a move that throws a
 `FileSystemException` is tried up to 10 times, 25 ms apart: a target another
 process holds open without delete sharing refuses the move for that moment.
 Any other `IOException` throws at once.

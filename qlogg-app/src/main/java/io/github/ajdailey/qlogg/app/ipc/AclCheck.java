@@ -42,9 +42,10 @@ final class AclCheck {
    *
    * @param profile the user's profile directory
    * @return its owner and the accounts its allow entries give a right in {@link #WRITE}
-   * @throws IOException when its ACL cannot be read, naming the directory and the exception
+   * @throws HandoffConfigurationException when its ACL cannot be read, naming the directory and the
+   *     exception
    */
-  static Set<UserPrincipal> trusted(Path profile) throws IOException {
+  static Set<UserPrincipal> trusted(Path profile) throws HandoffConfigurationException {
     try {
       AclFileAttributeView view = Files.getFileAttributeView(profile, AclFileAttributeView.class);
       Set<UserPrincipal> trusted = new HashSet<UserPrincipal>();
@@ -56,7 +57,7 @@ final class AclCheck {
       trusted.add(view.getOwner());
       return trusted;
     } catch (IOException e) {
-      throw new IOException(
+      throw new HandoffConfigurationException(
           "the ACL of the profile directory " + profile + " cannot be read: " + e, e);
     }
   }

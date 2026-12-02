@@ -20,7 +20,7 @@ public final class Keymap {
 
   /**
    * Creates a keymap. Outside macOS each binding's {@link KeyStroke#CONTROL} becomes {@link
-   * KeyStroke#PRIMARY}, and a binding that then repeats an earlier one is dropped.
+   * KeyStroke#PRIMARY}. A binding that repeats an earlier one, folded or not, is dropped.
    *
    * @param bindings the bindings, in display order
    * @param mac true for macOS bindings
@@ -29,7 +29,7 @@ public final class Keymap {
     List<Binding> kept = new ArrayList<Binding>(bindings.size());
     for (Binding binding : bindings) {
       Binding folded = binding.forPlatform(mac);
-      if (folded == binding || !kept.contains(folded)) {
+      if (!kept.contains(folded)) {
         kept.add(folded);
       }
     }

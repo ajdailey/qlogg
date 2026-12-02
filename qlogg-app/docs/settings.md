@@ -70,7 +70,7 @@ the UI thread; the launcher loads before the Display exists.
 | Directory read-only at load or at a failed save | Saving disabled, one WARN |
 | A save whose content is over 1 MiB | Refused: `write` returns `REFUSED`, one WARN; the file stays |
 | A save fails in a writable directory | `write` returns `FAILED`; one WARN per run of failures, then DEBUG. `WindowSet` retries `qlogg.conf` and `qlogg_session.conf` ([settings saves](windows-and-tabs.md#settings-saves)) |
-| `qlogg.conf` is a symbolic link | The file it names is replaced; the link stays |
+| `qlogg.conf` is a symbolic link | The file it names is replaced; the link stays. A secret (`instance.endpoint`) replaces the link instead, so a link planted by another account that can write the directory does not redirect it |
 | `PER_USER` directory missing at save | Created owner-only through `SafePaths.settingsDirectory` |
 
 A failed save in a writable directory is typically Windows refusing a move over

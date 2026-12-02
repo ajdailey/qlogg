@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
@@ -400,6 +401,20 @@ class KeymapTest {
         primary.first(), defaults(false).withOverrides(overrides).accelerator(CommandId.RELOAD));
     assertEquals(
         control.first(), defaults(true).withOverrides(overrides).accelerator(CommandId.RELOAD));
+  }
+
+  /**
+   * Off macOS {@code Control+S} folds into {@code Ctrl+S}, and the {@code Ctrl+S} after it is an
+   * exact repeat, so it is dropped; macOS keeps all three.
+   */
+  @Test
+  void aControlKeyFoldsIntoCtrlOffMacOs() {
+    List<Binding> keys = new ArrayList<Binding>();
+    for (String key : List.of("Control+S", "Ctrl+S", "F2")) {
+      keys.add(new Binding(CommandId.RELOAD, KeyStroke.parse(key), null, Binding.Scope.WINDOW));
+    }
+    assertEquals("Ctrl+S, F2", new Keymap(keys, false).keysText(CommandId.RELOAD, false));
+    assertEquals("Ctrl+S, Cmd+S, F2", new Keymap(keys, true).keysText(CommandId.RELOAD, true));
   }
 
   // Reopen Closed Tab.

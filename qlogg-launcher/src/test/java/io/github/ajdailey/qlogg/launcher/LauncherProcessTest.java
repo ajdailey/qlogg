@@ -1,9 +1,11 @@
 package io.github.ajdailey.qlogg.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -15,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -37,7 +40,7 @@ class LauncherProcessTest {
     private final BufferedWriter in;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<String>();
 
-    Child(Path directory, Workers workers) throws IOException {
+    Child(Path directory, Workers workers, String... mode) throws IOException {
       List<String> command = new ArrayList<String>();
       command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
       command.add("-XX:TieredStopAtLevel=1");
@@ -45,6 +48,7 @@ class LauncherProcessTest {
       command.add(System.getProperty("java.class.path"));
       command.add(LaunchMain.class.getName());
       command.add(directory.toString());
+      command.addAll(List.of(mode));
       process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
       in =
           new BufferedWriter(
@@ -98,6 +102,82 @@ class LauncherProcessTest {
       process.destroyForcibly();
       assertTrue(process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
     }
+  }
+
+  @Test
+  void sixteenLaunchesOfAnEndingPrimaryLeaveOnePrimaryAndTheRestHanded() throws Exception {
+    int launches = 16;
+    List<Child> children = new ArrayList<Child>();
+    try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
+      try {
+        for (int i = 0; i < launches; i++) {
+          children.add(new Child(temp, workers));
+        }
+        for (Child child : children) {
+          assertEquals("", child.await(LaunchMain.READY));
+        }
+        try (InstanceServer ending = InstanceServer.claim(temp)) {
+          assertNotNull(ending);
+          assertTrue(ending.start(workers));
+          for (Child child : children) {
+            child.send("");
+          }
+          Thread.sleep(200);
+        }
+        assertOnePrimaryAndTheRestHanded(children);
+      } finally {
+        for (Child child : children) {
+          child.end();
+        }
+      }
+    }
+  }
+
+  /** Connections held by a killed primary fail together; one launch claims, the rest hand over. */
+  @Test
+  void sixteenLaunchesOfAKilledPrimaryLeaveOnePrimaryAndTheRestHanded() throws Exception {
+    int launches = 16;
+    List<Child> children = new ArrayList<Child>();
+    try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
+      Child holder = new Child(temp, workers, LaunchMain.HOLD);
+      try {
+        assertEquals("", holder.await(LaunchMain.HOLDING));
+        for (int i = 0; i < launches; i++) {
+          children.add(new Child(temp, workers));
+        }
+        for (Child child : children) {
+          assertEquals("", child.await(LaunchMain.READY));
+        }
+        for (Child child : children) {
+          child.send("");
+        }
+        Thread.sleep(200);
+        holder.end();
+        assertOnePrimaryAndTheRestHanded(children);
+      } finally {
+        holder.end();
+        for (Child child : children) {
+          child.end();
+        }
+      }
+    }
+  }
+
+  /** Reads each launch's outcome, then has the primary count what it received. */
+  private static void assertOnePrimaryAndTheRestHanded(List<Child> children) throws Exception {
+    List<String> outcomes = new ArrayList<String>();
+    Child primary = null;
+    for (Child child : children) {
+      String outcome = child.await(LaunchMain.OUTCOME);
+      outcomes.add(outcome);
+      if (PRIMARY.equals(outcome)) {
+        primary = child;
+      }
+    }
+    assertEquals(1, Collections.frequency(outcomes, PRIMARY), outcomes.toString());
+    assertEquals(children.size() - 1, Collections.frequency(outcomes, HANDED), outcomes.toString());
+    primary.send("");
+    assertEquals(String.valueOf(children.size() - 1), primary.await(LaunchMain.RECEIVED));
   }
 
   /** A document on the lock file would close a channel on it, at the latest with its tab. */

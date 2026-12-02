@@ -156,9 +156,10 @@ controller tests' dispatcher; its contract is in
 `Keymap` is the one table of bindings. The menu bar, the log view's key handler
 and Help > Keyboard Shortcuts all read it. `PRIMARY` is Ctrl, or Command on
 macOS. `CONTROL` is the macOS Control key. Outside macOS the `Keymap`
-constructor folds `CONTROL` into `PRIMARY` (`KeyStroke.forPlatform`) and drops
-a binding the fold repeats, so a macOS binding read from `qlogg.conf` becomes
-the `Ctrl` binding.
+constructor folds `CONTROL` into `PRIMARY` (`KeyStroke.forPlatform`), so a
+macOS binding read from `qlogg.conf` becomes the `Ctrl` binding. The
+constructor drops every binding that repeats an earlier one, so keys
+`Control+S` and `Ctrl+S` list `Ctrl+S` once.
 
 `Keymap.defaults()` passes `OsTraits.current()` to `defaults(os)`. Platform
 choices in the defaults, with the conflict each avoids:

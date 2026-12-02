@@ -13,11 +13,16 @@ tabs](windows-and-tabs.md#windows).
 2. deletes any `instance.endpoint`;
 3. binds an ephemeral loopback port;
 4. writes the endpoint (`version=1`, `port`, `token` as 64 hex) owner-only
-   through `AtomicFiles.writeOwnerOnly`.
+   through `AtomicFiles.writeOwnerOnly`, which replaces a symbolic link
+   instead of writing where it points.
 
 It returns null while another live process holds the lock. The OS releases the
 lock when that process dies, SIGKILL included, so a stale endpoint file never
-decides liveness.
+decides liveness. The lock arbitrates between processes only. Within one JVM
+`sun.nio.ch.FileLockTable` arbitrates, and concurrent channel closes on the
+file drop a live entry from it (JDK 21), so two threads can both claim.
+`Launcher` claims from one thread; a test of concurrent launches uses real
+processes.
 
 ### Endpoint trust
 
@@ -45,10 +50,12 @@ and a rename sets `ctime`.
 
 `InstanceClient` waits on an untrusted endpoint, or one replaced while it is
 read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
-replace the file during the read. A step that fails (the user name does not
-resolve, `USERPROFILE` is not absolute) is not waited on. That failure, or a
-refusal that outlasts the wait, fails the handoff, and the launcher's WARN
-names the step and the exception.
+replace the file during the read. A user name that does not resolve, a
+`USERPROFILE` that is not absolute, or a profile directory ACL that cannot be
+read throws `HandoffConfigurationException`: every attempt fails the same way,
+so neither the client nor the launcher waits on it. That failure, or a refusal
+that outlasts the wait, fails the handoff, and the launcher's WARN names the
+step and the exception.
 
 The settings directory is not checked. Another account that can write it can
 delete or rename the endpoint but cannot create a file the user owns. Deleting
@@ -125,7 +132,8 @@ S: OK | ERR
   window.
 - Every step throws `IOException`. The launcher then waits for a successor
   primary (`InstanceClient.endpointId` tells a new endpoint from the one that
-  failed) and opens its own window when none comes
+  failed) and opens its own window when none comes, at once for a
+  `HandoffConfigurationException`
   ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one

@@ -86,6 +86,9 @@ it:
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
 | Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window, as with `-m` |
 
+A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
+check) skips the poll: one WARN, then `Handoff.ALONE` at once.
+
 An endpoint file another account could have written (`EndpointFile`) is
 waited on for 2 s and polled for 2 s more, so the launch opens its own window
 after 4 s. A failed claim or settings directory logs one WARN and runs `ALONE`

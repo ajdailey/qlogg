@@ -69,12 +69,14 @@ else a notice naming it. The launcher's `Gui` passes `UserGuide.embedded` to
 fails after `showGuide` returned true.
 
 `embedded` is false on Linux in portable and `--settings` mode, because
-WebKitGTK and Mesa write `~/.cache/QLogg`, `~/.local/share/QLogg` and
-`~/.cache/mesa_shader_cache` once the embedded browser opens, outside the
-settings directory (measured with `strace -f`, an empty `HOME`, WebKitGTK
-4.1). Do not move them through `XDG_CACHE_HOME` and `XDG_DATA_HOME`: set before
-the Display, that hides `~/.local/share/fonts` and passes to launched programs;
-set later, it moves nothing because GLib caches both.
+WebKitGTK writes `~/.cache/QLogg` and `~/.local/share/QLogg` once the embedded
+browser opens, outside the settings directory (measured with `strace -f`, an
+empty `HOME`, WebKitGTK 4.1). Do not move them through `XDG_CACHE_HOME` and
+`XDG_DATA_HOME`: set before the Display, that hides `~/.local/share/fonts` and
+passes to launched programs; set later, it moves nothing because GLib caches
+both. The shader caches move: `bin/qlogg` sets `MESA_SHADER_CACHE_DIR` and
+`__GL_SHADER_DISK_CACHE_PATH`, which only the graphics drivers read, to
+`<settings>/cache/shaders`, and programs QLogg launches inherit them.
 
 ## Recent log lines
 
