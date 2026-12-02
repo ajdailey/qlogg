@@ -170,7 +170,8 @@ class ArchitectureTest {
   }
 
   // Public SWT API exceptions: Always on Top, GTK 4 tool item sizing, win32 dark combo list and
-  // list selection, the win32 text field theme, win32 menu themes and the foreground grant.
+  // list selection, the win32 text field theme, GTK 3 tool item names, win32 menu themes and the
+  // foreground grant.
 
   /** The classes that reach SWT internals by reflection, which no import shows. */
   private static final String[] SWT_REFLECTION = {
@@ -179,7 +180,8 @@ class ArchitectureTest {
     ROOT + ".ui.swt.platform.GtkX11Stacking",
     ROOT + ".ui.swt.platform.Gtk4ToolItemSizing",
     ROOT + ".ui.swt.platform.Win32ListBox",
-    ROOT + ".ui.swt.platform.Win32FieldTheme"
+    ROOT + ".ui.swt.platform.Win32FieldTheme",
+    ROOT + ".ui.swt.platform.Gtk3NativeNames"
   };
 
   /** The view class excepted to link the Java 21 foreign-function API by reflection. */
@@ -211,6 +213,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[4])
         .and()
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[5])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[6])
         .and()
         .doNotHaveFullyQualifiedName(VIEW_FOREIGN)
         .and()
@@ -300,6 +304,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[4])
         .and()
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[5])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[6])
         .should(holdAStringStarting("org.eclipse.swt.internal."));
   }
 

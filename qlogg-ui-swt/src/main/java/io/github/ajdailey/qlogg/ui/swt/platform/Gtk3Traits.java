@@ -16,6 +16,11 @@ final class Gtk3Traits extends GtkTraits {
   }
 
   @Override
+  public NativeNames nativeNames() {
+    return new Gtk3NativeNames();
+  }
+
+  @Override
   public MenuBehavior menuBehavior() {
     return new Gtk3MenuBehavior();
   }

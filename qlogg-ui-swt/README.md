@@ -60,6 +60,7 @@ no other view class and the header line key in no class but
 |---|---|---|
 | `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking` | View > Always on Top; Window > Minimize of a cocoa tool window | [main window](docs/main-window.md#always-on-top) |
 | `Gtk4ToolItemSizing` | GTK 4 tool item size | [theme](docs/theme.md#gtk-4-tool-item-size) |
+| `Gtk3NativeNames` | GTK 3 tool item names for screen readers | [main window](docs/main-window.md#tool-item-names) |
 | `Win32ListBox` | The dark win32 combo list and list selection | [combo lists](docs/win32-dark.md#combo-list-selection), [lists](docs/win32-dark.md#list-selection) |
 | `Win32FieldTheme` | Field, combo and button themes of a window waiting for its rebuild | [text fields](docs/win32-dark.md#chrome-colors) |
 | `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` for dark dialog header dividers (no reflection) | [win32 dark](docs/win32-dark.md#dialog-colors) |

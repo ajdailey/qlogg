@@ -345,6 +345,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     toolItem(toolBar, CommandId.OPEN, ToolIcons.OPEN, UiText.TOOLBAR_OPEN, SWT.PUSH);
     toolItem(toolBar, CommandId.RELOAD, ToolIcons.RELOAD, UiText.TOOLBAR_RELOAD, SWT.PUSH);
     toolItem(toolBar, CommandId.FOLLOW, ToolIcons.FOLLOW, UiText.TOOLBAR_FOLLOW, SWT.CHECK);
+    ToolBarNames.attach(toolBar);
     pathField = new Text(topRow, SWT.SINGLE | SWT.READ_ONLY | SWT.BORDER);
     GridData pathData = new GridData(SWT.FILL, SWT.CENTER, true, false);
     pathData.widthHint = MIN_PATH_WIDTH;
@@ -355,6 +356,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     ToolBar stopBar = new ToolBar(topRow, SWT.FLAT);
     stopBar.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
     toolItem(stopBar, CommandId.STOP, ToolIcons.STOP, UiText.TOOLBAR_STOP, SWT.PUSH);
+    ToolBarNames.attach(stopBar);
     // Menu item icons.
     menuIcons = new MenuIcons(toolBar);
     sizeLabel = infoLabel();
@@ -581,6 +583,7 @@ public final class MainWindow implements MainView, ApplicationListener {
       item.setText(label.text());
     }
     item.setToolTipText(toolTip(command));
+    ToolBarNames.name(item, command.title());
     item.addListener(
         SWT.Selection,
         new Listener() {

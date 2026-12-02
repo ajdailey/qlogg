@@ -164,7 +164,8 @@ file shows a notice in the status bar.
   when QLogg logs a warning; a click opens Help > Show Log.
 - A screen reader reads the log view as Log, the filtered view as Filtered
   results with its match count, the overview bar as Overview, the column header
-  as Columns, and the tab row's buttons by their names.
+  as Columns, the tab row's buttons by their names, and each toolbar button by
+  its name.
 
 ![The tab list open over a row of fourteen tabs](images/guide/tab-list.png)
 

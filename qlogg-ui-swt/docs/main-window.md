@@ -396,7 +396,8 @@ call, so each implementation reaches SWT internals by reflection and the
 product compiles against every platform's SWT jar.
 `ArchitectureTest.reflectionOnlyInExceptionClasses` allows reflection only in
 these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (combo list and list
-selection), `Win32FieldTheme` (field, combo and button themes), and the
+selection), `Win32FieldTheme` (field, combo and button themes),
+`Gtk3NativeNames` ([tool item names](#tool-item-names)), and the
 foreign-function callers `Win32MenuThemes` and `WindowsForegroundRights`
 (`qlogg-core`); `noSwtInternals` still rejects a compile-time dependency.
 
@@ -492,6 +493,20 @@ request; no name-change event is sent.
 | `OverviewBar` | Overview | group |
 | `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
 | `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
+| Icon tool items of the top row and the search row | The title without keys: the command title, or the search row's label, such as `Match case` | - |
+
+### Tool item names
+
+`ToolBarNames.name` gives each icon tool item its name as the item is built,
+and `ToolBarNames.attach` adds the toolbar's listener that answers it by item
+index (win32). Cocoa reads an item's tool tip. SWT on GTK 3 asks no Java
+listener for a native tool item, so `ToolBarNames.name` also calls
+`NativeNames.PLATFORM.name`: `Gtk3NativeNames` sets `accessible-name` on the
+ATK object of the item's inner GtkButton, the object AT-SPI reads, through
+`Widget.handle`, `GTK3.gtk_bin_get_child`, `GTK3.gtk_widget_get_accessible` and
+`OS.g_object_set` by reflection. A member that does not resolve logs one WARN
+and leaves the items unnamed. `NoNativeNames` does nothing on GTK 4, win32 and
+cocoa; SWT 3.135.0 binds no GTK 4 accessible call.
 
 ## Platform traits
 
@@ -514,8 +529,8 @@ load, and QLogg uses the GTK 4 traits with no WARN. When neither loads,
 `Gui` exits 3 (`Launcher.EXIT_SWT`).
 
 `AccessibleLabels`, `ComboListSelection`, `KeyBehavior`, `LaunchDocuments`,
-`ListSelection`, `MenuBehavior`, `ToolItemSizing`, `WindowPlacement` and
-`WindowStacking` hold the running platform's instance as `PLATFORM`.
+`ListSelection`, `MenuBehavior`, `NativeNames`, `ToolItemSizing`,
+`WindowPlacement` and `WindowStacking` hold the running platform's instance as `PLATFORM`.
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest`
 checks every value and seam class on Linux; `PlatformSeamsTest` and
@@ -567,6 +582,7 @@ choose platform code calls a seam instead.
 | `ChromeColors` (`chromeColors`) | `Win32ChromeColors` | `NativeChromeColors` | `NativeChromeColors` | `NativeChromeColors` | `MainWindow` ([win32-dark.md](win32-dark.md#chrome-colors)) |
 | `WindowStacking` (`stacking`) | `Win32Stacking` | `CocoaStacking` | `GtkX11Stacking` on X11, else `WindowManagerStacking` | `WindowManagerStacking` | `MainWindow`, `MainMenuBar` ([Always on Top](#always-on-top)) |
 | `ToolItemSizing` (`toolItemSizing`) | `NativeToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `Gtk4ToolItemSizing` | `ToolIcons` |
+| `NativeNames` (`nativeNames`) | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames` | `NoNativeNames` | `ToolBarNames.name` ([tool item names](#tool-item-names)) |
 | `ComboListSelection` (`comboListSelection`) | `Win32ComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | every `Combo` at creation ([win32-dark.md](win32-dark.md#combo-list-selection)) |
 | `ListSelection` (`listSelection`) | `Win32ListSelection` | `NativeListSelection` | `NativeListSelection` | `NativeListSelection` | `Dialogs.list` ([win32-dark.md](win32-dark.md#list-selection)) |
 

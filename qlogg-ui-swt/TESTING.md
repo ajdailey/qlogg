@@ -132,7 +132,8 @@ does not show the window.
 | `TabDotTest` | The `NEW_LINES` and `FOLLOW_STOPPED` dots and tooltip lines, recolored on a theme change, cleared on show; the rendered dot's alpha |
 | `TabColorsGuiTest` | Tab strip pixels through a light and dark sequence and mixed schemes: contrast 4.5:1 or more and the palette's lightness; on win32 dark, the tool bar, status bar and path field colors. Skips on GTK 4, where `GC.copyArea` reads white |
 | `ScreenProbeTest` | `ScreenProbe` reading a covered shell as not shown (GTK 3; win32 reads through a covering shell) and `assumeDrawn` aborting on an image without the expected color |
-| `TabStripButtonsTest` | 30 tabs in a 700 px window: Open, list and Close at the strip's end, the hidden count, the list menu and its choice, the wheel over the row, Close; every tool item larger than its icon (GTK 4 lays an image-only item out at 12 px without `Gtk4ToolItemSizing`); icon ink at 3:1 or more in every theme |
+| `TabStripButtonsTest` | 30 tabs in a 700 px window: Open, list and Close at the strip's end, the hidden count, the list menu and its choice, the wheel over the row, Close; every tool item larger than its icon (GTK 4 lays an image-only item out at 12 px without `Gtk4ToolItemSizing`) and named through `ToolBarNames`, on GTK 3 also on the ATK object AT-SPI reads (`AtkNames`); icon ink at 3:1 or more in every theme |
+| `AccessibleNameTest` | `AccessibleName`: the name and the platform's description following `set`, and a control's parts named as children |
 | `TabMoveGuiTest` | Move to New Window, drags out of the window, onto another window's strip (`dropTab` called directly: GTK 4 opens every window at 0,0 under Xvfb) and within the strip |
 | `TimeSyncGuiTest` | Joining and leaving through both cascades, check marks, `&` in names, a caret move and Scroll All reaching hidden tabs |
 | `TimestampsGuiTest` | The time and position fields, Go to Time, Time Offset, the format editor and Time Zone accepting and refusing input |
@@ -220,11 +221,13 @@ upgrade that removes one fails there.
 
 | Class | Covers |
 |---|---|
-| `PlatformTraitsTest` | No display: every value and seam class for win32, cocoa, GTK 3 and GTK 4; `LoadedToolkit` choosing GTK 4 from the loaded version; no boolean method but `macKeys` |
+| `PlatformTraitsTest` | No display: every value and seam class for win32, cocoa, GTK 3 and GTK 4, `nativeNames` included; `LoadedToolkit` choosing GTK 4 from the loaded version; no boolean method but `macKeys` |
 | `PlatformSeamsTest` | Each platform's seam classes constructed directly: which rebuild windows, record the side, ink menus, minimize, give Always on Top a tool tip, raise link contrast, build tool window menus, wait for launch documents, show the guide notice, draw cell images |
 | `WindowStackingTest` | Each stacking class on its own platform: `_NET_WM_STATE_ABOVE` on GTK 3 X11, `WindowManagerStacking` on GTK 4 and Wayland, `WS_EX_TOPMOST`, cocoa window levels with nested dialogs and a minimized tool window leaving its owner on screen |
 | `WindowPlacementTest` | Each `WindowPlacement` class: win32's second placement, no position under Wayland, `Gtk4WindowPlacement.afterOpen`, `Win32WindowPlacement.fit` and `pixels`, `restore`, `restack` and `openInPlace` without activation |
-| `CocoaMenuBehaviorTest` | No display: `riseFor` 6 pt through macOS 15 and 1 pt from 16 on or with no parsed version, `popupLocation`, the `AXShowMenu` action |
+| `CocoaMenuBehaviorTest` | No display: `riseFor` 6 pt through macOS 15 and 1 pt from 16 on or with no parsed version, `popupLocation` |
+| `CocoaAccessibleLabelsTest` | The `AXShowMenu` action's name, description and keyboard `MenuDetect`; on cocoa, `accessibilityPerformAction:` opening a control's menu (`CocoaObjc`) |
+| `Gtk3NativeNamesTest` | `Gtk3NativeNames` resolving its four members on Linux, chosen only on GTK 3, and on GTK 3 a tool item's ATK name read back (`AtkNames`) |
 | `CocoaChromeTest` | `CocoaChrome` recoloring to a pinned side that differs from the cached one, including fields created while a menu holds `SWT.Skin`, table and tree headers, combos |
 | `CocoaComboListTest` | cocoa only, from screen pixels: a pinned read-only `Combo`'s title and menu items at 4.5:1. Regression: items drawn `#656565` on `#323232` under a dark pin |
 | `ContrastTest` | No display: `Contrast.readable` lightening, darkening and keeping link colors |

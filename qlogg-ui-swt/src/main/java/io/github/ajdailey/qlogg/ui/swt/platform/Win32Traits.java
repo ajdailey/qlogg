@@ -74,6 +74,11 @@ final class Win32Traits implements PlatformTraits {
   }
 
   @Override
+  public NativeNames nativeNames() {
+    return new NoNativeNames();
+  }
+
+  @Override
   public ThemeFollow themeFollow(Display display) {
     return new Win32ThemeFollow(display);
   }

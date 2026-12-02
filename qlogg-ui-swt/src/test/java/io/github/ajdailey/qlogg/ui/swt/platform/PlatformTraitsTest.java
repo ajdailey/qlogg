@@ -166,6 +166,14 @@ class PlatformTraitsTest {
   }
 
   @Test
+  void onlyGtk3NamesToolItemsThroughAtk() {
+    assertInstanceOf(Gtk3NativeNames.class, PlatformTraits.of("gtk", false).nativeNames());
+    assertInstanceOf(NoNativeNames.class, PlatformTraits.of("gtk", true).nativeNames());
+    assertInstanceOf(NoNativeNames.class, PlatformTraits.of("win32", false).nativeNames());
+    assertInstanceOf(NoNativeNames.class, PlatformTraits.of("cocoa", false).nativeNames());
+  }
+
+  @Test
   void onlyGtkNamesAToolkitVersion() {
     assertEquals("", PlatformTraits.of("win32", false).toolkitVersion());
     assertEquals("", PlatformTraits.of("cocoa", false).toolkitVersion());

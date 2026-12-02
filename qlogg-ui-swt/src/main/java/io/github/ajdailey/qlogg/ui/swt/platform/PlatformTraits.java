@@ -135,6 +135,13 @@ public interface PlatformTraits {
   ToolItemSizing toolItemSizing();
 
   /**
+   * Returns how tool items take the names a screen reader reads.
+   *
+   * @return {@link Gtk3NativeNames} on GTK 3, else {@link NoNativeNames}
+   */
+  NativeNames nativeNames();
+
+  /**
    * Returns how a drop-down combo's open list draws its selected row.
    *
    * @return {@link Win32ComboListSelection} on win32, else {@link NativeComboListSelection}

@@ -194,6 +194,7 @@ public final class SearchBar {
             UiText.SEARCH_AUTO_REFRESH,
             CommandId.TOGGLE_AUTO_REFRESH);
     range = item(toggles, SWT.CHECK, ToolIcons.RANGE, UiText.SEARCH_RANGE, null);
+    ToolBarNames.attach(toggles);
     filterBar = new ToolBar(bar, SWT.FLAT);
     filterBar.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
     // A push item with the arrow in its icon: win32 draws a DROP_DOWN arrow black on any toolbar.
@@ -202,6 +203,8 @@ public final class SearchBar {
       filters.setText(UiText.SEARCH_FILTERS.text());
     }
     filters.setToolTipText(CommandId.PREDEFINED_FILTERS.title());
+    ToolBarNames.name(filters, CommandId.PREDEFINED_FILTERS.title());
+    ToolBarNames.attach(filterBar);
     filterMenu = new Menu(filterBar);
     columnChooser =
         new ColumnChooser(
@@ -249,6 +252,7 @@ public final class SearchBar {
             UiText.SEARCH_KEEP_RESULTS,
             CommandId.TOGGLE_KEEP_RESULTS);
     stop = item(actions, SWT.PUSH, ToolIcons.STOP, UiText.BUTTON_STOP, null);
+    ToolBarNames.attach(actions);
     status = new Label(bar, SWT.NONE);
     GridData statusData = new GridData(SWT.FILL, SWT.CENTER, false, false);
     statusData.widthHint = 170;
@@ -340,6 +344,7 @@ public final class SearchBar {
     item.setData(TIP, tip);
     item.setData(COMMAND, command);
     item.setToolTipText(toolTip(tip, command));
+    ToolBarNames.name(item, tip.text());
     return item;
   }
 

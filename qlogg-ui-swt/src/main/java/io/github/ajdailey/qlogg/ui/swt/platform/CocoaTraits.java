@@ -72,6 +72,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public NativeNames nativeNames() {
+    return new NoNativeNames();
+  }
+
+  @Override
   public ThemeFollow themeFollow(Display display) {
     return new CocoaThemeFollow(display);
   }

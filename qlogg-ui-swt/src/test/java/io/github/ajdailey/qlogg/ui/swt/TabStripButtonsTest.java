@@ -32,6 +32,7 @@ import io.github.ajdailey.qlogg.core.model.DocumentServices;
 import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
+import io.github.ajdailey.qlogg.ui.swt.platform.AtkNames;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -43,6 +44,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.accessibility.ACC;
+import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Color;
@@ -552,6 +555,35 @@ class TabStripButtonsTest {
       assertTrue(
           bounds.width > image.getBounds().width && bounds.height > image.getBounds().height,
           item.getToolTipText() + " " + bounds);
+    }
+  }
+
+  /**
+   * Each icon item is named by its title, without keys, through its toolbar's listener and, on GTK
+   * 3, where SWT asks no listener, on the native button AT-SPI reads.
+   */
+  @Test
+  void everyToolItemCarriesAnAccessibleName() throws Exception {
+    List<ToolItem> items = new ArrayList<ToolItem>();
+    collect(window.shell(), items);
+    assertTrue(items.size() >= 15, "tool items " + items.size());
+    boolean gtk3 = "gtk".equals(SWT.getPlatform()) && !Gtk4.active();
+    for (ToolItem item : items) {
+      ToolBar bar = item.getParent();
+      ToolBarNames names = ToolBarNames.of(bar);
+      assertNotNull(names, item.getToolTipText());
+      AccessibleEvent event = new AccessibleEvent(bar.getAccessible());
+      event.childID = bar.indexOf(item);
+      names.getName(event);
+      assertNotNull(event.result, item.getToolTipText());
+      assertTrue(item.getToolTipText().startsWith(event.result), item.getToolTipText());
+      if (gtk3) {
+        assertEquals(event.result, AtkNames.of(item));
+      }
+      AccessibleEvent self = new AccessibleEvent(bar.getAccessible());
+      self.childID = ACC.CHILDID_SELF;
+      names.getName(self);
+      assertNull(self.result);
     }
   }
 

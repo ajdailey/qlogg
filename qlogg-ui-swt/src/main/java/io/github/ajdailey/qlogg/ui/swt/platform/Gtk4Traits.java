@@ -14,6 +14,11 @@ final class Gtk4Traits extends GtkTraits {
   }
 
   @Override
+  public NativeNames nativeNames() {
+    return new NoNativeNames();
+  }
+
+  @Override
   public MenuBehavior menuBehavior() {
     return new Gtk4MenuBehavior();
   }
