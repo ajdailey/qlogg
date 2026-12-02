@@ -241,12 +241,12 @@ the files.
 | Document | Covers |
 |---|---|
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
-| `qlogg-core/TESTING.md`, `qlogg-app/TESTING.md`, `qlogg-ui-swt/TESTING.md`, `qlogg-dist/TESTING.md` | Test strategy and coverage by class |
-| `docs/user-guide.md` | The user guide |
-| `docs/installing.md` | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
-| `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build |
-| `docs/ci.md` | CI jobs, signing and its setup, releases, code scanning, dependency checks |
-| `docs/distribution.md` | Package repository, Homebrew tap, WinGet |
-| `qlogg-dist/docs/windows-setup.md` | The NSIS setup and uninstaller |
-| `qlogg-dist/docs/launchers.md` | `qlogg.exe`, `qlogg.cmd`, the JVM options file, names outside the ANSI code page |
-| `NOTICE`, `qlogg-dist/src/dist/THIRD-PARTY.txt` | Licenses of shipped components |
+| [`qlogg-core/TESTING.md`](qlogg-core/TESTING.md), [`qlogg-app/TESTING.md`](qlogg-app/TESTING.md), [`qlogg-ui-swt/TESTING.md`](qlogg-ui-swt/TESTING.md), [`qlogg-dist/TESTING.md`](qlogg-dist/TESTING.md) | Test strategy and coverage by class |
+| [`docs/user-guide.md`](docs/user-guide.md) | The user guide |
+| [`docs/installing.md`](docs/installing.md) | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
+| [`docs/building.md`](docs/building.md) | Build commands, GUI tests, split gate, coverage, archives, container build |
+| [`docs/ci.md`](docs/ci.md) | CI jobs, signing and its setup, releases, code scanning, dependency checks |
+| [`docs/distribution.md`](docs/distribution.md) | Package repository, Homebrew tap, WinGet |
+| [`qlogg-dist/docs/windows-setup.md`](qlogg-dist/docs/windows-setup.md) | The NSIS setup and uninstaller |
+| [`qlogg-dist/docs/launchers.md`](qlogg-dist/docs/launchers.md) | `qlogg.exe`, `qlogg.cmd`, the JVM options file, names outside the ANSI code page |
+| [`NOTICE`](NOTICE), [`qlogg-dist/src/dist/THIRD-PARTY.txt`](qlogg-dist/src/dist/THIRD-PARTY.txt) | Licenses of shipped components |
