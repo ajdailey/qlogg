@@ -71,7 +71,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
       - name: Verify (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a ./mvnw -B verify ${{ matrix.target == 'linux-x86_64' && '-Pcoverage' || '' }}
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify ${{ matrix.target == 'linux-x86_64' && '-Pcoverage' || '' }}
       # The aggregate JaCoCo report; the coverage-badge job reads its XML.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.target == 'linux-x86_64'
@@ -154,7 +154,7 @@ jobs:
           .github/scripts/apt-update.sh
           sudo apt-get install -y --no-install-recommends libgtk-4-1
       - name: Verify the SWT modules and the distribution
-        run: xvfb-run -a ./mvnw -B verify -pl qlogg-ui-swt,qlogg-launcher,qlogg-dist -am
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify -pl qlogg-ui-swt,qlogg-launcher,qlogg-dist -am
 
   # The seven archives, the two macOS disk images, the two Windows
   # installers, the four Linux packages and the SBOM; qlogg-dist builds them

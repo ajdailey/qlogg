@@ -139,10 +139,10 @@ lists the SHA-256 of every archive in `SHA256SUMS`.
 ## Building
 
 Build with JDK 21 and the Maven wrapper. On Linux the GUI tests need GTK 3
-and a display; `xvfb-run` gives them one:
+and a display; `xvfb-run` gives them one, at the screen size CI uses:
 
 ```sh
-xvfb-run -a ./mvnw clean verify
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw clean verify
 ```
 
 [docs/building.md](docs/building.md) covers target builds, the GUI tests,

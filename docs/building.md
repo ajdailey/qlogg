@@ -30,6 +30,8 @@ Tests tagged `swt` open windows.
 | Windows | Always run |
 | macOS | Always run, with `-XstartOnFirstThread` |
 
+CI runs them on a 1280x1024 screen (`xvfb-run -a -s "-screen 0 1280x1024x24"`).
+
 ## Split gate
 
 `-Dqlogg.gate` splits `verify` into a half that needs no display and a half
@@ -41,7 +43,7 @@ fails at `validate`.
 | Command | Runs |
 |---|---|
 | `./mvnw -B clean verify -Dqlogg.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
-| `xvfb-run -a ./mvnw -B verify -Dqlogg.gate=gui` | Only the `swt` tests, including the `qlogg-dist` smoke test, over the headless half's build |
+| `xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify -Dqlogg.gate=gui` | Only the `swt` tests, including the `qlogg-dist` smoke test, over the headless half's build |
 
 ## Coverage
 
@@ -55,7 +57,7 @@ the gui half's report covers both:
 
 ```sh
 ./mvnw -B clean verify -Pcoverage -Dqlogg.gate=headless
-xvfb-run -a ./mvnw -B verify -Pcoverage -Dqlogg.gate=gui
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify -Pcoverage -Dqlogg.gate=gui
 ```
 
 A run on Linux leaves the Windows and macOS classes partly uncovered. The
@@ -100,7 +102,7 @@ and runs the same `./mvnw`. The default command runs CI's `package` job, and
 
 ```sh
 scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
-scripts/container.sh check         # xvfb-run ./mvnw clean verify, SWT and user guide tests included
+scripts/container.sh check         # xvfb-run ./mvnw clean verify at 1280x1024, SWT and user guide tests included
 scripts/container.sh check -Pcoverage  # the same, plus the coverage report
 scripts/container.sh clean         # ./mvnw clean, and empty dist/
 scripts/container.sh shell         # a shell in the build image
