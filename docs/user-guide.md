@@ -3,10 +3,10 @@
 QLogg shows large and growing log files without loading them into memory. It
 has no telemetry or account, never checks for updates on its own, and needs no
 network to run; a second launch passes its files to the running instance over
-a loopback connection. On macOS, `Ctrl` in this guide is
-`Cmd` and `Alt` is `Option`; Help > Keyboard Shortcuts lists every key for your
-platform and Tools > Preferences, Shortcuts changes them. Menus on Linux show
-modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
+a loopback connection. On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is
+`Option`, unless a key is named for macOS; Help > Keyboard Shortcuts lists every
+key for your platform and Tools > Preferences, Shortcuts changes them. Menus on
+Linux show modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 
 - [Installing](#installing)
 - [Opening files](#opening-files)
@@ -165,6 +165,9 @@ file shows a notice in the status bar.
 - Dialogs and tool windows open inside the screen's work area, clear of the
   taskbar or Dock. Tool windows and the Highlighters, Filters and Edit Search
   History dialogs reopen at their last size.
+- A screen reader reads the log view as Log, the filtered view as Filtered
+  results with its match count, the overview bar as Overview, the column header
+  as Columns, and the tab row's buttons by their names.
 
 ![The tab list open over a row of fourteen tabs](images/guide/tab-list.png)
 
@@ -182,11 +185,11 @@ file shows a notice in the status bar.
 | `Alt+Left`, `Alt+Right` (macOS: `Ctrl+Cmd+Left`, `Ctrl+Cmd+Right`) | Go back to the line before a jump, and forward again |
 | `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab |
 | `Space` | Switch between the main and the filtered view |
-| `F6`, `Shift+F6` | Move the keyboard focus to the next or previous region: main view, filtered view, tab row, result tabs, search field. On a tab row the arrow keys select a tab and keep the focus there, and `Shift+F10` opens its menu; clicking another tab focuses its log view |
+| `F6`, `Shift+F6` | Move the keyboard focus to the next or previous region: main view, filtered view, tab row, result tabs, search field. On a tab row the arrow keys select a tab and keep the focus there, and `Shift+F10` opens its menu; clicking another tab focuses its log view. On a Mac keyboard press `Fn+F6` unless the function keys are set to act as standard function keys |
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |
-| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key |
+| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key, and VoiceOver's `VO+Shift+M` opens the same menus |
 | `F11` (macOS: `Ctrl+Cmd+F`) | Full screen |
 | `Cmd+M` (macOS) | Minimize the window in front, a tool window included |
 
@@ -806,9 +809,9 @@ background.
 
 | System | Theme switch |
 |---|---|
-| Windows | The system theme follows a change of the Windows setting. The title bar, menu bar, controls, dialogs, toolbar, search row, quick find bar, status bar and splitter turn dark |
-| Linux | The GTK theme must have a dark variant. The system theme takes the desktop setting at start; a change applies at the next start |
-| macOS | Every theme applies to windows, dialogs and controls at once, and the system theme follows a change of the macOS setting. Menus and the menu bar follow the macOS setting |
+| Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark |
+| Linux | The GTK theme must have a dark variant; without one, native controls stay light and QLogg's own views still change. System takes the desktop setting at start; a change applies at the next start |
+| macOS | Every theme applies to windows, dialogs and controls at once, and System follows a change of the macOS setting. Menus from the menu bar follow the macOS setting |
 
 On Windows each window is rebuilt for a switch, pausing it for a fraction of a
 second; tabs, searches, marks, tool windows and running work stay. A window
@@ -950,6 +953,14 @@ adds, removes and opens favorite files.
 
 Window > New Window opens another main window.
 
+On macOS, while a tool window such as Preferences, Marks or Scratchpad is in
+front, the menu bar keeps the main window's menus and shortcuts, which act on
+the window that opened it; File > Close (`Cmd+W`), Minimize and Zoom act on the
+tool window, and minimizing a tool window, from the menu or its title bar,
+leaves the main window on screen. Elsewhere Minimize and Zoom are not in the
+Window menu, where the title bar has them; the command palette and Tools >
+Preferences, Shortcuts still list them, and they act on the window in front.
+
 View > Always on Top keeps a window above other windows; each window has its
 own setting, and a new window starts without it. Dialogs the window opens stay
 above it. On Linux under Wayland or GTK 4 the item is gray; use Always on Top
@@ -1011,13 +1022,6 @@ parentheses. Help > Keyboard Shortcuts lists the keys.
 | Help | User Guide, Keyboard Shortcuts, Command-Line Options; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QLogg |
 
 On macOS, About QLogg, Preferences and Exit (as Quit) are in the QLogg menu.
-While a tool window such as Preferences, Marks or Scratchpad is in front, the
-menu bar keeps the main window's menus and shortcuts, which act on the window
-that opened it; File > Close (`Cmd+W`), Minimize and Zoom act on the tool
-window, and minimizing a tool window, from the menu or its title bar, leaves
-the main window on screen. Elsewhere Minimize and Zoom are not in the Window
-menu, where the title bar has them; the command palette and Tools >
-Preferences, Shortcuts still list them, and they act on the window in front.
 
 The log view's context menu holds the copy commands, Locate Source Line, the
 mark, search, search limit, selection and save commands, the Columns cascade,
@@ -1086,32 +1090,29 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |
 
 In explicit and portable mode on Linux, QLogg uses the settings directory as
-its home folder, so GTK's `.swt/trims.prefs` lands there too.
+its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
+opens the guide in the system's HTML application instead of its own window.
+Outside the settings directory QLogg then writes only an empty
+`~/.config/ibus/bus`, and with `--gtk4` the graphics driver's shader cache in
+`~/.cache/mesa_shader_cache`.
 
 In explicit and portable mode, QLogg saves a file or folder path inside the
 installation directory relative to it: tabs, Recent Files, Recently Closed,
 favorites, File > Open's folder, the Search in Folder folder and remembered
 file positions. A moved or copied installation keeps them. A path outside the
-installation, and every path in per-user mode, is saved in full. Settings saved
-in full by an earlier version are rewritten relative at the first save.
-
-In explicit and portable mode on Linux, Help > User Guide opens this guide in
-your system browser, because the embedded browser keeps its cache in your home
-folder. GTK's input method support still creates an empty `~/.config/ibus/bus`
-folder there, and with the experimental GTK 4 backend (`--gtk4`) the graphics
-driver writes its shader cache to `~/.cache/mesa_shader_cache` on every run.
+installation, and every path in per-user mode, is saved in full.
 
 ## Help menu and logs
 
 | Item | Action |
 |---|---|
-| User Guide | This guide, in its own window; when the window cannot show it within 15 seconds, and on Linux in portable and `--settings` mode, in your system browser. Under GTK 4 a notice names the guide's file instead |
+| User Guide | This guide, in its own window; when the window cannot show it within 15 seconds, and on Linux in portable and `--settings` mode, in the system's HTML application. Under GTK 4 a notice names the guide's file instead |
 | Keyboard Shortcuts (`F1`) | Every binding, with a filter and Copy |
 | Command-Line Options | The `--help` text |
-| Show Log | QLogg's recent log lines |
+| Show Log | QLogg's recent log lines; clears the Warnings link |
 | Debug Log File | Writes the log at DEBUG to `qlogg.log` in the settings directory's `logs` folder; a QLogg started with `-m`, or one that could not reach the running instance, writes `qlogg-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
 | Open Log Folder, Open Settings Folder | The folder in the file manager |
-| Report an Issue | Copies the runtime details, then opens the project's issue page in the browser |
+| Report an Issue | Copies the About details, then opens the project's issue page in the browser |
 | Check for Updates | Opens the project's latest release page in the browser; QLogg itself connects to nothing |
 | About QLogg | Version, license and runtime details; on macOS in the QLogg menu |
 

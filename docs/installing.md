@@ -54,8 +54,7 @@ silently, with the same rule for an all-users install. While QLogg runs from
 the folder, setup and the uninstaller change nothing: silent, they exit 7 with
 the reason on standard error. While another program holds open a file they
 would change, they exit 8 the same way. `uninstall.exe` returns either code
-only when run as `"<folder>\uninstall.exe" /S _?=<folder>`. The WinGet
-manifests map exit 7 to `packageInUse` and exit 8 to `fileInUse`.
+only when run as `"<folder>\uninstall.exe" /S _?=<folder>`.
 
 ## Package repository
 

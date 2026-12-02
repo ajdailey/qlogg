@@ -53,7 +53,7 @@ plugins.
 | Sessions and settings | Session restore of tabs, filter tabs, marks, offsets and sync groups; remembered position, encoding and time format per file; remembered window state; Tools > Preferences with a shortcut editor | [Sessions](docs/user-guide.md#sessions-recent-files-and-favorites), [Preferences](docs/user-guide.md#preferences) |
 | Portable settings | Settings beside the installation, or on Linux beside `bin/qlogg`, when `portable.txt` or `qlogg.conf` is there, or in `--settings <dir>` | [Settings directory](#settings-directory) |
 | Single instance | A second launch hands its files to the running QLogg over an authenticated loopback connection; any failure opens a window of its own. Ending the process saves settings and the session | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
-| Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system browser); macOS application menu | [Command palette](docs/user-guide.md#moving-around), [Scratchpad](docs/user-guide.md#scratchpad), [Help](docs/user-guide.md#help-menu-and-logs) |
+| Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system's HTML application); macOS application menu | [Command palette](docs/user-guide.md#moving-around), [Scratchpad](docs/user-guide.md#scratchpad), [Help](docs/user-guide.md#help-menu-and-logs) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
 and Help > Keyboard Shortcuts every key binding.
@@ -181,6 +181,11 @@ the split gate, coverage, archives and the container build;
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
   setups with Authenticode; `qlogg.cmd` and local builds carry no signature.
   See [First launch](#first-launch).
+- File associations: on Windows the portable zip's `register-associations.cmd`,
+  per user; the macOS bundle declares its document types; the installers and
+  packages register them. On Windows the script and the setup also add Open in
+  QLogg to the Explorer right-click menu. Details are in
+  [qlogg-dist](qlogg-dist/README.md#launchers).
 
 ## Command line
 

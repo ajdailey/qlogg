@@ -168,7 +168,7 @@ comparison on its reproducibility rebuild.
 | Piece | Value | Recreate |
 |---|---|---|
 | Artifact Signing account | `ajdailey-signing`, endpoint `https://eus.codesigning.azure.net/` | Azure portal, Artifact Signing accounts; the endpoint follows the account's region |
-| Certificate profile | `public-trust`, Public Trust, subject the profile's validated identity | A new Public Trust profile in the account; it needs a validated identity |
+| Certificate profile | `public-trust`, Public Trust, subject the validated identity's name, which `check-signatures.ps1` matches | A new Public Trust profile in the account; it needs a validated identity |
 | Entra app | `ci-signing`, single tenant | Entra ID, App registrations, New registration; no secret or certificate |
 | Federated credential | `qlogg-signing`: issuer `https://token.actions.githubusercontent.com`, subject `repo:ajdailey@31244497/qlogg@1442174811:environment:signing`, audience `api://AzureADTokenExchange` | On the app, Certificates & secrets, Federated credentials, scenario GitHub Actions, entity type Environment `signing`, with the subject in the form below. QCaret has its own, `qcaret-signing` |
 | Role | Artifact Signing Certificate Profile Signer, for `ci-signing`, on the account | The account's Access control (IAM), Add role assignment |
@@ -260,14 +260,14 @@ CodeQL guesses dependencies from package names.
 
 ## Dependencies
 
-- `package -Psbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom` writes the CycloneDX SBOM to
-  `dist/`: the shipped modules and every compile and runtime dependency, plus
-  the six SWT fragments `qlogg.jar` carries. It leaves out build-only tools
-  and `qlogg-bench`.
-  `.github/scripts/sbom-components.sh`, run by the `package` job, adds the
-  Temurin releases `dist.xml` downloads, the llvm-mingw release whose
-  mingw-w64 runtime `qlogg.exe` links, and NSIS
-  ([qlogg-dist](../qlogg-dist/README.md#release-artifacts)).
+- `package -Psbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom`
+  writes the CycloneDX SBOM to `dist/`: the shipped modules and every compile
+  and runtime dependency, plus the six SWT fragments `qlogg.jar` carries. It
+  leaves out build-only tools and `qlogg-bench`. The `package` job's
+  `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases
+  ([qlogg-dist](../qlogg-dist/README.md#release-artifacts)). Name the goal by
+  its plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix up
+  on Central.
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM
   declares is never contacted. A settings mirror replaces `central` with its
@@ -281,7 +281,7 @@ CodeQL guesses dependencies from package names.
   class path.
 - `.github/workflows/dependency-check.yml` scans the dependencies for known
   vulnerabilities weekly and on demand, failing on CVSS 7 or higher. It reads
-  the NVD API key from the `NVD_API_KEY` repository secret and reviewed false
+  the NVD API key from the optional `NVD_API_KEY` repository secret and reviewed false
   positives from `config/dependency-check-suppressions.xml`.
 - Dependabot proposes Maven, Actions and build image updates.
 

@@ -5,8 +5,6 @@ platform, then runs the SWT event loop. It is the only module that configures
 java.util.logging (through `slf4j-jdk14`), and its test class path sees every
 module except the bootstrap, so it holds the architecture rules.
 
----
-
 ## Map
 
 | Class | Role |
@@ -24,14 +22,15 @@ module except the bootstrap, so it holds the architecture rules.
 
 ## Exit status
 
-`Launcher.run` returns the exit status:
+`Launcher.run` returns the exit status; the user-facing table, with status 2
+from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
 
 | Status | Cause |
 |---|---|
-| 0 | Help, version, the files went to the running instance, or the last window closed |
-| 1 | Bad command line, or a `--settings` path that cannot be a directory |
-| 3 | SWT failed to load (`LinkageError` or `SWTError` from `Display` class initialization or `new Display()`), typically no loadable GTK |
-| 4 | UI-thread failures ran the quit (`UiFailures`) |
+| 0 | Help, version, a launch handed to the running instance, or the last window closed |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
+| 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
+| 4 | `UiFailures` quit the application |
 
 `Main` calls `System.exit` only for a nonzero status. After a normal close
 `main` returns and the JVM exits on its own.

@@ -10,8 +10,6 @@ host; the `archive-host` profile (`os.name` Linux, `os.arch` amd64) turns them o
 any other host, or with `-Dqlogg.archives.skip=true`, the module builds
 `target/qlogg.jar` only, and `SmokeTest` runs against it.
 
----
-
 ## Universal jar
 
 `target/qlogg.jar` holds the bootstrap classes at the root, the application
@@ -46,9 +44,10 @@ the jnilib bytes, so the bootstrap extracts the natives from the jar into the
 user cache on first start, with Eclipse's signatures intact. The SWT notices
 are in `Resources/swt/`.
 
-`portable.txt` (from `src/dist/`, CRLF in the Windows zip) or `qlogg.conf`
-selects portable mode; where either goes is in [Settings
-directory](../qlogg-app/docs/settings.md#settings-directory). Only the
+`portable.txt` (from `src/dist/`, CRLF in the Windows zip) or `qlogg.conf` in
+`qlogg/` selects portable mode on Linux and Windows; on Linux either in
+`qlogg/bin/` also does, and `qlogg/` wins when both directories hold one
+([Settings directory](../docs/user-guide.md#settings-directory)). Only the
 archives hold the marker: `posix-bundle` adds it to the tree for `tar` and
 deletes it before the packages are built, and the Windows zip adds it from
 outside the tree, which the setup lists whole. No archive holds `qlogg.conf`,
@@ -60,25 +59,25 @@ The runtime is linked by the build JDK's `jlink` from the target JDK's jmods
 21.0.13.1+2 build; downloaded and verified by SHA-256) with
 `java.base,java.logging,java.management,java.naming,jdk.charsets,jdk.unsupported,jdk.zipfs`,
 `--strip-java-debug-attributes`, `--no-header-files` and `--no-man-pages`.
+jlink on a POSIX host writes the `legal/<module>/` notices as links into
+`legal/java.base/`; the `runtime` macro replaces them with copies for every
+target before signing, because Ant's `zip` stores a link as a regular file and
+the macOS seal must match what unzips. The copies also keep the notices for an
+extractor that drops links.
 `jdk.charsets` carries the Encoding menu's CJK charsets, which `java.base`
 lacks on Windows and macOS. `java.management` lets `LauncherProbe` read the JVM
 options `qlogg.cmd` passes to the bundle's runtime. `jdeps` reports
 `java.desktop` too, used only by `SWT_AWT`, so it is left out. `--strip-debug` is not used: it runs the host
 `objcopy` on target binaries and fails across targets.
 
-The `runtime` macro deletes `keytool` (`keytool.exe` on Windows) from
-`runtime/bin/` on every target, before the macOS bundle is signed. QLogg does
-not run it.
+The `runtime` macro deletes `bin/keytool` (`keytool.exe` on Windows), which
+`java.base` adds and QLogg never runs, on every target and before the macOS
+bundle is signed.
 
 The `windows-bundle` macro deletes `ucrtbase.dll` and every `api-ms-win-*.dll`
 from `runtime/bin/` on both Windows targets: Windows 10 and later load the
 system Universal C Runtime even when an app-local copy exists. The bundle keeps
 `msvcp140.dll`, `vcruntime140.dll` and, on windows-x86_64, `vcruntime140_1.dll`.
-
-jlink on Linux writes the `legal/<module>/` notices as symlinks into
-`legal/java.base/`. The build replaces them with copies before signing,
-because Ant's `zip` stores a link as a regular file and the macOS seal must
-match what unzips.
 
 ## Installers and packages
 
@@ -185,9 +184,11 @@ jlink runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8 locale,
 or with another CDS archive in the build JDK, it writes a different
 `lib/modules`. The CDS archive decides whether the classes jlink generates
 carry a `SourceFile` attribute, and the Temurin container image's
-`classes.jsa` differs from the release archive's. `.github/scripts/check-reproducible.sh` builds twice,
-the second time under another time zone, umask and locale, and compares the SHA-256 of every file in
-`dist/`, both `qlogg.exe` builds and every module jar. The version is part of the output: two builds
+`classes.jsa` differs from the release archive's.
+`.github/scripts/check-reproducible.sh` builds twice, the second time under
+another time zone, umask and locale, and compares the SHA-256 of every file in
+`dist/` (archives, disk images, installers and packages), both `qlogg.exe`
+builds and every module jar. The version is part of the output: two builds
 compare equal only with the same `-Drevision`, so the `release` job passes the
 tag's.
 

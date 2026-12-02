@@ -35,7 +35,8 @@ Tests tagged `swt` open windows.
 `-Dqlogg.gate` splits `verify` into a half that needs no display and a half
 that needs one, so builds sharing one Xvfb host serialize only the second.
 Run the halves in this order in one tree; together they run every test and
-check of a plain `verify` (`-Dqlogg.gate=all`, the default).
+check of a plain `verify` (`-Dqlogg.gate=all`, the default). Any other value
+fails at `validate`.
 
 | Command | Runs |
 |---|---|
@@ -75,10 +76,9 @@ and smoke-tests `qlogg.jar` and writes no archive; those builds need no
 toolchain.
 
 The Temurin JDK archives, llvm-mingw, `rcodesign`, `nfpm` and the `nsis`
-packages are downloaded once into `~/.cache/qlogg-build/`, outside the Maven
-cache and the app's own `~/.cache/qlogg` (`-Dqlogg.cache.dir` overrides it),
-and checked against pinned SHA-256 digests. Each download gets up to 3
-attempts, 10 s apart. llvm-mingw (84 MB) is unpacked
+packages are downloaded once into `~/.cache/qlogg-build/`
+(`-Dqlogg.cache.dir` overrides it) and checked against pinned SHA-256 digests.
+Each download gets up to 3 attempts, 10 s apart. llvm-mingw (84 MB) is unpacked
 once, to 621 MB, into `llvm-mingw-<version>-<sha256>/` in the same folder;
 later builds reuse it while it holds `.complete`, the file the unpack writes
 last.
@@ -142,8 +142,6 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   older image left root-owned stays writable.
 - The service is `linux/amd64`, because packaging runs the x86-64 Linux
   llvm-mingw toolchain; an arm64 host runs it under its engine's emulation.
-  The `qlogg-build-tools` volume caches the llvm-mingw archive with the other
-  downloads.
 
 ## Screenshots
 

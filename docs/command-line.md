@@ -42,14 +42,12 @@ shortcut to it. `qlogg.cmd` exits 0 once Java starts. Both print `-h`, `-v`
 and error messages only when the output is redirected or piped, as in
 `qlogg.cmd -v | more`.
 `qlogg.cmd` passes a file name dropped on it or typed after it as given,
-including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
-is safe. A program that passes an unquoted `|`, `<` or `>` to `qlogg.cmd` has
-it acted on by cmd.exe before the script runs; no file name holds one. Started
-from a command prompt opened with `cmd /q`, `qlogg.cmd` cannot read its
-arguments: it prints `qlogg.cmd could not read its arguments through "<file>".`
-and starts nothing. A batch file that runs `call qlogg.cmd` keeps its echo
-setting. A program reading `qlogg.cmd`'s output through a pipe reaches its end
-once the QLogg window opens; QLogg's later output is discarded.
+including `&`, `^`, `%` and `!`, and runs nothing in it. Started from a command
+prompt opened with `cmd /q`, `qlogg.cmd` cannot read its arguments: it prints
+`qlogg.cmd could not read its arguments through "<file>".` and starts nothing.
+A batch file that runs `call qlogg.cmd` keeps its echo setting. A program
+reading `qlogg.cmd`'s output through a pipe reaches its end once the QLogg
+window opens; QLogg's later output is discarded.
 
 A file name with characters outside the Windows code page for non-Unicode
 programs, such as a Japanese name on an English system:
@@ -64,7 +62,8 @@ programs, such as a Japanese name on an English system:
 
 A launch with that message does not restore the previous session unless `-s`
 is given, and while QLogg runs it opens its own window beside the running one.
-Neither launcher starts from a folder outside the code page (see [Known
+`qlogg.cmd` does not start from a folder whose path holds `;`. Neither
+launcher starts from a folder outside the code page (see [Known
 issues](user-guide.md#known-issues)).
 
 ## JVM options file

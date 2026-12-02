@@ -112,13 +112,13 @@ and no dialog. The jpackage launcher of `QLogg.app` ignores
 so does `qlogg.cmd` unless the name is typed at a prompt under a console code
 page other than 65001. The Java launcher (`java -jar`, `javaw -jar`) reads its
 arguments in the ANSI code page. Explorer's drop and ShellExecute pass the long
-name, unquoted unless it holds a space. The table is for ANSI code page 1252, a
-CJK name and a fullwidth `a` (U+FF41); CI's bundle check covers the
-`qlogg.exe` and `qlogg.cmd` columns.
+name, unquoted unless it holds a space; "Open with" quotes it. The table is for
+ANSI code page 1252, a CJK name and a fullwidth `a` (U+FF41); CI's bundle check
+covers the `qlogg.exe` and `qlogg.cmd` columns.
 
 | Launch | `qlogg.exe`, `qlogg.cmd` | `javaw -jar qlogg.jar` |
 |---|---|---|
 | Drop or ShellExecute, CJK | Opens the name | Java receives `??.txt` and expands it to every matching file; QLogg opens no file named at that launch and shows a message naming the pattern |
-| Quoted, CJK | Opens the name | Not opened; the message names `??.txt` |
+| Open with or quoted, CJK | Opens the name | Not opened; the message names `??.txt` |
 | Any form, U+FF41 | Opens the name | Java receives `?.txt`, as in the CJK rows |
 | Typed at a prompt under console code page 437, CJK | `qlogg.exe` opens the name; `qlogg.cmd` reads `%*` back in that code page, so QLogg receives `??.txt` and opens nothing (65001 opens it) | Not measured |
