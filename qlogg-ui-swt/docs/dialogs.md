@@ -73,7 +73,7 @@ table's tool tip while the pointer is over it (`TableFit.cellTips`).
 | Save as Filter, Rename Tab, Edit Mark Comment | `NameDialog`: the filter's name, prefilled with the pattern cut at `ApplicationController.FILTER_NAME_CHARS` (64); the tab's name, empty to reset it; or the comment |
 | Switch to File | `SwitchFileDialog`: the open files by path in a one-column `SWT.FULL_SELECTION` table and a filter field matching any part of the path, ignoring case; Up and Down in the field move the selection |
 | Command Palette | `CommandPaletteWindow`, resizable and modal: a filter field over a table of command, group (the menu path) and keys from `CommandPalette.filter`, refilled on each change with the first row selected. Enter or a double click closes it and runs the command on the next UI turn; a disabled command's row is gray and does not run |
-| Keyboard Shortcuts | `ShortcutsWindow`: modeless table (group, command, keys) from `Keymap`, filter field, Copy as plain text |
+| Keyboard Shortcuts | `ShortcutsWindow`: modeless table (group, command, keys) from `Keymap`, filter field, Copy as plain text; a keymap change refills it in place |
 | Command-Line Options, Licenses | `TextWindow`: read-only monospace text with Copy; modeless, or modal when opened over a modal dialog (Licenses from About), because GTK gives input only to the newest modal shell |
 | About QLogg | The logo variant for the window background's luminance at `AboutDialog.LOGO_SIZE` (48 logical px); the link calls `ApplicationController.openProjectPage` |
 | Automatic Highlighters | `SelectorsDialog`: a table of match kind, pattern and set over an editor row; OK saves the ordered selectors |

@@ -2225,7 +2225,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     // Tab strip buttons.
     tabStrip.buttons().setLabels(toolTip(CommandId.OPEN), toolTip(CommandId.CLOSE));
     if (shortcuts != null && !shortcuts.shell().isDisposed()) {
-      shortcuts.shell().dispose();
+      shortcuts.setKeymap(keymap);
     }
     if (canvas != null) {
       boolean filtered = results != null && controller.focusedView() == results.canvas().document();

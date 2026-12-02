@@ -26,7 +26,7 @@ import org.eclipse.swt.widgets.Text;
  */
 final class ShortcutsWindow {
   private final Shell shell;
-  private final Keymap keymap;
+  private Keymap keymap;
   private final Table table;
   private final Text filter;
 
@@ -92,6 +92,12 @@ final class ShortcutsWindow {
     }
   }
 
+  /** Lists another keymap's keys. */
+  void setKeymap(Keymap value) {
+    keymap = value;
+    fill();
+  }
+
   /** Opens the dialog at least 560 px wide and wide enough for every column, within the screen. */
   void open() {
     open(shell.getParent().getMonitor().getClientArea());
@@ -108,6 +114,10 @@ final class ShortcutsWindow {
 
   Shell shell() {
     return shell;
+  }
+
+  Keymap keymap() {
+    return keymap;
   }
 
   Table table() {

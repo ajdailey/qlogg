@@ -1113,7 +1113,7 @@ installation, and every path in per-user mode, is saved in full.
 | Item | Action |
 |---|---|
 | User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
-| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
+| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy, updated when Preferences changes a key; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
 | Command-Line Options | The `--help` text |
 | Show Log | QLogg's recent log lines; clears the Warnings link |
 | Debug Log File | Writes the log at DEBUG to `qlogg.log` in the settings directory's `logs` folder until turned off; a QLogg started with `-m`, or one that could not reach the running instance, writes `qlogg-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |

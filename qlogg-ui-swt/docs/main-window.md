@@ -294,7 +294,8 @@ activates it.
   the bindings may come from a menu item or a view the rebuild disposes: it
   applies the keymap to the menu bar in place (`MainMenuBar.apply`), rebuilds
   the tooltips and the shown views, keeps the focused log view focused, and
-  closes an open Keyboard Shortcuts window.
+  refills an open Keyboard Shortcuts window in place
+  (`ShortcutsWindow.setKeymap`).
 - `fontChanged` calls `LogCanvas.setFont` on both views, which remeasures and
   refits in place, so a zoom keeps the menu bar, the views and the focus.
   `SWT.ZoomChanged` (a DPI change) takes the same path in `LogCanvas`.

@@ -389,6 +389,46 @@ class PreferencesAndMenusTest {
   }
 
   @Test
+  void anOpenShortcutsWindowListsAKeyChangedInPreferences() {
+    window.showKeyboardShortcuts();
+    final ShortcutsWindow shortcuts = window.shortcuts();
+    PreferencesDialog dialog = new PreferencesDialog(window.shell(), controller);
+    dialog.open();
+    TableItem[] items = dialog.commands().getItems();
+    for (int i = 0; i < items.length; i++) {
+      if (items[i].getText(1).equals(CommandId.RELOAD.title())) {
+        dialog.commands().setSelection(i);
+      }
+    }
+    dialog.commands().notifyListeners(SWT.Selection, new Event());
+    dialog.record(KeyStroke.parse("Ctrl+Alt+R"));
+    dialog.addCaptured();
+    dialog.apply();
+    dialog.shell().dispose();
+    final String keys = controller.keymap().keysText(CommandId.RELOAD, SwtKeys.mac());
+    assertTrue(keys.contains(KeyStroke.parse("Ctrl+Alt+R").text(SwtKeys.mac())), keys);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                if (shortcuts.shell().isDisposed()) {
+                  return false;
+                }
+                for (TableItem item : shortcuts.table().getItems()) {
+                  if (item.getText(1).equals(CommandId.RELOAD.title())
+                      && item.getText(2).equals(keys)) {
+                    return true;
+                  }
+                }
+                return false;
+              }
+            }));
+    assertSame(shortcuts, window.shortcuts());
+    assertSame(controller.keymap(), shortcuts.keymap());
+  }
+
+  @Test
   void theShortcutsTabButtonsHaveDistinctMnemonicsWithTheDialogButtons() {
     PreferencesDialog dialog = new PreferencesDialog(window.shell(), controller);
     dialog.open();
