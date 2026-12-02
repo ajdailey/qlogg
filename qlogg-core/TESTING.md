@@ -252,7 +252,8 @@ from a parser.
 | `OsTraitsTest` | `os.name` selecting one class, every value of each class, `current()`, each class declaring every method itself, `EnvPaths.absolute`, `MacTraits.majorVersion`, `runsInsteadOfOpening` by name and execute bit |
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking through `java.lang.foreign`, so a JDK or Windows change that removes a member fails |
 | `RunnableTypesTest` | Every `WINDOWS` and `MAC` extension in either case, Windows trailing dots and spaces, `PATHEXT` entries |
-| `SafePathsTest` | Device names refused on Windows only, checked for each system through `OsTraits.of`; the `PathFormException` reason of each rejected form |
+| `SafePathsTest` | Device names refused on Windows only, checked for each system through `OsTraits.of`; the `PathFormException` reason of each rejected form; held lock files, joined by `HeldLock.both`, rejected with their own refusals |
+| `ProcessLockTest` | A second acquire in the JVM and in a child JVM (`LockMain`), a killed holder, reading and closing the file keeping the lock, 16 racing threads, a link that fails, the constants per system |
 | `PathCaseTest` | `onDisk` and `same` under the Mac and Linux rules on any file system |
 
 ## Platform assumptions

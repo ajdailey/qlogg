@@ -9,7 +9,8 @@ tabs](windows-and-tabs.md#windows).
 
 `InstanceServer.claim(settings)`:
 
-1. takes the OS lock on `instance.lock` with `FileChannel.tryLock`;
+1. takes a `ProcessLock` on `instance.lock`
+   ([qlogg-core](../../qlogg-core/docs/files-and-text.md#process-lock));
 2. deletes any `instance.endpoint`;
 3. binds an ephemeral loopback port;
 4. writes the endpoint (`version=1`, `port`, `token` as 64 hex) owner-only
@@ -18,11 +19,8 @@ tabs](windows-and-tabs.md#windows).
 
 It returns null while another live process holds the lock. The OS releases the
 lock when that process dies, SIGKILL included, so a stale endpoint file never
-decides liveness. The lock arbitrates between processes only. Within one JVM
-`sun.nio.ch.FileLockTable` arbitrates, and concurrent channel closes on the
-file drop a live entry from it (JDK 21), so two threads can both claim.
-`Launcher` claims from one thread; a test of concurrent launches uses real
-processes.
+decides liveness. A second claim in the same JVM gets null too. A test of
+concurrent launches runs them as real processes.
 
 ### Endpoint trust
 
@@ -67,11 +65,22 @@ the endpoint, or holding `instance.lock`, makes a launch open its own window.
 `heldLock()` in `DocumentServices`. Every open, import, export and save passes
 it to `SafePaths.logPath`, which rejects the lock file with
 `INSTANCE_LOCK_REFUSED`. Each server's lock is its own value, so closing one
-`InstanceServer` leaves another in the same JVM protected. The POSIX
-lock ends at the close of any channel on the file, the file watch's included,
-and a second primary's endpoint is then deleted when the first quits. A
-restored session holding the file shows the error once and saves without that
-tab.
+`InstanceServer` leaves another in the same JVM protected. A write over the
+file replaces the name, which leaves the lock on the old file, so a second
+primary could claim the new one. A restored session holding the file shows the
+error once and saves without that tab.
+
+### Session lock
+
+`SessionLock` (`app.config`) takes a `ProcessLock` on `qlogg_session.lock`, polling for up to 1 s. Only its holder restores and writes
+`qlogg_session.conf` and the window placement in `qlogg.conf`. `Gui` takes it
+for every launch without `-m`, so while a primary holds it a launch that runs
+`ALONE` after a failed handoff runs without the session. The quit releases it
+after the session save and before closing `InstanceServer`, so a launch that
+becomes the primary during the quit takes it without waiting; a run that ends
+without a quit releases it when `run` returns. `heldLock()` names the file with
+`SESSION_LOCK_REFUSED`, and `Gui` joins it to the instance lock's
+(`HeldLock.both`) for `DocumentServices`.
 
 ## Serving requests
 

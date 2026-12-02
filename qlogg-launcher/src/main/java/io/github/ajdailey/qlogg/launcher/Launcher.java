@@ -16,6 +16,7 @@ import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.OpenDocuments;
+import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.InvalidPathException;
@@ -41,9 +42,11 @@ import org.slf4j.LoggerFactory;
  * has written its endpoint, and becomes the primary when it claims the lock a quitting primary
  * released. A {@link HandoffConfigurationException} skips that wait. A handoff that fails with no
  * successor, or a settings directory another user owns or can write, logs one WARN and the launch
- * opens its own window without the handoff. A handing launch without file arguments first collects
- * the files the platform sends as open-document events ({@link OpenDocuments}); a primary receives
- * them through {@code AppMenu}.
+ * opens its own window without the handoff ({@code Handoff.ALONE}), which restores and saves the
+ * session and window placement only if it takes the session lock ({@link Gui}). A handing launch
+ * without file arguments first collects the files the platform sends as open-document events
+ * ({@link OpenDocuments}) and keeps them if it then becomes the primary or runs alone; a primary
+ * that claims the lock at once receives them through {@code AppMenu}.
  *
  * <p>Records logged after the command line parses and before the debug log file opens are kept
  * ({@link LogConfigurator#holdForFile}) and written into the file first; a launch that hands off or
@@ -158,6 +161,7 @@ public final class Launcher {
     if (!request.multi()) {
       showsMessage = message != null;
       Handoff handoff = handOff(location.directory(), request);
+      request = sent;
       if (handoff == Handoff.HANDED) {
         return 0;
       }
@@ -193,10 +197,10 @@ public final class Launcher {
    * Returns the files the platform sent as open-document events, through {@link OpenDocuments}; a
    * Display that fails to start gives none.
    */
-  private static List<FileRequest> openedDocuments() {
+  private List<FileRequest> openedDocuments() {
     List<String> texts;
     try {
-      texts = OpenDocuments.await();
+      texts = OpenDocuments.await(documentEvents);
     } catch (SWTError | SWTException | LinkageError e) {
       LOG.warn("Open-document events not read: {}", LogText.oneLine(String.valueOf(e)));
       return List.of();
@@ -212,6 +216,23 @@ public final class Launcher {
     return files;
   }
 
+  /** Returns the request with the given files, or the request itself when there are none. */
+  private static StartupRequest withFiles(StartupRequest request, List<FileRequest> files) {
+    if (files.isEmpty()) {
+      return request;
+    }
+    return new StartupRequest(
+        files,
+        request.follow(),
+        request.session(),
+        request.width(),
+        request.height(),
+        request.x(),
+        request.y(),
+        request.settingsDirectory(),
+        request.multi());
+  }
+
   /** What the single-instance step decided. */
   enum Handoff {
     /** The files went to the running instance. */
@@ -223,6 +244,11 @@ public final class Launcher {
   }
 
   private InstanceServer primary;
+
+  private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
+
+  /** The request {@link #handOff} sent or would send: the command line, with macOS's files. */
+  private StartupRequest sent;
 
   /** True when this launch has a message about names it did not open; {@link #handOff} reads it. */
   private boolean showsMessage;
@@ -237,11 +263,32 @@ public final class Launcher {
   }
 
   /**
+   * Returns the request {@link #handOff} sent or would send; {@link Gui} runs it.
+   *
+   * @return the request, or null before {@link #handOff}
+   */
+  StartupRequest sent() {
+    return sent;
+  }
+
+  /**
+   * Sets where a handing launch that names no file takes the platform's open-document events from.
+   *
+   * @param events the events; {@link LaunchDocuments#PLATFORM} by default
+   * @return this launcher
+   */
+  Launcher withDocumentEvents(LaunchDocuments events) {
+    documentEvents = events;
+    return this;
+  }
+
+  /**
    * Becomes the primary instance, or hands the files to it. A launch with a message about names it
    * did not open runs {@link Handoff#ALONE} beside a running primary instead, so the message shows
    * in its own window.
    */
   Handoff handOff(Path directory, StartupRequest request) {
+    sent = request;
     try {
       SafePaths.settingsDirectory(directory);
     } catch (IOException e) {
@@ -261,14 +308,16 @@ public final class Launcher {
       LOG.info("An instance is running; this launch opens its own window for its message");
       return Handoff.ALONE;
     }
-    List<FileRequest> files = request.files().isEmpty() ? openedDocuments() : request.files();
+    if (request.files().isEmpty()) {
+      sent = withFiles(request, openedDocuments());
+    }
     grantForeground();
     for (int attempt = 1; ; attempt++) {
       String tried = InstanceClient.endpointId(directory);
       try {
-        InstanceClient.handOff(directory, files, request.follow());
+        InstanceClient.handOff(directory, sent.files(), sent.follow());
         if (LOG.isInfoEnabled()) {
-          LOG.info("Handed {} files to the running instance", files.size());
+          LOG.info("Handed {} files to the running instance", sent.files().size());
         }
         return Handoff.HANDED;
       } catch (IOException e) {

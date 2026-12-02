@@ -31,9 +31,10 @@ and type-checked, not contained to a directory.
 - `logPath` returns the path as given (absolute, normalized, symbolic links
   kept) and the real path; `logFile` returns the real path.
 
-`HeldLock.of` names an instance lock file, compared by real path and file key,
-so a hard link matches. On POSIX a close of any channel on the file ends the
-process's lock, and a replace of the name leaves the lock on the old file. It
+`HeldLock.of` names a lock file the process holds (the instance or session
+lock), compared by real path and file key, so a hard link matches;
+`HeldLock.both` joins two. A replace of the name leaves the lock on the old
+file. It
 reaches `logPath` through `DocumentServices.heldLock`, null when the process
 holds no lock.
 
@@ -46,6 +47,24 @@ every read; `path()` is the path as given and `realPath()` the file opened.
 exact match first; a name with no entry keeps its spelling, and symbolic links
 stay as given. It lists each directory of the path, so it runs on a worker.
 `same` compares two path texts apart from case there. Elsewhere both are exact.
+
+## Process lock
+
+`ProcessLock.tryAcquire` takes an exclusive lock on a file, which the OS
+releases at process death. It returns null when the lock is held, by another
+process or this JVM. Reading the file or closing another channel on it leaves
+the lock held.
+
+| System | Call | Detail |
+|---|---|---|
+| Linux, macOS | `flock(2)` through `Flock` | `open` with `O_RDWR`, `O_CREAT`, `O_CLOEXEC`, mode 0600. `java.lang.foreign` by reflection, linked once per process; the API is a preview in Java 21 |
+| Windows | `FileChannel.tryLock` | A lock belongs to its handle; no `java.lang.foreign` class loads |
+
+A JDK that lacks a name, has a different signature or denies native access
+fails the link, and `tryAcquire` throws `IOException`. Do not fall back to
+`FileChannel.tryLock` on Linux or macOS: it takes a POSIX record lock, which
+any closing channel drops and which does not conflict with `flock` on local
+Linux, so two processes could both hold the file.
 
 ## Byte sources and buffers
 

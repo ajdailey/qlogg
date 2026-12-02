@@ -17,8 +17,8 @@ import java.nio.charset.Charset;
  * @param cache random reads for display and sparse index lookups
  * @param budget line indexes and result sets reserve from it
  * @param fallbackCharset used when encoding detection matches no rule
- * @param heldLock the instance lock file every log path check rejects, or null when the process
- *     holds none; a copy of the services must carry it
+ * @param heldLock the instance and session lock files every log path check rejects, or null when
+ *     the process holds neither; a copy of the services must carry it
  */
 public record DocumentServices(
     Workers workers,

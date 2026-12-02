@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
@@ -11,6 +12,7 @@ import io.github.ajdailey.qlogg.app.config.ConfigStore;
 import io.github.ajdailey.qlogg.app.config.ErrorExitMarker;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
+import io.github.ajdailey.qlogg.app.config.SessionLock;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
 import io.github.ajdailey.qlogg.app.config.WindowState;
@@ -409,6 +411,97 @@ class GuiTest {
     Preferences after = settings().load();
     assertEquals(conf, after.state().window());
     assertEquals(saved.state().split(), after.state().split());
+  }
+
+  /**
+   * A launch whose handoff failed while another instance holds the session lock restores no session
+   * and saves neither the session nor its window placement.
+   */
+  @Test
+  void aLaunchWithoutTheSessionLockRestoresAndSavesNothing() throws Exception {
+    WindowState conf = new WindowState(10, 20, 800, 500, true);
+    WindowState own = new WindowState(30, 40, 700, 400, false);
+    Preferences saved = remembering(conf);
+    Path restored = Files.writeString(temp.resolve("restored.log"), "one\n");
+    assertTrue(
+        settings()
+            .sessions()
+            .save(
+                new Session(
+                    List.of(new Session.Tab(restored.toString(), "", false, new long[0])),
+                    0,
+                    0,
+                    false,
+                    own)));
+    Path log = Files.writeString(temp.resolve("alone.log"), "two\n");
+    StartupRequest request =
+        new StartupRequest(
+            List.of(new FileRequest(log, 0)),
+            false,
+            SessionMode.LOAD,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false);
+    try (SessionLock held = SessionLock.acquire(settings().location())) {
+      assertNotNull(held);
+      assertEquals(List.of("alone.log"), launch(request, saved, true));
+    }
+    Preferences after = settings().load();
+    assertEquals(conf, after.state().window());
+    assertEquals(saved.state().split(), after.state().split());
+    List<Session> session = settings().sessions().loadWindows();
+    assertEquals(1, session.size());
+    assertEquals(restored.toString(), session.get(0).tabs().get(0).path());
+    assertEquals(own, session.get(0).window());
+  }
+
+  /**
+   * A launch that becomes the primary while the old one quits takes the session lock at once: the
+   * quit releases it after the session save, not when the process ends.
+   */
+  @Test
+  void theQuitReleasesTheSessionLockAfterTheSave() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+    StartupRequest request =
+        new StartupRequest(List.of(), false, SessionMode.LOAD, 640, 480, null, null, null, false);
+    final List<Object> taken = new ArrayList<Object>();
+    Gui.Observer observer =
+        new Gui.Observer() {
+          @Override
+          public void opened(
+              MainWindow window, final ApplicationController controller, Workers workers) {
+            controller
+                .windowSet()
+                .addQuitListener(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        long start = System.nanoTime();
+                        try (SessionLock lock = SessionLock.acquire(settings().location())) {
+                          taken.add(lock != null);
+                          taken.add(System.nanoTime() - start < SessionLock.WAIT.toNanos());
+                        } catch (IOException e) {
+                          taken.add(e);
+                        }
+                      }
+                    });
+            window
+                .shell()
+                .getDisplay()
+                .asyncExec(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        controller.shutdown();
+                      }
+                    });
+          }
+        };
+    assertEquals(0, run(request, observer));
+    assertEquals(List.of(Boolean.TRUE, Boolean.TRUE), taken);
   }
 
   /** Saves and returns settings holding a remembered window and split. */

@@ -555,6 +555,7 @@ class HandoffTest {
     Process child =
         new ProcessBuilder(
                 java,
+                "--enable-native-access=ALL-UNNAMED",
                 "-cp",
                 System.getProperty("java.class.path"),
                 ClaimMain.class.getName(),

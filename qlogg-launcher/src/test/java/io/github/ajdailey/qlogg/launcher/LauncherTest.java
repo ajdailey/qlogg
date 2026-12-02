@@ -15,6 +15,7 @@ import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.util.os.FileConfinement;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
+import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -81,6 +82,57 @@ class LauncherTest {
           Launcher.Handoff.PRIMARY, launcher.handOff(temp, handoff(temp.resolve("a.log"))));
       assertNotNull(launcher.primary());
       launcher.primary().close();
+    }
+  }
+
+  /**
+   * Files from open-document events before a failed handoff go with the launch that becomes the
+   * primary, and with one that runs alone.
+   */
+  @Test
+  void openDocumentFilesStayWithALaunchWhoseHandoffFailed() throws Exception {
+    final Path sent = temp.resolve("sent.log");
+    LaunchDocuments events =
+        new LaunchDocuments() {
+          @Override
+          public List<String> await(LaunchDocuments.Wait wait) {
+            return List.of(sent.toString());
+          }
+        };
+    StartupRequest empty =
+        new StartupRequest(
+            List.of(), false, SessionMode.DEFAULT, null, null, null, null, null, false);
+    try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
+      final InstanceServer ending = InstanceServer.claim(temp);
+      assertNotNull(ending);
+      assertTrue(ending.start(workers));
+      workers.start(
+          Workers.Kind.IPC,
+          new Runnable() {
+            @Override
+            public void run() {
+              try {
+                Thread.sleep(200);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              ending.close();
+            }
+          });
+      Launcher primary = launcher().withDocumentEvents(events);
+      assertEquals(Launcher.Handoff.PRIMARY, primary.handOff(temp, empty));
+      primary.primary().close();
+      assertEquals(List.of(new FileRequest(sent, 0)), primary.sent().files());
+    }
+    String user = System.getProperty("user.name");
+    try (InstanceServer live = InstanceServer.claim(temp)) {
+      assertNotNull(live);
+      System.setProperty("user.name", "qlogg-mock-nobody");
+      Launcher alone = launcher().withDocumentEvents(events);
+      assertEquals(Launcher.Handoff.ALONE, alone.handOff(temp, empty));
+      assertEquals(List.of(new FileRequest(sent, 0)), alone.sent().files());
+    } finally {
+      System.setProperty("user.name", user);
     }
   }
 

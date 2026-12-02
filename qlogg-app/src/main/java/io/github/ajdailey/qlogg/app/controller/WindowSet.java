@@ -45,7 +45,7 @@ import org.slf4j.LoggerFactory;
  * or a new one. Closing a window that is not the last closes its documents and drops its tabs from
  * the session; closing the last one, or Quit from any window, runs {@link #quit}: stop accepting
  * operations and detach every window's tabs on the UI thread, hide the windows, then on a {@code
- * qlogg-lifecycle-} worker run the quit listeners, save, close every document at once ({@link
+ * qlogg-lifecycle-} worker save, run the quit listeners, close every document at once ({@link
  * LogDocument#closeAll}, 5 s overall), close {@link Workers} (5 s) and any document an open
  * finished but no window claimed, run the finish listeners, and dispose the windows on the UI
  * thread, which ends the event loop. The UI thread never waits.
@@ -788,9 +788,9 @@ public final class WindowSet implements RememberedStateHost {
   }
 
   /**
-   * Adds code to run first when quit reaches its lifecycle worker, before the save, such as closing
-   * a listener whose thread {@link Workers#close} would otherwise wait for. Runs on the UI thread
-   * when the workers were closed already.
+   * Adds code to run once quit has saved on its lifecycle worker, before the documents and {@link
+   * Workers} close, such as closing a listener whose thread {@link Workers#close} would otherwise
+   * wait for. Runs on the UI thread, without a save, when the workers were closed already.
    *
    * @param listener the code; must not block for long
    */
@@ -899,8 +899,8 @@ public final class WindowSet implements RememberedStateHost {
         new Runnable() {
           @Override
           public void run() {
-            runQuitListeners();
             save(snapshot);
+            runQuitListeners();
             for (LogDocument late : LogDocument.closeAll(files, workers, LogDocument.CLOSE_BOUND)) {
               LOG.warn(
                   "Operations on {} still running after {}",

@@ -71,8 +71,9 @@ through `OpenDocuments.await` (`qlogg-ui-swt`). On cocoa
 with no arguments and send the files as `SWT.OpenDocument` once a Display
 exists, so the wait creates a Display without a window, dispatches events until
 200 ms pass after the last file or 1 s passes with none, disposes the Display,
-and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
-returns none at once without a Display. The bounds are unmeasured on a Mac.
+and the launch hands off what came, possibly nothing. Those files also open in
+an `ALONE` or new-primary window. `NativeLaunchDocuments` returns none at once
+without a Display. The bounds are unmeasured on a Mac.
 
 After a failed handoff `Launcher.awaitSuccessor` polls for up to 2 s, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -82,10 +83,12 @@ it:
 |---|---|
 | `InstanceServer.claim` succeeds | Primary: restores and saves as any primary |
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
-| Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window, which restores and saves the session and window placement as a primary does |
+| Neither within the 2 s | One WARN, then `Handoff.ALONE`: its own window |
 
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
-check) skips the poll: one WARN, then `Handoff.ALONE` at once.
+check) skips the poll: one WARN, then `Handoff.ALONE` at once. An `ALONE`
+window restores and saves the session and window placement only when it takes
+the session lock ([Gui](#gui) step 2).
 
 An endpoint file another account could have written (`EndpointFile`) is
 waited on for 2 s and polled for 2 s more, so the launch opens its own window
@@ -120,16 +123,21 @@ window is open, so a caller reading them through a pipe reaches the end;
 
 1. Creates `Workers` and starts the primary's `InstanceServer` on them, so
    handoffs are accepted before the Display exists.
-2. Loads `positions.conf`, the view color schemes and, when the session is
-   restored, `qlogg_session.conf`, and reads the error-exit marker. The session
-   is restored with `-s`, or with neither `-s` nor `-n`, no file given, no name
-   left unopened (`UnopenedNames`) and `session.loadLast` on.
+2. Without `-m`, takes `SessionLock` on `qlogg_session.lock`, waiting up to
+   1 s, and holds it until the quit has saved the session. A launch that does not get it
+   restores no session and saves neither the session nor its window placement;
+   a lock file that cannot be created or locked logs a WARN and leaves the
+   launch restoring. Then loads `positions.conf`, the view color schemes and,
+   when the session is restored, `qlogg_session.conf`, and reads the
+   error-exit marker. The session is restored with `-s`, or with neither `-s`
+   nor `-n`, no file given, no name left unopened (`UnopenedNames`) and
+   `session.loadLast` on.
 3. Sets the app name and creates the Display.
 4. Creates the `MemoryBudget` from `Runtime.maxMemory()` and the document
    services: an `Indexer` with default settings, a `BlockCache` of 64 KiB
    blocks holding the `BLOCK_CACHE` share up to 64 MiB, and
-   `encoding.default` as the fallback charset, and the primary server's held
-   lock (null without one).
+   `encoding.default` as the fallback charset, and the held instance and session
+   locks (`SafePaths.HeldLock.both`, null without either).
 5. Resolves `ui.theme` before the first Shell. `SwtThemeService.open` starts
    the platform's `ThemeFollow` (`GtkThemeFollow`, `Win32ThemeFollow`,
    `CocoaThemeFollow`): GTK sets the native theme for light and dark and
@@ -156,19 +164,21 @@ window is open, so a caller reading them through a pipe reaches the end;
 10. Runs the event loop (`Gui.loop`) until every window is disposed, or until
     a quit `UiFailures` ran throws, then disposes the Display and returns.
 
-The instance saves the tab list only when it restored the session without
-`-m`. New Window goes through the set's `Factory` in `Gui`: a window at the
-remembered size, placed by the window system. A window's close button closes
-that window (`closeWindow`); the last one quits.
+The instance saves the tab list only when it holds the session lock and
+restored the session; `-m` never takes the lock. New Window goes through the
+set's `Factory` in `Gui`: a window at the remembered size, placed by the window
+system. A window's close button closes that window (`closeWindow`); the last
+one quits.
 
 ### Handed files
 
 On the primary, `InstanceServer` holds handed launches until the first window
 is open and the command-line files are on their way; then `deliverTo` releases
 them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
-answers `ERR` once quit has begun. Quit closes the server first on its
-lifecycle worker, before the session is written. `Gui` also closes it on exit,
-before `Workers.close`, including an exit before the first window (SWT failed
+answers `ERR` once quit has begun. Quit releases the session lock and closes
+the server after the session is written, so a new primary reads the final file
+and takes the session lock at once, and before the workers. `Gui`
+also closes it on exit, including an exit before the first window (SWT failed
 to load), so held launches get `ERR` and go to a successor or their own
 windows (`awaitSuccessor`).
 

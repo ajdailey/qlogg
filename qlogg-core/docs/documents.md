@@ -8,7 +8,8 @@ quick find. Folding, highlighting, marks and the filtered view are in
 
 `LogDocument` is one open file. `DocumentServices` carries the shared
 `Workers`, `Indexer`, `SearchEngine`, `BlockCache`, `MemoryBudget`, fallback
-charset and the held instance lock (`SafePaths.HeldLock`, null without one).
+charset and the held instance and session locks (`SafePaths.HeldLock`, null
+without either).
 The six-argument constructor, without the lock, is for tests and benchmarks;
 `withFallbackCharset` keeps the lock.
 

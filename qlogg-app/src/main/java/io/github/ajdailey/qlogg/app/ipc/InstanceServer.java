@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.app.ipc;
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
+import io.github.ajdailey.qlogg.core.io.ProcessLock;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.IOException;
@@ -11,9 +12,6 @@ import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channel;
 import java.nio.channels.ClosedChannelException;
-import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
-import java.nio.channels.OverlappingFileLockException;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.CharacterCodingException;
@@ -21,7 +19,6 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,12 +33,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The primary instance's side of the single-instance handoff. {@link #claim} takes the OS lock on
- * {@code instance.lock}, which the OS releases when the process dies, so a stale {@code
- * instance.endpoint} never decides liveness: the holder deletes any endpoint file, binds an
+ * The primary instance's side of the single-instance handoff. {@link #claim} takes a {@link
+ * ProcessLock} on {@code instance.lock}, which the OS releases when the process dies, so a stale
+ * {@code instance.endpoint} never decides liveness: the holder deletes any endpoint file, binds an
  * ephemeral port on the loopback address and writes the new endpoint with a fresh token. The
- * holder's {@link SafePaths#logPath} rejects the lock file until {@link #close}: on POSIX a close
- * of any channel on it ends the lock.
+ * holder's {@link SafePaths#logPath} rejects the lock file, so no open, import or export replaces
+ * it.
  *
  * <p>{@link #start} accepts on a {@code qlogg-ipc-} thread and serves each connection on its own,
  * at most {@link #MAX_CONNECTIONS} at once; further launches wait in the socket backlog of {@link
@@ -104,8 +101,7 @@ public final class InstanceServer implements AutoCloseable {
       };
 
   private final Path directory;
-  private final FileChannel lockChannel;
-  private final FileLock lock;
+  private final ProcessLock lock;
   private final SafePaths.HeldLock heldLock;
   private final ServerSocketChannel server;
   private final byte[] token;
@@ -119,14 +115,12 @@ public final class InstanceServer implements AutoCloseable {
 
   private InstanceServer(
       Path directory,
-      FileChannel lockChannel,
-      FileLock lock,
+      ProcessLock lock,
       SafePaths.HeldLock heldLock,
       ServerSocketChannel server,
       byte[] token,
       long windowDeadline) {
     this.directory = directory;
-    this.lockChannel = lockChannel;
     this.lock = lock;
     this.heldLock = heldLock;
     this.server = server;
@@ -146,9 +140,7 @@ public final class InstanceServer implements AutoCloseable {
   }
 
   /**
-   * Becomes the primary instance for a settings directory when no live instance is. Call it from
-   * one thread per process: concurrent claims in one JVM can each succeed, because {@code
-   * sun.nio.ch.FileLockTable} loses a live lock when channels on the file close concurrently.
+   * Becomes the primary instance for a settings directory when no live instance is.
    *
    * @param directory the settings directory
    * @return the server, bound, its endpoint written; null when a live instance holds the lock
@@ -167,44 +159,31 @@ public final class InstanceServer implements AutoCloseable {
    * @throws IOException when the lock file, the port or the endpoint file fails
    */
   static InstanceServer claim(Path directory, Duration windowBound) throws IOException {
-    FileChannel channel =
-        FileChannel.open(
-            SafePaths.child(directory, Endpoint.LOCK),
-            StandardOpenOption.CREATE,
-            StandardOpenOption.WRITE);
+    ProcessLock lock = ProcessLock.tryAcquire(SafePaths.child(directory, Endpoint.LOCK));
+    if (lock == null) {
+      return null;
+    }
     InstanceServer claimed = null;
+    ServerSocketChannel server = null;
     try {
-      FileLock lock;
-      try {
-        lock = channel.tryLock();
-      } catch (OverlappingFileLockException e) {
-        lock = null;
-      }
-      if (lock == null) {
-        return null;
-      }
-      ServerSocketChannel server = null;
-      try {
-        Endpoint.delete(directory);
-        server = ServerSocketChannel.open();
-        server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), BACKLOG);
-        int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
-        byte[] token = Protocol.secret();
-        new Endpoint(port, token).write(directory);
-        long windowDeadline = System.nanoTime() + windowBound.toNanos();
-        SafePaths.HeldLock held =
-            SafePaths.HeldLock.of(
-                SafePaths.child(directory, Endpoint.LOCK), UiText.INSTANCE_LOCK_REFUSED.text());
-        claimed = new InstanceServer(directory, channel, lock, held, server, token, windowDeadline);
-        return claimed;
-      } finally {
-        if (claimed == null && server != null) {
-          server.close();
-        }
-      }
+      Endpoint.delete(directory);
+      server = ServerSocketChannel.open();
+      server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), BACKLOG);
+      int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
+      byte[] token = Protocol.secret();
+      new Endpoint(port, token).write(directory);
+      long windowDeadline = System.nanoTime() + windowBound.toNanos();
+      SafePaths.HeldLock held =
+          SafePaths.HeldLock.of(
+              SafePaths.child(directory, Endpoint.LOCK), UiText.INSTANCE_LOCK_REFUSED.text());
+      claimed = new InstanceServer(directory, lock, held, server, token, windowDeadline);
+      return claimed;
     } finally {
       if (claimed == null) {
-        channel.close();
+        if (server != null) {
+          server.close();
+        }
+        lock.close();
       }
     }
   }
@@ -486,11 +465,10 @@ public final class InstanceServer implements AutoCloseable {
       LOG.warn("Cannot delete the handoff endpoint: {}", LogText.oneLine(e.getMessage()));
     }
     try {
-      lock.release();
+      lock.close();
     } catch (IOException e) {
       LOG.debug("Cannot release the instance lock: {}", LogText.oneLine(e.getMessage()));
     }
-    closeQuietly(lockChannel);
   }
 
   private static void closeQuietly(Channel channel) {

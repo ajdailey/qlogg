@@ -26,20 +26,38 @@ public final class SafePaths {
 
   /**
    * A file an instance holds its lock on. The log path checks reject it under any name, hard links
-   * included, so nothing reads or replaces it: on POSIX a close of any channel on the file ends the
-   * process's lock, and a replace of the name leaves the lock on the old file. Immutable; the
-   * instance that claims the lock creates it and passes it to the checks through {@code
-   * DocumentServices}.
+   * included, so nothing reads or replaces it: a replace of the name leaves the lock on the old
+   * file. Immutable; the instance that claims the lock creates it and passes it to the checks
+   * through {@code DocumentServices}; {@link #both} joins the instance and session locks.
    */
   public static final class HeldLock {
     private final Path real;
     private final Object fileKey;
     private final String refusal;
+    private final HeldLock next;
 
-    private HeldLock(Path real, Object fileKey, String refusal) {
+    private HeldLock(Path real, Object fileKey, String refusal, HeldLock next) {
       this.real = real;
       this.fileKey = fileKey;
       this.refusal = refusal;
+      this.next = next;
+    }
+
+    /**
+     * Joins two held locks, so the checks reject both files.
+     *
+     * @param first a held lock, or null
+     * @param second a held lock, or null
+     * @return the locks joined; the other one when either is null, null when both are
+     */
+    public static HeldLock both(HeldLock first, HeldLock second) {
+      if (first == null) {
+        return second;
+      }
+      if (second == null) {
+        return first;
+      }
+      return new HeldLock(first.real, first.fileKey, first.refusal, both(first.next, second));
     }
 
     /**
@@ -52,7 +70,7 @@ public final class SafePaths {
      */
     public static HeldLock of(Path file, String refusal) throws IOException {
       Object key = Files.readAttributes(file, BasicFileAttributes.class).fileKey();
-      return new HeldLock(file.toRealPath(), key, refusal);
+      return new HeldLock(file.toRealPath(), key, refusal, null);
     }
 
     private void check(Path checked) throws IOException {
@@ -61,6 +79,9 @@ public final class SafePaths {
               && fileKey.equals(
                   Files.readAttributes(checked, BasicFileAttributes.class).fileKey()))) {
         throw new IOException(refusal);
+      }
+      if (next != null) {
+        next.check(checked);
       }
     }
   }

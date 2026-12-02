@@ -10,6 +10,16 @@ import java.util.Map;
  * take another system's answers from {@link #of(String)}.
  */
 public interface OsTraits {
+  /** How {@code ProcessLock} takes its lock. */
+  enum LockKind {
+    /** {@code FileChannel.tryLock}. */
+    CHANNEL,
+    /** {@code flock(2)} with the Linux constants. */
+    FLOCK_LINUX,
+    /** {@code flock(2)} with the macOS constants. */
+    FLOCK_MACOS
+  }
+
   /**
    * Returns this process's traits.
    *
@@ -140,6 +150,14 @@ public interface OsTraits {
    * @return true on Windows and macOS
    */
   boolean fileNamesIgnoreCase();
+
+  /**
+   * Returns how an exclusive process lock is taken.
+   *
+   * @return {@link LockKind#CHANNEL} on Windows, {@code flock} with the system's constants
+   *     elsewhere
+   */
+  LockKind fileLock();
 
   /**
    * Reports whether opening a file with its default application runs it: on Windows an extension in

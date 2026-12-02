@@ -58,7 +58,17 @@ public final class OpenDocuments {
    * @return the file paths in arrival order, empty elsewhere or when none came
    */
   public static List<String> await() {
-    return LaunchDocuments.PLATFORM.await(
+    return await(LaunchDocuments.PLATFORM);
+  }
+
+  /**
+   * Collects the files as {@link #await()} does, through the given platform's launch documents.
+   *
+   * @param events the platform's launch documents
+   * @return the file paths in arrival order
+   */
+  public static List<String> await(LaunchDocuments events) {
+    return events.await(
         new LaunchDocuments.Wait() {
           @Override
           public List<String> run() {

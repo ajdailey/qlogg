@@ -2,6 +2,8 @@ package io.github.ajdailey.qlogg.core.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,6 +58,31 @@ class SafePathsTest {
             }
           });
     }
+  }
+
+  @Test
+  void joinedHeldLocksRejectEachFileWithItsOwnRefusal() throws Exception {
+    Path instance = Files.createFile(temp.resolve("instance.lock"));
+    Path session = Files.createFile(temp.resolve("session.lock"));
+    SafePaths.HeldLock first = SafePaths.HeldLock.of(instance, "mock instance");
+    SafePaths.HeldLock second = SafePaths.HeldLock.of(session, "mock session");
+    final SafePaths.HeldLock both = SafePaths.HeldLock.both(first, second);
+    for (final Path lock : List.of(instance, session)) {
+      IOException refused =
+          assertThrows(
+              IOException.class,
+              new Executable() {
+                @Override
+                public void execute() throws IOException {
+                  SafePaths.logPath(lock, both);
+                }
+              });
+      assertEquals(lock == instance ? "mock instance" : "mock session", refused.getMessage());
+    }
+    Path other = Files.createFile(temp.resolve("mock.log"));
+    assertEquals(other.toRealPath(), SafePaths.logFile(other, both));
+    assertNull(SafePaths.HeldLock.both(null, null));
+    assertSame(first, SafePaths.HeldLock.both(first, null));
   }
 
   @Test

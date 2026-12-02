@@ -44,6 +44,7 @@ class LauncherProcessTest {
       List<String> command = new ArrayList<String>();
       command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
       command.add("-XX:TieredStopAtLevel=1");
+      command.add("--enable-native-access=ALL-UNNAMED");
       command.add("-cp");
       command.add(System.getProperty("java.class.path"));
       command.add(LaunchMain.class.getName());
@@ -180,7 +181,7 @@ class LauncherProcessTest {
     assertEquals(String.valueOf(children.size() - 1), primary.await(LaunchMain.RECEIVED));
   }
 
-  /** A document on the lock file would close a channel on it, at the latest with its tab. */
+  /** A document on the lock file is refused, so the primary keeps its lock and endpoint. */
   @Test
   void aPrimaryAskedToOpenTheLockFileKeepsTheLock() throws Exception {
     assertRouteKeepsTheLock("tab");

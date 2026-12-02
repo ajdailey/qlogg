@@ -85,6 +85,11 @@ final class MacTraits implements OsTraits {
   }
 
   @Override
+  public LockKind fileLock() {
+    return LockKind.FLOCK_MACOS;
+  }
+
+  @Override
   public boolean runsInsteadOfOpening(Path file) {
     Path name = file.getFileName();
     return (name != null && RunnableTypes.mac(name.toString())) || Files.isExecutable(file);

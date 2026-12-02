@@ -314,6 +314,33 @@ class WindowSetTest {
     assertTrue(saved.get(1).tabs().get(0).path().endsWith("b.log"));
   }
 
+  /**
+   * The quit listener closes the handoff listener and releases the instance lock, so a launch that
+   * then becomes the primary must find the session written.
+   */
+  @Test
+  void theQuitListenersRunAfterTheSessionIsWritten() throws Exception {
+    first.setSessionOwner(true);
+    openIn(first, log("a.log"));
+    final List<Integer> written = new ArrayList<Integer>();
+    set.addQuitListener(
+        new Runnable() {
+          @Override
+          public void run() {
+            written.add(config.sessions().loadWindows().size());
+          }
+        });
+    first.execute(CommandId.QUIT);
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return views.get(0).disposed;
+          }
+        });
+    assertEquals(List.of(1), written);
+  }
+
   @Test
   void eachWindowsBoundsAreSavedAndASessionWindowOpensAtItsOwn() throws Exception {
     first.setSessionOwner(true);

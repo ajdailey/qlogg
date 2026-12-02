@@ -463,8 +463,9 @@ the close began.
 
 1. On the UI thread: record the placement of the window activated last, capture
    a save, detach every window's tabs and hide the windows.
-2. On a `qlogg-lifecycle-` worker: run the quit listeners (the handoff listener
-   closes) and write the save.
+2. On a `qlogg-lifecycle-` worker: write the save, then run the quit listeners
+   (`Gui` releases the session lock, and the handoff listener closes and
+   releases the instance lock).
 3. Close every document at once (`LogDocument.closeAll`, one worker each,
    bounded at 5 s each).
 4. Close `Workers` (5 s, naming survivors in a WARN), then any document an open

@@ -1007,7 +1007,9 @@ opened from the Finder or dropped on the Dock icon arrive the same way, also
 when Finder's Open With starts another copy of QLogg, such as one installed at
 another path. Launches at the same moment queue, and each file becomes a tab in
 the one instance. `-m` runs an independent instance that saves no window
-placement or session.
+placement or session. One instance at a time keeps the session: a launch that
+cannot hand its files over while another instance keeps it opens a window
+without the session and saves no session or window placement.
 
 When the running QLogg's `instance.endpoint` file is not owned by the user or
 is open to other accounts, the launch opens its own window and QLogg's log
@@ -1097,6 +1099,7 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `positions.conf` | Position, encoding override, timestamp and column choices of the last 500 files |
 | `qlogg_error.flag` | Present after QLogg closed on an internal error, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
+| `qlogg_session.lock` | Held by the instance that keeps the session |
 | `logs/` | Debug log files |
 | `colors/` | User color schemes, `<id>.properties` ([View colors](#view-colors)) |
 | `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qlogg`); on Windows, the guide browser's data in `cache\webview2` |

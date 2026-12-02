@@ -23,7 +23,7 @@ without a display. `qlogg-ui-swt` implements the view contracts and
 | `app.controller`, `app.search` | Search, quick find, search across files, search in a folder, history and filters | [Search](docs/search.md) |
 | `app.controller`, `app.highlight`, `app.theme` | Highlighters, color labels, syntax colors, keyword triggers, palette | [Highlighting](docs/highlighting.md) |
 | `app.controller` | Timestamp formats, Go to Time, time sync, time spread | [Timestamps](docs/timestamps.md) |
-| `app.config` | Settings directory, `qlogg.conf`, color scheme files, positions and session stores | [Settings](docs/settings.md) |
+| `app.config` | Settings directory, `qlogg.conf`, color scheme files, positions and session stores, session lock | [Settings](docs/settings.md) |
 | `app.ipc` | Single-instance lock, endpoint and handoff protocol | [Single instance](docs/single-instance.md) |
 | `app.about`, `app.log`, `app.scratch`, `app.controller` | About, the user guide, recent log lines, the watchdog, Help commands, scratchpad transforms | [Help, logs and scratchpad](docs/help-and-logs.md) |
 

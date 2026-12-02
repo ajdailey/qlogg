@@ -12,7 +12,7 @@ display.
 | Package | Contents | Detail |
 |---|---|---|
 | `core.concurrent` | `Workers`, background operations, `OperationGate`, `MemoryBudget` | [Threads and memory budget](docs/threads-and-memory.md) |
-| `core.io` | `SafePaths`, `PathCase`, byte sources, `BlockCache`, `ReadBuffers`, `AtomicFiles`, `PropertiesFiles` | [File access and text](docs/files-and-text.md) |
+| `core.io` | `SafePaths`, `PathCase`, byte sources, `BlockCache`, `ReadBuffers`, `AtomicFiles`, `PropertiesFiles`, `ProcessLock` | [File access and text](docs/files-and-text.md) |
 | `core.text` | Encoding detection, `LineDecoder`, `AnsiCodes`, `LogText`, `BoundedChars`, `PathAtCaret` | [File access and text](docs/files-and-text.md) |
 | `core.index` | `GrowableLineIndex` (full and sparse), the parallel `Indexer` | [Line index](docs/line-index.md) |
 | `core.search` | `SearchEngine`, matchers, combining expressions, range search, `MutableLineSet`; column terms and record search, `RecordScan`, `SortedLines` | [Search](docs/search.md), [Columns](docs/columns.md#records) |
@@ -139,6 +139,7 @@ system's answers from `OsTraits.of(name)`.
 | `keepFileClosedByDefault` | true | false | false | `FollowSettings.defaults`: the `follow.keepClosed` default |
 | `watchServiceByDefault` | true | false | true | `MonitorSettings.defaults`: the `monitor.watchService` default |
 | `fileNamesIgnoreCase` | true | true | false | `PathCase.of`; `DocumentOpener` passes its `ignoreCase` to the rotated-set calls |
+| `fileLock` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX` | `ProcessLock`, `Flock.Constants` ([process lock](docs/files-and-text.md#process-lock)) |
 | `runsInsteadOfOpening` | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit | `PathCommands.openInEditor` fallback |
 
 `WindowsForegroundRights` calls user32 `AllowSetForegroundWindow(ASFW_ANY)`

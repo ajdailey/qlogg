@@ -190,9 +190,13 @@ class ArchitectureTest {
   /** The core class excepted to link the Java 21 foreign-function API by reflection. */
   private static final String FOREGROUND_FOREIGN = ROOT + ".core.util.os.WindowsForegroundRights";
 
+  /** The core class excepted to link {@code flock} through the foreign-function API. */
+  private static final String LOCK_FOREIGN = ROOT + ".core.io.Flock";
+
   /**
-   * Only the listed exception classes, {@code Win32MenuThemes} and {@code WindowsForegroundRights},
-   * which link the Java 21 foreign-function API, load classes by name or open members.
+   * Only the listed exception classes, {@code Win32MenuThemes}, {@code WindowsForegroundRights} and
+   * {@code Flock}, which link the Java 21 foreign-function API, load classes by name or open
+   * members.
    */
   @Test
   void reflectionOnlyInExceptionClasses() {
@@ -219,6 +223,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(VIEW_FOREIGN)
         .and()
         .doNotHaveFullyQualifiedName(FOREGROUND_FOREIGN)
+        .and()
+        .doNotHaveFullyQualifiedName(LOCK_FOREIGN)
         .should()
         .callMethodWhere(call(Class.class, "forName|getDeclared.*|getField|getMethod"))
         .orShould()

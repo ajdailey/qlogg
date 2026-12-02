@@ -231,6 +231,9 @@ last saved file stays, so a load never finds a file over its cap.
 | `PositionStore` | `positions.conf` | 500 entries, least recently used dropped; 1 MiB |
 | `SessionStore` | `qlogg_session.conf` | 32 windows, 256 tabs over all windows, 100,000 mark ranges and 1,000 comments over all tabs; 4 MiB |
 
+Only the holder of `SessionLock` restores and writes `qlogg_session.conf`
+([session lock](single-instance.md#session-lock)).
+
 `PositionStore` keeps, per canonical path ([saved paths](#saved-paths)), the
 top line, caret line and column, forced charset, the timestamp format and zone
 the user chose, and the column choices (`.columns`: a format id or `none`;

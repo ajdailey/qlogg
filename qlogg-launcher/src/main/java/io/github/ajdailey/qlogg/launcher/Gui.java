@@ -9,6 +9,7 @@ import io.github.ajdailey.qlogg.app.config.ErrorExitMarker;
 import io.github.ajdailey.qlogg.app.config.Options;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
+import io.github.ajdailey.qlogg.app.config.SessionLock;
 import io.github.ajdailey.qlogg.app.config.WindowState;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.WindowSet;
@@ -23,6 +24,7 @@ import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.index.IndexSettings;
 import io.github.ajdailey.qlogg.core.index.Indexer;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
+import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
 import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchSettings;
@@ -35,6 +37,7 @@ import io.github.ajdailey.qlogg.ui.swt.MainWindowSlot;
 import io.github.ajdailey.qlogg.ui.swt.SwtThemeService;
 import io.github.ajdailey.qlogg.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qlogg.ui.swt.WindowViews;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -60,8 +63,12 @@ import org.slf4j.LoggerFactory;
  * When {@link EventLoopWatchdog#enabled} is true at start ({@code -d 2} and above, or the debug log
  * file attached), an {@link EventLoopWatchdog} logs UI-thread stalls. A primary instance's {@link
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the command-line files
- * are on their way, delivers handed files to {@link WindowSet#openHandoff}; quit closes it before
- * the workers, and so does a run that ends before the first window. A JVM shutdown hook ({@link
+ * are on their way, delivers handed files to {@link WindowSet#openHandoff}; quit closes it after
+ * the session save and before the workers, and so does a run that ends before the first window. A
+ * launch without {@code -m} first takes {@link SessionLock} and holds it until the quit has saved
+ * the session, or until {@link #run} returns; when another instance holds it, the launch restores
+ * no session and saves neither the session nor its window placement. A lock file that cannot be
+ * created or locked leaves the launch restoring, with a WARN. A JVM shutdown hook ({@link
  * ShutdownHook}) runs the quit when the process is ended without it. {@link UiFailures} handles a
  * failure of a UI-thread task. The first launch after it writes the {@link ErrorExitMarker} shows a
  * notice and records that in the marker; a launch that would restore the session and finds the
@@ -93,6 +100,7 @@ final class Gui {
   private final Observer observer;
   private final InstanceServer server;
   private final LogFiles logFiles;
+  private SessionLock sessionLock;
   private WindowViews views;
   private String message;
 
@@ -154,15 +162,30 @@ final class Gui {
       if (server != null) {
         server.start(workers);
       }
+      boolean without = false;
+      if (!request.multi()) {
+        try {
+          sessionLock = SessionLock.acquire(config.location());
+          without = sessionLock == null;
+        } catch (IOException e) {
+          LOG.warn(
+              "Session lock unavailable; restoring without it: {}",
+              LogText.oneLine(e.getMessage()));
+        }
+        if (without) {
+          LOG.info("Another instance owns the session; this one runs without it");
+        }
+      }
       Options options = preferences.options();
       config.positions().load();
       // View colors.
       config.schemes().load();
       boolean restore =
-          request.session() == SessionMode.LOAD
-              || (request.session() == SessionMode.DEFAULT
-                  && request.files().isEmpty()
-                  && options.loadLastSession());
+          !without
+              && (request.session() == SessionMode.LOAD
+                  || (request.session() == SessionMode.DEFAULT
+                      && request.files().isEmpty()
+                      && options.loadLastSession()));
       ErrorExitMarker marker = new ErrorExitMarker(config.location());
       ErrorExitMarker.State errorExit = marker.read();
       boolean skipped = restore && errorExit != ErrorExitMarker.State.ABSENT;
@@ -182,7 +205,8 @@ final class Gui {
         LOG.debug("SWT failed to start", e);
         return Launcher.EXIT_SWT;
       }
-      return runWindows(display, workers, options, restore, skipped, notice, sessions, marker);
+      return runWindows(
+          display, workers, options, restore, without, skipped, notice, sessions, marker);
     } finally {
       if (server != null) {
         server.close();
@@ -191,6 +215,18 @@ final class Gui {
       if (display != null) {
         display.dispose();
       }
+      releaseSession();
+    }
+  }
+
+  private void releaseSession() {
+    if (sessionLock == null) {
+      return;
+    }
+    try {
+      sessionLock.close();
+    } catch (IOException e) {
+      LOG.warn("Cannot release the session lock: {}", LogText.oneLine(e.getMessage()));
     }
   }
 
@@ -204,6 +240,7 @@ final class Gui {
       Workers workers,
       Options options,
       boolean restore,
+      boolean without,
       boolean skipped,
       boolean notice,
       List<Session> sessions,
@@ -221,7 +258,9 @@ final class Gui {
             BlockCache.fromBudget(budget),
             budget,
             options.defaultCharset(),
-            server == null ? null : server.heldLock());
+            SafePaths.HeldLock.both(
+                server == null ? null : server.heldLock(),
+                sessionLock == null ? null : sessionLock.heldLock()));
     final SwtThemeService system = SwtThemeService.open(display, preferences.theme());
     views = new WindowViews(display);
     system.setWindows(views);
@@ -276,8 +315,8 @@ final class Gui {
     if (remembered.maximized() && !sized) {
       window.shell().setMaximized(true);
     }
-    // Command-line placement and -m windows are not saved back.
-    if (request.multi()) {
+    // Command-line placement, -m windows and windows without the session lock are not saved back.
+    if (request.multi() || without) {
       set.rememberNoWindow();
     } else if (sized) {
       set.keepPlacement(controller, remembered);
@@ -302,6 +341,8 @@ final class Gui {
     }
     Thread hook = registerHook(set, ui, workers);
     try {
+      // After the quit's session save, before the instance lock: a new primary takes both at once.
+      set.addQuitListener(this::releaseSession);
       if (server != null) {
         set.addQuitListener(server::close);
       }

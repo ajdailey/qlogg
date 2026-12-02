@@ -48,7 +48,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | Class | Guards |
 |---|---|
 | `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), Help commands, settings saves on a worker, shutdown order |
-| `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order and per-window session entries, window bounds, `tabs.closeWindowWithLastTab`, closing a window during opens, a theme switch, and each Help menu item |
+| `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order (the session written before the quit listeners release the instance lock) and per-window session entries, window bounds, `tabs.closeWindowWithLastTab`, closing a window during opens, a theme switch, and each Help menu item |
 | `FileNameCaseTest` | A file opened or handed in another case showing its tab with the on-disk path, through the Mac `OsTraits` stub and, on a case-insensitive file system, the host's rule |
 | `SaveRetryTest` | A failed session or settings save retrying at 1 s, 2 s and 4 s and landing once the blocking folder goes; no retry timer after quit |
 | `SaveBackoffTest` | The retry delay doubling from 1 s to the 60 s cap |
@@ -220,3 +220,4 @@ java -Duser.language=en -Duser.country=XA \
 | `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`, `MAX_CONNECTIONS`), then a launch served. The closed connection is the refusal, not the 5 s deadline |
 | `InstanceServerInterruptTest` | An interrupt ending the accept loop and refusing a held handoff, with the flag still set |
 | `HeldLockTest` | Closing one of two `InstanceServer`s leaving the other's lock file rejected by `SafePaths.logPath` |
+| `SessionLockTest` | `SessionLock` held by a child JVM (`SessionLockMain`) refused here until the child ends, and refused to a child while held here; a second acquire in the JVM null until close, a second close harmless; the lock file rejected by `SafePaths.logPath`; a missing per-user directory created, a missing explicit one failing |
