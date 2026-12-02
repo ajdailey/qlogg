@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
+import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
@@ -46,12 +47,13 @@ import org.junit.jupiter.api.io.TempDir;
  * tracks. On the log and filtered views, with the pointer moved off the window, the action is
  * listed and three calls in a row each open the menu. Every file and results tab lists QLogg's
  * {@code AXShowMenu} as its only action, described as {@code ACCESSIBLE_SHOW_MENU}, and the
- * selected tab's action opens its menu below it; an unselected file tab's selects that tab and
- * opens its menu below it. Each case records the requested point, AppKit's rise above it and every
- * window frame to {@code target/diagnostics/cocoa-accessible/}. Pins {@link
- * MenuBehavior#popupLocation} against AppKit's rise above the requested point, and against a log
- * view menu that opened on some calls only with the pointer off the window (macOS 27, G2), and
- * against an unselected tab's action opening the selected tab's menu.
+ * selected tab's action opens its menu below it; with the focus in a view, an unselected file or
+ * results tab's selects that tab, moves the focus to the tab row and opens its menu below it. Each
+ * case records the requested point, AppKit's rise above it and every window frame to {@code
+ * target/diagnostics/cocoa-accessible/}. Pins {@link MenuBehavior#popupLocation} against AppKit's
+ * rise above the requested point, and against a log view menu that opened on some calls only with
+ * the pointer off the window (macOS 27, G2), and against an unselected tab's action opening the
+ * selected tab's menu or moving the focus, and the VoiceOver cursor, to a view.
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -202,18 +204,47 @@ class CocoaWindowMenuTest {
         },
         "second document open");
     tabs.setSelection(0);
-    tabs.forceFocus();
+    unselectedTabsActionKeepsTheFocus("file-tab-unselected-action", tabs, window.canvas());
+  }
+
+  @Test
+  void anUnselectedResultTabsShowMenuActionSelectsItAndOpensItsMenuBelowIt() {
+    controller.execute(CommandId.TOGGLE_KEEP_RESULTS);
+    document.search().run("line", document.search().options());
+    final CTabFolder sets = window.results().sets();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.search().state().phase() == SearchViewState.Phase.DONE
+                && sets.getItemCount() > 1;
+          }
+        },
+        "a kept result set");
+    sets.setSelection(0);
+    unselectedTabsActionKeepsTheFocus(
+        "result-tab-unselected-action", sets, window.results().canvas());
+  }
+
+  /**
+   * With the focus in {@code view}, performs {@code AXShowMenu} on the second tab's element and
+   * checks that it selects that tab, leaves the focus on the folder and opens the menu below it.
+   */
+  private void unselectedTabsActionKeepsTheFocus(String label, CTabFolder folder, LogCanvas view) {
+    // VoiceOver acts on a tab while the keyboard focus stays in the view.
+    view.control().setFocus();
     settle(300);
-    List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
+    List<Long> elements = CocoaObjc.children(CocoaObjc.view(folder));
     assertTrue(elements.size() > 1, report.toString());
     report.append("actions ").append(CocoaObjc.actionNames(elements.get(1).longValue()));
     report.append('\n');
     Rectangle frame = showMenu(elements.get(1).longValue());
-    report.append("selected after the action ").append(tabs.getSelectionIndex()).append('\n');
-    assertEquals(1, tabs.getSelectionIndex(), report.toString());
+    report.append("selected after the action ").append(folder.getSelectionIndex());
+    report.append(", focus ").append(display.getFocusControl()).append('\n');
+    assertEquals(1, folder.getSelectionIndex(), report.toString());
+    assertTrue(folder.isFocusControl(), report.toString());
     assertTrue(
-        near("file-tab-unselected-action", KeyboardMenu.below(tabs, tabs.getItem(1)), frame),
-        report.toString());
+        near(label, KeyboardMenu.below(folder, folder.getItem(1)), frame), report.toString());
   }
 
   /**

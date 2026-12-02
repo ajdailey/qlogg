@@ -26,8 +26,8 @@ and a restored session.
   unmaximized move or resize, and the maximized state; both keep the state
   before [Full Screen](#full-screen).
 - `SWT.Activate` reports the window to `ApplicationController.windowActivated`.
-  `toFront` unminimizes the shell and calls `Shell.forceActive` for handed
-  files.
+  `toFront` unminimizes the shell and raises it through `WindowRaise`
+  ([Raise](#raise)).
 - A close request from the window system is vetoed and passed to the
   `onCloseRequest` handler. The controller disposes the window when shutdown
   ends.
@@ -36,6 +36,22 @@ and a restored session.
   text windows, Show Log, the user guide and the tool windows open at their
   remembered size and report it when they close (`dialog.<name>` in
   `qlogg.conf`).
+
+### Raise
+
+`MainWindow.toFront` (handed files, a tab moved to another window, a jump to a
+derived tab's parent in another window) calls `WindowRaise.PLATFORM.raise`,
+which `PlatformTraits.windowRaise` chooses on first use. `NativeRaise` calls
+`Shell.forceActive`. On GTK 3 under X11 SWT's `forceActive` sends
+`gdk_window_focus` with the time of QLogg's own last input, and a window
+manager with focus-stealing prevention (Marco, Metacity) refuses a request
+older than the user's last input elsewhere: a launch from a terminal handed its
+files over and left the window behind the terminal. `GtkX11Raise` focuses with
+a current X server time instead, read from the `PropertyNotify` of a title
+rewrite (`Shell.setText` with the same title, under `XSynchronize`, taken with
+`XCheckIfEvent`). A member that does not resolve or a call that fails logs one
+WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when an SWT
+upgrade removes a reflected member.
 
 ## Top row
 
@@ -335,8 +351,10 @@ pointer off the window. On a canvas SWT adds its own `AXShowMenu` after
 QLogg's, so the action list names it twice.
 
 `AccessibleLabels.openTabMenuOnAction` gives the `TabStrip` and `ResultTabMenu`
-folders that action, and each tab an action of its own: it selects that tab
-with the `Selection` event a click sends, then opens the tab's menu below it.
+folders that action, and each tab an action of its own: on an unselected tab
+it focuses the folder and selects the tab with the `Selection` event a click
+sends, so neither row's `Selection` listener moves the focus to a view, then
+opens the tab's menu below it.
 Without it VoiceOver names a tab's only action, an undescribed `AXPress`,
 "action 1" (macOS 27). SWT's `AccessibleActionEvent` carries no child id, so a
 listener on the folder cannot tell which tab element VoiceOver acted on. On
@@ -344,7 +362,9 @@ cocoa `CocoaTabElements` puts one lightweight `Accessible` per tab in the
 folder's `AXChildren` and hit test, answering what `CTabFolder` answers for the
 tab's child id: role, name, tool tip, bounds, state and selection. `AXTabs` and
 the focused element stay SWT's child-id elements, whose action is the folder's
-and opens the selected tab's menu.
+and opens the selected tab's menu: SWT 3.135 `Accessible` answers a lightweight
+`Accessible` in `AXTabs` and as the focused element with its control's view,
+the folder.
 
 `KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
 Each reads the row after `MenuBehavior.showMenuRow`, which on cocoa and win32
@@ -406,7 +426,8 @@ product compiles against every platform's SWT jar.
 `ArchitectureTest.reflectionOnlyInExceptionClasses` allows reflection only in
 these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (combo list and list
 selection), `Win32FieldTheme` (field, combo and button themes),
-`Gtk3NativeNames` ([tool item names](#tool-item-names)), and the
+`Gtk3NativeNames` ([tool item names](#tool-item-names)), `GtkX11Raise`
+([Raise](#raise)), and the
 foreign-function callers `Win32MenuThemes` and `WindowsForegroundRights`
 (`qlogg-core`); `noSwtInternals` still rejects a compile-time dependency.
 
@@ -502,6 +523,7 @@ request; no name-change event is sent.
 | `OverviewBar` | Overview | group |
 | `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
 | `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
+| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.135 maps a lightweight `Accessible` there to the folder's view | tab |
 | Icon tool items of the top row and the search row | The title without keys: the command title, or the search row's label, such as `Match case` | - |
 
 ### Tool item names
@@ -590,6 +612,7 @@ choose platform code calls a seam instead.
 | `CellImages` (`cellImages`) | `Win32CellImages`: draws the image in `SWT.PaintItem` | `NativeCellImages`: `TableItem.setImage` | `NativeCellImages` | `NativeCellImages` | `FiltersDialog`: the Regex check boxes |
 | `ChromeColors` (`chromeColors`) | `Win32ChromeColors` | `NativeChromeColors` | `NativeChromeColors` | `NativeChromeColors` | `MainWindow` ([win32-dark.md](win32-dark.md#chrome-colors)) |
 | `WindowStacking` (`stacking`) | `Win32Stacking` | `CocoaStacking` | `GtkX11Stacking` on X11, else `WindowManagerStacking` | `WindowManagerStacking` | `MainWindow`, `MainMenuBar` ([Always on Top](#always-on-top)) |
+| `WindowRaise` (`windowRaise`) | `NativeRaise`: `forceActive` | `NativeRaise` | `GtkX11Raise` on X11: focus with the X server time; else `NativeRaise` | `NativeRaise` | `MainWindow.toFront` ([Raise](#raise)) |
 | `ToolItemSizing` (`toolItemSizing`) | `NativeToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `Gtk4ToolItemSizing` | `ToolIcons` |
 | `NativeNames` (`nativeNames`) | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames` | `NoNativeNames` | `ToolBarNames.name` ([tool item names](#tool-item-names)) |
 | `ComboListSelection` (`comboListSelection`) | `Win32ComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | every `Combo` at creation ([win32-dark.md](win32-dark.md#combo-list-selection)) |

@@ -6,6 +6,13 @@ every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
 `persist-credentials: false`. Linux jobs install Xvfb, GTK 3 and the X11
 utilities from the Ubuntu archive when the runner image lacks them.
 
+Every `setup-java` step, here and in `dependency-check.yml`, is followed by
+`.github/scripts/check-jdk.sh` (`check-jdk.ps1` on Windows): the job fails
+with "setup-java ended without installing Java 21; rerun the job" unless
+`JAVA_HOME` is the step's `path` output and `java -version` reports 21.
+`setup-java` can end in success without installing a JDK, and the job would
+otherwise fail later with an unrelated error.
+
 ```text
 test x6 ------------+----------------------> coverage-badge   push to main; needs test
                     |

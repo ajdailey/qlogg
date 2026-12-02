@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.ui.swt.EventLoop;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.accessibility.ACC;
 import org.eclipse.swt.accessibility.AccessibleActionEvent;
@@ -22,6 +26,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -30,11 +35,14 @@ import org.junit.jupiter.api.Test;
 /**
  * The per-tab elements {@link CocoaTabElements} answers on every platform: {@code AXChildren} and
  * the hit test take them in place of the tabs' child ids, {@code AXTabs} keeps the child ids, and a
- * tab's show-menu action selects that tab before the keyboard {@code MenuDetect}. Pins against the
- * action on any tab opening the selected tab's menu.
+ * tab's show-menu action focuses the folder and selects that tab before the keyboard {@code
+ * MenuDetect}. Pins against the action on any tab opening the selected tab's menu and against the
+ * action moving the focus, and the VoiceOver cursor, to the tab's view.
  */
 @Tag("swt")
 class CocoaTabElementsTest {
+  private static final Duration BOUND = Duration.ofSeconds(10);
+
   private Display display;
   private Shell shell;
   private CTabFolder folder;
@@ -157,6 +165,48 @@ class CocoaTabElementsTest {
     seen.clear();
     menu.doAction(event);
     assertEquals(List.of("menu true true"), seen, "the selected tab sends no selection");
+  }
+
+  @Test
+  void anUnselectedTabsShowMenuActionLeavesTheFocusOnTheFolder() {
+    final Text field = new Text((Composite) folder.getItem(0).getControl(), SWT.SINGLE);
+    field.setBounds(0, 0, 100, 24);
+    final CTabItem second = folder.getItem(1);
+    // TabStrip's Selection listener focuses the log view unless the folder has the focus.
+    folder.addListener(
+        SWT.Selection,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (!folder.isFocusControl()) {
+              second.getControl().forceFocus();
+            }
+          }
+        });
+    folder.addListener(
+        SWT.MenuDetect,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            event.doit = false;
+          }
+        });
+    shell.forceActive();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return field.forceFocus() && field.isFocusControl();
+          }
+        },
+        BOUND);
+    assumeTrue(field.isFocusControl(), "the field cannot take focus on this desktop");
+    AccessibleActionEvent event = new AccessibleActionEvent(folder.getAccessible());
+    event.index = 0;
+    new CocoaTabElements.TabMenu(folder, second).doAction(event);
+    assertSame(second, folder.getSelection());
+    assertTrue(folder.isFocusControl(), "focus on " + display.getFocusControl());
   }
 
   private static Rectangle bounds(AccessibleControlEvent event) {

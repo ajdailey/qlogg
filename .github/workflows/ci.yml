@@ -36,10 +36,22 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: ${{ matrix.jdk || '21.0.13.1+2' }}
           show-download-progress: true
+      - name: Check the JDK (Linux, macOS)
+        if: runner.os != 'Windows'
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.sh
+      - name: Check the JDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.ps1
       # One Maven cache per OS and architecture. A pom change misses the
       # exact key and restores the newest entry for the prefix, so a job
       # fetches only what changed. Only these jobs save it.
@@ -129,10 +141,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: "21.0.13.1+2"
           show-download-progress: true
+      - name: Check the JDK
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.sh
       # Restores the test jobs' Maven cache; a partial build must not save it.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -178,10 +195,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: "21.0.13.1+2"
           show-download-progress: true
+      - name: Check the JDK
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.sh
       # Restores the test jobs' Maven cache; a partial build must not save it.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -328,9 +350,21 @@ jobs:
           name: qlogg-archives
           path: dist
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: ${{ matrix.jdk || '21.0.13.1+2' }}
+      - name: Check the JDK (Linux, macOS)
+        if: runner.os != 'Windows'
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.sh
+      - name: Check the JDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.ps1
       - name: Xvfb, GTK 3 and X11 utilities
         if: runner.os == 'Linux'
         run: .github/scripts/linux-display-deps.sh
@@ -391,10 +425,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: "21.0.13.1+2"
           show-download-progress: true
+      - name: Check the JDK
+        env:
+          JDK_PATH: ${{ steps.java.outputs.path }}
+        run: .github/scripts/check-jdk.sh
       # Restores the test jobs' Maven cache; a partial build must not save it.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

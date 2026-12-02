@@ -173,6 +173,27 @@ class PlatformTraitsTest {
     assertInstanceOf(NoNativeNames.class, PlatformTraits.of("cocoa", false).nativeNames());
   }
 
+  /** GTK 3 raises with the X server time under X11 only; every other platform calls forceActive. */
+  @Test
+  void onlyGtk3OnX11RaisesThroughGtkX11Raise() {
+    assertInstanceOf(NativeRaise.class, PlatformTraits.of("win32", false).windowRaise());
+    assertInstanceOf(NativeRaise.class, PlatformTraits.of("cocoa", false).windowRaise());
+    assertInstanceOf(NativeRaise.class, PlatformTraits.of("gtk", true).windowRaise());
+    String saved = System.getProperty(PlatformTraits.GDK_BACKEND);
+    try {
+      System.setProperty(PlatformTraits.GDK_BACKEND, "wayland");
+      assertInstanceOf(NativeRaise.class, PlatformTraits.of("gtk", false).windowRaise());
+      System.setProperty(PlatformTraits.GDK_BACKEND, "x11");
+      assertInstanceOf(GtkX11Raise.class, PlatformTraits.of("gtk", false).windowRaise());
+    } finally {
+      if (saved == null) {
+        System.clearProperty(PlatformTraits.GDK_BACKEND);
+      } else {
+        System.setProperty(PlatformTraits.GDK_BACKEND, saved);
+      }
+    }
+  }
+
   @Test
   void onlyGtkNamesAToolkitVersion() {
     assertEquals("", PlatformTraits.of("win32", false).toolkitVersion());

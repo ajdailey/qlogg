@@ -38,6 +38,7 @@ import io.github.ajdailey.qlogg.ui.swt.platform.GuideDisplay;
 import io.github.ajdailey.qlogg.ui.swt.platform.NativePrograms;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
+import io.github.ajdailey.qlogg.ui.swt.platform.WindowRaise;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowStacking;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -2104,7 +2105,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     if (shell.getMinimized()) {
       shell.setMinimized(false);
     }
-    shell.forceActive();
+    WindowRaise.PLATFORM.raise(shell);
   }
 
   @Override

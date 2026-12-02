@@ -191,9 +191,11 @@ final class CocoaTabElements extends AccessibleControlAdapter {
   }
 
   /**
-   * {@link CocoaAccessibleLabels#SHOW_MENU} as the only action: selects the tab with the {@code
-   * SWT.Selection} event a click sends, then opens the folder's menu through {@link
-   * KeyboardMenu#open}, whose {@code MenuDetect} places it below the selected tab.
+   * {@link CocoaAccessibleLabels#SHOW_MENU} as the only action: on an unselected tab, focuses the
+   * folder and selects the tab with the {@code SWT.Selection} event a click sends, then opens the
+   * folder's menu through {@link KeyboardMenu#open}, whose {@code MenuDetect} places it below the
+   * selected tab. Focusing the folder first keeps the keyboard focus on the tab row; a {@code
+   * Selection} listener may focus the tab's content when the folder is not the focus control.
    */
   static final class TabMenu extends AccessibleActionAdapter {
     private final CTabFolder folder;
@@ -229,6 +231,7 @@ final class CocoaTabElements extends AccessibleControlAdapter {
         return;
       }
       if (folder.getSelection() != item) {
+        folder.forceFocus();
         folder.setSelection(item);
         Event selection = new Event();
         selection.item = item;

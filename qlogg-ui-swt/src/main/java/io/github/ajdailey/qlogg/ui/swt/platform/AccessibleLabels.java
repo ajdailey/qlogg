@@ -35,11 +35,12 @@ public interface AccessibleLabels {
   void openMenuOnAction(Control control);
 
   /**
-   * Makes a screen reader's show-menu action on a tab select that tab and open its menu below it,
-   * and the action on the folder open the selected tab's menu, both through {@link
-   * KeyboardMenu#open}. On cocoa SWT's action event carries no child id, so each tab gets an
-   * element of its own ({@link CocoaTabElements}) in the folder's {@code AXChildren} and hit test;
-   * the folder takes {@link #openMenuOnAction}. Elsewhere nothing is added.
+   * Makes a screen reader's show-menu action on a tab select that tab, keeping the keyboard focus
+   * on the folder, and open its menu below it, and the action on the folder open the selected tab's
+   * menu, both through {@link KeyboardMenu#open}. On cocoa SWT's action event carries no child id,
+   * so each tab gets an element of its own ({@link CocoaTabElements}) in the folder's {@code
+   * AXChildren} and hit test; the folder takes {@link #openMenuOnAction}. Elsewhere nothing is
+   * added.
    *
    * @param folder the folder
    */

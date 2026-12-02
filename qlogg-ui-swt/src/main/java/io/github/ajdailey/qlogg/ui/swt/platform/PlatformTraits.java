@@ -128,6 +128,13 @@ public interface PlatformTraits {
   WindowStacking stacking();
 
   /**
+   * Creates the raise; GTK 3 reads {@link #GDK_BACKEND} here.
+   *
+   * @return the platform's {@link WindowRaise}
+   */
+  WindowRaise windowRaise();
+
+  /**
    * Creates the tool item sizing.
    *
    * @return {@link Gtk4ToolItemSizing} on GTK 4, else {@link NativeToolItemSizing}

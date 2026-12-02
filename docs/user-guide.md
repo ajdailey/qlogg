@@ -164,8 +164,9 @@ file shows a notice in the status bar.
   when QLogg logs a warning; a click opens Help > Show Log.
 - A screen reader reads the log view as Log, the filtered view as Filtered
   results with its match count, the overview bar as Overview, the column header
-  as Columns, the tab row's buttons by their names, and each toolbar button by
-  its name.
+  as Columns, the tab row's buttons by their names, each toolbar button by its
+  name, and each tab by its name, adding "selected" on the selected tab;
+  VoiceOver reads no tab position.
 
 ![The tab list open over a row of fourteen tabs](images/guide/tab-list.png)
 
@@ -187,7 +188,7 @@ file shows a notice in the status bar.
 | `Ctrl`+wheel, `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, back to the Preferences size |
 | `Alt`+wheel, `Shift`+wheel | Scroll sideways, scroll by pages |
 | `Ctrl+Shift+P` | Command palette |
-| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key, and VoiceOver's `VO+Shift+M` opens the same menus; on a tab it selects that tab and opens its menu |
+| `Shift+F10`, the Menu key | The context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10`; macOS has no such key, and VoiceOver's `VO+Shift+M` opens the same menus; on a tab it selects that tab and opens its menu, and the keyboard focus stays on the tab row |
 | `F11` (macOS: `Ctrl+Cmd+F`) | Full screen |
 | `Cmd+M` (macOS) | Minimize the window in front, a tool window included |
 

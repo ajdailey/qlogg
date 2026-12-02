@@ -67,6 +67,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public WindowRaise windowRaise() {
+    return new NativeRaise();
+  }
+
+  @Override
   public ToolItemSizing toolItemSizing() {
     return NativeToolItemSizing.INSTANCE;
   }

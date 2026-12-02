@@ -10,6 +10,12 @@ final class Gtk3Traits extends GtkTraits {
         : new WindowManagerStacking();
   }
 
+  /** Returns {@link GtkX11Raise} when the GDK backend is {@code x11}. */
+  @Override
+  public WindowRaise windowRaise() {
+    return "x11".equals(System.getProperty(GDK_BACKEND)) ? new GtkX11Raise() : new NativeRaise();
+  }
+
   @Override
   public ToolItemSizing toolItemSizing() {
     return NativeToolItemSizing.INSTANCE;
