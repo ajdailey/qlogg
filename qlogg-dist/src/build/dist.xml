@@ -321,8 +321,23 @@ natives.macos-aarch64=${natives.macos-aarch64}
     <posix-bundle if:set="bundle.linux-aarch64" target="linux-aarch64"/>
     <windows-bundle if:set="bundle.windows-x86_64" target="windows-x86_64"/>
     <windows-bundle if:set="bundle.windows-aarch64" target="windows-aarch64"/>
+    <condition property="bundle.macos">
+      <or><isset property="bundle.macos-x86_64"/><isset property="bundle.macos-aarch64"/></or>
+    </condition>
     <macos-bundle if:set="bundle.macos-x86_64" target="macos-x86_64"/>
     <macos-bundle if:set="bundle.macos-aarch64" target="macos-aarch64"/>
+    <macsign if:set="bundle.macos">
+      <arg if:set="bundle.macos-x86_64" file="${build}/bundles/macos-x86_64/QLogg.app"/>
+      <arg if:set="bundle.macos-aarch64" file="${build}/bundles/macos-aarch64/QLogg.app"/>
+    </macsign>
+    <macos-zip if:set="bundle.macos-x86_64" target="macos-x86_64"/>
+    <macos-zip if:set="bundle.macos-aarch64" target="macos-aarch64"/>
+    <macos-dmg if:set="bundle.macos-x86_64" target="macos-x86_64"/>
+    <macos-dmg if:set="bundle.macos-aarch64" target="macos-aarch64"/>
+    <macsign if:set="bundle.macos">
+      <arg if:set="bundle.macos-x86_64" file="${out}/qlogg-${project.version}-macos-x86_64.dmg"/>
+      <arg if:set="bundle.macos-aarch64" file="${out}/qlogg-${project.version}-macos-aarch64.dmg"/>
+    </macsign>
   </target>
 
   <!-- Fetches a target's JDK and extracts its jmods to ${build}/jdk/<target>,
@@ -652,10 +667,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
        module reads Contents/app/QLogg.cfg and runs Contents/runtime.
        Contents/Resources/bin/qlogg, the command-line script that execs it,
        is sealed as a resource. The
-       bundle is ad-hoc signed with rcodesign; with qlogg.macsign set, that
-       command then runs on it, with RCODESIGN naming rcodesign, before the
-       zip and disk image take it. It
-       carries no lib/swt: signing
+       bundle is ad-hoc signed with rcodesign. It carries no lib/swt: signing
        would rewrite the jnilibs and break their digests, so the bootstrap
        extracts them from the jar into the user cache. -->
   <macrodef name="macos-bundle">
@@ -725,11 +737,27 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg file="${basedir}/src/macos/qlogg.entitlements"/>
         <arg file="${app}"/>
       </exec>
+    </sequential>
+  </macrodef>
+
+  <!-- With qlogg.macsign set, runs that command once on the nested arg files,
+       with RCODESIGN naming rcodesign. bundles passes every macOS target's
+       QLogg.app in one call and every disk image in another, so their
+       notarizations run at once. -->
+  <macrodef name="macsign">
+    <element name="files" implicit="true"/>
+    <sequential>
       <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
         <env key="RCODESIGN" file="${rcodesign}"/>
-        <arg file="${app}"/>
+        <files/>
       </exec>
+    </sequential>
+  </macrodef>
 
+  <!-- qlogg-<version>-<target>.zip: the bundle tree's QLogg.app. -->
+  <macrodef name="macos-zip">
+    <attribute name="target"/>
+    <sequential>
       <mkdir dir="${out}"/>
       <zip destfile="${out}/qlogg-${project.version}-@{target}.zip" modificationtime="${archive.time}">
         <zipfileset dir="${build}/bundles/@{target}" filemode="755"
@@ -737,7 +765,6 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <zipfileset dir="${build}/bundles/@{target}"
             excludes="QLogg.app/Contents/MacOS/QLogg,QLogg.app/Contents/Resources/bin/qlogg,QLogg.app/Contents/runtime/Contents/Home/bin/*,QLogg.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
       </zip>
-      <macos-dmg target="@{target}"/>
     </sequential>
   </macrodef>
 
@@ -745,8 +772,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
        Applications link to /Applications and QLogg.icns as the volume icon in
        an HFS+ volume named QLogg, which DmgImage (src/build/java, compiled
        once per build) writes with every date at
-       project.build.outputTimestamp. With qlogg.macsign set, that command then
-       runs on the image, with RCODESIGN naming rcodesign. -->
+       project.build.outputTimestamp. -->
   <macrodef name="macos-dmg">
     <attribute name="target"/>
     <sequential>
@@ -773,10 +799,6 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg value="QLogg"/>
         <arg value="${project.build.outputTimestamp}"/>
         <arg file="${build}/bundles/@{target}"/>
-        <arg file="${dmg}"/>
-      </exec>
-      <exec if:set="qlogg.macsign" executable="${qlogg.macsign}" failonerror="true">
-        <env key="RCODESIGN" file="${rcodesign}"/>
         <arg file="${dmg}"/>
       </exec>
     </sequential>

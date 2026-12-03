@@ -280,8 +280,9 @@ jobs:
         run: .github/scripts/macsign.sh setup
       # dist.xml signs qlogg.exe before the zips and setups take it; makensis
       # signs each uninstaller, then each setup. dist.xml signs, notarizes and
-      # staples each QLogg.app before the zip and disk image take it, then
-      # each disk image.
+      # staples both QLogg.app bundles at once before the zips and disk images
+      # take them, then both disk images at once; a dropped poll resumes on the
+      # submission ID.
       - name: Signed build
         if: env.SIGN == 'true'
         env:

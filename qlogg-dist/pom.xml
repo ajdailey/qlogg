@@ -31,9 +31,10 @@
         <qlogg.archives.skip>false</qlogg.archives.skip>
         <!-- -Dqlogg.sign=<command> signs each qlogg.exe, each uninstaller and each
              setup in place, the command taking the file as its argument.
-             Unset, nothing is signed. -Dqlogg.macsign=<command> runs on each
-             QLogg.app after its ad-hoc signature and on each disk image, the
-             same way, with RCODESIGN naming the rcodesign binary. -->
+             Unset, nothing is signed. -Dqlogg.macsign=<command> runs once on
+             every QLogg.app after its ad-hoc signature and once on every disk
+             image, taking the files as its arguments, with RCODESIGN naming
+             the rcodesign binary. -->
     </properties>
 
     <dependencies>

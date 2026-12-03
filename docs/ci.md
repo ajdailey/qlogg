@@ -86,10 +86,10 @@ package job on main or v*
       makensis, each Windows target:
         !uninstfinalize -> sign the uninstaller  stored in the setup
         !finalize       -> sign <target>-setup.exe
-      each macOS target:
-        ad-hoc sign -> macsign.sh QLogg.app      sign, notarize, staple
-        macOS zip, DmgImage                      take the stapled QLogg.app
-        macsign.sh <target>.dmg                  sign, notarize, staple
+      each macOS target: ad-hoc sign QLogg.app
+      macsign.sh with both QLogg.app             sign, notarize at once, staple
+      each macOS target: zip, DmgImage           take the stapled QLogg.app
+      macsign.sh with both disk images           sign, notarize at once, staple
  5. remove the Apple signing files (always)
  6. files other than the Windows and macOS archives match step 1
  7. dist/ ---------------------------------> qlogg-archives
@@ -133,14 +133,18 @@ signature on a Windows runner; it publishes nothing.
 certificate (team `66629G7K4U`).
 `macsign.sh setup` writes the certificate, its password and the App Store
 Connect API key from the `signing` environment's secrets into
-`$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh <path>`
-runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
-and on a `QLogg.app` the bundle's entitlements), then `rcodesign notary-submit
---max-wait-seconds 3600 --staple`, which submits the file to Apple's notary
-service, waits up to an hour for the verdict and staples the ticket; a
-rejection or the hour passing fails the build. The `package` job allows 180
-minutes for the notary waits. Each macOS target
-submits its `QLogg.app`, then its disk image.
+`$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh
+<path>...` runs `rcodesign sign --for-notarization` on each file (hardened
+runtime, Apple timestamp, and on a `QLogg.app` the bundle's entitlements), then
+`rcodesign notary-submit --max-wait-seconds 3600 --staple` on all of them at
+once, which submits each file to Apple's notary service, waits up to an hour
+for its verdict and staples the ticket. When a poll fails after the submission
+is created, `macsign.sh` resumes the wait on the submission ID with `rcodesign
+notary-wait`, up to three times, then staples. A rejection, the hour passing,
+or a failure with no submission ID fails the build. `dist.xml` notarizes in two
+rounds: both `QLogg.app` bundles, then both disk images. Apple took 32 to 55
+minutes per submission (measured 2026-12-03); the `package` job allows 180
+minutes.
 
 | Secret | Holds |
 |---|---|
