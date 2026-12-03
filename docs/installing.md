@@ -9,7 +9,7 @@ Homebrew trust and switching package repositories.
 | Download | Installs |
 |---|---|
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and Open With for text and log files. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qlogg` |
-| `-setup.exe`, for all users | `C:\Program Files\QLogg`; Windows asks for administrator approval when Next leaves the type page |
+| `-setup.exe`, for all users | `C:\Program Files\QLogg`, or another folder under Program Files; Windows asks for administrator approval when Next leaves the type page |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
 | `.dmg` (macOS) | Open it and drag `QLogg.app` onto the `Applications` link beside it. Delete `/Applications/QLogg.app` to remove it; the settings stay in `~/Library/Application Support/QLogg`. For `qlogg` on the command line: `sudo ln -s /Applications/QLogg.app/Contents/Resources/bin/qlogg /usr/local/bin/qlogg` |
@@ -42,11 +42,13 @@ nothing else is under them.
 
 Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
 for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Open in QLogg, and `/D=<folder>` last and unquoted. `/S` alone installs for
-the current user, or upgrades the all-users install when the caller is
-elevated and one exists. It never starts QLogg. It exits 2 when the folder is
-refused, 3 for the current user when Windows gives the account no
-`%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
+Open in QLogg, and `/D=<folder>` last and unquoted. For an all-users install
+the folder must be under Program Files. `/S` alone installs for the current
+user, or upgrades the all-users install when the caller is elevated and one
+exists. It never starts QLogg. It exits 2 with the reason on standard error
+when the folder is refused, including an all-users folder outside Program
+Files or an existing all-users install outside it, 3 for the current user
+when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
 the code page. `/MACHINE` needs an elevated caller, such as an administrator
 command prompt; otherwise setup exits 5 and writes the reason to standard
 error, without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls

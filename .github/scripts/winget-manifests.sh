@@ -52,6 +52,8 @@ installer() {
     DisplayVersion: $version
     ProductCode: $5
   ExpectedReturnCodes:
+  - InstallerReturnCode: 2
+    ReturnResponse: invalidParameter
   - InstallerReturnCode: 7
     ReturnResponse: packageInUse
   - InstallerReturnCode: 8

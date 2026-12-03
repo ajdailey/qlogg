@@ -68,8 +68,8 @@ then all users (the current user for `/S`).
   setup again.`, or the `QLogg uninstall:` line, to standard error. An
   uninstaller started without `_?=<folder>` runs from a copy in `%TEMP%` and
   returns at once, so only `uninstall.exe /S _?=<folder>` returns the code.
-  The WinGet manifests map setup's exit 7 to `packageInUse` and exit 8 to
-  `fileInUse` ([WinGet](../../docs/distribution.md#winget)); a winget
+  The WinGet manifests map setup's exit 2 to `invalidParameter`, exit 7 to
+  `packageInUse` and exit 8 to `fileInUse` ([WinGet](../../docs/distribution.md#winget)); a winget
   uninstall gets no code.
 - After the running check, `CloseHeld` checks the same folders, in every
   scope, for a file another program holds open: `HeldFile` opens the file
@@ -86,7 +86,27 @@ then all users (the current user for `/S`).
 - The directory page refuses a regular install into a folder holding
   `portable.txt` or `qlogg.conf`, which would run portable, and a portable
   copy into a folder holding `uninstall.exe`, under `$PROGRAMFILES64`,
-  `$PROGRAMFILES32` or `$WINDIR`, or one it cannot write. Silent setup exits 2 instead.
+  `$PROGRAMFILES32` or `$WINDIR`, or one it cannot write. Silent setup exits 2
+  instead and writes the reason to standard error.
+- `CheckProgramFiles` refuses an all-users install outside
+  `$PROGRAMFILES64`, where a standard user could replace `qlogg.exe` or
+  `uninstall.exe` before an administrator runs it. `NormalizePath` resolves
+  `.` and `..` with `GetFullPathName`, then expands 8.3 names with
+  `GetLongPathName`; a folder that does not exist yet keeps its short names
+  and is refused. The path must start with `$PROGRAMFILES64\`, compared
+  without case, so the Program Files root and a sibling such as
+  `C:\Program Files2` are refused. Junctions and links are not resolved: only
+  an administrator can create one under Program Files. An existing all-users
+  install outside Program Files (installed with `/D=` by an earlier setup) is
+  refused too and stays installed. The directory page shows the refusal and
+  stays; the elevated instance runs the same check. The install section runs
+  it again before writing anything.
+
+  | Case | Dialog | Silent standard error, exit 2 (`OUTSIDE_PROGRAM_FILES_EXIT`) |
+  |---|---|---|
+  | Folder outside Program Files | `An installation for all users must be in a folder under <Program Files>. Choose a folder there, or go back and install for the current user only.` | `QLogg setup: <folder> is not under <Program Files>. An installation for all users must be in a folder under <Program Files>; use /D= a folder there, or /USER.` |
+  | Existing all-users install outside it | `QLogg is installed for all users in <folder>, which is not under <Program Files>. Uninstall it, then run setup again.` | `QLogg setup: QLogg is installed for all users in <folder>, which is not under <Program Files>. Uninstall it, then run setup again.` |
+
 - `CheckCodePage` refuses, for every choice, a folder whose path does not
   convert to the system ANSI code page: `WideCharToMultiByte(CP_ACP,
   WC_NO_BEST_FIT_CHARS)` through the `System` plugin fails or sets the

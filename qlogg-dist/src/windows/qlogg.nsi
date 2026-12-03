@@ -17,7 +17,9 @@
 ; otherwise exits 5 with a message on standard error. A per-user install exits
 ; 3 with a message when Windows gives no $LOCALAPPDATA. A folder whose path the
 ; system ANSI code page cannot represent exits 6 with a message; a folder
-; CheckDir refuses for another reason exits 2. Setup and the uninstaller exit 7
+; CheckDir refuses for another reason exits 2, with the reason on standard error.
+; /MACHINE outside $PROGRAMFILES64, or over an all-users install outside it,
+; exits ${OUTSIDE_PROGRAM_FILES_EXIT} the same way. Setup and the uninstaller exit 7
 ; with a message, changing nothing, while QLogg runs from a folder they would
 ; change, and exit 8 the same way while another program holds a file there
 ; open.
@@ -58,6 +60,8 @@ SetCompressor /SOLID lzma
 !define PROGID "QLogg.File"
 !define APPKEY "Software\Classes\Applications\qlogg.exe"
 !define VERBKEY "Software\Classes\*\shell\QLogg.Open"
+; The exit code of a silent all-users install refused outside $PROGRAMFILES64.
+!define OUTSIDE_PROGRAM_FILES_EXIT 2
 
 Name "QLogg"
 OutFile "${OUTFILE}"
@@ -114,6 +118,7 @@ Var DesktopSwitch ; 1 when /DESKTOP was given
 Var NoMenuSwitch ; 1 when /NOEXPLORERMENU was given
 Var Elevated ; 1 in the elevated instance the type page started
 Var UninstKey ; UNINSTKEY or USER_UNINSTKEY, for $Mode or the uninstaller's scope
+Var OutsidePF ; 1 when CheckDir refused an all-users folder outside $PROGRAMFILES64
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenElevated
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
@@ -475,11 +480,100 @@ Function CheckCodePage
   Pop $0
 FunctionEnd
 
-; Sets $R9 to why $INSTDIR cannot take the $Mode install, or to "".
+; Sets $R7 to its full long path: GetFullPathName resolves . and .., then
+; GetLongPathName expands 8.3 names. A folder that does not exist yet keeps
+; the GetFullPathName result, so a short name in it stays. Sets $R7 to ""
+; when GetFullPathName fails. Junctions and links stay unresolved.
+Function NormalizePath
+  Push $0
+  Push $1
+  System::Call 'kernel32::GetFullPathNameW(w R7, i ${NSIS_MAX_STRLEN}, w .r0, p 0) i .r1'
+  ${If} $1 > 0
+  ${AndIf} $1 < ${NSIS_MAX_STRLEN}
+    StrCpy $R7 $0
+    System::Call 'kernel32::GetLongPathNameW(w R7, w .r0, i ${NSIS_MAX_STRLEN}) i .r1'
+    ${If} $1 > 0
+    ${AndIf} $1 < ${NSIS_MAX_STRLEN}
+      StrCpy $R7 $0
+    ${EndIf}
+  ${Else}
+    StrCpy $R7 ""
+  ${EndIf}
+  Pop $1
+  Pop $0
+FunctionEnd
+
+; Pushes 1 when $R7 is a folder under "$PROGRAMFILES64\", else 0: the root
+; itself and a sibling such as "Program Files2" are not. == compares without
+; case.
+Function UnderProgramFiles
+  Push $0
+  Push $1
+  Push $2
+  StrCpy $0 "$PROGRAMFILES64\"
+  StrLen $1 $0
+  StrCpy $2 $R7 $1
+  StrLen $R6 $R7
+  ${If} $2 == $0
+  ${AndIf} $R6 > $1
+    StrCpy $R6 1
+  ${Else}
+    StrCpy $R6 0
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+  Push $R6
+FunctionEnd
+
+; For an all-users install: normalizes $INSTDIR, then sets $R9 to the refusal
+; when $INSTDIR or the existing all-users install is outside $PROGRAMFILES64,
+; and $R8 to the standard error line; else $R9 to "". Standard users can write
+; outside Program Files, and could replace qlogg.exe or uninstall.exe that an
+; administrator runs next.
+Function CheckProgramFiles
+  StrCpy $R9 ""
+  StrCpy $R8 ""
+  StrCpy $R7 $INSTDIR
+  Call NormalizePath
+  ${If} $R7 != ""
+    StrCpy $INSTDIR $R7
+  ${EndIf}
+  Call UnderProgramFiles
+  Pop $0
+  ${If} $0 != 1
+    StrCpy $R9 "An installation for all users must be in a folder under $PROGRAMFILES64.$\r$\n$\r$\nChoose a folder there, or go back and install for the current user only."
+    StrCpy $R8 "QLogg setup: $INSTDIR is not under $PROGRAMFILES64. An installation for all users must be in a folder under $PROGRAMFILES64; use /D= a folder there, or /USER."
+  ${EndIf}
+  ReadRegStr $R7 HKLM "${UNINSTKEY}" "InstallLocation"
+  ${If} $R7 != ""
+    StrCpy $1 $R7
+    Call NormalizePath
+    Call UnderProgramFiles
+    Pop $0
+    ${If} $0 != 1
+      StrCpy $R9 "QLogg is installed for all users in $1, which is not under $PROGRAMFILES64.$\r$\n$\r$\nUninstall it, then run setup again."
+      StrCpy $R8 "QLogg setup: QLogg is installed for all users in $1, which is not under $PROGRAMFILES64. Uninstall it, then run setup again."
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+; Sets $R9 to why $INSTDIR cannot take the $Mode install, or to "", and
+; $OutsidePF to 1 for a CheckProgramFiles refusal, whose standard error line
+; is then in $R8.
 Function CheckDir
+  StrCpy $OutsidePF 0
+  StrCpy $R8 ""
   Call CheckCodePage
   ${If} $R9 != ""
     Return
+  ${EndIf}
+  ${If} $Mode == machine
+    Call CheckProgramFiles
+    ${If} $R9 != ""
+      StrCpy $OutsidePF 1
+      Return
+    ${EndIf}
   ${EndIf}
   ${If} $Mode != portable
     ${If} ${FileExists} "$INSTDIR\portable.txt"
@@ -662,11 +756,27 @@ Function .onInit
       Quit
     ${EndIf}
     Call CheckDir
-    ${If} $R9 != ""
-      SetErrorLevel 2
-      Quit
-    ${EndIf}
+    Call QuitWhenRefused
   ${EndIf}
+FunctionEnd
+
+; After CheckDir in silent setup: when $R9 holds a refusal, writes it to
+; standard error and exits 2, or ${OUTSIDE_PROGRAM_FILES_EXIT} for a
+; CheckProgramFiles refusal.
+Function QuitWhenRefused
+  ${If} $R9 == ""
+    Return
+  ${EndIf}
+  ${If} $OutsidePF == 1
+    Push $R8
+    Call WriteStderr
+    SetErrorLevel ${OUTSIDE_PROGRAM_FILES_EXIT}
+  ${Else}
+    Push "QLogg setup: $R9"
+    Call WriteStderr
+    SetErrorLevel 2
+  ${EndIf}
+  Quit
 FunctionEnd
 
 Function SkipWhenElevated
@@ -775,13 +885,29 @@ FunctionEnd
 
 Function DirectoryLeave
   Call CheckDir
-  ${If} $R9 != ""
+  ${If} $OutsidePF == 1
+    MessageBox MB_OK|MB_ICONSTOP "$R9"
+    Abort
+  ${ElseIf} $R9 != ""
     MessageBox MB_OK|MB_ICONEXCLAMATION "$R9"
     Abort
   ${EndIf}
 FunctionEnd
 
 Section "-QLogg"
+  ; Again before anything is written, whichever way the folder was chosen.
+  ${If} $Mode == machine
+    Call CheckProgramFiles
+    ${If} $R9 != ""
+      StrCpy $OutsidePF 1
+      ${If} ${Silent}
+        Call QuitWhenRefused
+      ${EndIf}
+      MessageBox MB_OK|MB_ICONSTOP "$R9"
+      SetErrorLevel ${OUTSIDE_PROGRAM_FILES_EXIT}
+      Quit
+    ${EndIf}
+  ${EndIf}
   ${If} $Mode == machine
     SetShellVarContext all
     StrCpy $UninstKey "${UNINSTKEY}"

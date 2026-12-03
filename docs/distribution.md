@@ -145,9 +145,10 @@ with the version the setup file names. The installer manifest has four
 keys, so winget finds an install made by setup or by winget. Machine scope
 carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
 unelevated caller exits 5 instead of asking for elevation. Every installer
-entry maps exit 7, setup refusing while QLogg runs from the folder, to
-`ExpectedReturnCodes` `packageInUse`, and exit 8, setup refusing while another
-program holds open a file it would change, to `fileInUse`. The locale manifest
+entry maps exit 2, setup refusing the folder, to `ExpectedReturnCodes`
+`invalidParameter`, exit 7, setup refusing while QLogg runs from the folder,
+to `packageInUse`, and exit 8, setup refusing while another program holds open
+a file it would change, to `fileInUse`. The locale manifest
 names Adam Dailey as publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QLogg`, the value setup writes.
 
