@@ -20,9 +20,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The classic file drop on win32, for an elevated QLogg. UIPI keeps an OLE drag from a
- * lower-integrity process such as Explorer from reaching an elevated window's {@code DropTarget};
- * ole32 then posts {@code WM_DROPFILES} to the window under the pointer that has {@code
- * WS_EX_ACCEPTFILES}, and UIPI passes it once the window's message filter allows it.
+ * lower-integrity process such as Explorer from reaching an elevated window's {@code DropTarget}.
+ * ole32 posts {@code WM_DROPFILES} instead to the window under the pointer that has {@code
+ * WS_EX_ACCEPTFILES} and no OLE target, and UIPI passes it once the window's message filter allows
+ * it. The caller creates no {@code DropTarget} after a true {@link #register}, so every drop
+ * arrives as {@code WM_DROPFILES}.
  *
  * <p>{@link #register} acts only when the process token is elevated ({@code
  * GetTokenInformation(TokenElevation)}): it subclasses the shell's window through SWT's {@code
@@ -32,9 +34,10 @@ import org.slf4j.LoggerFactory;
  * window procedure reads the names ({@code DragQueryFile}, {@code DragFinish}) and passes them to
  * the receiver. SWT binds neither the token calls, the filter nor {@code DragAcceptFiles}; they are
  * linked through {@code java.lang.foreign}, a preview API in Java 21, by reflection, as in {@link
- * Win32MenuThemes}. An unelevated window gets none of this, so its drops arrive once, through OLE.
- * A member that does not resolve or a call that fails logs one WARN and ends later registrations;
- * the {@code DropTarget} stays. Confined to the UI thread.
+ * Win32MenuThemes}. A registration logs one INFO line naming the window. An unelevated window gets
+ * none of this. A member that does not resolve or a call that fails logs one WARN, ends later
+ * registrations and makes {@link #register} return false; a failure after subclassing restores
+ * SWT's window procedure first. Confined to the UI thread.
  */
 final class Win32ElevatedDrop implements ElevatedDrop {
   /** The package of the foreign-function API on every JDK since 21. */
@@ -81,14 +84,12 @@ final class Win32ElevatedDrop implements ElevatedDrop {
   }
 
   @Override
-  public void register(Shell shell, Receiver receiver) {
+  public boolean register(Shell shell, Receiver receiver) {
     if (!elevated()) {
-      return;
+      return false;
     }
     Calls calls = linked();
-    if (calls != null) {
-      register(shell, receiver, calls.swt(), calls.foreign());
-    }
+    return calls != null && register(shell, receiver, calls.swt(), calls.foreign());
   }
 
   /**
@@ -99,15 +100,24 @@ final class Win32ElevatedDrop implements ElevatedDrop {
    * @param receiver opens the files
    * @param swt SWT's members
    * @param foreign the linked calls
+   * @return true when the hook is installed
    */
-  void register(Shell shell, Receiver receiver, Swt swt, Foreign foreign) {
+  boolean register(Shell shell, Receiver receiver, Swt swt, Foreign foreign) {
     try {
-      new Hook(shell, receiver, swt, foreign).install();
+      Hook hook = new Hook(shell, receiver, swt, foreign);
+      hook.install();
+      if (LOG.isInfoEnabled()) {
+        LOG.info(
+            "Window 0x{} takes files dropped from unelevated programs through WM_DROPFILES",
+            Long.toHexString(hook.window));
+      }
+      return true;
     } catch (ReflectiveOperationException
         | IllegalArgumentException
         | IllegalStateException
         | ClassCastException e) {
       failed(e);
+      return false;
     }
   }
 
@@ -115,7 +125,7 @@ final class Win32ElevatedDrop implements ElevatedDrop {
    * Reports whether a shell's window takes the classic drop.
    *
    * @param shell the shell
-   * @return true after a {@link #register} that subclassed its window
+   * @return true after a {@link #register} that returned true
    */
   static boolean registered(Shell shell) {
     return shell.getData(HOOK) != null;
@@ -432,12 +442,25 @@ final class Win32ElevatedDrop implements ElevatedDrop {
       this.foreign = foreign;
     }
 
+    /** Subclasses the window; a failure after subclassing restores SWT's window procedure. */
     void install() throws ReflectiveOperationException {
       window = swt.handle().getLong(shell);
       callback = swt.newCallback().newInstance(this, "windowProc", 4);
       long address = ((Number) swt.address().invoke(callback)).longValue();
       old = swt.os(swt.getProc(), window, GWLP_WNDPROC);
       swt.os(swt.setProc(), window, GWLP_WNDPROC, address);
+      boolean installed = false;
+      try {
+        for (int message : ALLOWED) {
+          foreign.allow(window, message);
+        }
+        foreign.acceptFiles(window);
+        installed = true;
+      } finally {
+        if (!installed) {
+          remove();
+        }
+      }
       shell.setData(HOOK, this);
       shell.addListener(
           SWT.Dispose,
@@ -447,10 +470,6 @@ final class Win32ElevatedDrop implements ElevatedDrop {
               remove();
             }
           });
-      for (int message : ALLOWED) {
-        foreign.allow(window, message);
-      }
-      foreign.acceptFiles(window);
     }
 
     /** Restores SWT's window procedure and frees the callback, before SWT destroys the window. */

@@ -30,8 +30,9 @@ import org.junit.jupiter.api.io.TempDir;
  * {@link Win32ElevatedDrop}: the foreign-function names resolve on this JDK; on win32 the SWT
  * members resolve, the Win32 calls link, the GitHub runner's account reads as elevated, and a
  * registered shell takes a posted {@code WM_DROPFILES} until disposal restores SWT's window
- * procedure. An unelevated process registers nothing, and a hook that throws does not throw out of
- * {@code register}. A failure after an SWT or JDK upgrade names the member that went away.
+ * procedure. An unelevated process registers nothing, and a hook that throws returns false from
+ * {@code register} without throwing. A failure after an SWT or JDK upgrade names the member that
+ * went away.
  */
 @Tag("swt")
 class Win32ElevatedDropTest {
@@ -85,7 +86,7 @@ class Win32ElevatedDropTest {
 
   @Test
   void anUnelevatedProcessRegistersNothing() {
-    new Win32ElevatedDrop(false).register(shell, receiver);
+    assertFalse(new Win32ElevatedDrop(false).register(shell, receiver));
     assertFalse(Win32ElevatedDrop.registered(shell));
   }
 
@@ -97,14 +98,12 @@ class Win32ElevatedDropTest {
   @Test
   void aFailingHookDoesNotThrowOutOfRegister() throws NoSuchFieldException {
     Win32ElevatedDrop drop = new Win32ElevatedDrop(true);
-    drop.register(
-        shell,
-        receiver,
+    Win32ElevatedDrop.Swt swt =
         new Win32ElevatedDrop.Swt(
-            MockWindow.class.getField("handle"), null, null, null, null, null, null, null, null),
-        new Win32ElevatedDrop.Foreign());
+            MockWindow.class.getField("handle"), null, null, null, null, null, null, null, null);
+    assertFalse(drop.register(shell, receiver, swt, new Win32ElevatedDrop.Foreign()));
     assertFalse(Win32ElevatedDrop.registered(shell));
-    drop.register(shell, receiver);
+    assertFalse(drop.register(shell, receiver));
     assertFalse(Win32ElevatedDrop.registered(shell));
   }
 
@@ -122,7 +121,7 @@ class Win32ElevatedDropTest {
     Path first = Files.writeString(temp.resolve("a.txt"), "a\n");
     Path second = Files.writeString(temp.resolve("b c.txt"), "b\n");
     final long swtProc = Win32Windows.procedure(shell);
-    new Win32ElevatedDrop(true).register(shell, receiver);
+    assertTrue(new Win32ElevatedDrop(true).register(shell, receiver));
     assertTrue(Win32ElevatedDrop.registered(shell));
     assertNotEquals(swtProc, Win32Windows.procedure(shell));
     Win32Windows.postDrop(shell, first, second);

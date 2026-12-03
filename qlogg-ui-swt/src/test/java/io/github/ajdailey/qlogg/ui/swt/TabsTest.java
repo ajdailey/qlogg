@@ -1,7 +1,9 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -45,6 +47,9 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.dnd.DND;
+import org.eclipse.swt.dnd.DropTarget;
+import org.eclipse.swt.dnd.FileTransfer;
+import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
@@ -485,6 +490,26 @@ class TabsTest {
                 return window.tabStrip().tabs().getItemCount() == 3;
               }
             }));
+  }
+
+  @Test
+  void aShellWithoutTheClassicDropTakesFileDropsAndNothingElse() {
+    assumeFalse(Win32Windows.takesClassicDrop(window.shell()), "the classic drop");
+    DropTarget target =
+        assertInstanceOf(DropTarget.class, window.shell().getData(DND.DROP_TARGET_KEY));
+    assertArrayEquals(new Transfer[] {FileTransfer.getInstance()}, target.getTransfer());
+  }
+
+  /**
+   * The GitHub runners run elevated, so the window takes the classic drop there and has no OLE
+   * target: ole32 would deliver an Explorer drop to that target, which UIPI blocks.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void anElevatedWindowHasTheClassicDropAndNoDropTarget() {
+    assumeTrue("true".equals(System.getenv("GITHUB_ACTIONS")), "a GitHub runner");
+    assertTrue(Win32Windows.takesClassicDrop(window.shell()));
+    assertNull(window.shell().getData(DND.DROP_TARGET_KEY));
   }
 
   /** The GitHub runners run elevated, so the window takes the classic drop there. */

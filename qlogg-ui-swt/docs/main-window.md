@@ -315,25 +315,32 @@ activates it.
 - `fontChanged` calls `LogCanvas.setFont` on both views, which remeasures and
   refits in place, so a zoom keeps the menu bar, the views and the focus.
   `SWT.ZoomChanged` (a DPI change) takes the same path in `LogCanvas`.
-- A `DropTarget` on the shell takes `FileTransfer`; each dropped path opens a
-  tab through `ApplicationController.openDropped`, on a worker. `dragEnter`,
-  `dragOver` and `dragOperationChanged` all set Copy, so a modifier pressed
-  during the drag never returns Move, after which a file manager deletes the
-  source. Where `FileTransfer.nativeToJava` returns the paths during the drag
-  (win32 and cocoa, where SWT reads the drag data on demand), `dragEnter`
+- `MainWindow.acceptDroppedFiles` registers `ElevatedDrop` and, when that
+  returns false, makes the shell a `DropTarget` for `FileTransfer`; each dropped
+  path opens a tab through `ApplicationController.openDropped`, on a worker.
+  `dragEnter`, `dragOver` and `dragOperationChanged` all set Copy, so a modifier
+  pressed during the drag never returns Move, after which a file manager deletes
+  the source. Where `FileTransfer.nativeToJava` returns the paths during the
+  drag (win32 and cocoa, where SWT reads the drag data on demand), `dragEnter`
   starts `ApplicationController.checkDragged` on a worker and a drag of folders
   only gets no-drop. SWT GTK receives the data only at the drop, so there a
   folder drag shows Copy and the drop shows the notice.
 - UIPI blocks an OLE drop from unelevated Explorer into an elevated QLogg.
-  `ElevatedDrop.register` gives each main window the classic drop beside the
-  `DropTarget`: on win32, when the process token is elevated,
+  `ElevatedDrop.register` gives each main window the classic drop in place of
+  the `DropTarget`: on win32, when the process token is elevated,
   `Win32ElevatedDrop` subclasses the shell's window, lets `WM_DROPFILES`,
   `WM_COPYDATA` and `WM_COPYGLOBALDATA` through the message filter, calls
-  `DragAcceptFiles`, and passes the names of a `WM_DROPFILES` to
-  `MainWindow.dropped`, the path an OLE drop takes. An unelevated window gets
-  none of this, so a drop arrives once, through OLE. A failure logs one WARN
-  and leaves the `DropTarget` alone. `TabsTest` posts a `WM_DROPFILES` on the
-  elevated Windows CI runners; a drop from Explorer is unverified.
+  `DragAcceptFiles`, passes the names of a `WM_DROPFILES` to
+  `MainWindow.dropped`, the path an OLE drop takes, logs one INFO line naming
+  the window's handle, and returns true. The shell must then have no
+  `DropTarget`: ole32 delivers a drop to a registered OLE target, which UIPI
+  blocks, and posts `WM_DROPFILES` only to a window with none. An elevated
+  window has no drag feedback, so a folder drag shows Copy and the drop shows
+  the notice, as on GTK. An unelevated window gets none of this. A failure logs
+  one WARN, restores SWT's window procedure and returns false, and the shell
+  gets its `DropTarget`. On the elevated Windows CI runners `TabsTest` checks
+  the shell has no `DropTarget` and posts a `WM_DROPFILES`; a drop from Explorer
+  is unverified in QLogg.
 
 ### Keyboard context menus
 
