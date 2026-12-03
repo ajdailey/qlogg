@@ -136,8 +136,10 @@ Connect API key from the `signing` environment's secrets into
 `$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh <path>`
 runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
 and on a `QLogg.app` the bundle's entitlements), then `rcodesign notary-submit
---staple`, which submits the file to Apple's notary service, waits for the
-verdict and staples the ticket; a rejection fails the build. Each macOS target
+--max-wait-seconds 3600 --staple`, which submits the file to Apple's notary
+service, waits up to an hour for the verdict and staples the ticket; a
+rejection or the hour passing fails the build. The `package` job allows 180
+minutes for the notary waits. Each macOS target
 submits its `QLogg.app`, then its disk image.
 
 | Secret | Holds |

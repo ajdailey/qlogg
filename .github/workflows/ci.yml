@@ -183,7 +183,7 @@ jobs:
   # environment and get no Azure token or Apple credentials.
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 180
     environment: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'signing' || '' }}
     permissions:
       contents: read

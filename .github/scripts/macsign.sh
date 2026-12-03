@@ -41,6 +41,8 @@ for path in "$@"; do
   # the team ID.
   "$rcodesign" "${args[@]}" "$path" 2>&1 \
     | sed -E 's/with certificate .*\((66629G7K4U)\)$/with the Developer ID certificate of team \1/'
-  "$rcodesign" notary-submit --api-key-file "$dir/notary-key.json" --staple "$path"
+  # Apple can hold a submission well past rcodesign's 600 s default.
+  "$rcodesign" notary-submit --api-key-file "$dir/notary-key.json" \
+    --max-wait-seconds 3600 --staple "$path"
   echo "Signed, notarized and stapled $path"
 done
