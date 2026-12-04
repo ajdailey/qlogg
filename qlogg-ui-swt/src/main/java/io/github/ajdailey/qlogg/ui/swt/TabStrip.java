@@ -145,6 +145,7 @@ final class TabStrip {
         });
     KeyBehavior.PLATFORM.hookMenuKey(tabs);
     AccessibleLabels.PLATFORM.openTabMenuOnAction(tabs);
+    TabTexts.attach(tabs);
     tabs.addListener(
         SWT.MouseUp,
         new Listener() {

@@ -18,7 +18,16 @@ class MnemonicsTest {
   void aLabelWithAnAmpersandRoundTrips() {
     String[] texts = {"R&D.log", "/var/log/a&b/x.log", "&&", "Tom & Jerry&"};
     for (String text : texts) {
+      assertEquals(text, Mnemonics.plain(Mnemonics.literal(text)));
       assertEquals(text, WindowTitles.plain(Mnemonics.literal(text)));
     }
+  }
+
+  @Test
+  void plainRemovesMarkersAndKeepsAnEllipsis() {
+    assertEquals("Open...", Mnemonics.plain("&Open..."));
+    assertEquals("x&y.csv...", Mnemonics.plain("x&&y.csv..."));
+    assertEquals("&&", Mnemonics.plain("&&&&"));
+    assertEquals(null, Mnemonics.plain(null));
   }
 }

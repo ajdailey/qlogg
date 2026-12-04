@@ -502,6 +502,8 @@ public enum UiText {
   MARKS_COLUMN_TEXT,
   /** Marks list summary: file title, marks. */
   MARKS_SUMMARY,
+  /** Marks list summary for one mark: file title. */
+  MARKS_SUMMARY_ONE,
   /** Marks list summary when rows are left out: file title, rows listed, marks. */
   MARKS_SUMMARY_PARTIAL,
   /** Marks list summary without a shown file. */

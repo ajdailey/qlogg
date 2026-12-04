@@ -16,4 +16,28 @@ public final class Mnemonics {
   public static String literal(String text) {
     return text.replace("&", "&&");
   }
+
+  /**
+   * Returns a widget's text as it reads on screen: each mnemonic marker removed and {@code &&} as
+   * one {@code &}. Inverse of {@link #literal}.
+   *
+   * @param text the widget's text, for example {@code R&&D.log} or {@code &Open}
+   * @return for example {@code R&D.log} or {@code Open}; null for null
+   */
+  public static String plain(String text) {
+    if (text == null) {
+      return null;
+    }
+    StringBuilder out = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c != '&') {
+        out.append(c);
+      } else if (i + 1 < text.length() && text.charAt(i + 1) == '&') {
+        out.append('&');
+        i++;
+      }
+    }
+    return out.toString();
+  }
 }

@@ -181,7 +181,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `ShortcutOverridesTest` | Binding text round trips, window bindings, overrides and conflicts |
 | `ShortcutAddTest` | The Preferences Shortcuts tab's Add and its messages |
 | `UiTextTest` | `UiText` constants and bundle entries matching one to one; each pattern formatting |
-| `MnemonicsTest` | `Mnemonics.literal` doubling every `&`, round-tripping through `WindowTitles.plain` |
+| `MnemonicsTest` | `Mnemonics.literal` doubling every `&`, round-tripping through `Mnemonics.plain` and `WindowTitles.plain` |
 | `WindowTitlesTest` | `WindowTitles.plain` and every `CommandId.title` |
 | `PseudoBundleTest` | The `en-XA` bundle: every value bracketed, at least 30% longer, format specifiers, mnemonic and ellipsis kept; outside the main classes |
 | `AboutInfoTest` | The About OS line |

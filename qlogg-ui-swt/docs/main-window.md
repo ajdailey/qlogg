@@ -541,8 +541,20 @@ request; no name-change event is sent.
 | `OverviewBar` | Overview | group |
 | `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
 | `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
-| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.135 maps a lightweight `Accessible` there to the folder's view | tab |
+| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab; the folder itself, the selected tab's text. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.135 maps a lightweight `Accessible` there to the folder's view | tab |
 | Icon tool items of the top row and the search row | The title without keys: the command title, or the search row's label, such as `Match case` | - |
+
+### Tab names
+
+`CTabFolder` answers the folder's name with the selected tab's text, a tab's
+name with its text and a tab's help with its tool tip, all mnemonic-escaped, so
+a screen reader reads `x&&y.csv` on every platform. `TabTexts`, added to
+the `TabStrip` and `ResultTabMenu` folders after `CTabFolder`'s own listener,
+answers the same texts through `Mnemonics.plain`; `CocoaTabElements` does the
+same for its per-tab elements. AT-SPI reads the names; GTK asks no listener
+for help, and the tab description is empty. win32 MSAA (and UIA through it)
+reads the name and help as `accName` and `accHelp`; VoiceOver as `AXTitle` and
+`AXHelp`.
 
 ### Tool item names
 

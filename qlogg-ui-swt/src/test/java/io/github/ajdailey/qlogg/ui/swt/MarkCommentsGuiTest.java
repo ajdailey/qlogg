@@ -328,6 +328,7 @@ class MarkCommentsGuiTest {
             }));
     assertEquals(1, first.marks().size());
     assertNull(first.markComment(3));
+    assertEquals("marks.log: 1 mark", marks.summary().getText());
 
     table.setSelection(0);
     key(table, SWT.BS);

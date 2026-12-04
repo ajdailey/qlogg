@@ -170,7 +170,9 @@ final class MarksWindow {
           Mnemonics.literal(
               rows.size() < marks.total()
                   ? UiText.MARKS_SUMMARY_PARTIAL.format(title, rows.size(), marks.total())
-                  : UiText.MARKS_SUMMARY.format(title, marks.total())));
+                  : marks.total() == 1
+                      ? UiText.MARKS_SUMMARY_ONE.format(title)
+                      : UiText.MARKS_SUMMARY.format(title, marks.total())));
     }
     summary.requestLayout();
     table.setItemCount(rows.size());

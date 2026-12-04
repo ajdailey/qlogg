@@ -134,6 +134,7 @@ does not show the window.
 | `ScreenProbeTest` | `ScreenProbe` reading a covered shell as not shown (GTK 3; win32 reads through a covering shell) and `assumeDrawn` aborting on an image without the expected color |
 | `TabStripButtonsTest` | 30 tabs in a 700 px window: Open, list and Close at the strip's end, the hidden count, the list menu and its choice, the wheel over the row, Close; every tool item larger than its icon (GTK 4 lays an image-only item out at 12 px without `Gtk4ToolItemSizing`) and named through `ToolBarNames`, on GTK 3 also on the ATK object AT-SPI reads (`AtkNames`); icon ink at 3:1 or more in every theme |
 | `AccessibleNameTest` | `AccessibleName`: the name and the platform's description following `set`, and a control's parts named as children |
+| `TabTextsTest` | `TabTexts`: the folder's and each tab's name and help with `&` as written, and on GTK 3 the folder's and each tab's ATK name and description AT-SPI reads (`AtkNames`). Regression: VoiceOver read the tab group as `x&&y.csv` |
 | `TabMoveGuiTest` | Move to New Window, drags out of the window, onto another window's strip (`dropTab` called directly: GTK 4 opens every window at 0,0 under Xvfb) and within the strip |
 | `TimeSyncGuiTest` | Joining and leaving through both cascades, check marks, `&` in names, a caret move and Scroll All reaching hidden tabs |
 | `TimestampsGuiTest` | The time and position fields, Go to Time, Time Offset, the format editor and Time Zone accepting and refusing input |
@@ -174,7 +175,7 @@ does not show the window.
 | `ControlBoxesTest` | No display: the control box color at 3:1 or more on every ground of every bundled palette, else the text color; the default palettes' blend at 4.6:1 and 5.6:1 |
 | `ControlBoxPixelsTest` | A control box's outline and digits painted at 3:1 or more on the light and dark palettes |
 | `SyntaxColorsGuiTest` | An `ERROR` token's painted color under a plain row, a color label, a span highlighter and a whole-line rule |
-| `MarkCommentsGuiTest` | Commented and plain mark bullets, the gutter tooltip, Edit Mark Comment, the marks list keys and its column fit when narrowed and widened |
+| `MarkCommentsGuiTest` | Commented and plain mark bullets, the gutter tooltip, Edit Mark Comment, the marks list keys, its summary for one and several marks, and its column fit when narrowed and widened |
 
 ### Dialogs and tables
 
@@ -227,7 +228,7 @@ upgrade that removes one fails there.
 | `WindowPlacementTest` | Each `WindowPlacement` class: win32's second placement, no position under Wayland, `Gtk4WindowPlacement.afterOpen`, `Win32WindowPlacement.fit` and `pixels`, `restore`, `restack` and `openInPlace` without activation |
 | `CocoaMenuBehaviorTest` | No display: `riseFor` 6 pt through macOS 15 and 1 pt from 16 on or with no parsed version, `popupLocation` |
 | `CocoaAccessibleLabelsTest` | The `AXShowMenu` action's name, description and keyboard `MenuDetect`; on cocoa, `accessibilityPerformAction:` opening a control's menu (`CocoaObjc`) |
-| `CocoaTabElementsTest` | The per-tab elements through the listeners on any host: `AXChildren` and the hit test answer them, `AXTabs` keeps the child ids, and a tab's action selects it before the keyboard `MenuDetect`, leaving the focus on the folder. Regression: an unselected tab's action opened the selected tab's menu, and it moved the focus to the view |
+| `CocoaTabElementsTest` | The per-tab elements through the listeners on any host: `AXChildren` and the hit test answer them, `AXTabs` keeps the child ids, a tab's name and help read `&` as written, and a tab's action selects it before the keyboard `MenuDetect`, leaving the focus on the folder. Regression: an unselected tab's action opened the selected tab's menu, and it moved the focus to the view; VoiceOver read a tab's help with each `&` doubled |
 | `Gtk3NativeNamesTest` | `Gtk3NativeNames` resolving its four members on Linux, chosen only on GTK 3, and on GTK 3 a tool item's ATK name read back (`AtkNames`) |
 | `GtkX11RaiseTest` | The reflected SWT members on Linux, `WindowRaise.PLATFORM`, and on GTK 3 under X11 a later server time from each title rewrite, the title kept, and a raise activating a window behind another; under Xvfb, which has no window manager |
 | `CocoaChromeTest` | `CocoaChrome` recoloring to a pinned side that differs from the cached one, including fields created while a menu holds `SWT.Skin`, table and tree headers, combos |

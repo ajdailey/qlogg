@@ -59,6 +59,7 @@ final class ResultTabMenu {
         });
     KeyBehavior.PLATFORM.hookMenuKey(sets);
     AccessibleLabels.PLATFORM.openTabMenuOnAction(sets);
+    TabTexts.attach(sets);
     sets.addListener(
         SWT.Dispose,
         new Listener() {

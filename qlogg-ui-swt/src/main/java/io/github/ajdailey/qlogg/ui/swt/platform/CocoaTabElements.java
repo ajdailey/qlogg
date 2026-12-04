@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import java.util.HashMap;
 import java.util.Map;
@@ -104,7 +105,7 @@ final class CocoaTabElements extends AccessibleControlAdapter {
     return created;
   }
 
-  /** The tab's text, {@code &&} read as {@code &}, and its tool tip. */
+  /** The tab's text and tool tip through {@link Mnemonics#plain}. */
   static final class TabText extends AccessibleAdapter {
     private final CTabItem item;
 
@@ -115,14 +116,14 @@ final class CocoaTabElements extends AccessibleControlAdapter {
     @Override
     public void getName(AccessibleEvent event) {
       if (event.childID == ACC.CHILDID_SELF && !item.isDisposed()) {
-        event.result = item.getText().replace("&&", "&");
+        event.result = Mnemonics.plain(item.getText());
       }
     }
 
     @Override
     public void getHelp(AccessibleEvent event) {
       if (event.childID == ACC.CHILDID_SELF && !item.isDisposed()) {
-        event.result = item.getToolTipText();
+        event.result = Mnemonics.plain(item.getToolTipText());
       }
     }
   }

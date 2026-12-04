@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.ui.swt.EventLoop;
 import java.time.Duration;
@@ -121,6 +122,21 @@ class CocoaTabElementsTest {
     Rectangle bounds = second.getBounds();
     Point at = folder.toDisplay(bounds.x, bounds.y);
     assertEquals(new Rectangle(at.x, at.y, bounds.width, bounds.height), bounds(event));
+  }
+
+  /** Pins against VoiceOver reading a tab's help as the path with every {@code &} doubled. */
+  @Test
+  void aTabsElementReadsAnAmpersandInItsNameAndHelpAsWritten() {
+    CTabItem second = folder.getItem(1);
+    second.setText(Mnemonics.literal("x&y.csv"));
+    second.setToolTipText(Mnemonics.literal("/mock/a&b/x&y.csv"));
+    CocoaTabElements.TabText text = new CocoaTabElements.TabText(second);
+    AccessibleEvent event = new AccessibleEvent(folder.getAccessible());
+    event.childID = ACC.CHILDID_SELF;
+    text.getName(event);
+    assertEquals("x&y.csv", event.result);
+    text.getHelp(event);
+    assertEquals("/mock/a&b/x&y.csv", event.result);
   }
 
   @Test
