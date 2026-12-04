@@ -113,11 +113,13 @@ runner:
   `QLogg.File` and both shortcuts unchanged.
 - Held file: with `LICENSE` held open (share Read), both exit 8 the same way.
 - Uninstall: once every QLogg from the folder is stopped and its images
-  released, a silent uninstall removes the folder, shortcuts and keys, keeps
-  `%APPDATA%\QLogg`, and a `.cmd` still runs.
+  released, `uninstall.exe /S _?=<folder>` exits 0, leaves only
+  `uninstall.exe` in the folder, removes the shortcuts and keys, keeps
+  `%APPDATA%\QLogg`, and a `.cmd` still runs. The test then deletes the folder.
 - Side by side: the per-user install over a seeded `HKCU` `QLogg` key deletes
   that key; `HKLM` `QLogg` and `HKCU` `QLogg.User` hold their names and
-  folders, and each uninstaller removes only its own folder and key.
+  folders, and each uninstaller, run the same way, removes only its own files
+  and key.
 - Standard user: `/S /USER` with the caller's profile variables exits 3 with
   its message and writes no entry or `\Programs\QLogg`; with its own it
   installs at medium integrity, unelevated. `uninstall.exe /S _?=<folder>`

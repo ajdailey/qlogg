@@ -965,9 +965,9 @@ still list them, and they act on the window in front.
 
 View > Always on Top keeps a window above other windows, with its dialogs
 above it. Each window has its own setting, which the session restores; a new
-window starts without it. It has no default key. On Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is
-disabled, and the window manager's window menu (`Alt+Space` on most desktops)
-offers the same.
+window starts without it. It has no default key. On Linux it needs GTK 3 on
+X11; under Wayland or GTK 4 the item is disabled, and the window manager's
+window menu (`Alt+Space` on most desktops) offers the same.
 
 View > Full Screen (`F11`; `Ctrl+Cmd+F` on macOS) fills the screen with the
 window; the same command returns it. Each window has its own state, and none is
@@ -978,9 +978,8 @@ its size before full screen.
 
 Dialogs and tool windows open centered over their window, inside the screen's
 work area clear of the taskbar or Dock, and shrunk to fit when the work area is
-smaller. Tool windows and the
-Highlighters, Filters and Edit Search History dialogs reopen at their last
-size.
+smaller. Tool windows and the Highlighters, Filters and Edit Search History
+dialogs reopen at their last size.
 
 ### Moving tabs between windows
 
@@ -990,8 +989,9 @@ stay, and the file is not read again.
 
 - Drag a tab onto another QLogg window: over its tab row, the tab lands where
   it is dropped; anywhere else in that window, after the last tab.
-- Drag a tab outside every QLogg window: a new window opens at the drop point,
-  where the window system allows placing it.
+- Drag a tab outside every QLogg window: a new window opens with its top-left
+  corner at the drop point, moved onto the screen where it does not fit there.
+  Under Wayland or GTK 4 the window system places it.
 - The tab menu and Window > Move to New Window move a tab to a new window. A
   window left without tabs stays open.
 
@@ -1050,7 +1050,9 @@ context menu.
 ## Preferences
 
 Tools > Preferences (`Ctrl+,`; on macOS, QLogg > Preferences) applies to the
-running windows without a restart.
+running windows without a restart. `Ctrl+PageDown` and `Ctrl+PageUp` from a
+field select the next and previous tab; on macOS focus moves into the new tab,
+so the keys repeat.
 
 | Tab | Setting | Default | Effect |
 |---|---|---|---|

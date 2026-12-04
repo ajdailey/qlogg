@@ -123,14 +123,14 @@ window is open, so a caller reading them through a pipe reaches the end;
 
 1. Creates `Workers` and starts the primary's `InstanceServer` on them, so
    handoffs are accepted before the Display exists.
-2. Without `-m`, takes `SessionLock` on `qlogg_session.lock`, waiting up to
-   1 s, and holds it until the quit has saved the session. A launch that does not get it
-   restores no session and saves neither the session nor its window placement;
-   a lock file that cannot be created or locked logs a WARN and leaves the
-   launch restoring. Then loads `positions.conf`, the view color schemes and,
-   when the session is restored, `qlogg_session.conf`, and reads the
-   error-exit marker. The session is restored with `-s`, or with neither `-s`
-   nor `-n`, no file given, no name left unopened (`UnopenedNames`) and
+2. Without `-m`, takes `SessionLock` on `qlogg_session.lock`, waiting up to 1 s,
+   and holds it until the quit has saved the session. A launch that does not get
+   it restores no session and saves neither the session nor its window
+   placement; a lock file that cannot be created or locked logs a WARN and
+   leaves the launch restoring. Then loads `positions.conf`, the view color
+   schemes and, when the session is restored, `qlogg_session.conf`, and reads
+   the error-exit marker. The session is restored with `-s`, or with neither
+   `-s` nor `-n`, no file given, no name left unopened (`UnopenedNames`) and
    `session.loadLast` on.
 3. Sets the app name and creates the Display.
 4. Creates the `MemoryBudget` from `Runtime.maxMemory()` and the document
@@ -152,10 +152,11 @@ window is open, so a caller reading them through a pipe reaches the end;
    the `FileLog`, and connects the macOS application menu (`AppMenu.hook`, a
    no-op elsewhere).
 8. Creates the first window with the default `Keymap`, the user's overrides and
-   its `ApplicationController`. It places the window (the `--window-*`
-   options, else the remembered bounds), maximizes it when it was maximized and
-   no `--window-*` option is given, opens it, and logs `Main window open:
-   client area <w>x<h>, location <x>,<y>` at INFO.
+   its `ApplicationController`. It places the window from the `--window-*`
+   options, else the restored session's first window, else the `window.*`
+   bounds of `qlogg.conf`, maximizes it when it was maximized and no
+   `--window-*` option is given, opens it, and logs `Main window open: client
+   area <w>x<h>, location <x>,<y>` at INFO.
 9. Restores the session: the first window takes `window.0`'s tabs and each
    further session window opens a window with its own. Then the command-line
    files open in the first window on workers, a tab each, following with `-f`.
@@ -170,17 +171,25 @@ set's `Factory` in `Gui`: a window at the remembered size, placed by the window
 system. A window's close button closes that window (`closeWindow`); the last
 one quits.
 
+A window close and Exit record the placement unless the run was given `-m` or
+runs without the session lock (`rememberNoWindow`); a first window a
+`--window-*` option placed records the bounds it started from
+(`keepPlacement`), so a command-line placement applies to that run only.
+
 ### Handed files
 
-On the primary, `InstanceServer` holds handed launches until the first window
-is open and the command-line files are on their way; then `deliverTo` releases
-them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
-answers `ERR` once quit has begun. Quit releases the session lock and closes
-the server after the session is written, so a new primary reads the final file
-and takes the session lock at once, and before the workers. `Gui`
-also closes it on exit, including an exit before the first window (SWT failed
-to load), so held launches get `ERR` and go to a successor or their own
-windows (`awaitSuccessor`).
+On the primary, `InstanceServer` holds handed launches until the first window is
+open and the command-line files are on their way; then `deliverTo` releases them
+in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+answers `ERR` once quit has begun. After the session is written and before the
+documents and workers close, quit releases `SessionLock` and then closes the
+server, so a new primary reads the final file and takes the session lock at
+once. `Gui` also closes the server on exit, including an exit before the first
+window (SWT failed to load), so held launches get `ERR` and go to a successor or
+their own windows (`awaitSuccessor`).
+
+Only the `FileLog` setup runs between `claim` and `InstanceServer.start`, and
+connections made in that gap wait in the socket backlog.
 
 ### Shutdown hook
 

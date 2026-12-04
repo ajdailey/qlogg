@@ -48,10 +48,10 @@ user, or upgrades the all-users install when the caller is elevated and one
 exists. It never starts QLogg. It exits 2 with the reason on standard error
 when the folder is refused, including an all-users folder outside Program
 Files or an existing all-users install outside it, 3 for the current user
-when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
-the code page. `/MACHINE` needs an elevated caller, such as an administrator
-command prompt; otherwise setup exits 5 and writes the reason to standard
-error, without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls
+when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on
+standard error for a folder outside the code page. `/MACHINE` needs an elevated
+caller, such as an administrator command prompt; otherwise setup exits 5 and
+writes the reason to standard error, without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls
 silently, with the same rule for an all-users install. While QLogg runs from
 the folder, setup and the uninstaller change nothing: silent, they exit 7 with
 the reason on standard error. While another program holds open a file they
@@ -69,12 +69,25 @@ upgrades it. To remove the repository, remove `qlogg`, then delete
 
 ## Homebrew
 
+Releases:
+
+```sh
+brew tap ajdailey/tap && brew trust ajdailey/tap
+brew install --cask ajdailey/tap/qlogg
+```
+
+Release candidates and releases:
+
+```sh
+brew tap ajdailey/tap && brew trust ajdailey/tap
+brew install --cask ajdailey/tap/qlogg@beta
+```
+
 Homebrew 7 loads a cask from a tap outside Homebrew only once it is trusted:
 `brew install --cask` with the full name trusts that one cask, and `brew trust
-ajdailey/tap` trusts every cask in the tap.
-Each cask links `qlogg` on the path to
-`QLogg.app/Contents/Resources/bin/qlogg`, a script that runs the app. The two
-casks conflict, and `brew uninstall --zap --cask qlogg` (or `qlogg@beta`)
+ajdailey/tap` trusts every cask in the tap. Each cask links `qlogg` on the path
+to `QLogg.app/Contents/Resources/bin/qlogg`, a script that runs the app. The
+two casks conflict, and `brew uninstall --zap --cask qlogg` (or `qlogg@beta`)
 removes the app and its settings.
 
 ## Package versions

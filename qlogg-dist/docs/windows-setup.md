@@ -69,7 +69,8 @@ then all users (the current user for `/S`).
   uninstaller started without `_?=<folder>` runs from a copy in `%TEMP%` and
   returns at once, so only `uninstall.exe /S _?=<folder>` returns the code.
   The WinGet manifests map setup's exit 2 to `invalidParameter`, exit 7 to
-  `packageInUse` and exit 8 to `fileInUse` ([WinGet](../../docs/distribution.md#winget)); a winget
+  `packageInUse` and exit 8 to `fileInUse`
+  ([WinGet](../../docs/distribution.md#winget)); a winget
   uninstall gets no code.
 - After the running check, `CloseHeld` checks the same folders, in every
   scope, for a file another program holds open: `HeldFile` opens the file
