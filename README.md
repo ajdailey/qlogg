@@ -122,8 +122,8 @@ brew install --cask ajdailey/tap/qlogg@beta
 Releases, release candidates and the `continuous` build are signed: the
 Windows executables and setups with Authenticode, the macOS apps and disk
 images with Developer ID and notarized by Apple, and the Linux packages
-through the signed package repository. A downloaded copy opens with at most
-the system's standard prompt:
+through the signed package repository. A downloaded copy can show these
+prompts at first launch:
 
 | Platform | First launch |
 |---|---|
