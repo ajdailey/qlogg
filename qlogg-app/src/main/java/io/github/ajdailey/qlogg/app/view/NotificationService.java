@@ -19,9 +19,18 @@ public interface NotificationService {
   void showInfo(String title, String message);
 
   /**
-   * Shows a short notice in the status bar until the next notice or a few seconds pass.
+   * Shows the result of the user's own action in the status bar for a few seconds, at once ({@link
+   * NoticeQueue#showNow}).
    *
    * @param message one line, such as {@code Reached end of file, no occurrence found}
    */
   void showNotice(String message);
+
+  /**
+   * Shows a notice no user action asked for, such as a startup or file-change report, in the status
+   * bar for a few seconds after the notices before it ({@link NoticeQueue#add}).
+   *
+   * @param message one line
+   */
+  void queueNotice(String message);
 }

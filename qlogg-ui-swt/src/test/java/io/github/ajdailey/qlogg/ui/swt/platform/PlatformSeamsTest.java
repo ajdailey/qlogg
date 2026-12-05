@@ -125,6 +125,9 @@ class PlatformSeamsTest {
           public void timerExec(int delayMillis, Runnable task) {}
 
           @Override
+          public void cancelTimer(Runnable task) {}
+
+          @Override
           public boolean isUiThread() {
             return true;
           }

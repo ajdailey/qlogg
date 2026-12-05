@@ -219,7 +219,7 @@ final class SessionFilterTabs {
     try {
       query = RanSearch.query(definition.text(), options, scope, parent.document().hideAnsi());
     } catch (ExpressionException e) {
-      window.showNotice(UiText.NOTICE_FILTER_TAB_NOT_RESTORED.format(definition.text()));
+      window.queueNotice(UiText.NOTICE_FILTER_TAB_NOT_RESTORED.format(definition.text()));
       return null;
     }
     Derivation derivation =

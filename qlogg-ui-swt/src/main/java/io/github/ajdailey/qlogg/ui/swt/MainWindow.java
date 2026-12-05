@@ -21,6 +21,7 @@ import io.github.ajdailey.qlogg.app.view.BusyCounter;
 import io.github.ajdailey.qlogg.app.view.DocumentViewListener;
 import io.github.ajdailey.qlogg.app.view.DocumentViewState;
 import io.github.ajdailey.qlogg.app.view.MainView;
+import io.github.ajdailey.qlogg.app.view.NoticeQueue;
 import io.github.ajdailey.qlogg.app.view.PositionText;
 import io.github.ajdailey.qlogg.app.view.SaveTarget;
 import io.github.ajdailey.qlogg.app.view.StatusText;
@@ -115,9 +116,6 @@ import org.slf4j.LoggerFactory;
  * last one ends.
  */
 public final class MainWindow implements MainView, ApplicationListener {
-  /** How long a notice stays in the status bar. */
-  static final int NOTICE_MILLIS = 8000;
-
   private static final Logger LOG = LoggerFactory.getLogger(MainWindow.class);
 
   /** Widget data key marking a sash that draws its grip. */
@@ -213,7 +211,23 @@ public final class MainWindow implements MainView, ApplicationListener {
   // User guide.
   private GuideWindow guide;
   private PaletteListener paletteListener;
-  private long noticeGeneration;
+  private NoticeQueue notices;
+  private final NoticeQueue.Line noticeLine =
+      new NoticeQueue.Line() {
+        @Override
+        public void show(String text) {
+          if (notice.isDisposed()) {
+            return;
+          }
+          notice.setText(Mnemonics.literal(text));
+          if (text.isEmpty()) {
+            // A long notice left the notes no width.
+            statusBar.layout(true);
+          } else {
+            shell.layout(new Control[] {notice});
+          }
+        }
+      };
   // Drop target: the drag counter and whether the current drag holds folders only.
   private int drags;
   private boolean dragFoldersOnly;
@@ -439,6 +453,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     status.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
     notice = new Label(statusBar, SWT.NONE);
     notice.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
+    notices = new NoticeQueue(dispatcher, noticeLine);
     warnings = new Link(statusBar, SWT.NONE);
     SwtThemeService.colorLink(warnings);
     warnings.setText("<a>" + UiText.STATUS_WARNINGS.text() + "</a>");
@@ -474,6 +489,7 @@ public final class MainWindow implements MainView, ApplicationListener {
             if (clipboard != null) {
               clipboard.dispose();
             }
+            notices.clear();
           }
         });
     acceptDroppedFiles();
@@ -1887,24 +1903,38 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void showNotice(String message) {
-    if (notice.isDisposed()) {
-      return;
+    if (!shell.isDisposed()) {
+      notices.showNow(message);
     }
-    notice.setText(Mnemonics.literal(message));
-    shell.layout(new Control[] {notice});
-    final long shown = ++noticeGeneration;
-    dispatcher.timerExec(
-        NOTICE_MILLIS,
-        new Runnable() {
-          @Override
-          public void run() {
-            if (shown == noticeGeneration && !notice.isDisposed()) {
-              notice.setText("");
-              // A long notice left the notes no width.
-              statusBar.layout(true);
-            }
-          }
-        });
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    if (!shell.isDisposed()) {
+      notices.add(message);
+    }
+  }
+
+  /**
+   * Takes over another window's notices, the one showing included, and gives it this window's.
+   *
+   * @param old the window this one replaces
+   */
+  void takeNoticesFrom(MainWindow old) {
+    NoticeQueue own = notices;
+    notices = old.notices;
+    old.notices = own;
+    notices.moveTo(noticeLine);
+    own.moveTo(old.noticeLine);
+  }
+
+  /**
+   * Returns the notice queue.
+   *
+   * @return the queue
+   */
+  NoticeQueue notices() {
+    return notices;
   }
 
   @Override

@@ -34,7 +34,13 @@ final class FakeView implements MainView {
   final List<String> errors = new ArrayList<String>();
   final List<String> infos = new ArrayList<String>();
   final List<String> texts = new ArrayList<String>();
+
+  /** Every notice, shown or queued, in order. */
   final List<String> notices = new ArrayList<String>();
+
+  /** The notices given to {@code queueNotice}, in order. */
+  final List<String> queued = new ArrayList<String>();
+
   int quickFindFocused;
   int split = 70;
   int historyDialogs;
@@ -138,6 +144,13 @@ final class FakeView implements MainView {
   public void showNotice(String message) {
     check("showNotice");
     notices.add(message);
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    check("queueNotice");
+    notices.add(message);
+    queued.add(message);
   }
 
   /** Throws the first {@code MainView} call made off the UI thread or after {@link #dispose}. */

@@ -30,6 +30,11 @@ class UiUpdateQueueTest {
     }
 
     @Override
+    public void cancelTimer(Runnable task) {
+      timers.remove(task);
+    }
+
+    @Override
     public boolean isUiThread() {
       return true;
     }

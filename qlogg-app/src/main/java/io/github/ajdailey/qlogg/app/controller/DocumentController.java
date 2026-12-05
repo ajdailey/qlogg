@@ -338,7 +338,7 @@ public final class DocumentController extends LineViewController {
             document.keepsFileClosed()
                 ? UiText.NOTICE_FILE_MISSING_CLOSED
                 : UiText.NOTICE_FILE_MISSING;
-        notifications().showNotice(notice.format(state.title()));
+        notifications().queueNotice(notice.format(state.title()));
       }
       refresh();
     } else {

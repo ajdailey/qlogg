@@ -344,7 +344,7 @@ final class Derivation implements DocumentRole {
           stop == SearchLimit.MEMORY
               ? UiText.NOTICE_FILTER_TAB_MEMORY_LIMIT
               : UiText.NOTICE_FILTER_TAB_RESULT_LIMIT;
-      tab.notifications().showNotice(notice.format(rows.lines().size()));
+      tab.notifications().queueNotice(notice.format(rows.lines().size()));
     } else if (outcome == OperationOutcome.FAILED) {
       LOG.warn(
           "Filter tab growth in {} failed: {}",

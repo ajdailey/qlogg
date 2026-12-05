@@ -54,6 +54,9 @@ class MainWindowSlotTest {
         }
 
         @Override
+        public void cancelTimer(Runnable task) {}
+
+        @Override
         public boolean isUiThread() {
           return true;
         }

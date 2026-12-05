@@ -2,11 +2,13 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import java.time.Duration;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWTError;
 import org.eclipse.swt.dnd.DND;
@@ -93,7 +95,6 @@ class MainWindowTest {
   void anAmpersandShowsInNoticesAndErrorDialogs() {
     MainWindow window = new MainWindow(display);
     window.open();
-    assertEquals(8000, MainWindow.NOTICE_MILLIS);
     window.showNotice("Cannot open a&b.log");
     assertEquals("Cannot open a&&b.log", window.noticeText());
     ErrorDialog dialog = new ErrorDialog(window.shell(), "Mock error", "Cannot open a&b.log");
@@ -107,6 +108,21 @@ class MainWindowTest {
     assertEquals("Cannot open a&&b.log", shown);
     dialog.shell().dispose();
     window.dispose();
+  }
+
+  @Test
+  void aQueuedNoticeWaitsAndAnActionNoticeShowsAtOnce() {
+    MainWindow window = new MainWindow(display);
+    window.open();
+    window.queueNotice("mock one");
+    window.queueNotice("mock two");
+    assertEquals("mock one", window.noticeText());
+    window.showNotice("mock action");
+    assertEquals("mock action", window.noticeText());
+    assertEquals(List.of("mock one", "mock two"), window.notices().waiting());
+    window.shell().dispose();
+    assertNull(window.notices().showing());
+    assertEquals(List.of(), window.notices().waiting());
   }
 
   @Test

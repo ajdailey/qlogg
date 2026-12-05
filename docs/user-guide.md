@@ -166,6 +166,10 @@ file shows a notice in the status bar.
 - The status bar shows indexing, follow, compressed files a [rotated
   set](#rotated-files) leaves out, and notices. A warning marker appears
   when QLogg logs a warning; a click opens Help > Show Log.
+- Each notice shows for 8 seconds. The result of a command you choose shows at
+  once. Other notices, such as several at startup, show one after another, and
+  one that a command's result interrupts shows again afterward. A repeat of a
+  notice showing or waiting is skipped.
 - A screen reader reads the log view as Log, the filtered view as Filtered
   results with its match count, the overview bar as Overview, the column header
   as Columns, the tab row's buttons by their names, each toolbar button by its

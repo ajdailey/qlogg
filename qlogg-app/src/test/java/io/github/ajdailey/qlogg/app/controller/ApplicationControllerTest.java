@@ -11,6 +11,7 @@ import io.github.ajdailey.qlogg.app.config.ConfigStore;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
+import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.theme.ThemeMode;
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
@@ -340,7 +341,15 @@ class ApplicationControllerTest {
       controller.noticeUnopenedNames("Not opened: ??.txt.");
       assertEquals(List.of("WARNING Not opened: ??.txt."), log.records());
     }
-    assertEquals(List.of("Not opened: ??.txt."), view.notices);
+    controller.noticeErrorExit(false);
+    controller.execute(CommandId.ADD_FAVORITE);
+    assertEquals(
+        List.of(
+            "Not opened: ??.txt.",
+            UiText.NOTICE_ERROR_EXIT_LOG.text(),
+            UiText.NOTICE_NO_FILE.text()),
+        view.notices);
+    assertEquals(view.notices.subList(0, 2), view.queued);
     assertTrue(view.infos.isEmpty());
     shutDown(controller, ui, view, workers);
   }
@@ -368,6 +377,7 @@ class ApplicationControllerTest {
             BOUND));
     assertTrue(view.errors.isEmpty(), view.errors.toString());
     assertTrue(view.notices.get(0).startsWith("Cannot open "), view.notices.toString());
+    assertEquals(view.notices, view.queued);
     shutDown(controller, ui, view, workers);
   }
 

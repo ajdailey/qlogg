@@ -48,8 +48,30 @@ the UI thread and returns without waiting for the user, except
 `chooseFilesToOpen`, `chooseSaveFile` and `chooseColumnSaveFile`, which run the
 platform chooser, and the `ActivityIndicator` methods, which are callable from
 any thread. It extends `FileDialogService`, `ClipboardService`,
-`NotificationService` (a one-line status-bar notice through `showNotice`) and
-`ActivityIndicator`.
+`NotificationService` (a one-line status bar notice,
+[notices](#notices)) and `ActivityIndicator`.
+
+### Notices
+
+Each window's `NoticeQueue` shows one status bar notice at a time for 8 s
+(`SHOW_MILLIS`) through the dispatcher's timer. The queue holds the text; the
+view's `Line` only shows it.
+
+| Call | Use for | Shows |
+|---|---|---|
+| `NotificationService.showNotice` (`NoticeQueue.showNow`) | The result of the user's own command, prompt answer or click in the window, including a worker's result for it | At once. A queued notice it replaces goes back to the front of the waiting ones and later shows for a full 8 s; a `showNotice` notice it replaces is dropped |
+| `NotificationService.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup (error exit, unopened names, dropped comments), a launch, handoff or session file that does not open, session marks and filter tabs not restored, a rotated set's left-out files, file changes and the reopen after one, follow stopped by a trigger, trigger, record and filter tab growth limits, a Search in Folder set dropped | After the notices before it, in arrival order |
+
+- A notice equal to the one showing or one waiting is not added again. When it
+  repeats the one showing and none waits, that one's time restarts.
+- At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
+  oldest waiting one; a notice put back past it drops the newest.
+- Progress notices (Go to Time, mark toggles, records) use `showNotice`: each
+  replaces the one before, where a queued one would wait 8 s with a stale
+  percentage.
+- A closing window's notices are dropped. A theme rebuild moves the queue to
+  the new window
+  ([theme.md](../../qlogg-ui-swt/docs/theme.md#window-rebuild)).
 
 ### Activity indicator
 

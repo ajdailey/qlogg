@@ -122,6 +122,11 @@ final class TabHost
   }
 
   @Override
+  public void queueNotice(String message) {
+    view.queueNotice(message);
+  }
+
+  @Override
   public SearchOptions initialOptions() {
     return window.initialOptions();
   }

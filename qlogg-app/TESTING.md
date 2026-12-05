@@ -11,14 +11,16 @@ Tests run without a display. Controller tests run over `FakeView` and
   without a UI task; no test sleeps. `runPending` also runs what workers queue
   while it drains; `runQueued` runs only the tasks queued at the call.
   `holdTimers` holds `timerExec` waits of one delay, or of every delay
-  (`EVERY_DELAY`), until the test releases them. `timerExec` off the test
+  (`EVERY_DELAY`), until the test releases them; `cancelTimer` removes a held
+  or queued timer task. `timerExec` off the test
   thread throws, as SWT does, and fails the next drain; draining from another
   thread throws. `confined(type, listener)` records a listener call made off
   the UI thread and the next drain throws it.
 - `FakeView` records any `MainView` call other than `setActive` and `setIdle`
   made off the test thread or after its `dispose`, and the teardown throws it,
   so a worker path that touches the view, or a result that reaches a closed
-  window, fails the test.
+  window, fails the test. Its `notices` lists every notice and `queued` those
+  given to `queueNotice`.
 - `GatedCharset` holds an open inside `LogDocument.open`, so a test can close a
   window or tab while the open runs.
 - `GatedDecodeCharset` (ISO-8859-1 under another name, the test services'
@@ -47,7 +49,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), a launch or handed file that does not open and the unopened names shown as notices (regression: a modal dialog with no user action behind it), Help commands, settings saves on a worker, shutdown order |
+| `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), a launch or handed file that does not open and the unopened names and the error exit queued as notices (regression: a modal dialog with no user action behind it), a command's notice shown at once, Help commands, settings saves on a worker, shutdown order |
 | `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order (the session written before the quit listeners release the instance lock) and per-window session entries, window bounds, `tabs.closeWindowWithLastTab`, closing a window during opens, a theme switch, and each Help menu item |
 | `FileNameCaseTest` | A file opened or handed in another case showing its tab with the on-disk path, through the Mac `OsTraits` stub and, on a case-insensitive file system, the host's rule |
 | `SaveRetryTest` | A failed session or settings save retrying at 1 s, 2 s and 4 s and landing once the blocking folder goes; no retry timer after quit |
@@ -104,7 +106,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | Class | Guards |
 |---|---|
 | `FollowControllerTest` | Follow and its release, `-f`, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
-| `ReopenRetryTest` | A failing reopen retrying until the file opens, with one notice, `F5`, `Esc` and tab close during the wait. Regressions: one failed reopen ended following while the status read Following; a rotation gap's first failure logged WARN instead of DEBUG |
+| `ReopenRetryTest` | A failing reopen retrying until the file opens, with one queued notice, a failed reload's notice shown at once, `F5`, `Esc` and tab close during the wait. Regressions: one failed reopen ended following while the status read Following; a rotation gap's first failure logged WARN instead of DEBUG |
 | `ReloadTest` | `F5` keeping marks, comments and labels inside the file; a change on disk clearing them |
 | `RotatedSetTest` | `--rotated` sets over real files: title, notices, Include Rotated Files, roll-over renumbering, files in another case, session marks, Search in Folder, CSV sets. Rotations every 400 ms during reload (regression: on Windows the set dropped the active file when every new file started with the same line) |
 | `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, the comment cap notice, relative paths |
@@ -190,6 +192,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery |
 | `BusyCounterTest` | Overlapping operations holding the indicator; calls from a worker applied on the UI thread |
 | `UiUpdateQueueTest` | Coalesced posts, the flush timer, `close` |
+| `NoticeQueueTest` | Order, 8 s each, repeats, the bound, `showNow` and the notice it puts back, `end`, `clear`, a move to another line |
 | `ManualUiDispatcherTest` | The harness dispatcher itself |
 | `PositionTextTest` | Caret, selection and time-difference status text |
 | `StatusTextTest` | Status bar size, tip, encoding and notes |

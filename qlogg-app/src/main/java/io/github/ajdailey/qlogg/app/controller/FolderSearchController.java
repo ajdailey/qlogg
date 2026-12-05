@@ -726,7 +726,7 @@ public final class FolderSearchController {
                 publish();
               }
               if (first) {
-                notices.showNotice(UiText.NOTICE_FOLDER_SET_DROPPED.text());
+                notices.queueNotice(UiText.NOTICE_FOLDER_SET_DROPPED.text());
               }
             }
           });

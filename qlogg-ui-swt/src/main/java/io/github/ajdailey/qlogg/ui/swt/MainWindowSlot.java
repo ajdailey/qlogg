@@ -124,8 +124,8 @@ public final class MainWindowSlot implements MainView {
   }
 
   /**
-   * Replaces the window with one built over the same controller, carrying the {@link RebuildState},
-   * disposes the old window, then redraws the new window's frames ({@link
+   * Replaces the window with one built over the same controller, carrying the {@link RebuildState}
+   * and the notices, disposes the old window, then redraws the new window's frames ({@link
    * RebuildState#redrawFrames}). Does nothing to a window whose controller shuts down.
    *
    * @param order the Display's activation order, which stacks the reopened tool windows
@@ -139,6 +139,7 @@ public final class MainWindowSlot implements MainView {
     old.detach();
     MainWindow built =
         new MainWindow(old.shell().getDisplay(), controller.keymap(), controller.theme().palette());
+    built.takeNoticesFrom(old);
     window = built;
     view = built;
     cursor = new WindowBusyCursor(built.shell());
@@ -545,5 +546,10 @@ public final class MainWindowSlot implements MainView {
   @Override
   public void showNotice(String message) {
     view.showNotice(message);
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    view.queueNotice(message);
   }
 }

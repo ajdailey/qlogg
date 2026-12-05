@@ -104,8 +104,10 @@ Documents, view positions, searches, marks, follow, quick find, kept results
 and the shown set live in the controllers and carry unchanged. Running work
 continues (Search in Folder through `FolderSearchWindow.keepSearch`), and the
 busy count stays in the slot, so the busy cursor shows on the new window and its
-reopened tool windows. The new window's tab strips lay out again once
-`CTabFolder` measures their buttons on a later UI turn
+reopened tool windows. The new window takes over the old one's `NoticeQueue`
+(`MainWindow.takeNoticesFrom`): the notice showing stays with the time it has
+left, and the waiting ones keep their order. The new window's tab strips lay
+out again once `CTabFolder` measures their buttons on a later UI turn
 ([Tab strip height](main-window.md#tab-strip-height)).
 
 | Carried by `RebuildState` | How |
@@ -116,7 +118,7 @@ reopened tool windows. The new window's tab strips lay out again once
 | Focus (main view, filtered view, search row, quick find) and the active shell | Restored when the main window or one of its tool windows was active |
 | Marks, Search in Open Files, Search in Folder, scratchpad, Show Log, Keyboard Shortcuts, user guide | Reopened at the old bounds with the scratchpad's tabs and text, the log text, the shortcuts filter and the guide's last location |
 | Tool window stacking order | `WindowPlacement.restack` in `ActivationOrder`, before the active shell is activated |
-| Context menus, a status notice | Closed |
+| Context menus | Closed |
 
 A rebuild of one window takes 187 to 334 ms on `windows-2025` with 1 to 20
 tabs, over the 100 ms UI bound; a switch is rare and user-initiated, so the

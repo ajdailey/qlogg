@@ -751,7 +751,7 @@ public final class ApplicationController
       if (opening.marksCopied()) {
         shown.restore(LabelState.EMPTY, document.marks().size() > 0);
         if (!opening.marksComplete()) {
-          view.showNotice(UiText.NOTICE_MARKS_NOT_KEPT.text());
+          view.queueNotice(UiText.NOTICE_MARKS_NOT_KEPT.text());
         }
       }
       start(shown);
@@ -759,7 +759,7 @@ public final class ApplicationController
       shown.time().setOffset(opening.timeOffset());
       set.timeSync().restore(opening.syncGroup(), shown);
       for (String notice : RotatedTabs.leftOutNotices(document)) {
-        view.showNotice(notice);
+        view.queueNotice(notice);
       }
     }
     // A burst builds the views for its last tab only, and for its first in an empty window.
@@ -780,7 +780,7 @@ public final class ApplicationController
       if (requested) {
         view.showError(UiText.OPEN_FAILED_TITLE.text(), message);
       } else {
-        view.showNotice(message);
+        view.queueNotice(message);
       }
       for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
         listener.documentOpenFailed(path);
@@ -815,7 +815,7 @@ public final class ApplicationController
     public void marksLeftOut(Path path, long marks) {
       DocumentController controller = find(path);
       if (controller != null) {
-        view.showNotice(
+        view.queueNotice(
             UiText.NOTICE_SET_MARKS_NOT_RESTORED.format(controller.state().title(), marks));
       }
     }
@@ -1162,9 +1162,14 @@ public final class ApplicationController
     activate(document);
   }
 
-  /** Shows a notice in this window's status bar. */
+  /** Shows a user action's notice in this window's status bar at once. */
   void showNotice(String message) {
     view.showNotice(message);
+  }
+
+  /** Shows a notice no user action asked for in this window's status bar, in turn. */
+  void queueNotice(String message) {
+    view.queueNotice(message);
   }
 
   private void showNeighbor(int step) {
@@ -1325,7 +1330,7 @@ public final class ApplicationController
       return;
     }
     if (old.document().inMemory()) {
-      view.showNotice(UiText.NOTICE_NO_FILE.text());
+      reopenNotice(change, UiText.NOTICE_NO_FILE.text());
       return;
     }
     reopening.add(old);
@@ -1337,7 +1342,16 @@ public final class ApplicationController
   private void reopenFailed(DocumentController old, FileChange change, String message) {
     reopening.remove(old);
     if (!old.isClosed() && (old.reopenFailed() || change == null)) {
-      view.showNotice(UiText.NOTICE_RELOAD_FAILED.format(old.state().title(), message));
+      reopenNotice(change, UiText.NOTICE_RELOAD_FAILED.format(old.state().title(), message));
+    }
+  }
+
+  /** Shows a reload's notice at once and queues a file change's. */
+  private void reopenNotice(FileChange change, String message) {
+    if (change == null) {
+      view.showNotice(message);
+    } else {
+      view.queueNotice(message);
     }
   }
 
@@ -1364,7 +1378,7 @@ public final class ApplicationController
     if (kept) {
       replacement.restore(labels, document.marks().size() > 0);
       if (!carried.marksComplete()) {
-        view.showNotice(UiText.NOTICE_MARKS_NOT_KEPT.text());
+        reopenNotice(change, UiText.NOTICE_MARKS_NOT_KEPT.text());
       }
     }
     start(replacement);
@@ -1381,11 +1395,11 @@ public final class ApplicationController
       replacement.keepLine(caret + 1);
     }
     if (change == FileChange.ROLLED) {
-      view.showNotice(
+      view.queueNotice(
           RotatedTabs.rolledNotice(
               replacement.document().name(), carried.map(), carried.droppedMarks()));
     } else if (rerun) {
-      view.showNotice(UiText.NOTICE_FILE_SEARCH_RERUN.format(replacement.state().title()));
+      view.queueNotice(UiText.NOTICE_FILE_SEARCH_RERUN.format(replacement.state().title()));
     } else if (change != null) {
       UiText notice =
           switch (change) {
@@ -1393,7 +1407,7 @@ public final class ApplicationController
             case MODIFIED -> UiText.NOTICE_FILE_MODIFIED;
             default -> UiText.NOTICE_FILE_REPLACED;
           };
-      view.showNotice(notice.format(replacement.state().title()));
+      view.queueNotice(notice.format(replacement.state().title()));
     }
   }
 
@@ -2151,7 +2165,7 @@ public final class ApplicationController
 
   private void noticeDroppedComments() {
     if (droppedComments > 0 && !shuttingDown) {
-      view.showNotice(
+      view.queueNotice(
           UiText.NOTICE_COMMENTS_DROPPED.format(droppedComments, SessionStore.MAX_COMMENTS));
       remembered.scheduleSave();
     }
@@ -2173,7 +2187,8 @@ public final class ApplicationController
    * @param tabsSkipped true when this launch did not restore the session's tabs
    */
   public void noticeErrorExit(boolean tabsSkipped) {
-    view.showNotice((tabsSkipped ? UiText.NOTICE_ERROR_EXIT : UiText.NOTICE_ERROR_EXIT_LOG).text());
+    view.queueNotice(
+        (tabsSkipped ? UiText.NOTICE_ERROR_EXIT : UiText.NOTICE_ERROR_EXIT_LOG).text());
   }
 
   /**
@@ -2186,7 +2201,7 @@ public final class ApplicationController
     if (LOG.isWarnEnabled()) {
       LOG.warn("{}", LogText.oneLine(message));
     }
-    view.showNotice(message);
+    view.queueNotice(message);
   }
 
   @Override
@@ -2200,7 +2215,7 @@ public final class ApplicationController
   @Override
   public void followStoppedByTrigger(DocumentController document, String rule, long line) {
     if (document == active) {
-      view.showNotice(UiText.NOTICE_TRIGGER_FOLLOW_STOPPED.format(rule, line + 1));
+      view.queueNotice(UiText.NOTICE_TRIGGER_FOLLOW_STOPPED.format(rule, line + 1));
     } else {
       tabData.followStopped(document);
     }

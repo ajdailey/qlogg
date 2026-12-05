@@ -278,7 +278,7 @@ public final class TriggerController {
     if (batch.quietRefused() && !quietLost) {
       quietLost = true;
       quiet.clear();
-      owner.notifications().showNotice(UiText.NOTICE_TRIGGER_QUIET_LIMIT.text());
+      owner.notifications().queueNotice(UiText.NOTICE_TRIGGER_QUIET_LIMIT.text());
     }
     if (batch.marked() > 0) {
       owner.marksChanged();
@@ -310,7 +310,7 @@ public final class TriggerController {
       refused = false;
       owner
           .notifications()
-          .showNotice(
+          .queueNotice(
               UiText.NOTICE_TRIGGER_MARKS_REFUSED.format(
                   owner.state().title(), MarkComments.MAX_COMMENTS));
     }

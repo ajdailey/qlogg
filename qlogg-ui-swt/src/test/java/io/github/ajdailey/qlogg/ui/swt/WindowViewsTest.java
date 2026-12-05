@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,6 +46,15 @@ class WindowViewsTest {
     public void timerExec(int delayMillis, Runnable task) {
       queued.add(task);
       delays.add(delayMillis);
+    }
+
+    @Override
+    public void cancelTimer(Runnable task) {
+      int at = queued.indexOf(task);
+      if (at >= 0) {
+        queued.remove(at);
+        delays.remove(at);
+      }
     }
 
     @Override
@@ -132,6 +142,23 @@ class WindowViewsTest {
     assertSame(first, windows.slots.get(0).window());
     assertEquals(2, windows.views.rebuilds(), "the rebuilt window goes back to light");
     assertFalse(windows.views.pending());
+  }
+
+  @Test
+  void aRebuiltWindowTakesOverTheNotices() {
+    MainWindowSlot slot = windows.slots.get(0);
+    MainWindow first = slot.window();
+    slot.queueNotice("mock one");
+    slot.queueNotice("mock two");
+    toSide(true);
+    turns.runOne();
+    MainWindow next = slot.window();
+    assertNotSame(first, next);
+    assertEquals("mock one", next.noticeText());
+    assertEquals(List.of("mock two"), next.notices().waiting());
+    assertTrue(first.shell().isDisposed());
+    assertNull(first.notices().showing());
+    turns.drain();
   }
 
   @Test

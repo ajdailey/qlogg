@@ -12,7 +12,7 @@ without a display. `qlogg-ui-swt` implements the view contracts and
 | Package | Contents | Detail |
 |---|---|---|
 | `app.cli` | `CommandLineParser`, `CommandLine`, `StartupRequest`, `Version` | [Views and commands](docs/views-and-commands.md) |
-| `app.view` | `UiDispatcher`, `MainView` and the services it extends, listener and state types, text formatters, `UiUpdateQueue`, `WindowGeometry` | [Views and commands](docs/views-and-commands.md) |
+| `app.view` | `UiDispatcher`, `MainView` and the services it extends, listener and state types, text formatters, `UiUpdateQueue`, `NoticeQueue`, `WindowGeometry` | [Views and commands](docs/views-and-commands.md) |
 | `app.command` | `CommandId`, `CommandGroup`, `Binding`, `Keymap`, `KeySequencer`, `KeyStroke`, `MenuTable`, `ShortcutOverrides` | [Views and commands](docs/views-and-commands.md) |
 | `app.i18n` | `UiText`, `messages.properties`, `WindowTitles` and `Mnemonics` | [Views and commands](docs/views-and-commands.md) |
 | `app.controller` | Windows, tabs, open, reload, close and quit | [Windows and tabs](docs/windows-and-tabs.md) |

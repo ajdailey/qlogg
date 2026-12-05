@@ -234,7 +234,7 @@ final class RecordScanner {
       refusalShown = true;
       owner
           .notifications()
-          .showNotice(UiText.NOTICE_RECORDS_MEMORY_LIMIT.format(scan.classifiedLines() + 1));
+          .queueNotice(UiText.NOTICE_RECORDS_MEMORY_LIMIT.format(scan.classifiedLines() + 1));
     }
     if (again) {
       again = false;

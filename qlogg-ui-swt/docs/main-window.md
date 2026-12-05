@@ -284,8 +284,9 @@ backward, and Escape in any of the bar's controls closes it.
 
 ### Status bar
 
-The status bar shows the document notes from `StatusText.notes`, a notice for
-`NOTICE_MILLIS` (8 s; `showNotice`, with `&` shown as itself) and the pending
+The status bar shows the document notes from `StatusText.notes`, the window's
+`NoticeQueue` notices, each for 8 s with `&` shown as itself
+([notices](../../qlogg-app/docs/views-and-commands.md#notices)), and the pending
 key prefix (`Ctrl+E -`).
 
 The warning marker is an SWT `Link`, hidden until `showWarningMarker(true)`;

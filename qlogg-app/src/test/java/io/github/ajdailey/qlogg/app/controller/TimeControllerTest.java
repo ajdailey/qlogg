@@ -637,6 +637,9 @@ class TimeControllerTest {
     }
 
     @Override
+    public void cancelTimer(Runnable posted) {}
+
+    @Override
     public boolean isUiThread() {
       return true;
     }

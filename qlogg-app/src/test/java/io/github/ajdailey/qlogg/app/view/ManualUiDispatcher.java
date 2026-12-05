@@ -55,6 +55,16 @@ public final class ManualUiDispatcher implements UiDispatcher {
     }
   }
 
+  @Override
+  public void cancelTimer(Runnable task) {
+    queue.remove(task);
+    int at = heldTimers.indexOf(task);
+    if (at >= 0) {
+      heldTimers.remove(at);
+      heldDelays.remove(at);
+    }
+  }
+
   /**
    * Keeps later timer tasks of one delay until {@link #runHeldTimers}, as timers not yet expired.
    *

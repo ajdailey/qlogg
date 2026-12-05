@@ -178,8 +178,12 @@ class ReopenRetryTest {
   }
 
   private int notices(String start) {
+    return count(fixture.view.notices, start);
+  }
+
+  private static int count(List<String> notices, String start) {
     int count = 0;
-    for (String notice : fixture.view.notices) {
+    for (String notice : notices) {
       if (notice.startsWith(start)) {
         count++;
       }
@@ -255,6 +259,7 @@ class ReopenRetryTest {
       assertEquals(1, log.count(Level.WARNING, "Cannot reload"));
       assertEquals(0, log.count(Level.FINE, "Cannot reload"));
     }
+    assertEquals(0, count(fixture.view.queued, RELOAD_FAILED), "a reload's notice shows at once");
   }
 
   /** Regression: one failed reopen stopped the checks, so the tab never showed the file again. */
@@ -271,6 +276,7 @@ class ReopenRetryTest {
     assertTrue(reopened.following());
     assertFalse(reopened.state().reopenWaiting());
     assertEquals(1, notices(RELOAD_FAILED));
+    assertEquals(1, count(fixture.view.queued, RELOAD_FAILED), "a file change's notice waits");
   }
 
   @Test

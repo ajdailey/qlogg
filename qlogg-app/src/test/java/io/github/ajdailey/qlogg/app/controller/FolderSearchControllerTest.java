@@ -135,6 +135,11 @@ class FolderSearchControllerTest {
     }
 
     @Override
+    public void queueNotice(String message) {
+      notices.add(message);
+    }
+
+    @Override
     public void setActive() {
       active++;
     }
