@@ -51,9 +51,9 @@ final class DocumentOpener {
 
     /**
      * A file did not open; {@code path} is the path as requested, {@code message} names it and the
-     * reason.
+     * reason. {@code requested} is true for a {@link Source#COMMAND} open.
      */
-    void openFailed(Path path, String message);
+    void openFailed(Path path, String message, boolean requested);
 
     /** Pasted text did not open. */
     void pasteFailed(String message);
@@ -98,6 +98,18 @@ final class DocumentOpener {
      * delivered with {@link Opening#last} false. Called after that file's {@link #opened}.
      */
     default void openEnded(Path path) {}
+  }
+
+  /** What started an open. */
+  enum Source {
+    /** A command in the window: File > Open, a recent file, a drop, a path at the caret. */
+    COMMAND,
+    /** The command line of the launch that created the window. */
+    LAUNCH,
+    /** Another launch, or a file the system opens with QLogg. */
+    HANDOFF,
+    /** A session restore. */
+    SESSION
   }
 
   /**
@@ -175,15 +187,11 @@ final class DocumentOpener {
    *
    * @param files the files, in the order given
    * @param follow true to follow each one
-   * @param handed true when another launch handed the files over
+   * @param source what started the open
    * @param services the services the documents open with
    */
-  void open(
-      List<FileRequest> files,
-      final boolean follow,
-      final boolean handed,
-      final DocumentServices services) {
-    open(files, follow, handed, false, services);
+  void open(List<FileRequest> files, boolean follow, Source source, DocumentServices services) {
+    open(files, follow, source, false, services);
   }
 
   /**
@@ -198,13 +206,13 @@ final class DocumentOpener {
     for (Path path : paths) {
       files.add(new FileRequest(path, 0));
     }
-    open(files, false, false, true, services);
+    open(files, false, Source.COMMAND, true, services);
   }
 
   private void open(
       List<FileRequest> files,
       final boolean follow,
-      final boolean handed,
+      final Source source,
       final boolean dropped,
       final DocumentServices services) {
     if (closed || files.isEmpty()) {
@@ -234,7 +242,7 @@ final class DocumentOpener {
                           follow,
                           null,
                           services,
-                          handed,
+                          source,
                           last,
                           request.rotated());
                   if (document != null) {
@@ -404,7 +412,7 @@ final class DocumentOpener {
                           tab.follow(),
                           tab,
                           services,
-                          false,
+                          Source.SESSION,
                           false,
                           tab.rotated());
                   if (document != null) {
@@ -502,7 +510,7 @@ final class DocumentOpener {
       boolean follow,
       Session.Tab tab,
       DocumentServices services,
-      boolean handed,
+      Source source,
       boolean last,
       boolean rotated) {
     try {
@@ -530,7 +538,7 @@ final class DocumentOpener {
               follow,
               copied,
               marksComplete,
-              handed,
+              source == Source.HANDOFF,
               tab == null ? 0 : tab.timeOffset(),
               tab == null ? 0 : tab.syncGroup(),
               last);
@@ -555,13 +563,16 @@ final class DocumentOpener {
       }
       return document;
     } catch (IOException e) {
-      LOG.warn("Cannot open {}: {}", LogText.oneLine(path), LogText.oneLine(e.getMessage()));
       final String message = OpenFailure.text(path, e);
+      if (LOG.isWarnEnabled()) {
+        LOG.warn("{} ({})", message, LogText.oneLine(path));
+      }
+      final boolean requested = source == Source.COMMAND;
       post(
           new Runnable() {
             @Override
             public void run() {
-              listener.openFailed(path, message);
+              listener.openFailed(path, message, requested);
             }
           });
       return null;

@@ -63,6 +63,41 @@ table's tool tip while the pointer is over it (`TableFit.cellTips`).
   uses it; the other tables keep their set or packed widths, and Switch to File
   sizes its one headerless column to the table's width.
 
+## Modal shells
+
+GTK gives input only to the newest modal shell, and the compositor can stack a
+window over a modal it is not owned by. A modal out of reach then blocks every
+QLogg window. `ModalShells` checks the Display's visible modal shells and the
+native choosers `NativeDialogs` counts:
+
+| Platform | Modal shell | Window opened while it shows |
+|---|---|---|
+| GTK 3 and 4, X11 and Wayland | Input goes only to the newest modal shell | The compositor can stack it over the modal (measured in QCaret on GNOME Wayland) |
+| win32 | Disables every other shell | Stacks above its owner, and can cover a modal another window owns |
+| cocoa | Blocks input to every other shell | Child windows stack above their owner; native choosers are sheets or modal panels |
+
+The win32 and cocoa rows follow the `SWT.APPLICATION_MODAL` contract and are not
+measured. `ModalShells` reads only public SWT state, so one class serves every
+platform. The minimized check reads `Shell.getMinimized`, which GTK on Wayland
+does not report: xdg-shell has no minimized state.
+
+| Call | Used by | Waits while |
+|---|---|---|
+| `owner(window)` | The owner of `showText`, `showError`, `showInfo`, About and Timestamp Formats: the innermost visible modal the window owns, or the window | Never |
+| `whenReachable` | `MainWindowSlot`'s `showError`, `showInfo`, `showAbout` and `showTimestampFormats`: results of a user action, some from a worker | A native chooser runs, a modal another window owns shows, or the window is minimized |
+| `whenClear` | `MainWindowSlot`'s `showScratchpad` and `showGuide`; with the Display, the slot's `toFront`, a handed launch (`Gui`) and the macOS application menu's About, Preferences and opened files (`AppMenu`) | Any modal shell or native chooser shows; with a window, also while it is minimized |
+
+A wait rechecks every 250 ms and runs its call on the window current when it
+ends, so a call that waits through a theme rebuild opens in the new window. A
+guide that waits makes `showGuide` return true; a window with no browser then
+sends it to `ApplicationController.showGuideElsewhere`. Information with no user
+action behind it is a status bar notice, not a dialog: a file a session
+restore, the command line or a handoff names that does not open, and the
+command line's unopened names. `WindowViews` holds a theme rebuild while
+`ModalShells.shown` is true ([theme.md](theme.md)). `ModalStackingCheck`, a
+test extension, fails a test in which a shell shows over a visible modal that
+does not own it.
+
 ## Dialogs
 
 | Window | Contents |
@@ -74,7 +109,7 @@ table's tool tip while the pointer is over it (`TableFit.cellTips`).
 | Switch to File | `SwitchFileDialog`: the open files by path in a one-column `SWT.FULL_SELECTION` table and a filter field matching any part of the path, ignoring case; Up and Down in the field move the selection |
 | Command Palette | `CommandPaletteWindow`, resizable and modal: a filter field over a table of command, group (the menu path) and keys from `CommandPalette.filter`, refilled on each change with the first row selected. Enter or a double click closes it and runs the command on the next UI turn; a disabled command's row is gray and does not run |
 | Keyboard Shortcuts | `ShortcutsWindow`: modeless table (group, command, keys) from `Keymap`, filter field, Copy as plain text; a keymap change refills it in place |
-| Command-Line Options, Licenses | `TextWindow`: read-only monospace text with Copy; modeless, or modal when opened over a modal dialog (Licenses from About), because GTK gives input only to the newest modal shell |
+| Command-Line Options, Licenses | `TextWindow`: read-only monospace text with Copy; modeless, or modal and owned by the innermost visible modal dialog when one shows (`ModalShells.owner`; Licenses from About) |
 | About QLogg | The logo variant for the window background's luminance at `AboutDialog.LOGO_SIZE` (48 logical px); the link calls `ApplicationController.openProjectPage` |
 | Automatic Highlighters | `SelectorsDialog`: a table of match kind, pattern and set over an editor row; OK saves the ordered selectors |
 

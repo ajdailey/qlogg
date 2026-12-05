@@ -40,18 +40,20 @@ and a restored session.
 ### Raise
 
 `MainWindow.toFront` (handed files, a tab moved to another window, a jump to a
-derived tab's parent in another window) calls `WindowRaise.PLATFORM.raise`,
-which `PlatformTraits.windowRaise` chooses on first use. `NativeRaise` calls
-`Shell.forceActive`. On GTK 3 under X11 SWT's `forceActive` sends
-`gdk_window_focus` with the time of QLogg's own last input, and a window
-manager with focus-stealing prevention (Marco, Metacity) refuses a request
-older than the user's last input elsewhere: a launch from a terminal handed its
-files over and left the window behind the terminal. `GtkX11Raise` focuses with
-a current X server time instead, read from the `PropertyNotify` of a title
-rewrite (`Shell.setText` with the same title, under `XSynchronize`, taken with
-`XCheckIfEvent`). A member that does not resolve or a call that fails logs one
-WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when an SWT
-upgrade removes a reflected member.
+derived tab's parent in another window) runs once no modal dialog or native
+chooser shows in any window (`MainWindowSlot.toFront`, through
+[`ModalShells.whenClear`](dialogs.md#modal-shells)), then calls
+`WindowRaise.PLATFORM.raise`, which `PlatformTraits.windowRaise` chooses on
+first use. `NativeRaise` calls `Shell.forceActive`. On GTK 3 under X11 SWT's
+`forceActive` sends `gdk_window_focus` with the time of QLogg's own last input,
+and a window manager with focus-stealing prevention (Marco, Metacity) refuses a
+request older than the user's last input elsewhere: a launch from a terminal
+handed its files over and left the window behind the terminal. `GtkX11Raise`
+focuses with a current X server time instead, read from the `PropertyNotify` of
+a title rewrite (`Shell.setText` with the same title, under `XSynchronize`,
+taken with `XCheckIfEvent`). A member that does not resolve or a call that fails
+logs one WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when
+an SWT upgrade removes a reflected member.
 
 ## Top row
 

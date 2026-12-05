@@ -159,9 +159,10 @@ classes do nothing. `MainMenuBar` passes `MenuBehavior.systemCommands` to
 
 | Event | Action |
 |---|---|
-| About, Preferences, Quit | `ABOUT`, `PREFERENCES` and `QUIT` in the window activated last (`WindowSet.target`) |
+| About, Preferences | `ABOUT` and `PREFERENCES` in the window activated last (`WindowSet.target`), once no modal dialog shows (`ModalShells.whenClear`) |
+| Quit | `QUIT` in the window activated last, at once: it opens no dialog |
 | Display `SWT.Close` (Cmd-Q, logout) | Vetoed; runs `WindowSet.quit` |
-| `SWT.OpenDocument` | The file goes to `WindowSet.openHandoff` |
+| `SWT.OpenDocument` | The file goes to `WindowSet.openHandoff` once no modal dialog shows |
 
 On cocoa the Window menu starts with Minimize (`CommandId.MINIMIZE`, `Cmd+M`)
 and Zoom (`CommandId.ZOOM_WINDOW`, no key, toggles `Shell.setMaximized`), then

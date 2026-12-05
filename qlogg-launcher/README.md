@@ -107,10 +107,10 @@ arguments with `sun.java.command`, which holds them unexpanded
 the launch, since an expanded name can be another file. A file argument holding
 `?` or `*` that is not a valid path is left out by the parser
 (`CommandLine.unpassed`). Either way the launch restores the session only with
-`-s` (`SessionMode.NEW` replaces the default), `Launcher` logs the message at
-INFO, and the first window shows it in a dialog after the command line's files
-are requested. Such a launch never hands off: with a primary running it runs
-`ALONE`, so the message shows in its own window. `qlogg.cmd` passes the
+`-s` (`SessionMode.NEW` replaces the default), and the first window logs the
+message at WARN and shows it in a status bar notice after the command line's
+files are requested. Such a launch never hands off: with a primary running it
+runs `ALONE`, so the message shows in its own window. `qlogg.cmd` passes the
 arguments through the environment, where neither applies (`qlogg-bootstrap`).
 
 Under `qlogg.cmd` `CmdStreams` closes standard output and error once the first
@@ -180,7 +180,10 @@ runs without the session lock (`rememberNoWindow`); a first window a
 
 On the primary, `InstanceServer` holds handed launches until the first window is
 open and the command-line files are on their way; then `deliverTo` releases them
-in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+in arrival order to `WindowSet.openHandoff` on the UI thread, each once no
+modal dialog or native chooser shows in any window
+([`ModalShells.whenClear`](../qlogg-ui-swt/docs/dialogs.md#modal-shells)), so
+the raise does not cover a modal and leave it out of reach. The receiver
 answers `ERR` once quit has begun. After the session is written and before the
 documents and workers close, quit releases `SessionLock` and then closes the
 server, so a new primary reads the final file and takes the session lock at

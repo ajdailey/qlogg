@@ -1,2 +1,3 @@
 io.github.ajdailey.qlogg.ui.swt.HangWatchdog
 io.github.ajdailey.qlogg.ui.swt.TrimCacheRestore
+io.github.ajdailey.qlogg.ui.swt.ModalStackingCheck

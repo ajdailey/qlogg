@@ -689,16 +689,27 @@ public final class ApplicationController
    * @param follow true to follow each one, as {@code -f} asks; {@code follow.onLoad} also does
    */
   public void open(final List<FileRequest> files, final boolean follow) {
-    open(files, follow, false);
+    open(files, follow, DocumentOpener.Source.COMMAND);
   }
 
   /**
-   * Opens files on a worker; with {@code handed}, a file another window shows already is shown
-   * there instead of opening a second tab.
+   * Opens the files the launch's command line names, as {@link #open(List, boolean)} does; a file
+   * that does not open is named in a notice.
+   *
+   * @param files the command-line files
+   * @param follow true to follow each one, as {@code -f} asks
    */
-  private void open(final List<FileRequest> files, final boolean follow, final boolean handed) {
+  public void openAtLaunch(List<FileRequest> files, boolean follow) {
+    open(files, follow, DocumentOpener.Source.LAUNCH);
+  }
+
+  /**
+   * Opens files on a worker; for a {@link DocumentOpener.Source#HANDOFF}, a file another window
+   * shows already is shown there instead of opening a second tab.
+   */
+  private void open(List<FileRequest> files, boolean follow, DocumentOpener.Source source) {
     if (!shuttingDown) {
-      opener.open(files, follow, handed, set.services());
+      opener.open(files, follow, source, set.services());
     }
   }
 
@@ -765,8 +776,12 @@ public final class ApplicationController
     }
 
     @Override
-    public void openFailed(Path path, String message) {
-      view.showError(UiText.OPEN_FAILED_TITLE.text(), message);
+    public void openFailed(Path path, String message, boolean requested) {
+      if (requested) {
+        view.showError(UiText.OPEN_FAILED_TITLE.text(), message);
+      } else {
+        view.showNotice(message);
+      }
       for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
         listener.documentOpenFailed(path);
       }
@@ -2162,12 +2177,16 @@ public final class ApplicationController
   }
 
   /**
-   * Shows the message about command-line names the launch did not open.
+   * Shows the notice about command-line names the launch did not open and logs it at WARN, so Show
+   * Log keeps the full text.
    *
    * @param message the message
    */
   public void noticeUnopenedNames(String message) {
-    view.showInfo(UiText.OPEN_DIALOG_TITLE.text(), message);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn("{}", LogText.oneLine(message));
+    }
+    view.showNotice(message);
   }
 
   @Override
@@ -2598,7 +2617,7 @@ public final class ApplicationController
    * @param follow true to follow each one
    */
   void openHanded(List<FileRequest> files, boolean follow) {
-    open(files, follow, true);
+    open(files, follow, DocumentOpener.Source.HANDOFF);
   }
 
   /**

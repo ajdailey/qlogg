@@ -15,17 +15,28 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Supplier;
+import org.eclipse.swt.widgets.Shell;
 
 /**
  * A main window's {@link MainView} that outlives the window: every call goes to the current {@link
  * MainWindow}, so the {@link ApplicationController}, its sub-controllers and their hosts keep one
  * view across a {@link #rebuild}. The busy count lives here, so an operation that starts before a
  * rebuild and ends after it keeps the count balanced and the new window shows the busy cursor.
- * Created by {@link WindowViews}; confined to the UI thread except {@link #setActive} and {@link
- * #setIdle}.
+ * Messages and windows that can arrive while a modal dialog shows wait in {@link ModalShells} and
+ * open in the window current when the wait ends. Created by {@link WindowViews}; confined to the UI
+ * thread except {@link #setActive} and {@link #setIdle}.
  */
 public final class MainWindowSlot implements MainView {
   private final BusyCounter busy;
+  private final UiDispatcher ui;
+  private final Supplier<Shell> current =
+      new Supplier<Shell>() {
+        @Override
+        public Shell get() {
+          return window.shell();
+        }
+      };
   private MainView view;
   private MainWindow window;
   private BusyCounter.Indicator cursor;
@@ -50,6 +61,7 @@ public final class MainWindowSlot implements MainView {
    */
   MainWindowSlot(MainView view, UiDispatcher ui) {
     this.view = view;
+    this.ui = ui;
     this.busy =
         new BusyCounter(
             ui,
@@ -145,6 +157,24 @@ public final class MainWindowSlot implements MainView {
     }
     old.shell().dispose();
     state.redrawFrames(built);
+  }
+
+  /** Runs a task in {@link ModalShells#whenReachable}, or at once in a slot with no window. */
+  private void whenReachable(Runnable task) {
+    if (window == null) {
+      task.run();
+    } else {
+      ModalShells.whenReachable(ui, current, task);
+    }
+  }
+
+  /** Runs a task in {@link ModalShells#whenClear}, or at once in a slot with no window. */
+  private void whenClear(Runnable task) {
+    if (window == null) {
+      task.run();
+    } else {
+      ModalShells.whenClear(ui, current, task);
+    }
   }
 
   @Override
@@ -243,8 +273,14 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public void showAbout(AboutInfo info) {
-    view.showAbout(info);
+  public void showAbout(final AboutInfo info) {
+    whenReachable(
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showAbout(info);
+          }
+        });
   }
 
   @Override
@@ -288,8 +324,14 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public void showScratchpad(String text, boolean replace) {
-    view.showScratchpad(text, replace);
+  public void showScratchpad(final String text, final boolean replace) {
+    whenClear(
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showScratchpad(text, replace);
+          }
+        });
   }
 
   @Override
@@ -329,7 +371,19 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void toFront() {
-    view.toFront();
+    Runnable raise =
+        new Runnable() {
+          @Override
+          public void run() {
+            view.toFront();
+          }
+        };
+    if (window == null) {
+      raise.run();
+    } else {
+      // The window raises from minimized, so only a modal dialog holds the raise.
+      ModalShells.whenClear(ui, window.shell().getDisplay(), raise);
+    }
   }
 
   @Override
@@ -347,9 +401,26 @@ public final class MainWindowSlot implements MainView {
     return view.launchUrl(url);
   }
 
+  /**
+   * Shows the user guide once no modal dialog shows ({@link ModalShells#whenClear}). A guide that
+   * waits returns true and, when the window has no browser, goes to {@link
+   * ApplicationController#showGuideElsewhere}.
+   */
   @Override
-  public boolean showGuide(Path file) {
-    return view.showGuide(file);
+  public boolean showGuide(final Path file) {
+    if (window == null) {
+      return view.showGuide(file);
+    }
+    whenClear(
+        new Runnable() {
+          @Override
+          public void run() {
+            if (!view.showGuide(file) && controller != null) {
+              controller.showGuideElsewhere(file);
+            }
+          }
+        });
+    return true;
   }
 
   @Override
@@ -370,12 +441,18 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void showTimestampFormats(
-      List<UserFormat> formats,
-      String caretLine,
-      TimeContext context,
-      ZoneId zone,
-      FormatsListener listener) {
-    view.showTimestampFormats(formats, caretLine, context, zone, listener);
+      final List<UserFormat> formats,
+      final String caretLine,
+      final TimeContext context,
+      final ZoneId zone,
+      final FormatsListener listener) {
+    whenReachable(
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showTimestampFormats(formats, caretLine, context, zone, listener);
+          }
+        });
   }
 
   @Override
@@ -444,13 +521,25 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public void showError(String title, String message) {
-    view.showError(title, message);
+  public void showError(final String title, final String message) {
+    whenReachable(
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showError(title, message);
+          }
+        });
   }
 
   @Override
-  public void showInfo(String title, String message) {
-    view.showInfo(title, message);
+  public void showInfo(final String title, final String message) {
+    whenReachable(
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showInfo(title, message);
+          }
+        });
   }
 
   @Override

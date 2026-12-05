@@ -73,16 +73,18 @@ show; the menu icons' ink follows it.
 
 `WindowViews` implements `WindowRebuild`. The launcher wraps each `MainWindow`
 in a `MainWindowSlot`, which implements `MainView` by forwarding to the current
-window, so `ApplicationController`, its sub-controllers and their hosts keep
-one view. `WindowViews` rebuilds one window per UI turn, starting on the turn
-after the request, so no window is disposed inside its own menu or key handler.
-A window waits, rechecked every 250 ms, while it owns a visible modal shell
-(the command palette included), a native chooser runs over it, a menu bar menu
-shows, or a modeless window it owns holds input (`WindowViews.holdWhile`):
-Preferences while open, Marks List while a comment edit is open, the
-scratchpad while a transform runs. Disposing any of them would drop the user's input or the dialog's result. Every `FileDialog`,
-`DirectoryDialog` and `ColorDialog` opens through `NativeDialogs`, which counts
-it on its top-level shell.
+window, so `ApplicationController`, its sub-controllers and their hosts keep one
+view. `WindowViews` rebuilds one window per UI turn, starting on the turn after
+the request, so no window is disposed inside its own menu or key handler. A
+window waits, rechecked every 250 ms, while it owns a visible modal shell (the
+command palette included), a native chooser runs over it, a menu bar menu shows,
+or a modeless window it owns holds input (`WindowViews.holdWhile`): Preferences
+while open, Marks List while a comment edit is open, the scratchpad while a
+transform runs. Disposing any of them would drop the user's input or the
+dialog's result. It also waits while any other window shows a modal or native
+chooser (`ModalShells.shown`): the new shell could open over it and leave it out
+of reach. Every `FileDialog`, `DirectoryDialog` and `ColorDialog` opens through
+`NativeDialogs`, which counts it on its top-level shell.
 
 `WindowViews` records the side each window was built under and rebuilds a
 window only while that side differs from the current one: a switch and back

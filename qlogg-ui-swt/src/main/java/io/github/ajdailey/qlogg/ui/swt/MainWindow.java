@@ -1759,6 +1759,9 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void showScratchpad(String text, boolean replace) {
+    if (shell.isDisposed()) {
+      return;
+    }
     boolean created = scratchpad == null || scratchpad.isDisposed();
     if (created) {
       scratchpad = new ScratchpadWindow(shell, controller);
@@ -1917,31 +1920,17 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void showText(String title, String text) {
-    Shell owner = modalOwner();
+    Shell owner = ModalShells.owner(shell);
     TextWindow window = new TextWindow(owner, title, text, this, owner != shell);
     window.open();
     dialogs.rememberSize(window.shell(), "text");
   }
 
-  /** Returns the innermost visible modal dialog over the main window, or the main window. */
-  private Shell modalOwner() {
-    Shell owner = shell;
-    boolean found = true;
-    while (found) {
-      found = false;
-      for (Shell child : owner.getShells()) {
-        if (child.isVisible() && (child.getStyle() & SWT.APPLICATION_MODAL) != 0) {
-          owner = child;
-          found = true;
-          break;
-        }
-      }
-    }
-    return owner;
-  }
-
   @Override
   public void showAbout(AboutInfo info) {
+    if (shell.isDisposed()) {
+      return;
+    }
     Runnable licenses =
         new Runnable() {
           @Override
@@ -1956,7 +1945,7 @@ public final class MainWindow implements MainView, ApplicationListener {
             controller.openProjectPage();
           }
         };
-    new AboutDialog(shell, info, licenses, projectPage, this).open();
+    new AboutDialog(ModalShells.owner(shell), info, licenses, projectPage, this).open();
   }
 
   @Override
@@ -2047,14 +2036,14 @@ public final class MainWindow implements MainView, ApplicationListener {
   @Override
   public void showError(String title, String message) {
     if (!shell.isDisposed()) {
-      new ErrorDialog(shell, title, message).open();
+      new ErrorDialog(ModalShells.owner(shell), title, message).open();
     }
   }
 
   @Override
   public void showInfo(String title, String message) {
     if (!shell.isDisposed()) {
-      new ErrorDialog(shell, title, message).open();
+      new ErrorDialog(ModalShells.owner(shell), title, message).open();
     }
   }
 
@@ -2306,6 +2295,9 @@ public final class MainWindow implements MainView, ApplicationListener {
   /** Shows the user guide where the platform's {@link GuideDisplay} puts it. */
   @Override
   public boolean showGuide(Path file) {
+    if (shell.isDisposed()) {
+      return false;
+    }
     return PlatformTraits.PLATFORM
         .guideDisplay()
         .show(
@@ -2391,7 +2383,11 @@ public final class MainWindow implements MainView, ApplicationListener {
       TimeContext context,
       ZoneId zone,
       FormatsListener listener) {
-    new TimestampFormatsDialog(shell, formats, caretLine, context, zone, listener).open();
+    if (!shell.isDisposed()) {
+      new TimestampFormatsDialog(
+              ModalShells.owner(shell), formats, caretLine, context, zone, listener)
+          .open();
+    }
   }
 
   // Command palette.

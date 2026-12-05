@@ -76,8 +76,12 @@ then shows the notice "Folders are not opened".
   remembered charset name this runtime does not support logs a WARN naming it,
   and the encoding is detected.
 - Each file goes first in the recent list.
-- A failure is logged at WARN and shown as `Cannot open <name>: <reason>`
-  (`OpenFailure`). A path `SafePaths` rejects by its text throws
+- A failure is logged at WARN as the shown text followed by the full path, and
+  shown as `Cannot open <name>: <reason>`
+  (`OpenFailure`): in an error dialog for a command in the window (File > Open,
+  a recent file, a drop, Open Path at Caret, Search in Folder), in a status bar
+  notice for the command line, a handoff and a session restore
+  (`DocumentOpener.Source`). A path `SafePaths` rejects by its text throws
   `PathFormException`; `PathFormText` maps its reason (empty, NUL character,
   Windows device, not valid) to a fixed wording before any check on disk,
   since a Windows device name also reads as missing. Open Path at Caret, folder

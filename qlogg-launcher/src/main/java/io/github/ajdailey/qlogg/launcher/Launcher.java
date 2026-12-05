@@ -91,8 +91,9 @@ public final class Launcher {
 
   /**
    * Runs QLogg to completion. After a wildcard expansion the launch opens no command-line file
-   * ({@link UnopenedNames}). Names it does not open are logged at INFO and shown in a message in
-   * this launch's window, which opens beside a running instance rather than handing off to it.
+   * ({@link UnopenedNames}). Names it does not open are logged at WARN and shown in a status bar
+   * notice in this launch's window, which opens beside a running instance rather than handing off
+   * to it.
    *
    * @param args the command line
    * @param expanded the patterns the Java launcher expanded in {@code args}
@@ -129,9 +130,6 @@ public final class Launcher {
     Thread.setDefaultUncaughtExceptionHandler(new FailureLogger());
     StartupRequest request = unopened.apply(line.request());
     String message = unopened.message();
-    if (message != null && LOG.isInfoEnabled()) {
-      LOG.info("{}", LogText.oneLine(message));
-    }
     if (LOG.isDebugEnabled()) {
       for (FileRequest file : request.files()) {
         LOG.debug("Command-line file: {}", LogText.oneLine(file.path()));

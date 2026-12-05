@@ -37,7 +37,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 |---|---|
 | `ShutdownLifecycleTest` | 12 shutdowns at random points during search, quick find, indexing and the watches: no thread survives `Workers.close()`, every file, reservation and activity is returned, each within the document close bound. It polls `Workers.liveThreads()`, since threads end without posting a UI task |
 | `CloseLifecycleTest` | 40 rounds of random operations over several windows, drained at random points, then quit: every file closed, no thread left, every reservation and activity counter 0. One case per long operation started right before a tab, window or last-tab close. The seed is named in the failure; `-Dqlogg.closeLifecycle.seed=N` replays it |
-| `DocumentOpenerTest` | Open order and `Opening` values, open failures with their reason (regression: an unreadable file or folder showed the path with no reason), Windows device names, and a close during an open, reload or restore leaving nothing delivered or reserved |
+| `DocumentOpenerTest` | Open order and `Opening` values, open failures with their reason (regression: an unreadable file or folder showed the path with no reason), each `Source` reporting a failure as requested or not, Windows device names, and a close during an open, reload or restore leaving nothing delivered or reserved |
 | `PathFormTextTest` | The Windows device-name reason for `CON` and `logs\nul.txt` on any host, and the wording of each `PathFormException` reason |
 | `CommandDispatchTest` | Every `CommandId` with no document, on a document and in its filtered view: no exception, no activity left running |
 | `BusyWorkTest` | The activity indicator over `BusyWork`: idle after `finished`, a throwing `work` or `finished`, closed workers, a second start |
@@ -47,7 +47,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), Help commands, settings saves on a worker, shutdown order |
+| `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), a launch or handed file that does not open and the unopened names shown as notices (regression: a modal dialog with no user action behind it), Help commands, settings saves on a worker, shutdown order |
 | `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order (the session written before the quit listeners release the instance lock) and per-window session entries, window bounds, `tabs.closeWindowWithLastTab`, closing a window during opens, a theme switch, and each Help menu item |
 | `FileNameCaseTest` | A file opened or handed in another case showing its tab with the on-disk path, through the Mac `OsTraits` stub and, on a case-insensitive file system, the host's rule |
 | `SaveRetryTest` | A failed session or settings save retrying at 1 s, 2 s and 4 s and landing once the blocking folder goes; no retry timer after quit |

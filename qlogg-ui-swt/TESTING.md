@@ -75,6 +75,11 @@ a display; the untagged classes run without one. Module overview:
   later, so a test blocked in a native call ends the build with its stack in
   the log. It and `TrimCacheRestore` register for every test through
   `META-INF/services` and `junit-platform.properties`.
+- `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
+  filter to the Display current on the test thread after `@BeforeEach` and
+  fails the test when a shell shows while a visible modal shell does not own
+  it. A Display created in the test method itself is not covered, and a test
+  marked `@ModalStackingCheck.Stacks` is skipped.
 - Pixel assertions read the screen through `GC.copyArea` or a control through
   `Control.print`; on GTK, `Control.print` draws a tab strip the screen does
   not show. Each read goes through `Pixels.read`, which takes the image at the
@@ -189,6 +194,7 @@ does not show the window.
 | `PseudoLocaleSurfaceTest` | In `en-XA`, the main window, its menus, About, Licenses, every dialog and tab page: `PseudoTexts` reports text not from the bundle, non-ASCII lost to `?`, and a control narrower than its text. Each `PseudoTexts.Exemption` names data the bundle does not produce |
 | `FolderSearchGuiTest` | Search in Folder: summary, file rows and statuses, the selected file's lines, opening a line, kept sets, the exclude field, `F4`, Clear and Clear All |
 | `ToolWindowFitGuiTest` | Search in Folder fitting a small work area and reopening at its closed size; an oversized remembered Marks List size fitted to the monitor |
+| `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native chooser and a disposed window, a closed prompt that never opens, `ModalStackingCheck.violation`, and a slot's error waiting for another window's modal and its scratchpad for its own. Ownership and visibility only: Xvfb has no window manager to stack windows |
 | `EncodingComboTest` | `EncodingCombo` listing common charsets until its source delivers, keeping the selection, dropping a delivery after dispose |
 
 ### Themes and win32 dark mode
@@ -198,7 +204,7 @@ does not show the window.
 | `ChromeColorsTest` | `Win32ChromeColors` and `NativeChromeColors` on any platform: dark surface, field and link colors, controls that keep their own, live switches restoring system colors, late controls at `SWT.Skin`, empty-field painting, tool item inks and faded disabled images (contrast 2.5:1 or more), a window waiting for its rebuild |
 | `ChromeWindowTest` | The main window under `Win32ChromeColors`: each row, field and toolbar through dark, light and dark; the Predefined filters push item. Fails at setup when an earlier test left GTK's dark preference set |
 | `MenuIconsTest` | `MenuIcons.icon` for every command, an SVG and both inks for every `ToolIcons` name, per-platform `MenuBehavior` images, ink and disposal |
-| `WindowViewsTest` | `WindowViews` rebuild turns: one window per turn, a switch and back rebuilding nothing, windows held by a modal dialog, `holdWhile` or a native chooser rebuilt after it closes |
+| `WindowViewsTest` | `WindowViews` rebuild turns: one window per turn, a switch and back rebuilding nothing, every window held by a modal dialog in any window, windows held by `holdWhile` or a native chooser rebuilt after it closes |
 | `LiveThemeGuiTest` | 10 View > Theme switches in a 960x600 window with 1, 5 and 20 tabs: window state, tool windows, running work and stacking carried; shells, tracked resources and listener fields flat from switch 2 to 10; on win32 menu and title bar pixels. One test per tab count keeps each under the `HangWatchdog` bound. Diagnostics go to `target/diagnostics/livew/` |
 | `RebuildLayoutGuiTest` | Tab strips and views at their bounds after a rebuild, a maximized window kept maximized, the busy cursor carried through a rebuild |
 | `LiveSwitchTest` | A switch with Preferences and Keyboard Shortcuts open (`SlotWindows`): on win32 Preferences replaced with its state and bounds (`SameRectangle`); from screen pixels, pages, tables, scroll tracks, fields and title bars dark under 0.2 luminance and light over 0.8, checked toggles at 3:1. Regression: each of those stayed on its creation side until reopen or rebuild |

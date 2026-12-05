@@ -20,7 +20,9 @@ import org.eclipse.swt.widgets.Shell;
  * turn leaves it alone. A window waits while it owns a visible modal shell, a visible modeless
  * window that {@link #holdWhile} marks as holding input, a native chooser runs over it ({@link
  * NativeDialogs}) or a menu bar menu shows, and is checked again every {@link #RECHECK_MILLIS} ms:
- * disposing it would dispose the dialog and drop its result. Confined to the UI thread.
+ * disposing it would dispose the dialog and drop its result. It also waits while any window shows a
+ * modal or native dialog ({@link ModalShells#shown}), which the new window could cover. Confined to
+ * the UI thread.
  */
 public final class WindowViews implements WindowRebuild {
   /** Milliseconds between checks of a window that waits for its dialogs. */
@@ -172,7 +174,7 @@ public final class WindowViews implements WindowRebuild {
       } else if (e.builtDark != dark) {
         if (!e.slot.window().shell().getVisible() || e.slot.closing()) {
           e.builtDark = dark;
-        } else if (busy(e.slot.window().shell())) {
+        } else if (busy(e.slot.window().shell()) || ModalShells.shown(display)) {
           waiting = true;
         } else {
           e.builtDark = dark;

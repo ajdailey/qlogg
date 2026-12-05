@@ -20,8 +20,9 @@ import org.slf4j.LoggerFactory;
  * leaves them out ({@link io.github.ajdailey.qlogg.app.command.MenuTable}). Hide, Hide Others and
  * Show All stay native. A quit request from the system (Cmd-Q, logout) runs {@link WindowSet#quit}
  * in place of SWT's own disposal, and a file opened from the Finder or the Dock goes to {@link
- * WindowSet#openHandoff}. The platform's {@link MenuBehavior} connects the menu on cocoa and does
- * nothing elsewhere.
+ * WindowSet#openHandoff}. About, Preferences and an opened file wait while a modal dialog shows
+ * ({@link ModalShells#whenClear}); a quit does not, since it opens no dialog. The platform's {@link
+ * MenuBehavior} connects the menu on cocoa and does nothing elsewhere.
  */
 public final class AppMenu {
   private static final Logger LOG = LoggerFactory.getLogger(AppMenu.class);
@@ -35,15 +36,26 @@ public final class AppMenu {
    * @param display the Display
    * @param set the main windows
    */
-  public static void hook(Display display, final WindowSet set) {
+  public static void hook(final Display display, final WindowSet set) {
+    final SwtUiDispatcher ui = new SwtUiDispatcher(display);
     MenuBehavior.PLATFORM.hookAppMenu(
         display,
         new MenuBehavior.AppMenuActions() {
           @Override
           public void select(int id) {
-            CommandId command = command(id);
-            if (command != null) {
+            final CommandId command = command(id);
+            if (command == CommandId.QUIT) {
               run(set, command);
+            } else if (command != null) {
+              ModalShells.whenClear(
+                  ui,
+                  display,
+                  new Runnable() {
+                    @Override
+                    public void run() {
+                      AppMenu.run(set, command);
+                    }
+                  });
             }
           }
 
@@ -53,13 +65,16 @@ public final class AppMenu {
           }
 
           @Override
-          public void open(String file) {
-            try {
-              set.openHandoff(List.of(new FileRequest(Path.of(file), 0)), false);
-            } catch (InvalidPathException e) {
-              LOG.warn(
-                  "Cannot open {}: {}", LogText.oneLine(file), LogText.oneLine(e.getMessage()));
-            }
+          public void open(final String file) {
+            ModalShells.whenClear(
+                ui,
+                display,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    AppMenu.open(set, file);
+                  }
+                });
           }
         });
   }
@@ -77,6 +92,14 @@ public final class AppMenu {
       case SWT.ID_QUIT -> CommandId.QUIT;
       default -> null;
     };
+  }
+
+  private static void open(WindowSet set, String file) {
+    try {
+      set.openHandoff(List.of(new FileRequest(Path.of(file), 0)), false);
+    } catch (InvalidPathException e) {
+      LOG.warn("Cannot open {}: {}", LogText.oneLine(file), LogText.oneLine(e.getMessage()));
+    }
   }
 
   private static void run(WindowSet set, CommandId command) {

@@ -854,7 +854,8 @@ class FilteredPaneTest {
     dialog.add();
     dialog.toggleRegex(0);
     dialog.apply();
-    Shell plain = new Shell(display);
+    // Owned by the modal dialog, so the reference shell stays reachable over it.
+    Shell plain = new Shell(dialog.shell());
     try {
       plain.setLayout(new FillLayout());
       Table reference = new Table(plain, table.getStyle());

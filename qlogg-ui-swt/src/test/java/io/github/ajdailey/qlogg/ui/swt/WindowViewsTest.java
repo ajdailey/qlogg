@@ -105,10 +105,20 @@ class WindowViewsTest {
   void aWaitingWindowSwitchedBackBeforeItsTurnIsNotRebuilt() {
     MainWindow first = windows.slots.get(0).window();
     MainWindow second = windows.slots.get(1).window();
-    Shell dialog = Dialogs.shell(first.shell(), "Mock", true);
-    dialog.setSize(200, 120);
-    dialog.open();
+    // A modal dialog would hold every window; a held tool window holds only its own.
+    Shell tool = Dialogs.shell(first.shell(), "Mock", false);
+    tool.setSize(200, 120);
+    tool.open();
     windows.settle();
+    final boolean[] holding = {true};
+    WindowViews.holdWhile(
+        tool,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return holding[0];
+          }
+        });
     toSide(true);
     turns.runOne();
     turns.runOne();
@@ -117,7 +127,7 @@ class WindowViewsTest {
     assertEquals(1, windows.views.rebuilds());
     assertTrue(windows.views.pending());
     toSide(false);
-    dialog.dispose();
+    holding[0] = false;
     turns.drain();
     assertSame(first, windows.slots.get(0).window());
     assertEquals(2, windows.views.rebuilds(), "the rebuilt window goes back to light");
@@ -155,7 +165,7 @@ class WindowViewsTest {
   }
 
   @Test
-  void aWindowWithAModalDialogWaitsUntilItCloses() {
+  void aModalDialogInOneWindowHoldsEveryWindowUntilItCloses() {
     MainWindow first = windows.slots.get(0).window();
     MainWindow second = windows.slots.get(1).window();
     Shell dialog = Dialogs.shell(first.shell(), "Mock", true);
@@ -165,17 +175,18 @@ class WindowViewsTest {
     toSide(true);
     turns.runOne();
     assertSame(first, windows.slots.get(0).window());
-    assertNotSame(second, windows.slots.get(1).window());
-    turns.runOne();
+    assertSame(second, windows.slots.get(1).window());
     assertEquals(List.of(WindowViews.RECHECK_MILLIS), turns.delays);
     turns.runOne();
     turns.runOne();
     assertSame(first, windows.slots.get(0).window());
+    assertSame(second, windows.slots.get(1).window());
     assertFalse(dialog.isDisposed());
     assertEquals(List.of(WindowViews.RECHECK_MILLIS), turns.delays);
     dialog.dispose();
     turns.drain();
     assertNotSame(first, windows.slots.get(0).window());
+    assertNotSame(second, windows.slots.get(1).window());
     assertTrue(first.shell().isDisposed());
   }
 

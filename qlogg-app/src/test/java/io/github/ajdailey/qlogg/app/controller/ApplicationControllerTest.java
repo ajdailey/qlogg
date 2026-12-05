@@ -331,13 +331,43 @@ class ApplicationControllerTest {
   }
 
   @Test
-  void unopenedNamesShowAMessageDialog() throws Exception {
+  void unopenedNamesShowANotice() throws Exception {
     FakeView view = new FakeView();
     ManualUiDispatcher ui = new ManualUiDispatcher();
     Workers workers = new Workers(1, RETHROW);
     ApplicationController controller = controller(workers, ui, view, MemoryBudget.of(1L << 28));
-    controller.noticeUnopenedNames("Not opened: ??.txt.");
-    assertEquals(List.of("Open: Not opened: ??.txt."), view.infos);
+    try (CapturedLog log = new CapturedLog(ApplicationController.class)) {
+      controller.noticeUnopenedNames("Not opened: ??.txt.");
+      assertEquals(List.of("WARNING Not opened: ??.txt."), log.records());
+    }
+    assertEquals(List.of("Not opened: ??.txt."), view.notices);
+    assertTrue(view.infos.isEmpty());
+    shutDown(controller, ui, view, workers);
+  }
+
+  /**
+   * Regression: a launch file that did not open showed a modal dialog with no user action behind
+   * it, which a later window or modal could stack over and leave out of reach.
+   */
+  @Test
+  void aLaunchOrHandedFileThatDoesNotOpenShowsANotice() throws Exception {
+    final FakeView view = new FakeView();
+    ManualUiDispatcher ui = new ManualUiDispatcher();
+    Workers workers = new Workers(1, RETHROW);
+    ApplicationController controller = controller(workers, ui, view, MemoryBudget.of(1L << 28));
+    controller.openAtLaunch(List.of(new FileRequest(temp, 0)), false);
+    controller.openHanded(List.of(new FileRequest(temp.resolve("missing.log"), 0)), false);
+    assertTrue(
+        ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return view.notices.size() == 2;
+              }
+            },
+            BOUND));
+    assertTrue(view.errors.isEmpty(), view.errors.toString());
+    assertTrue(view.notices.get(0).startsWith("Cannot open "), view.notices.toString());
     shutDown(controller, ui, view, workers);
   }
 

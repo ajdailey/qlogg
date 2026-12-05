@@ -79,7 +79,10 @@ class DocumentOpenerTest {
     Path first = Files.writeString(temp.resolve("a.log"), "one\n");
     Path second = Files.writeString(temp.resolve("b.log"), "two\n");
     opener.open(
-        List.of(new FileRequest(first, 3), new FileRequest(second, 0)), true, false, services);
+        List.of(new FileRequest(first, 3), new FileRequest(second, 0)),
+        true,
+        DocumentOpener.Source.COMMAND,
+        services);
     runUntilDelivered(2);
     assertEquals(first, recorder.documents.get(0).path());
     assertEquals(second, recorder.documents.get(1).path());
@@ -96,7 +99,7 @@ class DocumentOpenerTest {
     opener.open(
         List.of(new FileRequest(first, 0), new FileRequest(temp.resolve("missing.log"), 0)),
         false,
-        false,
+        DocumentOpener.Source.COMMAND,
         services);
     fixture.runUntil(
         new BooleanSupplier() {
@@ -111,7 +114,11 @@ class DocumentOpenerTest {
 
   @Test
   void aFileThatDoesNotOpenReportsTheFailure() throws Exception {
-    opener.open(List.of(new FileRequest(temp.resolve("missing.log"), 0)), false, false, services);
+    opener.open(
+        List.of(new FileRequest(temp.resolve("missing.log"), 0)),
+        false,
+        DocumentOpener.Source.COMMAND,
+        services);
     awaitFailures(1);
     assertTrue(recorder.documents.isEmpty());
     assertEquals(
@@ -119,18 +126,52 @@ class DocumentOpenerTest {
         recorder.failures.get(0));
   }
 
+  @Test
+  void aFailureLogsItsTextAndPathAtWarn() throws Exception {
+    Path missing = temp.resolve("missing.log");
+    try (CapturedLog log = new CapturedLog(DocumentOpener.class)) {
+      opener.open(
+          List.of(new FileRequest(missing, 0)), false, DocumentOpener.Source.LAUNCH, services);
+      awaitFailures(1);
+      assertEquals(
+          List.of("WARNING " + recorder.failures.get(0) + " (" + missing + ")"), log.records());
+    }
+  }
+
+  @Test
+  void onlyACommandOpenReportsItsFailureAsRequested() throws Exception {
+    List<FileRequest> missing = List.of(new FileRequest(temp.resolve("missing.log"), 0));
+    opener.open(missing, false, DocumentOpener.Source.COMMAND, services);
+    awaitFailures(1);
+    opener.openDropped(List.of(temp.resolve("missing.log")), services);
+    awaitFailures(2);
+    opener.open(missing, false, DocumentOpener.Source.LAUNCH, services);
+    awaitFailures(3);
+    opener.open(missing, false, DocumentOpener.Source.HANDOFF, services);
+    awaitFailures(4);
+    List<Session.Tab> tabs = new ArrayList<Session.Tab>();
+    tabs.add(new Session.Tab(temp.resolve("missing.log").toString(), "", false, new long[0]));
+    opener.restore(new Session(tabs, 0), services);
+    awaitFailures(5);
+    assertEquals(List.of(true, true, false, false, false), recorder.requested);
+  }
+
   // Regression: AccessDeniedException and NoSuchFileException carry only the path, so the error
   // showed the path with no reason.
   @Test
   void anUnreadableFileOrAFolderReportsTheReason() throws Exception {
     Path folder = Files.createDirectory(temp.resolve("logs"));
-    opener.open(List.of(new FileRequest(folder, 0)), false, false, services);
+    opener.open(
+        List.of(new FileRequest(folder, 0)), false, DocumentOpener.Source.COMMAND, services);
     awaitFailures(1);
     assertEquals(
         UiText.OPEN_FAILED.format("logs", UiText.OPEN_REASON_FOLDER.text()),
         recorder.failures.get(0));
     opener.open(
-        List.of(new FileRequest(temp.resolve("gone").resolve("x.log"), 0)), false, false, services);
+        List.of(new FileRequest(temp.resolve("gone").resolve("x.log"), 0)),
+        false,
+        DocumentOpener.Source.COMMAND,
+        services);
     awaitFailures(2);
     assertEquals(
         UiText.OPEN_FAILED.format("x.log", UiText.OPEN_REASON_NO_FOLDER.text()),
@@ -140,7 +181,7 @@ class DocumentOpenerTest {
     Path locked = log("locked.log");
     Files.setPosixFilePermissions(locked, Set.<PosixFilePermission>of());
     assumeFalse(Files.isReadable(locked), "running as root");
-    opener.open(List.of(request(locked)), false, false, services);
+    opener.open(List.of(request(locked)), false, DocumentOpener.Source.COMMAND, services);
     awaitFailures(3);
     assertEquals(
         UiText.OPEN_FAILED.format("locked.log", UiText.OPEN_REASON_DENIED.text()),
@@ -158,7 +199,8 @@ class DocumentOpenerTest {
     Files.createDirectory(temp.resolve("logs"));
     Path con = temp.resolve("CON");
     Path nul = temp.resolve("logs").resolve("nul.txt");
-    opener.open(List.of(request(con), request(nul)), false, false, services);
+    opener.open(
+        List.of(request(con), request(nul)), false, DocumentOpener.Source.COMMAND, services);
     opener.openDropped(List.of(con, nul), services);
     List<Session.Tab> tabs = new ArrayList<Session.Tab>();
     tabs.add(new Session.Tab(con.toString(), "", false, new long[0]));
@@ -255,7 +297,7 @@ class DocumentOpenerTest {
     opener.open(
         List.of(request(latin1("a.log")), request(latin1("b.log")), request(latin1("c.log"))),
         false,
-        false,
+        DocumentOpener.Source.COMMAND,
         services);
     closeWhileHeld();
     assertEquals(1, gate.opens());
@@ -283,7 +325,7 @@ class DocumentOpenerTest {
 
   @Test
   void closingAfterAnOpenEndsLeavesTheDocumentToTheSweep() throws Exception {
-    opener.open(List.of(request(log("a.log"))), false, false, services);
+    opener.open(List.of(request(log("a.log"))), false, DocumentOpener.Source.COMMAND, services);
     assertTrue(
         Poll.until(
             new BooleanSupplier() {
@@ -306,7 +348,7 @@ class DocumentOpenerTest {
   void aClosedOpenerStartsNothing() throws Exception {
     DocumentController old = fixture.open(fixture.lines("app.log", 3));
     opener.close();
-    opener.open(List.of(request(latin1("a.log"))), false, false, services);
+    opener.open(List.of(request(latin1("a.log"))), false, DocumentOpener.Source.COMMAND, services);
     opener.paste("Clipboard 1", "text\n", 1024, services);
     assertFalse(opener.reopen(old, null, false, services));
     fixture.ui.runPending();
@@ -390,6 +432,7 @@ class DocumentOpenerTest {
     final List<DocumentOpener.Opening> openings = new ArrayList<DocumentOpener.Opening>();
     final List<Boolean> marksComplete = new ArrayList<Boolean>();
     final List<String> failures = new ArrayList<String>();
+    final List<Boolean> requested = new ArrayList<Boolean>();
 
     @Override
     public void opened(LogDocument document, DocumentOpener.Opening opening) {
@@ -399,7 +442,8 @@ class DocumentOpenerTest {
     }
 
     @Override
-    public void openFailed(Path path, String message) {
+    public void openFailed(Path path, String message, boolean requested) {
+      this.requested.add(requested);
       events.add("failed");
       failures.add(message);
     }
