@@ -39,16 +39,17 @@ import org.slf4j.LoggerFactory;
  * the key bindings, file monitoring, the document services, the recent log lines and the debug log
  * file. Confined to the UI thread, except {@link #isQuitting} and {@link #addFinishListener}.
  *
- * <p>Files handed to the instance ({@link #openHandoff}) go to the window activated last, except a
- * file a window shows already, which activates that tab. New Window opens an empty window through
- * the {@link Factory}. {@link #moveDocument} moves a tab with its live document to another window
- * or a new one. Closing a window that is not the last closes its documents and drops its tabs from
- * the session; closing the last one, or Quit from any window, runs {@link #quit}: stop accepting
- * operations and detach every window's tabs on the UI thread, hide the windows, then on a {@code
- * qlogg-lifecycle-} worker save, run the quit listeners, close every document at once ({@link
- * LogDocument#closeAll}, 5 s overall), close {@link Workers} (5 s) and any document an open
- * finished but no window claimed, run the finish listeners, and dispose the windows on the UI
- * thread, which ends the event loop. The UI thread never waits.
+ * <p>Files handed to the instance and files the system opens ({@link #receiveHandoff}) are grouped
+ * by {@link HandoffGroups} and open through {@link #openHandoff} in the window activated last,
+ * except a file a window shows already, which activates that tab; a quit drops those not yet opened
+ * with a WARN. New Window opens an empty window through the {@link Factory}. {@link #moveDocument}
+ * moves a tab with its live document to another window or a new one. Closing a window that is not
+ * the last closes its documents and drops its tabs from the session; closing the last one, or Quit
+ * from any window, runs {@link #quit}: stop accepting operations and detach every window's tabs on
+ * the UI thread, hide the windows, then on a {@code qlogg-lifecycle-} worker save, run the quit
+ * listeners, close every document at once ({@link LogDocument#closeAll}, 5 s overall), close {@link
+ * Workers} (5 s) and any document an open finished but no window claimed, run the finish listeners,
+ * and dispose the windows on the UI thread, which ends the event loop. The UI thread never waits.
  *
  * <p>A save captures, on the UI thread, the settings, every tab's position and, when this instance
  * owns the session, each window's tabs and bounds as {@code window.N}; a worker writes them. Each
@@ -132,6 +133,8 @@ public final class WindowSet implements RememberedStateHost {
   // Filter tabs and their parents, across the windows.
   private final DerivedTabs derivedTabs = new DerivedTabs(this);
 
+  private final HandoffGroups handoffs;
+
   /**
    * Creates the set with no window.
    *
@@ -163,6 +166,15 @@ public final class WindowSet implements RememberedStateHost {
             system, preferences.theme(), config.schemes().schemes(), preferences.view().colors());
     this.monitor = new FileMonitor(workers, preferences.options().monitor());
     this.keymap = Keymap.defaults().withOverrides(preferences.options().shortcuts());
+    this.handoffs =
+        new HandoffGroups(
+            ui,
+            new HandoffGroups.Opener() {
+              @Override
+              public void open(List<FileRequest> files, boolean follow) {
+                openHandoff(files, follow);
+              }
+            });
     this.saveTimer =
         new SaveTimer(
             ui,
@@ -298,9 +310,38 @@ public final class WindowSet implements RememberedStateHost {
   }
 
   /**
-   * Opens files another launch handed over in the window activated last, and brings it to the
-   * front. A file a window shows already, compared by the opened document's path, is shown in that
-   * tab instead, at its {@code +line:N} and following with {@code -f}, and that window comes to the
+   * Receives the files of another launch, or a file the system opens, into the current {@link
+   * HandoffGroups} group; during a quit drops them with a WARN.
+   *
+   * @param files the validated files
+   * @param follow {@code -f} of that launch
+   */
+  public void receiveHandoff(List<FileRequest> files, boolean follow) {
+    if (quitting) {
+      logDropped(files);
+      return;
+    }
+    handoffs.add(files, follow, target());
+  }
+
+  /**
+   * Sets what a grouped handoff waits for before it opens, such as a modal dialog closing.
+   *
+   * @param hold the hold
+   */
+  public void setHandoffHold(HandoffGroups.Hold hold) {
+    handoffs.setHold(hold);
+  }
+
+  /** Logs a handoff a quit drops. */
+  static void logDropped(List<FileRequest> files) {
+    LOG.warn("Handed launch of {} files not opened: quitting", files.size());
+  }
+
+  /**
+   * Opens a grouped handoff request in the window activated last, and brings it to the front. A
+   * file a window shows already, compared by the opened document's path, is shown in that tab
+   * instead, at its {@code +line:N} and following with {@code -f}, and that window comes to the
    * front.
    *
    * @param files the validated files
@@ -877,12 +918,16 @@ public final class WindowSet implements RememberedStateHost {
     }
   }
 
-  /** Starts quitting every window; a second call does nothing. Call on the UI thread. */
+  /**
+   * Starts quitting every window and drops the handoffs not yet opened; a second call does nothing.
+   * Call on the UI thread.
+   */
   public void quit() {
     if (quitting) {
       return;
     }
     quitting = true;
+    handoffs.stop();
     ApplicationController last = target();
     if (last != null && placements.remembers(last)) {
       last.rememberWindow();

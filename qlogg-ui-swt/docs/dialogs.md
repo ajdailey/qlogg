@@ -85,7 +85,7 @@ does not report: xdg-shell has no minimized state.
 |---|---|---|
 | `owner(window)` | The owner of `showText`, `showError`, `showInfo`, About and Timestamp Formats: the innermost visible modal the window owns, or the window | Never |
 | `whenReachable` | `MainWindowSlot`'s `showError`, `showInfo`, `showAbout` and `showTimestampFormats`: results of a user action, some from a worker | A native chooser runs, a modal another window owns shows, or the window is minimized |
-| `whenClear` | `MainWindowSlot`'s `showScratchpad` and `showGuide`; with the Display, the slot's `toFront`, a handed launch (`Gui`) and the macOS application menu's About, Preferences and opened files (`AppMenu`) | Any modal shell or native chooser shows; with a window, also while it is minimized |
+| `whenClear` | `MainWindowSlot`'s `showScratchpad` and `showGuide`; with the Display, the slot's `toFront`, a grouped handoff request (`Gui`, through `WindowSet.setHandoffHold`) and the macOS application menu's About and Preferences (`AppMenu`) | Any modal shell or native chooser shows; with a window, also while it is minimized |
 
 A wait rechecks every 250 ms and runs its call on the window current when it
 ends, so a call that waits through a theme rebuild opens in the new window. A

@@ -180,7 +180,9 @@ runs without the session lock (`rememberNoWindow`); a first window a
 
 On the primary, `InstanceServer` holds handed launches until the first window is
 open and the command-line files are on their way; then `deliverTo` releases them
-in arrival order to `WindowSet.openHandoff` on the UI thread, each once no
+in arrival order to `WindowSet.receiveHandoff` on the UI thread. Handed
+launches arriving within 200 ms of each other open as one request
+([qlogg-app](../qlogg-app/docs/windows-and-tabs.md#handed-launches)), once no
 modal dialog or native chooser shows in any window
 ([`ModalShells.whenClear`](../qlogg-ui-swt/docs/dialogs.md#modal-shells)), so
 the raise does not cover a modal and leave it out of reach. The receiver

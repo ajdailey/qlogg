@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SessionLock;
 import io.github.ajdailey.qlogg.app.config.WindowState;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
+import io.github.ajdailey.qlogg.app.controller.HandoffGroups;
 import io.github.ajdailey.qlogg.app.controller.WindowSet;
 import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.app.log.EventLoopWatchdog;
@@ -64,21 +65,21 @@ import org.slf4j.LoggerFactory;
  * When {@link EventLoopWatchdog#enabled} is true at start ({@code -d 2} and above, or the debug log
  * file attached), an {@link EventLoopWatchdog} logs UI-thread stalls. A primary instance's {@link
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the command-line files
- * are on their way, delivers handed files to {@link WindowSet#openHandoff} once no modal dialog
- * shows ({@link ModalShells#whenClear}); quit closes it after the session save and before the
- * workers, and so does a run that ends before the first window. A launch without {@code -m} first
- * takes {@link SessionLock} and holds it until the quit has saved the session, or until {@link
- * #run} returns; when another instance holds it, the launch restores no session and saves neither
- * the session nor its window placement. A lock file that cannot be created or locked leaves the
- * launch restoring, with a WARN. A JVM shutdown hook ({@link ShutdownHook}) runs the quit when the
- * process is ended without it. {@link UiFailures} handles a failure of a UI-thread task. The first
- * launch after it writes the {@link ErrorExitMarker} shows a notice and records that in the marker;
- * a launch that would restore the session and finds the marker skips the session's tabs and windows
- * and, as the session owner, deletes the marker. A failure that leaves {@code readAndDispatch} goes
- * to {@link UiFailures} too; when the quit it runs throws, the loop ends at once. A primary with
- * the debug log file attached deletes other processes' old log files on a lifecycle worker ({@link
- * FileLog#prune}). The loop ends when every window is disposed, then the Display is disposed and
- * {@link #run} returns.
+ * are on their way, delivers handed files to {@link WindowSet#receiveHandoff}, whose grouped
+ * requests open once no modal dialog shows ({@link ModalShells#whenClear}); quit closes it after
+ * the session save and before the workers, and so does a run that ends before the first window. A
+ * launch without {@code -m} first takes {@link SessionLock} and holds it until the quit has saved
+ * the session, or until {@link #run} returns; when another instance holds it, the launch restores
+ * no session and saves neither the session nor its window placement. A lock file that cannot be
+ * created or locked leaves the launch restoring, with a WARN. A JVM shutdown hook ({@link
+ * ShutdownHook}) runs the quit when the process is ended without it. {@link UiFailures} handles a
+ * failure of a UI-thread task. The first launch after it writes the {@link ErrorExitMarker} shows a
+ * notice and records that in the marker; a launch that would restore the session and finds the
+ * marker skips the session's tabs and windows and, as the session owner, deletes the marker. A
+ * failure that leaves {@code readAndDispatch} goes to {@link UiFailures} too; when the quit it runs
+ * throws, the loop ends at once. A primary with the debug log file attached deletes other
+ * processes' old log files on a lifecycle worker ({@link FileLog#prune}). The loop ends when every
+ * window is disposed, then the Display is disposed and {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -300,6 +301,13 @@ final class Gui {
         });
     // macOS application menu.
     AppMenu.hook(display, set);
+    set.setHandoffHold(
+        new HandoffGroups.Hold() {
+          @Override
+          public void whenClear(Runnable task) {
+            ModalShells.whenClear(ui, display, task);
+          }
+        });
     WindowState remembered = firstWindow(sessions, preferences.state().window());
     final MainWindow window = new MainWindow(display, set.keymap(), palette);
     MainWindowSlot slot = views.add(window);
@@ -379,15 +387,7 @@ final class Gui {
                     new Runnable() {
                       @Override
                       public void run() {
-                        ModalShells.whenClear(
-                            ui,
-                            display,
-                            new Runnable() {
-                              @Override
-                              public void run() {
-                                set.openHandoff(files, follow);
-                              }
-                            });
+                        set.receiveHandoff(files, follow);
                       }
                     });
                 return true;

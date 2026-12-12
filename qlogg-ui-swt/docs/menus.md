@@ -162,7 +162,7 @@ classes do nothing. `MainMenuBar` passes `MenuBehavior.systemCommands` to
 | About, Preferences | `ABOUT` and `PREFERENCES` in the window activated last (`WindowSet.target`), once no modal dialog shows (`ModalShells.whenClear`) |
 | Quit | `QUIT` in the window activated last, at once: it opens no dialog |
 | Display `SWT.Close` (Cmd-Q, logout) | Vetoed; runs `WindowSet.quit` |
-| `SWT.OpenDocument` | The file goes to `WindowSet.openHandoff` once no modal dialog shows |
+| `SWT.OpenDocument` | One event per file, logged at DEBUG; the file goes to `WindowSet.receiveHandoff` at once, and the handoff grouping holds the grouped request while a modal dialog shows ([qlogg-app](../../qlogg-app/docs/windows-and-tabs.md#handed-launches)) |
 
 On cocoa the Window menu starts with Minimize (`CommandId.MINIMIZE`, `Cmd+M`)
 and Zoom (`CommandId.ZOOM_WINDOW`, no key, toggles `Shell.setMaximized`), then

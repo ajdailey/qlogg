@@ -1014,9 +1014,12 @@ which comes to the front. A file a window shows already is shown in that tab
 instead of a second one, with `+line:N` and `-f` applied. On macOS, files
 opened from the Finder or dropped on the Dock icon arrive the same way, also
 when Finder's Open With starts another copy of QLogg, such as one installed at
-another path. Launches at the same moment queue, and each file becomes a tab in
-the one instance. `-m` runs an independent instance that saves no window
-placement or session. One instance at a time keeps the session: a launch that
+another path. Launches that arrive within 0.2 seconds of each other, such as
+Explorer's Open in QLogg on several files or several files from the Finder,
+open together: their tabs follow arrival order and the last file's tab shows. A
+launch with a different `-f` setting opens apart from the launches before it. A
+launch's files open about 0.2 seconds after it arrives. `-m` runs an
+independent instance that saves no window placement or session. One instance at a time keeps the session: a launch that
 cannot hand its files over while another instance keeps it opens a window
 without the session and saves no session or window placement.
 

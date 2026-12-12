@@ -19,10 +19,11 @@ import org.slf4j.LoggerFactory;
  * CommandId#PREFERENCES} and {@link CommandId#QUIT} in the window activated last, so the menu bar
  * leaves them out ({@link io.github.ajdailey.qlogg.app.command.MenuTable}). Hide, Hide Others and
  * Show All stay native. A quit request from the system (Cmd-Q, logout) runs {@link WindowSet#quit}
- * in place of SWT's own disposal, and a file opened from the Finder or the Dock goes to {@link
- * WindowSet#openHandoff}. About, Preferences and an opened file wait while a modal dialog shows
- * ({@link ModalShells#whenClear}); a quit does not, since it opens no dialog. The platform's {@link
- * MenuBehavior} connects the menu on cocoa and does nothing elsewhere.
+ * in place of SWT's own disposal. About and Preferences wait while a modal dialog shows ({@link
+ * ModalShells#whenClear}); a quit does not, since it opens no dialog. A file opened from the Finder
+ * or the Dock goes to {@link WindowSet#receiveHandoff} at once, into the handoff grouping, which
+ * holds the grouped request instead. The platform's {@link MenuBehavior} connects the menu on cocoa
+ * and does nothing elsewhere.
  */
 public final class AppMenu {
   private static final Logger LOG = LoggerFactory.getLogger(AppMenu.class);
@@ -65,16 +66,8 @@ public final class AppMenu {
           }
 
           @Override
-          public void open(final String file) {
-            ModalShells.whenClear(
-                ui,
-                display,
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    AppMenu.open(set, file);
-                  }
-                });
+          public void open(String file) {
+            AppMenu.open(set, file);
           }
         });
   }
@@ -96,7 +89,7 @@ public final class AppMenu {
 
   private static void open(WindowSet set, String file) {
     try {
-      set.openHandoff(List.of(new FileRequest(Path.of(file), 0)), false);
+      set.receiveHandoff(List.of(new FileRequest(Path.of(file), 0)), false);
     } catch (InvalidPathException e) {
       LOG.warn("Cannot open {}: {}", LogText.oneLine(file), LogText.oneLine(e.getMessage()));
     }

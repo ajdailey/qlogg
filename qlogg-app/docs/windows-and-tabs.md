@@ -2,8 +2,8 @@
 
 The window and tab controllers in `app.controller` of
 [qlogg-app](../README.md): `ApplicationController`, `WindowSet`,
-`DocumentOpener`, `RememberedState`, `PathCommands`, `CommandStates` and
-`EncodingChoices`.
+`DocumentOpener`, `HandoffGroups`, `RememberedState`, `PathCommands`,
+`CommandStates` and `EncodingChoices`.
 
 ## Windows
 
@@ -29,7 +29,23 @@ ApplicationController(set, view)` adds a window to a set.
 New Window (`WindowSet.newWindow`) opens an empty window through the set's
 `Factory`. `windowActivated` records the window the user activated last.
 
-`WindowSet.openHandoff` opens handed files in that window and raises it
+### Handed launches
+
+`WindowSet.receiveHandoff` takes each handed launch and each file macOS opens
+in a running instance (`AppMenu`). `HandoffGroups` collects them until
+`QUIET_MILLIS` (200 ms) pass with no new one and opens them as one request,
+their files in arrival order, so the request selects only the last arrival's
+last file. A launch whose `-f` or target window (`WindowSet.target` at arrival)
+differs from the group's closes the group; each group opens in the window that
+is the target when it opens. `+line:N` and `--rotated` stay with their file. A
+closed request waits in the hold `Gui` sets
+([`ModalShells.whenClear`](../../qlogg-ui-swt/docs/dialogs.md#modal-shells))
+while a modal dialog shows, one at a time in arrival order. A quit drops the
+launches still grouping or held with one WARN each, though each client got
+`OK`; so does a launch reaching the UI thread after the quit began. DEBUG logs
+each handoff and each grouped request with its file count.
+
+`WindowSet.openHandoff` opens a request in the target window and raises it
 (`MainView.toFront`). A handed file that a tab in any window already shows,
 compared by the opened document's path, is closed again and that tab is shown
 instead, at its `+line:N` and following with `-f`; its window is raised
@@ -47,7 +63,9 @@ or by `closeUnclaimed`, never delivered.
 `qlogg-index-` worker, in the order given. Each file opens a tab after the
 others, and the last one ends shown, at its `+line:N`. A delivered tab is shown
 only when the window shows none or it is the last file of the request; when the
-last file fails, the last one delivered is shown. A burst of opens therefore
+last file fails, the last one delivered is shown. For a handoff, a last file
+that another window shows is not a failure: that window shows it and comes to
+the front, and this window keeps its selection. A burst of opens therefore
 builds the views at most twice. File > Open and `openDropped` (files dropped on
 the window) use the same path; `openDropped` skips folders on the worker and
 then shows the notice "Folders are not opened".
