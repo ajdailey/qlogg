@@ -8,7 +8,9 @@ The NSIS setup and uninstaller of the Windows targets, built by the
 arm64 it runs under x64 emulation and installs the arm64 runtime.
 
 With `-Dqlogg.sign=<cmd>`, dist.xml passes the command as `-DSIGN_UNINSTALLER`
-and `-DSIGN_INSTALLER`, which turn on `!uninstfinalize` and `!finalize`.
+and `-DSIGN_INSTALLER`, which turn on `!uninstfinalize` and `!finalize`:
+makensis runs it on the uninstaller before storing it in the setup, then on
+the finished setup.
 Signing and reproducible output are in the qlogg-dist README's
 [Signing](../README.md#signing) and
 [Reproducible output](../README.md#reproducible-output).
