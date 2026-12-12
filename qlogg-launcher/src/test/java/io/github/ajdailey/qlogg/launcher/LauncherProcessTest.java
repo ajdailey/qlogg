@@ -12,6 +12,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,7 @@ class LauncherProcessTest {
   private static final String END = "end of output";
   private static final String PRIMARY = "PRIMARY";
   private static final String HANDED = "HANDED";
+  private static final long LOG_WAIT_SECONDS = 10;
 
   @TempDir Path temp;
 
@@ -39,18 +42,21 @@ class LauncherProcessTest {
     private final Process process;
     private final BufferedWriter in;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<String>();
+    private final List<String> log = Collections.synchronizedList(new ArrayList<String>());
+    private final CountDownLatch logEnded = new CountDownLatch(1);
 
     Child(Path directory, Workers workers, String... mode) throws IOException {
       List<String> command = new ArrayList<String>();
       command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
       command.add("-XX:TieredStopAtLevel=1");
       command.add("--enable-native-access=ALL-UNNAMED");
+      command.add("-Djava.util.logging.config.file=" + logConfiguration());
       command.add("-cp");
       command.add(System.getProperty("java.class.path"));
       command.add(LaunchMain.class.getName());
       command.add(directory.toString());
       command.addAll(List.of(mode));
-      process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+      process = new ProcessBuilder(command).start();
       in =
           new BufferedWriter(
               new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
@@ -62,6 +68,49 @@ class LauncherProcessTest {
               readOutput();
             }
           });
+      workers.start(
+          Workers.Kind.IPC,
+          new Runnable() {
+            @Override
+            public void run() {
+              readLog();
+            }
+          });
+    }
+
+    private static String logConfiguration() throws IOException {
+      try {
+        return Path.of(
+                LauncherProcessTest.class.getResource("/launch-main-logging.properties").toURI())
+            .toString();
+      } catch (URISyntaxException e) {
+        throw new IOException(e);
+      }
+    }
+
+    /** Keeps standard error, where the child's logging configuration writes. */
+    private void readLog() {
+      try (BufferedReader err =
+          new BufferedReader(
+              new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+        String line = err.readLine();
+        while (line != null) {
+          log.add(line);
+          line = err.readLine();
+        }
+      } catch (IOException e) {
+        log.add(e.toString());
+      } finally {
+        logEnded.countDown();
+      }
+    }
+
+    /** Returns the log, waiting a bounded time for the child to end it. */
+    List<String> log() throws InterruptedException {
+      logEnded.await(LOG_WAIT_SECONDS, TimeUnit.SECONDS);
+      synchronized (log) {
+        return new ArrayList<String>(log);
+      }
     }
 
     private void readOutput() {
@@ -175,10 +224,50 @@ class LauncherProcessTest {
         primary = child;
       }
     }
-    assertEquals(1, Collections.frequency(outcomes, PRIMARY), outcomes.toString());
-    assertEquals(children.size() - 1, Collections.frequency(outcomes, HANDED), outcomes.toString());
+    String why = outcomes + aloneLogs(children, outcomes);
+    assertEquals(1, Collections.frequency(outcomes, PRIMARY), why);
+    assertEquals(children.size() - 1, Collections.frequency(outcomes, HANDED), why);
     primary.send("");
     assertEquals(String.valueOf(children.size() - 1), primary.await(LaunchMain.RECEIVED));
+  }
+
+  /** Returns the log of each launch that was neither PRIMARY nor HANDED; empty when none. */
+  private static String aloneLogs(List<Child> children, List<String> outcomes)
+      throws InterruptedException {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < children.size(); i++) {
+      String outcome = outcomes.get(i);
+      if (PRIMARY.equals(outcome) || HANDED.equals(outcome)) {
+        continue;
+      }
+      text.append(System.lineSeparator()).append("launch ").append(i).append(' ').append(outcome);
+      appendCollapsed(text, children.get(i).log());
+    }
+    return text.toString();
+  }
+
+  /** Appends log lines, folding a run of lines that differ only in their timestamp into one. */
+  private static void appendCollapsed(StringBuilder text, List<String> log) {
+    String previous = null;
+    int repeats = 0;
+    for (String line : log) {
+      String message = line.substring(line.indexOf(' ') + 1);
+      if (message.equals(previous)) {
+        repeats++;
+        continue;
+      }
+      appendRepeats(text, repeats);
+      repeats = 0;
+      previous = message;
+      text.append(System.lineSeparator()).append("  ").append(line);
+    }
+    appendRepeats(text, repeats);
+  }
+
+  private static void appendRepeats(StringBuilder text, int repeats) {
+    if (repeats > 0) {
+      text.append(" (").append(repeats).append(" more)");
+    }
   }
 
   /** A document on the lock file is refused, so the primary keeps its lock and endpoint. */
