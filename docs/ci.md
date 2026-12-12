@@ -4,6 +4,8 @@
 every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
 `windows-11-arm`).
 
+- A newer run on the same ref cancels the running one; `coverage-badge` and
+  `continuous` run one at a time, and a newer run waits for the running one.
 - Actions are pinned by commit SHA, and every checkout sets
   `persist-credentials: false`.
 - Linux jobs install Xvfb, GTK 3 and the X11 utilities from the Ubuntu
