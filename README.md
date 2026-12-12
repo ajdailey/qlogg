@@ -17,12 +17,13 @@ multi-gigabyte files without loading them into memory, follows growing files
 through rotation, and searches with regular and boolean expressions into
 filtered views. It splits CSV, TSV, Apache access, Serilog CLEF and log4j XML
 logs into columns, highlights lines by rule, folds multi-line entries, and
-lines up several files by timestamp. It runs locally, with no account, no
-telemetry and no automatic network calls.
+lines up several files by timestamp. It runs locally, needs no account and
+has no telemetry.
 
-QLogg is written in Java 21 with SWT. Help > Check for Updates opens the
-releases page in the browser, and the only socket is a loopback endpoint that
-passes files from a second launch to the running instance.
+QLogg is written in Java 21 with SWT. It makes no automatic network calls:
+Help > Check for Updates opens the releases page in the browser, and the only
+socket is a loopback endpoint that passes files from a second launch to the
+running instance.
 
 QLogg is not an editor or a log collector, and it runs no macros, scripts or
 plugins.
@@ -205,13 +206,13 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | `--settings <dir>` | Settings directory |
 | `+line:N` | Open the next file at line N |
 
-`qlogg --help` prints every option. The user guide's
-[Command line](docs/user-guide.md#command-line) has the full table;
-[Command line](docs/command-line.md) has the exit statuses, the Windows
-launchers' rules and the JVM options file. To raise the maximum heap on Windows
-or Linux, put an option such as `-Xmx8g` in `qlogg.vmoptions` beside
-`qlogg.exe` or in the install folder
-([JVM options file](docs/command-line.md#jvm-options-file)).
+- `qlogg --help` prints every option; the user guide's
+  [Command line](docs/user-guide.md#command-line) has the full table.
+- [Command line](docs/command-line.md) has the exit statuses, the Windows
+  launchers' rules and the JVM options file.
+- To raise the maximum heap on Windows or Linux, put an option such as
+  `-Xmx8g` in `qlogg.vmoptions` beside `qlogg.exe` or in the install folder
+  ([JVM options file](docs/command-line.md#jvm-options-file)).
 
 ## Settings directory
 
