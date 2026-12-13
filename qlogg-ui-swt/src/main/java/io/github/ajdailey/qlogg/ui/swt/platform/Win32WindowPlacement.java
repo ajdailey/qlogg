@@ -64,7 +64,7 @@ final class Win32WindowPlacement implements WindowPlacement {
   }
 
   @Override
-  public void afterOpen(Shell shell, boolean maximized) {}
+  public void afterOpen(Shell shell, boolean maximized, Point size) {}
 
   /**
    * {@inheritDoc} With monitor-specific scaling, SWT's default, {@code getBounds} holds whole

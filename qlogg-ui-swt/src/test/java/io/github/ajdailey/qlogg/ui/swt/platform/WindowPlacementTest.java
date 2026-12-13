@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Each {@link WindowPlacement} class on any platform: win32 places again with the measured trim and
  * fits a shell into a work area, GTK 3 sets no location under Wayland, only {@link
- * Gtk4WindowPlacement} maximizes a shell again after {@code open}, {@link
- * Win32WindowPlacement#pixels} reads the whole pixels a location and size stand for, and the
+ * GtkWindowPlacement} and {@link Gtk4WindowPlacement} maximize a shell again after {@code open},
+ * {@link Win32WindowPlacement#pixels} reads the whole pixels a location and size stand for, and the
  * running platform's {@code restore} gives a shell another shell's bounds, on win32 to the pixel.
  * On win32 {@link Win32WindowPlacement#restack} stacks shells without activating them, and {@code
  * openInPlace} opens a shell at the stacking place of the one it replaces.
@@ -103,7 +103,7 @@ class WindowPlacementTest {
   }
 
   @Test
-  void onlyGtk4MaximizesAgainAfterOpen() {
+  void onlyGtkMaximizesAgainAfterOpen() {
     Shell probe = new Shell(display);
     probe.setSize(300, 200);
     probe.open();
@@ -113,18 +113,22 @@ class WindowPlacementTest {
     shell.setSize(300, 200);
     shell.open();
     assertTrue(maximized(shell, false));
-    WindowPlacement[] none = {
-      new Win32WindowPlacement(), new NativeWindowPlacement(), new GtkWindowPlacement()
-    };
+    Point size = shell.getSize();
+    WindowPlacement[] none = {new Win32WindowPlacement(), new NativeWindowPlacement()};
     for (WindowPlacement placement : none) {
-      placement.afterOpen(shell, true);
+      placement.afterOpen(shell, true, size);
       assertFalse(shell.getMaximized(), placement.getClass().getSimpleName());
     }
-    Gtk4WindowPlacement gtk4 = new Gtk4WindowPlacement();
-    gtk4.afterOpen(shell, false);
-    assertFalse(shell.getMaximized());
-    gtk4.afterOpen(shell, true);
-    assertTrue(maximized(shell, true), "Gtk4WindowPlacement maximizes a restored shell");
+    WindowPlacement[] gtk = {new GtkWindowPlacement(), new Gtk4WindowPlacement()};
+    for (WindowPlacement placement : gtk) {
+      String name = placement.getClass().getSimpleName();
+      placement.afterOpen(shell, false, size);
+      assertFalse(shell.getMaximized(), name);
+      placement.afterOpen(shell, true, size);
+      assertTrue(maximized(shell, true), name + " maximizes a restored shell");
+      shell.setMaximized(false);
+      assertTrue(maximized(shell, false), name);
+    }
   }
 
   /**

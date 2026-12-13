@@ -1154,8 +1154,9 @@ public final class MainWindow implements MainView, ApplicationListener {
   /** Shows the window, maximized when {@code setMaximized(true)} came after the placement. */
   public void open() {
     boolean maximized = shell.getMaximized();
+    Point size = shell.getSize();
     shell.open();
-    WindowPlacement.PLATFORM.afterOpen(shell, maximized);
+    WindowPlacement.PLATFORM.afterOpen(shell, maximized, size);
   }
 
   /**

@@ -17,14 +17,28 @@ and a restored session.
   saved position or a maximized start's restore bounds stays above the taskbar.
   Under the GDK backend `wayland` (`org.eclipse.swt.internal.gdk.backend`, a
   system property that fails safe when absent) it sets no position.
-- `open` shows the shell, maximized when `setMaximized(true)` came last, then
-  calls `WindowPlacement.afterOpen`; `Gtk4WindowPlacement` maximizes again,
-  because GTK 4 drops a maximize requested before the shell maps. Callers must
-  place the shell before `setMaximized(true)`: on win32 a `setBounds` or
-  `setSize` on the hidden maximized shell cancels the maximize.
+- `open` reads `getMaximized` and `getSize`, shows the shell, maximized when
+  `setMaximized(true)` came last, and passes both to
+  `WindowPlacement.afterOpen`. Callers must place the shell before
+  `setMaximized(true)`: on win32 a `setBounds` or `setSize` on the hidden
+  maximized shell cancels the maximize.
+  - GTK 4, and GTK 3 under an X11 GNOME Shell, drop a maximize requested
+    before the shell maps, so `Gtk4WindowPlacement` and `GtkWindowPlacement`
+    maximize the shell again.
+  - GTK 3 under Wayland unmaximizes a shell maximized before it mapped 52 px
+    larger each way (the client-side shadow under Yaru), so
+    `GtkWindowPlacement` sets the size read before `open` at the first
+    unmaximize (`UnmaximizedSize`). Without it each session grows the saved
+    window.
+  - win32 and cocoa do nothing.
 - `windowBounds` and `windowMaximized` report the normal bounds from the last
   unmaximized move or resize, and the maximized state; both keep the state
-  before [Full Screen](#full-screen).
+  before [Full Screen](#full-screen). On GTK 4, SWT 3.135 reads the surface
+  state with GTK 3's bit values: a maximized shell reads `getMinimized()` true,
+  fires `SWT.Iconify` and reads `getMaximized()` false. Tracking skips it as
+  minimized, so the normal bounds stay right, but `windowMaximized` reports
+  false and the next session opens unmaximized (SWT issue
+  eclipse-platform/eclipse.platform.swt#4001).
 - `SWT.Activate` reports the window to `ApplicationController.windowActivated`.
   `toFront` unminimizes the shell and raises it through `WindowRaise`
   ([Raise](#raise)).
@@ -640,7 +654,7 @@ choose platform code calls a seam instead.
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
 | `ElevatedDrop` (`elevatedDrop`) | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([Input and commands](#input-and-commands)) |
 | `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description, group role, show-menu action; `CocoaTabElements` per tab | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` |
-| `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: see below | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: as GTK 3; `afterOpen` maximizes again | `MainWindow`, `RebuildState`, `PreferencesDialog`, `WindowDialogs` |
+| `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: see below | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland; `afterOpen` maximizes again and sets the placed size at the first unmaximize | `Gtk4WindowPlacement`: the GTK 3 `place`; `afterOpen` maximizes again | `MainWindow`, `RebuildState`, `PreferencesDialog`, `WindowDialogs` |
 | `GuideDisplay` (`guideDisplay`) | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: names the guide's file | `MainWindow.showGuide` |
 | `DialogColors` (`dialogColors`) | `Win32DialogColors`: dark dialogs under the dark native setting; recolors open dialogs at a live switch | `NativeDialogColors` | `NativeDialogColors` | `NativeDialogColors` | `Dialogs` ([win32-dark.md](win32-dark.md#dialog-colors)) |
 | `DialogTabs` (`dialogTabs`) | `Win32DialogTabs` (a `CTabFolder` in the dialog colors) after a dark start, else `NativeDialogTabs` | `CocoaDialogTabs`: keeps keyboard focus on a control across a tab change | `NativeDialogTabs` | `NativeDialogTabs` | `Dialogs.tabs` |
