@@ -237,10 +237,10 @@ the files.
 | `qlogg-bench/` | Benchmark harness, JMH probes and comparison scripts; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
-| `.github/` | The `ci`, `codeql`, `dependency-check`, `packages`, `sign-check` and `winget` workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
+| `.github/` | The `ci`, `codeql`, `dependency-check`, `packages` and `sign-check` workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qlogg-dist/src/icons/*.svg` |
 | `docs/installing.md` | Downloads, Windows setup, silent setup |
-| `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap, WinGet |
+| `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide and its screenshots; the build converts it to the page Help > User Guide shows |
 | `docs/command-line.md` | Exit statuses, Windows launchers, JVM options file |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock logs (Linux) |
@@ -256,7 +256,7 @@ the files.
 | [`docs/installing.md`](docs/installing.md) | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
 | [`docs/building.md`](docs/building.md) | Build commands, GUI tests, split gate, coverage, archives, container build, screenshots |
 | [`docs/ci.md`](docs/ci.md) | CI jobs, signing and its setup, releases, code scanning, dependency checks |
-| [`docs/distribution.md`](docs/distribution.md) | Package repository, Homebrew tap, WinGet |
+| [`docs/distribution.md`](docs/distribution.md) | Package repository, Homebrew tap |
 | [`qlogg-dist/docs/windows-setup.md`](qlogg-dist/docs/windows-setup.md) | The NSIS setup and uninstaller |
 | [`qlogg-launcher/docs/architecture-rules.md`](qlogg-launcher/docs/architecture-rules.md) | ArchUnit rules, their reasons and fixtures |
 | [`qlogg-dist/docs/launchers.md`](qlogg-dist/docs/launchers.md) | `qlogg.exe`, `qlogg.cmd`, the JVM options file, names outside the ANSI code page |

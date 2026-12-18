@@ -21,8 +21,6 @@ every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
 test x6 ------------+----------------------> coverage-badge   push to main; needs test
                     |
 package -> bundle x6 +--> release             v* tag; needs test, bundle
-                    |     |
-                    |     +--> winget x2      every run; needs bundle, and release on a v* tag
                     |
 test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk4, bundle
 ```
@@ -35,7 +33,6 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qlogg-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qlogg-archives` |
 | `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages; checks the launchers, signatures, notarization and install, upgrade and uninstall ([qlogg-dist testing](../qlogg-dist/TESTING.md#ci-bundle-check)), and the container scripts |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
-| `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qlogg-archives`: writes and validates the WinGet manifests and, when the run signed the setups, installs, starts and uninstalls from them in both scopes ([WinGet](distribution.md#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
@@ -58,7 +55,6 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
   double-clicked.
 - `release` fails unless the tag is `v` plus `<revision>` without
   `-SNAPSHOT`, optionally followed by `-rc<N>`.
-- `winget`: a run signs the setups on a push to `main` or a `v*` tag.
 
 Caches:
 
@@ -271,13 +267,12 @@ To release:
 6. Publish the draft on the Releases page, or with `gh release edit v<version>
    --draft=false`. Publishing starts the [package
    repository](distribution.md#package-repository) and [Homebrew
-   tap](distribution.md#homebrew-tap) updates and, for a final tag, the
-   [WinGet](distribution.md#winget) pull request.
+   tap](distribution.md#homebrew-tap) updates.
 
 To fix a bad draft, delete the draft and the tag
 (`gh release delete v<version> --cleanup-tag`) and tag again.
 
-The package repository, Homebrew tap and WinGet workflows and their tokens are
+The package repository and Homebrew tap workflows and their tokens are
 in [distribution.md](distribution.md).
 
 ## Code scanning

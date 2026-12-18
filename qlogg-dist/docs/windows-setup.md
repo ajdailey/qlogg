@@ -74,10 +74,6 @@ manifest `asInvoker`); per-user and portable installs never raise UAC.
     ShellExecute's `open` keep each type's handler.
   - Explorer starts `qlogg.exe` once per selected file, and each launch hands
     its file to the running instance.
-- The WinGet manifests map setup's exit 2 to `invalidParameter`, exit 7 to
-  `packageInUse` and exit 8 to `fileInUse`
-  ([WinGet](../../docs/distribution.md#winget)); a winget uninstall gets no
-  code.
 
 ## Existing installs and upgrades
 
