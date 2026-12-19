@@ -1,8 +1,8 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
 import com.sun.nio.file.ExtendedOpenOption;
-import io.github.ajdailey.qlogg.core.io.Accounts;
 import io.github.ajdailey.qlogg.core.util.Streams;
+import io.github.ajdailey.qlogg.core.util.os.Accounts;
 import io.github.ajdailey.qlogg.core.util.os.EnvPaths;
 import java.io.IOException;
 import java.nio.channels.Channels;

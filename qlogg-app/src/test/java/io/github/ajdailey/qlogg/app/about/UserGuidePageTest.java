@@ -59,11 +59,18 @@ class UserGuidePageTest {
 
   @Test
   void linuxShowsTheGuideEmbeddedOnlyInPerUserMode() {
-    assertTrue(UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Linux")));
-    assertFalse(UserGuide.embedded(SettingsMode.PORTABLE, OsTraits.of("Linux")));
-    assertFalse(UserGuide.embedded(SettingsMode.EXPLICIT, OsTraits.of("Linux")));
-    assertTrue(UserGuide.embedded(SettingsMode.PORTABLE, OsTraits.of("Windows 11")));
-    assertTrue(UserGuide.embedded(SettingsMode.EXPLICIT, OsTraits.of("Mac OS X")));
+    assertTrue(UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Linux"), true));
+    assertFalse(UserGuide.embedded(SettingsMode.PORTABLE, OsTraits.of("Linux"), true));
+    assertFalse(UserGuide.embedded(SettingsMode.EXPLICIT, OsTraits.of("Linux"), true));
+    assertTrue(UserGuide.embedded(SettingsMode.PORTABLE, OsTraits.of("Windows 11"), true));
+    assertTrue(UserGuide.embedded(SettingsMode.EXPLICIT, OsTraits.of("Mac OS X"), true));
+  }
+
+  @Test
+  void noBrowserDataFolderShowsTheGuideOutsideTheEmbeddedBrowser() {
+    assertFalse(UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Windows 11"), false));
+    assertFalse(UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Mac OS X"), false));
+    assertFalse(UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Linux"), false));
   }
 
   private static String page() throws IOException {

@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.about.AboutInfo;
+import io.github.ajdailey.qlogg.app.about.UserGuide;
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.config.ConfigStore;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
+import io.github.ajdailey.qlogg.app.config.SettingsMode;
 import io.github.ajdailey.qlogg.app.config.WindowState;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.log.LogFiles;
@@ -27,6 +29,8 @@ import io.github.ajdailey.qlogg.core.concurrent.MemoryShare;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.core.testkit.Poll;
+import io.github.ajdailey.qlogg.core.util.os.FileConfinement;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -686,6 +690,56 @@ class WindowSetTest {
   void documentationWithoutTheEmbeddedGuideOpensItElsewhere() throws Exception {
     final Path copy = temp.toRealPath().resolve("cache").resolve("guide.html");
     set.setEmbeddedGuide(false);
+    firstView.browser = true;
+    first.execute(CommandId.USER_GUIDE);
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return firstView.launched.size() == 1;
+          }
+        });
+    assertEquals(List.of(copy), firstView.launched);
+    assertTrue(firstView.guides.isEmpty());
+  }
+
+  /** A browser data folder that cannot be prepared sends User Guide to the copy elsewhere. */
+  @Test
+  void noBrowserDataFolderOpensTheGuideElsewhereWithoutABrowser() throws Exception {
+    final Path copy = temp.toRealPath().resolve("cache").resolve("guide.html");
+    FileConfinement refused =
+        new FileConfinement() {
+          @Override
+          public void confineHome(boolean perUser, Path settings) {}
+
+          @Override
+          public boolean placeBrowserData(BrowserData data) {
+            data.failed("mock refusal");
+            return false;
+          }
+
+          @Override
+          public boolean embedsGuide(boolean perUser) {
+            return true;
+          }
+        };
+    final List<String> failures = new ArrayList<String>();
+    boolean placed =
+        refused.placeBrowserData(
+            new FileConfinement.BrowserData() {
+              @Override
+              public Path folder() {
+                throw new AssertionError("folder() called");
+              }
+
+              @Override
+              public void failed(String reason) {
+                failures.add(reason);
+              }
+            });
+    assertEquals(List.of("mock refusal"), failures);
+    set.setEmbeddedGuide(
+        UserGuide.embedded(SettingsMode.PER_USER, OsTraits.of("Windows 11"), placed));
     firstView.browser = true;
     first.execute(CommandId.USER_GUIDE);
     runUntil(

@@ -24,25 +24,41 @@ final class PlatformSetup {
   /**
    * Keeps the files GTK SWT and the user guide's WebView2 browser write inside the settings
    * directory ({@link FileConfinement}): the WebView2 data folder is {@code
-   * <settings>/cache/webview2}.
+   * <settings>/cache/webview2}, created here on Windows. A folder that cannot be prepared logs one
+   * WARN.
    *
    * @param os the system
    * @param settings the settings directory
+   * @return false when the user guide must not use the embedded browser, because its data folder
+   *     could not be prepared
    */
-  static void apply(OsTraits os, final SettingsLocation settings) {
-    FileConfinement confinement = os.confinement();
+  static boolean apply(OsTraits os, SettingsLocation settings) {
+    return apply(os.confinement(), settings);
+  }
+
+  /**
+   * Applies a given confinement as {@link #apply(OsTraits, SettingsLocation)} does.
+   *
+   * @param confinement the confinement
+   * @param settings the settings directory
+   * @return the result of {@link FileConfinement#placeBrowserData}
+   */
+  static boolean apply(FileConfinement confinement, final SettingsLocation settings) {
     confinement.confineHome(settings.mode() == SettingsMode.PER_USER, settings.directory());
-    try {
-      confinement.placeBrowserData(
-          new FileConfinement.BrowserData() {
-            @Override
-            public Path folder() throws IOException {
-              return SafePaths.child(
-                  SafePaths.child(settings.directory(), UserGuide.FOLDER), WEBVIEW2);
-            }
-          });
-    } catch (IOException e) {
-      LOG.warn("No WebView2 data folder: {}", LogText.oneLine(e.getMessage()));
-    }
+    return confinement.placeBrowserData(
+        new FileConfinement.BrowserData() {
+          @Override
+          public Path folder() throws IOException {
+            Path folder =
+                SafePaths.child(SafePaths.child(settings.directory(), UserGuide.FOLDER), WEBVIEW2);
+            SafePaths.settingsDirectory(folder);
+            return folder;
+          }
+
+          @Override
+          public void failed(String reason) {
+            LOG.warn("No WebView2 data folder: {}", LogText.oneLine(reason));
+          }
+        });
   }
 }

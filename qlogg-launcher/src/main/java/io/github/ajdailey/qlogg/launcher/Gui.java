@@ -113,6 +113,7 @@ final class Gui {
   private final GuideFailures guides = new GuideFailures();
   private ExitNotice exitNotice;
   private String message;
+  private boolean browserData = true;
 
   Gui(
       StartupRequest request,
@@ -155,6 +156,17 @@ final class Gui {
    */
   Gui withMessage(String text) {
     message = text;
+    return this;
+  }
+
+  /**
+   * Sets whether the user guide's browser has its data folder ({@link PlatformSetup#apply}).
+   *
+   * @param placed false sends Help > User Guide straight to its fallback; true by default
+   * @return this composition
+   */
+  Gui withBrowserData(boolean placed) {
+    browserData = placed;
     return this;
   }
 
@@ -311,7 +323,8 @@ final class Gui {
             guides);
     display.setRuntimeExceptionHandler(failures::runtime);
     display.setErrorHandler(failures::error);
-    set.setEmbeddedGuide(UserGuide.embedded(config.location().mode(), OsTraits.current()));
+    set.setEmbeddedGuide(
+        UserGuide.embedded(config.location().mode(), OsTraits.current(), browserData));
     set.setFactory(
         new WindowSet.Factory() {
           @Override

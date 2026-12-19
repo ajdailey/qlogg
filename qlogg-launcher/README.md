@@ -11,7 +11,7 @@ module except the bootstrap, so it holds the architecture rules.
 |---|---|
 | `Main` | Entry point; installs logging, calls `Launcher.run`, exits on a nonzero status |
 | `Launcher` | Settings directory, platform setup, single-instance handoff, debug log file |
-| `PlatformSetup` | `user.home` and the WebView2 data folder |
+| `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the user guide may use the embedded browser |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
 | `UiFailures`, `GuideFailures`, `CrashLog`, `ExitNotice` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the exit message box |
@@ -45,7 +45,12 @@ loads `qlogg.conf`. Before the load, `PlatformSetup` sets, from
 | Property | When | Value | Why |
 |---|---|---|---|
 | `user.home` | Explicit and portable mode, Linux | The settings directory | GTK SWT writes `.swt/trims.prefs` there |
-| `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2` | The user guide's WebView2 browser keeps its data in the settings directory |
+| `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2`, created and granted to the user | The user guide's WebView2 browser keeps its data in the settings directory |
+
+When the folder cannot be created or granted, `PlatformSetup.apply` logs a WARN
+and returns false; `Launcher` passes that to `Gui.withBrowserData`, and Help >
+User Guide opens the guide outside the embedded browser without creating a
+`Browser`.
 
 ### Single-instance handoff
 

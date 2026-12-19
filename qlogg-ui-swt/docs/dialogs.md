@@ -192,7 +192,9 @@ browser, else a notice naming the copy) when:
   calls `MainWindow.failGuide`. This covers WebView2, which throws its
   initialization failure from a callback outside every browser call.
 
-Each path takes the fallback once.
+Each path takes the fallback once. When the launcher could not prepare the
+WebView2 data folder, the controller takes the fallback at once and creates no
+`GuideWindow` (`WindowSet.setEmbeddedGuide`).
 
 A failure during `create` returns null instead, and the controller takes the
 same fallback. A bound that expires during one of `GuideWindow`'s own browser

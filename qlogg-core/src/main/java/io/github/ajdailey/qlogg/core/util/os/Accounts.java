@@ -1,4 +1,4 @@
-package io.github.ajdailey.qlogg.core.io;
+package io.github.ajdailey.qlogg.core.util.os;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;

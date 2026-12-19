@@ -189,7 +189,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `WindowTitlesTest` | `WindowTitles.plain` and every `CommandId.title` |
 | `PseudoBundleTest` | The `en-XA` bundle: every value bracketed, at least 30% longer, format specifiers, mnemonic and ellipsis kept; outside the main classes |
 | `AboutInfoTest` | The About OS line |
-| `UserGuidePageTest` | The rendered guide: in-page anchors, the policy meta, `data:` images, the embedded guide on Linux only in per-user mode |
+| `UserGuidePageTest` | The rendered guide: in-page anchors, the policy meta, `data:` images, the embedded guide on Linux only in per-user mode, and on no system without the browser's data folder |
 | `RecentLogTest` | The recent-log buffer's capacity and line cut |
 | `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery |
 | `BusyCounterTest` | Overlapping operations holding the indicator; calls from a worker applied on the UI thread |

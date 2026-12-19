@@ -23,13 +23,16 @@ public interface FileConfinement {
   void confineHome(boolean perUser, Path settings);
 
   /**
-   * Sets {@link #EDGE_DATA_DIR} on Windows, in every mode, so the WebView2 browser of the user
-   * guide writes its data inside the settings directory. Does nothing elsewhere.
+   * Prepares the WebView2 data folder on Windows, in every mode: sets {@link #EDGE_DATA_DIR} to it
+   * and grants the user running QLogg full access to it, inherited by everything inside. WebView2
+   * writes the folder as that user even when QLogg runs elevated. Returns true elsewhere without
+   * touching {@code data}.
    *
-   * @param data returns the folder
-   * @throws IOException when {@code data} cannot name the folder
+   * @param data names and creates the folder, and receives a failure
+   * @return true when the embedded browser may use the folder; false after {@link
+   *     BrowserData#failed}
    */
-  void placeBrowserData(BrowserData data) throws IOException;
+  boolean placeBrowserData(BrowserData data);
 
   /**
    * Reports whether Help > User Guide shows the copy in the embedded browser. On Linux in explicit
@@ -41,14 +44,22 @@ public interface FileConfinement {
    */
   boolean embedsGuide(boolean perUser);
 
-  /** Names the WebView2 data folder. */
+  /** Names the WebView2 data folder and receives a failure to prepare it. */
   interface BrowserData {
     /**
-     * Returns the folder.
+     * Returns the folder, created.
      *
      * @return {@code <settings>/cache/webview2}
-     * @throws IOException when the folder cannot be named
+     * @throws IOException when the folder cannot be named or created
      */
     Path folder() throws IOException;
+
+    /**
+     * Receives the reason the folder cannot be used; called at most once per {@link
+     * #placeBrowserData}.
+     *
+     * @param reason the failure, possibly multi-line
+     */
+    void failed(String reason);
   }
 }

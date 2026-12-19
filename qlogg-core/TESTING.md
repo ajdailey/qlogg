@@ -250,6 +250,7 @@ from a parser.
 | Class | Covers |
 |---|---|
 | `OsTraitsTest` | `os.name` selecting one class, every value of each class, `current()`, each class declaring every method itself, `EnvPaths.absolute`, `MacTraits.majorVersion`, `runsInsteadOfOpening` by name and execute bit |
+| `FileConfinementTest` | Linux and macOS `placeBrowserData` returning true without touching `BrowserData`; on Windows, a folder without inherited entries and the user at read and execute getting one full-access entry and becoming writable, and a second call leaving the ACL unchanged |
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking through `java.lang.foreign`, so a JDK or Windows change that removes a member fails |
 | `RunnableTypesTest` | Every `WINDOWS` and `MAC` extension in either case, Windows trailing dots and spaces, `PATHEXT` entries |
 | `SafePathsTest` | Device names refused on Windows only, checked for each system through `OsTraits.of`; the `PathFormException` reason of each rejected form; held lock files, joined by `HeldLock.both`, rejected with their own refusals |
@@ -261,7 +262,7 @@ from a parser.
 | Case | Skips |
 |---|---|
 | `SafePathsTest`, `ChangeDetectorTest` FIFO (`mkfifo`) | Without POSIX attributes or `mkfifo` |
-| `AtomicFilesTest` ACL cases, `ForegroundRightsTest` link | Outside Windows |
+| `AtomicFilesTest` ACL cases, `FileConfinementTest` grant, `ForegroundRightsTest` link | Outside Windows |
 | `AtomicFilesTest` mode and read-only cases | Without the `posix` (or `unix`) view, or when the user can write anyway (root) |
 | `SafePathsTest` `/dev/null` | Where the device is absent |
 | `SafePathsTest`, `FolderSearchTest` symbolic links and permissions | On Windows; `FolderSearchTest` permissions also as root |

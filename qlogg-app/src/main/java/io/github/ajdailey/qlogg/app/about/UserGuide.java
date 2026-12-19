@@ -34,14 +34,15 @@ public final class UserGuide {
    * Reports whether Help > User Guide shows the copy in the embedded browser. On Linux in portable
    * and {@code --settings} mode it does not: WebKitGTK and Mesa write their cache and data under
    * the user's home, outside the settings directory, so the copy goes to the system's HTML
-   * application instead.
+   * application instead. Nor does it when the browser's data folder could not be prepared.
    *
    * @param mode the settings mode
    * @param os the system
-   * @return false on Linux outside per-user mode
+   * @param browserData the result of {@code FileConfinement.placeBrowserData}
+   * @return false on Linux outside per-user mode, and without {@code browserData}
    */
-  public static boolean embedded(SettingsMode mode, OsTraits os) {
-    return os.confinement().embedsGuide(mode == SettingsMode.PER_USER);
+  public static boolean embedded(SettingsMode mode, OsTraits os, boolean browserData) {
+    return browserData && os.confinement().embedsGuide(mode == SettingsMode.PER_USER);
   }
 
   /**

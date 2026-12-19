@@ -18,14 +18,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.browser.Browser;
+import org.eclipse.swt.browser.ProgressAdapter;
+import org.eclipse.swt.browser.ProgressEvent;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
 
 /**
  * A child process for {@code PortableGuideTest}: a run over the settings directory given, in
  * portable ({@code portable}) or {@code --settings} mode ({@code settings}), which opens Help >
  * User Guide unless the third argument is {@code false}, then quits. Prints {@link #GUIDE} and
- * whether a guide window opened, then {@link #EXIT} and the status.
+ * whether the guide opened, then {@link #EXIT} and the status. The guide counts as open only when
+ * the browser in a {@link UiText#GUIDE_TITLE} shell completed a load of a {@code file:} page: a
+ * guide window that falls back before its page loads does not count.
  */
 public final class PortableGuideMain {
   static final String GUIDE = "guide ";
@@ -49,7 +59,7 @@ public final class PortableGuideMain {
     SettingsMode mode = "portable".equals(args[1]) ? SettingsMode.PORTABLE : SettingsMode.EXPLICIT;
     final boolean open = args.length < 3 || Boolean.parseBoolean(args[2]);
     SettingsLocation location = new SettingsLocation(mode, dir);
-    PlatformSetup.apply(OsTraits.of("Linux"), location);
+    boolean browserData = PlatformSetup.apply(OsTraits.of("Linux"), location);
     ConfigStore config = new ConfigStore(location);
     StartupRequest request =
         new StartupRequest(
@@ -64,6 +74,18 @@ public final class PortableGuideMain {
             final Display display = window.shell().getDisplay();
             final long deadline = System.nanoTime() + BOUND_NANOS;
             final long[] settled = {0};
+            // A Show filter runs inside the guide window's open, before its page can load.
+            display.addFilter(
+                SWT.Show,
+                new Listener() {
+                  @Override
+                  public void handleEvent(Event event) {
+                    if (event.widget instanceof Shell shell
+                        && UiText.GUIDE_TITLE.text().equals(shell.getText())) {
+                      watchLoads(shell, shown);
+                    }
+                  }
+                });
             if (open) {
               controller.execute(CommandId.USER_GUIDE);
             }
@@ -72,7 +94,6 @@ public final class PortableGuideMain {
                 new Runnable() {
                   @Override
                   public void run() {
-                    shown[0] |= guideShell(display);
                     long now = System.nanoTime();
                     if (settled[0] == 0 && (!open || Files.isRegularFile(copy))) {
                       settled[0] = now + SETTLE_NANOS;
@@ -87,17 +108,26 @@ public final class PortableGuideMain {
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    int status = new Gui(request, config, config.load(), err, observer).run();
+    int status =
+        new Gui(request, config, config.load(), err, observer).withBrowserData(browserData).run();
     System.out.println(GUIDE + shown[0]);
     System.out.println(EXIT + status);
   }
 
-  private static boolean guideShell(Display display) {
-    for (Shell shell : display.getShells()) {
-      if (UiText.GUIDE_TITLE.text().equals(shell.getText())) {
-        return true;
+  /** Sets {@code shown[0]} once a browser in the composite completes a {@code file:} load. */
+  private static void watchLoads(Composite parent, final boolean[] shown) {
+    for (Control child : parent.getChildren()) {
+      if (child instanceof Browser browser) {
+        browser.addProgressListener(
+            new ProgressAdapter() {
+              @Override
+              public void completed(ProgressEvent event) {
+                shown[0] |= browser.getUrl().startsWith("file:");
+              }
+            });
+      } else if (child instanceof Composite composite) {
+        watchLoads(composite, shown);
       }
     }
-    return false;
   }
 }

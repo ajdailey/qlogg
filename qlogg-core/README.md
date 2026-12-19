@@ -26,7 +26,7 @@ display.
 | `core.model` | `RecordRows`, the column view's row map over records | [Columns](docs/columns.md#records) |
 | `core.format` | `PrettyPrint` for JSON and XML, `JsonStrings`, `XmlEntities` and `XmlReferences` unescape | [Formats](#formats) |
 | `core.util` | `Checks`, `Streams` | [Utilities](#utilities) |
-| `core.util.os` | `OsTraits` and one class per operating system, `EnvPaths`, `RunnableTypes` | [Operating system seam](#operating-system-seam) |
+| `core.util.os` | `OsTraits` and one class per operating system, `EnvPaths`, `RunnableTypes`, `Accounts` | [Operating system seam](#operating-system-seam) |
 
 ## Threads
 
@@ -152,12 +152,15 @@ and the case-blind match of stored ones; its `ignoreCase` is also the flag of
 is true on macOS for its default case-insensitive volumes.
 
 `PlatformSetup` calls `confineHome` and `placeBrowserData` on every system
-before the Display exists:
+before the Display exists. `placeBrowserData` throws nothing: on a failure it
+calls `BrowserData.failed`, where `PlatformSetup` logs one WARN, and returns
+false. Help > User Guide then opens the guide outside the embedded browser
+(`UserGuide.embedded`).
 
 | `FileConfinement` | Windows | macOS | Linux |
 |---|---|---|---|
 | `confineHome` | nothing | nothing | sets `user.home` to the settings directory outside per-user mode |
-| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir`, the WebView2 data folder | nothing | nothing |
+| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir` to the WebView2 data folder `BrowserData.folder` creates, and adds one inheritable full-access ALLOW entry for the user (`Accounts.user`, never the folder's owner) unless one already lets the user write; WebView2 writes the folder as the unelevated user even under an elevated QLogg | returns true | returns true |
 | `embedsGuide` | true | true | per-user mode only |
 
 `OsTraits.description()` is the About line: `os.name`, `os.version` and

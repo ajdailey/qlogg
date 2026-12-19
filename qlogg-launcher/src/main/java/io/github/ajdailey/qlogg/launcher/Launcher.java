@@ -145,7 +145,7 @@ public final class Launcher {
       }
     }
     SettingsLocation location = SettingsLocation.fromSystem(settings);
-    PlatformSetup.apply(OsTraits.current(), location);
+    boolean browserData = PlatformSetup.apply(OsTraits.current(), location);
     if (LOG.isInfoEnabled()) {
       LOG.info(
           "QLogg {} on Java {} from {}",
@@ -180,6 +180,7 @@ public final class Launcher {
       LogConfigurator.endHold();
       return new Gui(request, config, preferences, err, null, server, logFile)
           .withMessage(message)
+          .withBrowserData(browserData)
           .run();
     } catch (IOException e) {
       err.println("qlogg: " + LogText.oneLine(e.getMessage()));
