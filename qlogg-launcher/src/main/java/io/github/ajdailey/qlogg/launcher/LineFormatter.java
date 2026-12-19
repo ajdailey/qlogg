@@ -46,13 +46,24 @@ final class LineFormatter extends Formatter {
     line.append(System.lineSeparator());
     Throwable thrown = record.getThrown();
     if (thrown != null) {
-      StringWriter trace = new StringWriter();
-      try (PrintWriter out = new PrintWriter(trace)) {
-        thrown.printStackTrace(out);
-      }
-      line.append(trace);
+      line.append(stackTrace(thrown));
     }
     return line.toString();
+  }
+
+  /**
+   * Returns a throwable's stack trace with its causes and suppressed throwables, as {@link
+   * Throwable#printStackTrace} prints it.
+   *
+   * @param thrown the throwable
+   * @return the trace, one line per frame
+   */
+  static String stackTrace(Throwable thrown) {
+    StringWriter trace = new StringWriter();
+    try (PrintWriter out = new PrintWriter(trace)) {
+      thrown.printStackTrace(out);
+    }
+    return trace.toString();
   }
 
   /**

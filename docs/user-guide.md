@@ -943,10 +943,13 @@ the search again at start. A session keeps at most 1,000
 mark comments over all tabs; a notice counts any left out. Each file's position
 and forced encoding are remembered; `+line:N` wins over the position.
 
-After QLogg closes on an internal error, the next start shows a status bar
-notice pointing to Help > Show Log, once. The next start that would restore the
-session opens without its tabs and windows; files named on the command line
-still open. Settings, window size and file positions are kept.
+When QLogg closes on an internal error, it writes the error to
+`logs/crash-<time>-<pid>.log` in the settings directory, keeping the newest 10
+such files, and once its windows have closed a message box names the error and
+that file. The next start shows a status bar notice naming the file, once. The
+next start that would restore the session opens without its tabs and windows;
+files named on the command line still open. Settings, window size and file
+positions are kept.
 
 File > Recent Files lists recent files; Clean Up drops missing ones and Clear
 Recent Files empties the list. File > Reopen Closed Tab (`Ctrl+Shift+T`) takes
@@ -1113,10 +1116,10 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qlogg.conf` | Settings (Java properties, `version=1`) |
 | `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and Always on Top |
 | `positions.conf` | Position, encoding override, timestamp and column choices of the last 500 files |
-| `qlogg_error.flag` | Present after QLogg closed on an internal error, until the next session restore skips the tabs; holds `noticeShown` once a launch showed the notice |
+| `qlogg_error.flag` | Present after QLogg closed on an internal error, until the next session restore skips the tabs; names the crash file, then holds `noticeShown` once a launch showed the notice |
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
 | `qlogg_session.lock` | Held by the instance that keeps the session |
-| `logs/` | Debug log files |
+| `logs/` | Debug log files; `crash-<time>-<pid>.log` crash files ([Sessions](#sessions-recent-files-and-favorites)) |
 | `colors/` | User color schemes, `<id>.properties` ([View colors](#view-colors)) |
 | `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qlogg`); on Windows, the guide browser's data in `cache\webview2` |
 | `qlogg.conf.invalid` and the like | A malformed file's last copy, kept at the next save |

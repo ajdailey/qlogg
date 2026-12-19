@@ -395,6 +395,36 @@ class HelpItemsTest {
     assertTrue(fallbacks.isEmpty());
   }
 
+  /**
+   * Regression: Edge threw its initialization failure from a WebView2 callback in the event loop,
+   * outside every browser call, and the open guide window never closed.
+   */
+  @Test
+  void aBrowserFailureWhileTheWindowIsOpenTakesTheFallbackOnce() throws Exception {
+    // WebKitGTK 6.0 aborts the JVM, so GTK 4 creates no browser.
+    assumeTrue(!Gtk4.active());
+    window.failGuide("mock browser failure");
+    Path copy = Files.writeString(temp.resolve("guide.html"), "<p>mock</p>");
+    final List<Path> fallbacks = new CopyOnWriteArrayList<Path>();
+    GuideWindow guide =
+        GuideWindow.create(
+            window.shell(),
+            copy,
+            new Consumer<Path>() {
+              @Override
+              public void accept(Path file) {
+                fallbacks.add(file);
+              }
+            });
+    assumeTrue(guide != null, "no browser");
+    guide.open();
+    assertFalse(guide.shell().isDisposed());
+    guide.fail("mock browser failure");
+    assertTrue(guide.shell().isDisposed());
+    guide.fail("mock browser failure");
+    assertEquals(List.of(copy), fallbacks);
+  }
+
   @Test
   void theLoadBoundExpiresOnceUnlessMet() {
     final int[] expired = new int[1];

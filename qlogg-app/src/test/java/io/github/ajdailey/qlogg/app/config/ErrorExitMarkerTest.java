@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.app.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,19 @@ class ErrorExitMarkerTest {
     marker.clear();
     assertEquals(ErrorExitMarker.State.ABSENT, marker.read());
     marker.clear();
+  }
+
+  @Test
+  void aPendingMarkerHoldsTheCrashFileUntilShown() {
+    ErrorExitMarker marker = new ErrorExitMarker(new SettingsLocation(SettingsMode.EXPLICIT, temp));
+    assertNull(marker.crashFile());
+    assertTrue(marker.write("crash-mock.log"));
+    assertEquals(ErrorExitMarker.State.PENDING, marker.read());
+    assertEquals("crash-mock.log", marker.crashFile());
+    assertTrue(marker.markShown());
+    assertNull(marker.crashFile());
+    assertTrue(marker.write());
+    assertNull(marker.crashFile());
   }
 
   @Test

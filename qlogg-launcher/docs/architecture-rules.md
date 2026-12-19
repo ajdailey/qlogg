@@ -27,13 +27,13 @@ classes never see them.
 | The string `os.name` only in `core.util.os` (`osNameOnlyInTheOsSeam`); no `OsTraits.current()` in `app.controller` | Operating system checks go through `OsTraits`, and tests choose the system; the check reads each class file's constant pool, since ArchUnit does not see call arguments |
 | `ui.swt.TextGrid` does not depend on SWT | Column geometry and hit testing test without a display |
 | A code unit that creates a `Shell` with an owning `Shell` calls `DialogColors.apply` (`ownedShellsTakeDialogColors`) | A dialog built without `Dialogs.shell` still takes the dark win32 dialog colors |
-| A code unit that creates a `Shell` other than the main window's calls `Dialogs.inheritIcons` (`ownedShellsInheritIcons`) | Every dialog and tool window carries the main window's icons |
+| A code unit that creates a `Shell` other than `MainWindow`'s top-level shells (the main window's, and `iconShell`'s for the exit message box) calls `Dialogs.inheritIcons` (`ownedShellsInheritIcons`) | Every dialog and tool window carries the main window's icons |
 | No `setImage` on an `Item` or a `Button` outside `ToolIcons`, except `TabStrip`, `TabList` (tab dots) and `NativeCellImages` (`iconsOnlyThroughToolIcons`) | An icon takes the ink for the background it shows on |
 | A native `TabFolder` is created only in `ui.swt.platform` (`tabFoldersOnlyThroughDialogTabs`) | A dialog takes its folder from `PlatformTraits.dialogTabs`, dark after a dark win32 start |
 | A `List` is created only in `Dialogs.list` (`listsOnlyThroughDialogs`) | Every list draws its selected row through `ListSelection`, readable under a dark win32 start |
 | `Table.setLinesVisible` is called only in `ui.swt.platform` (`gridLinesOnlyThroughDialogColors`) | A table shows its lines through `Dialogs.gridLines`, drawn dark in a dark win32 dialog |
 | A string starting `org.eclipse.swt.internal.win32.Table` only in `Win32HeaderLines` (`headerLineKeyOnlyInWin32HeaderLines`) | The header divider color key is a Public SWT API exception confined to one class |
-| `Dialog.open` (file, folder and color choosers) is called only in `ui.swt.NativeDialogs` (`nativeChoosersOnlyThroughNativeDialogs`) | A window rebuild for a theme switch waits only for a chooser `NativeDialogs` counts |
+| `Dialog.open` (file, folder and color choosers and message boxes) is called only in `ui.swt.NativeDialogs` (`nativeChoosersOnlyThroughNativeDialogs`) | A window rebuild for a theme switch waits only for a chooser `NativeDialogs` counts |
 | `core` does not depend on `app`, `ui` or `launcher`; `app` not on `ui` or `launcher` | Layering |
 | `core.{io, text, index, search, watch, concurrent}` not on `core.model`; `app.view` not on `app.{controller, config, cli, ipc}`; `ui.swt` not on `core.{io, index, concurrent}` | Layering |
 | No package cycles | Layering |

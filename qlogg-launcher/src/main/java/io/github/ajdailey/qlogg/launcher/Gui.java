@@ -33,6 +33,7 @@ import io.github.ajdailey.qlogg.core.search.StandardMatchers;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.AppMenu;
+import io.github.ajdailey.qlogg.ui.swt.ErrorExitBox;
 import io.github.ajdailey.qlogg.ui.swt.MainWindow;
 import io.github.ajdailey.qlogg.ui.swt.MainWindowSlot;
 import io.github.ajdailey.qlogg.ui.swt.ModalShells;
@@ -41,6 +42,7 @@ import io.github.ajdailey.qlogg.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qlogg.ui.swt.WindowViews;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -73,13 +75,16 @@ import org.slf4j.LoggerFactory;
  * no session and saves neither the session nor its window placement. A lock file that cannot be
  * created or locked leaves the launch restoring, with a WARN. A JVM shutdown hook ({@link
  * ShutdownHook}) runs the quit when the process is ended without it. {@link UiFailures} handles a
- * failure of a UI-thread task. The first launch after it writes the {@link ErrorExitMarker} shows a
- * notice and records that in the marker; a launch that would restore the session and finds the
- * marker skips the session's tabs and windows and, as the session owner, deletes the marker. A
- * failure that leaves {@code readAndDispatch} goes to {@link UiFailures} too; when the quit it runs
- * throws, the loop ends at once. A primary with the debug log file attached deletes other
- * processes' old log files on a lifecycle worker ({@link FileLog#prune}). The loop ends when every
- * window is disposed, then the Display is disposed and {@link #run} returns.
+ * failure of a UI-thread task and passes a browser failure to the guide windows ({@link
+ * GuideFailures}); its quit writes the crash file and the {@link ErrorExitMarker}. The first launch
+ * after that shows a notice naming the crash file and records that in the marker; a launch that
+ * would restore the session and finds the marker skips the session's tabs and windows and, as the
+ * session owner, deletes the marker. A failure that leaves {@code readAndDispatch} goes to {@link
+ * UiFailures} too; when the quit it runs throws, the loop ends at once. After that quit, unless it
+ * threw, the {@link ExitNotice} shows the error and the crash file. A primary with the debug log
+ * file attached deletes other processes' old log files on a lifecycle worker ({@link
+ * FileLog#prune}). The loop ends when every window is disposed, then the Display is disposed and
+ * {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -105,6 +110,8 @@ final class Gui {
   private final LogFiles logFiles;
   private SessionLock sessionLock;
   private WindowViews views;
+  private final GuideFailures guides = new GuideFailures();
+  private ExitNotice exitNotice;
   private String message;
 
   Gui(
@@ -152,6 +159,17 @@ final class Gui {
   }
 
   /**
+   * Sets what shows the message after a quit for UI-thread failures.
+   *
+   * @param notice the notice; {@link ErrorExitBox} by default
+   * @return this composition
+   */
+  Gui withExitNotice(ExitNotice notice) {
+    exitNotice = notice;
+    return this;
+  }
+
+  /**
    * Runs until the main window closes.
    *
    * @return 0, {@link Launcher#EXIT_SWT} when the Display cannot be created, or {@link
@@ -193,6 +211,8 @@ final class Gui {
       ErrorExitMarker.State errorExit = marker.read();
       boolean skipped = restore && errorExit != ErrorExitMarker.State.ABSENT;
       boolean notice = errorExit == ErrorExitMarker.State.PENDING;
+      Path crashFile =
+          notice ? CrashLog.resolve(config.location().directory(), marker.crashFile()) : null;
       if (skipped && !request.multi()) {
         marker.clear();
       } else if (notice) {
@@ -209,7 +229,8 @@ final class Gui {
         return Launcher.EXIT_SWT;
       }
       return runWindows(
-          display, workers, options, restore, without, skipped, notice, sessions, marker);
+          display, workers, options, restore, without, skipped, notice, crashFile, sessions,
+          marker);
     } finally {
       if (server != null) {
         server.close();
@@ -246,6 +267,7 @@ final class Gui {
       boolean without,
       boolean skipped,
       boolean notice,
+      Path crashFile,
       List<Session> sessions,
       ErrorExitMarker marker) {
     MemoryBudget budget = MemoryBudget.fromRuntime();
@@ -280,7 +302,13 @@ final class Gui {
     final SwtUiDispatcher ui = new SwtUiDispatcher(display);
     final WindowSet set = new WindowSet(workers, ui, services, config, preferences, system);
     set.setLogging(LogConfigurator.RECENT, logFiles);
-    UiFailures failures = new UiFailures(System::nanoTime, set::quit, marker);
+    UiFailures failures =
+        new UiFailures(
+            System::nanoTime,
+            set::quit,
+            marker,
+            new CrashLog(config.location().directory()),
+            guides);
     display.setRuntimeExceptionHandler(failures::runtime);
     display.setErrorHandler(failures::error);
     set.setEmbeddedGuide(UserGuide.embedded(config.location().mode(), OsTraits.current()));
@@ -313,6 +341,7 @@ final class Gui {
     MainWindowSlot slot = views.add(window);
     ApplicationController controller = new ApplicationController(set, slot);
     slot.attach(controller);
+    guides.add(slot);
     window.place(
         new WindowGeometry.Request(request.x(), request.y(), request.width(), request.height()),
         new WindowGeometry.Request(
@@ -368,7 +397,7 @@ final class Gui {
       }
       controller.setSessionOwner(restore && !request.multi());
       if (notice) {
-        controller.noticeErrorExit(skipped);
+        controller.noticeErrorExit(skipped, crashFile);
       }
       controller.openAtLaunch(request.files(), request.follow());
       if (message != null) {
@@ -397,9 +426,34 @@ final class Gui {
       if (observer != null) {
         observer.opened(window, controller, workers);
       }
-      return loop(display, failures, views::anyOpen);
+      int status = loop(display, failures, views::anyOpen);
+      if (failures.failed() && !failures.quitFailed()) {
+        showExitNotice(display, failures.exitText());
+      }
+      return status;
     } finally {
       removeHook(hook);
+    }
+  }
+
+  /** Shows the exit notice; a failure to show it is logged at WARN. */
+  private void showExitNotice(final Display display, String text) {
+    ExitNotice notice = exitNotice;
+    if (notice == null) {
+      notice =
+          new ExitNotice() {
+            @Override
+            public void show(String message) {
+              ErrorExitBox.show(display, message);
+            }
+          };
+    }
+    try {
+      notice.show(text);
+    } catch (Exception | SWTError e) {
+      LOG.warn(
+          "Exit notice not shown: {}",
+          LogText.oneLine(e.getClass().getSimpleName() + ": " + e.getMessage()));
     }
   }
 
@@ -429,6 +483,7 @@ final class Gui {
     MainWindowSlot slot = views.add(window);
     ApplicationController controller = new ApplicationController(set, slot);
     slot.attach(controller);
+    guides.add(slot);
     window.place(request, persisted);
     if (maximized) {
       window.shell().setMaximized(true);

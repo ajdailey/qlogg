@@ -24,9 +24,11 @@ import io.github.ajdailey.qlogg.ui.swt.MainWindow;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +47,8 @@ import org.junit.jupiter.api.io.TempDir;
 @Tag("swt")
 class GuiTest {
   private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(10);
+  private final List<String> exitNotices = new ArrayList<String>();
+  private Path crashNotice;
 
   @TempDir Path temp;
 
@@ -233,6 +237,43 @@ class GuiTest {
     assertEquals(1, saved.get(0).tabs().size());
     assertEquals(log.toString(), saved.get(0).tabs().get(0).path());
     assertEquals(ErrorExitMarker.State.PENDING, marker().read());
+    List<Path> crashes = crashFiles();
+    assertEquals(1, crashes.size());
+    Path crash = crashes.get(0);
+    assertTrue(Files.readString(crash).contains(thrown.toString()));
+    assertEquals(String.valueOf(crash.getFileName()), marker().crashFile());
+    assertEquals(1, exitNotices.size(), exitNotices.toString());
+    assertTrue(exitNotices.get(0).endsWith(String.valueOf(crash.toRealPath())), exitNotices.get(0));
+  }
+
+  /** Returns the crash files in the settings directory's logs folder. */
+  private List<Path> crashFiles() throws IOException {
+    List<Path> found = new ArrayList<Path>();
+    Path logs = temp.resolve("settings").resolve(FileLog.FOLDER);
+    if (!Files.isDirectory(logs)) {
+      return found;
+    }
+    try (DirectoryStream<Path> files = Files.newDirectoryStream(logs, "crash-*.log")) {
+      for (Path file : files) {
+        found.add(file);
+      }
+    }
+    return found;
+  }
+
+  /** {@link UiFailures} over the test's settings directory, ignoring browser failures. */
+  private UiFailures failures(Runnable quit) {
+    return new UiFailures(
+        System::nanoTime,
+        quit,
+        marker(),
+        new CrashLog(temp.resolve("settings")),
+        new UiFailures.BrowserFailures() {
+          @Override
+          public void fail(String reason) {
+            // No guide window.
+          }
+        });
   }
 
   @Test
@@ -243,16 +284,14 @@ class GuiTest {
       final Shell shell = new Shell(display);
       final int[] quits = new int[1];
       UiFailures failures =
-          new UiFailures(
-              System::nanoTime,
+          failures(
               new Runnable() {
                 @Override
                 public void run() {
                   quits[0]++;
                   shell.dispose();
                 }
-              },
-              marker());
+              });
       // No handlers on the Display: SWT rethrows out of readAndDispatch, an asyncExec failure
       // wrapped in an SWTException and a timer task's Error as thrown.
       final Display current = display;
@@ -288,15 +327,13 @@ class GuiTest {
     try {
       final Shell shell = new Shell(display);
       UiFailures failures =
-          new UiFailures(
-              System::nanoTime,
+          failures(
               new Runnable() {
                 @Override
                 public void run() {
                   throw new IllegalStateException("mock quit failure");
                 }
-              },
-              marker());
+              });
       display.setErrorHandler(failures::error);
       display.asyncExec(new Failure(new Error("mock error")));
       // Ends a loop that does not stop, so the assertions fail instead of the run hanging.
@@ -312,6 +349,7 @@ class GuiTest {
       assertTrue(failures.quitFailed());
       assertFalse(shell.isDisposed());
       assertEquals(ErrorExitMarker.State.PENDING, marker().read());
+      assertEquals(1, crashFiles().size());
     } finally {
       display.dispose();
     }
@@ -344,9 +382,27 @@ class GuiTest {
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
   }
 
+  @Test
+  void theNoticeNamesTheCrashFileTheMarkerRecords() throws Exception {
+    Path named = errorExit();
+    String name = CrashLog.fileName(Instant.EPOCH, 7);
+    assertTrue(marker().write(name));
+    crashNotice = temp.resolve("settings").resolve(FileLog.FOLDER).resolve(name);
+    List<String> first = launch(SessionMode.DEFAULT, List.of(new FileRequest(named, 0)));
+    assertEquals(List.of("noticeLogFile", "named.log"), first);
+  }
+
+  @Test
+  void aMarkerNamingAnotherFileShowsTheNoticeWithoutAFile() throws Exception {
+    Path named = errorExit();
+    assertTrue(marker().write("../qlogg.conf"));
+    List<String> first = launch(SessionMode.LOAD, List.of(new FileRequest(named, 0)));
+    assertEquals(List.of("notice", "named.log"), first);
+  }
+
   /**
-   * Saves a session holding {@code restored.log}, writes the marker as {@link UiFailures} does, and
-   * returns {@code named.log} for the command line.
+   * Saves a session holding {@code restored.log}, writes the marker as {@link UiFailures} does when
+   * no crash file was written, and returns {@code named.log} for the command line.
    */
   private Path errorExit() throws Exception {
     Files.createDirectories(temp.resolve("settings"));
@@ -542,6 +598,11 @@ class GuiTest {
             if (showsText(window.shell(), UiText.NOTICE_ERROR_EXIT_LOG.text())) {
               observed.add("noticeLog");
             }
+            if (crashNotice != null
+                && showsText(
+                    window.shell(), UiText.NOTICE_ERROR_EXIT_LOG_FILE.format(crashNotice))) {
+              observed.add("noticeLogFile");
+            }
             final Display display = window.shell().getDisplay();
             final long deadline = System.nanoTime() + BOUND_NANOS;
             display.timerExec(
@@ -608,7 +669,15 @@ class GuiTest {
 
   private int run(StartupRequest request, Preferences preferences, Gui.Observer observer) {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, settings(), preferences, err, observer).run();
+    return new Gui(request, settings(), preferences, err, observer)
+        .withExitNotice(
+            new ExitNotice() {
+              @Override
+              public void show(String text) {
+                exitNotices.add(text);
+              }
+            })
+        .run();
   }
 
   /** A UI task that throws. */

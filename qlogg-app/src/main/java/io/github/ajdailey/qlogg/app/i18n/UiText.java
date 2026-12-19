@@ -1414,6 +1414,14 @@ public enum UiText {
   NOTICE_ERROR_EXIT,
   /** Notice: the last run quit for UI-thread failures; this launch restored no session. */
   NOTICE_ERROR_EXIT_LOG,
+  /** {@link #NOTICE_ERROR_EXIT} naming the crash file; file path. */
+  NOTICE_ERROR_EXIT_FILE,
+  /** {@link #NOTICE_ERROR_EXIT_LOG} naming the crash file; file path. */
+  NOTICE_ERROR_EXIT_LOG_FILE,
+  /** Message box after a quit for UI-thread failures; error line, crash file path. */
+  ERROR_EXIT_BOX,
+  /** Message box after a quit for UI-thread failures with no crash file; error line. */
+  ERROR_EXIT_BOX_NO_FILE,
   // Reopen with auto-refresh.
   /** Notice: a file changed on disk and its auto-refresh search runs again; the tab title. */
   NOTICE_FILE_SEARCH_RERUN,

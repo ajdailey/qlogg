@@ -2389,6 +2389,41 @@ public final class MainWindow implements MainView, ApplicationListener {
     return guide;
   }
 
+  /**
+   * Closes the user guide window, when one is open, and shows the guide through its fallback.
+   *
+   * @param reason the browser failure, one line
+   */
+  public void failGuide(String reason) {
+    if (guide != null && !guide.shell().isDisposed()) {
+      guide.fail(reason);
+    }
+  }
+
+  /**
+   * Creates a hidden top-level shell with the application icons, which a message box shown when no
+   * main window is open takes. Disposing the shell disposes the icons.
+   *
+   * @param display the Display
+   * @return the shell
+   */
+  static Shell iconShell(Display display) {
+    final Shell owner = new Shell(display, SWT.NO_TRIM);
+    final List<Image> images = Icons.load(display, Icons.Variant.DARK);
+    owner.setImages(images.toArray(new Image[0]));
+    owner.addListener(
+        SWT.Dispose,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            for (Image image : images) {
+              image.dispose();
+            }
+          }
+        });
+    return owner;
+  }
+
   // Timestamps.
 
   @Override

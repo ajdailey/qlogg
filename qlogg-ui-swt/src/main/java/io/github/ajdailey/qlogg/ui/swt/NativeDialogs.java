@@ -5,12 +5,14 @@ import org.eclipse.swt.widgets.ColorDialog;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.FileDialog;
+import org.eclipse.swt.widgets.MessageBox;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * Opens the platform's file, folder and color choosers and counts each one on its top-level shell
- * while its nested event loop runs, so {@link WindowViews} rebuilds that window only after it
- * returns. Every native chooser opens through here. Confined to the UI thread.
+ * Opens the platform's file, folder and color choosers and message boxes and counts each one on its
+ * top-level shell while its nested event loop runs, so {@link WindowViews} rebuilds that window
+ * only after it returns. Every native chooser and message box opens through here. Confined to the
+ * UI thread.
  */
 final class NativeDialogs {
   /** Shell data key: the number of native choosers open over the shell. */
@@ -28,6 +30,15 @@ final class NativeDialogs {
   }
 
   static String open(DirectoryDialog dialog) {
+    Shell top = enter(dialog.getParent());
+    try {
+      return dialog.open();
+    } finally {
+      leave(top);
+    }
+  }
+
+  static int open(MessageBox dialog) {
     Shell top = enter(dialog.getParent());
     try {
       return dialog.open();

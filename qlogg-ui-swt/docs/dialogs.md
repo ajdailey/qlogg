@@ -12,7 +12,8 @@ The dialogs (`Dialogs`, `LineNumberDialog`, `ErrorDialog`, `AboutDialog`,
 
 Dialogs open without a nested event loop: `open` returns at once and buttons
 act through listeners. The platform `FileDialog`, `DirectoryDialog` and
-`ColorDialog` are the exceptions. Modal dialogs use `APPLICATION_MODAL`; Enter
+`ColorDialog`, and the `MessageBox` of `ErrorExitBox` (the launcher's exit
+message box), are the exceptions. Modal dialogs use `APPLICATION_MODAL`; Enter
 presses the default button and Escape closes. Dialogs that remember their size
 are listed in [main-window.md](main-window.md#windows-and-placement).
 
@@ -186,7 +187,12 @@ browser, else a notice naming the copy) when:
 - a browser call throws `SWTException` or `SWTError`;
 - the page has not loaded `GuideWindow.LOAD_BOUND_MILLIS` (15 s) after the
   load request. The bound is a `UiDispatcher.timerExec`, so the UI thread does
-  not wait.
+  not wait;
+- the launcher's `UiFailures` takes a browser failure from the event loop and
+  calls `MainWindow.failGuide`. This covers WebView2, which throws its
+  initialization failure from a callback outside every browser call.
+
+Each path takes the fallback once.
 
 A failure during `create` returns null instead, and the controller takes the
 same fallback. A bound that expires during one of `GuideWindow`'s own browser

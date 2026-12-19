@@ -22,7 +22,8 @@
   </Match>
 
   <!-- The log formatter writes a logged throwable's stack trace into the
-       QLogg log, the record's purpose; nothing reaches a remote peer. -->
+       QLogg log and, through stackTrace, the owner-only crash file, the
+       purpose of both; nothing reaches a remote peer. -->
   <Match>
     <Class name="io.github.ajdailey.qlogg.launcher.LineFormatter"/>
     <Bug pattern="INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE"/>

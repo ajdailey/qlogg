@@ -341,7 +341,7 @@ class ApplicationControllerTest {
       controller.noticeUnopenedNames("Not opened: ??.txt.");
       assertEquals(List.of("WARNING Not opened: ??.txt."), log.records());
     }
-    controller.noticeErrorExit(false);
+    controller.noticeErrorExit(false, null);
     controller.execute(CommandId.ADD_FAVORITE);
     assertEquals(
         List.of(

@@ -285,7 +285,9 @@ leaves the entry a tab of the root's file
 ([filter tab sessions](filter-tabs.md#filter-tab-sessions)).
 
 `ErrorExitMarker` is the file `qlogg_error.flag` in the same directory,
-written empty through `AtomicFiles` on the UI thread when `UiFailures` quits,
-and rewritten as the line `noticeShown` once a launch shows the notice. Other
-content reads as not shown. `SettingsFile` does not handle it, so it is written
+written through `AtomicFiles` on the UI thread when `UiFailures` quits, holding
+the name of the crash file it wrote in `logs/` (`crashFile`), or empty when that
+write failed, and rewritten as the line `noticeShown` once a launch shows the
+notice. Other content reads as not shown; the launcher takes it as a crash file
+only when it has a crash file's name. `SettingsFile` does not handle it, so it is written
 even after a session or position store disabled saving.

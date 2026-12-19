@@ -113,7 +113,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `RotatedSetTest` | `--rotated` sets over real files: title, notices, Include Rotated Files, roll-over renumbering, files in another case, session marks, Search in Folder, CSV sets. Rotations every 400 ms during reload (regression: on Windows the set dropped the active file when every new file started with the same line) |
 | `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, the comment cap notice, relative paths |
 | `StateStoresTest` | Session and position keys round-tripping (time offset, sync group, columns, rotated and filter tabs, Search in Folder fields, window bounds), malformed values as defaults, the 4 MiB session load cap, file-name case rules |
-| `ErrorExitMarkerTest` | The error-exit marker's write, `markShown`, `clear`, and a write that fails |
+| `ErrorExitMarkerTest` | The error-exit marker's write, `markShown`, `clear`, and a write that fails; the crash file name a pending marker holds |
 | `ColumnFileTest` | `columns.*` keys round-tripping, 256 names per format with the least recently shown dropped, invalid entries skipped on load |
 | `ConfigStoreTest` | `qlogg.conf` per-OS defaults (`follow.keepClosed`, `monitor.watchService`, `windows-1252`), view and timestamp settings round-tripping, invalid values falling back, a refused save leaving saving on, a save over 1 MiB refused with the file kept |
 | `SettingsLocationTest` | Settings directory choice: `--settings`, the portable markers, the per-user directory per OS, `qlogg.home` |

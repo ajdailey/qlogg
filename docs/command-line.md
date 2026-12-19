@@ -28,7 +28,7 @@ qlogg -f +line:120 app.log server.log
 | `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a directory; or the window or log could not be set up, with `qlogg: <reason>` on stderr |
 | `2` | Java older than 21, an unsupported platform, not started from `qlogg.jar`, or the macOS main-thread relaunch failed |
 | `3` | The SWT natives could not be prepared or the display could not start, for example without the GTK libraries |
-| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; the session is saved unless that quit failed too |
+| `4` | A Java `Error` other than an SWT error on the UI thread, or more than 10 runtime exceptions or SWT errors there within 1 s, ended the run; the session is saved unless that quit failed too, and the error goes to a crash file in `logs` ([Sessions](user-guide.md#sessions-recent-files-and-favorites)) |
 
 ## Windows launchers
 

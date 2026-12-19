@@ -14,7 +14,7 @@ module except the bootstrap, so it holds the architecture rules.
 | `PlatformSetup` | `user.home` and the WebView2 data folder |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
-| `UiFailures` | The Display's runtime-exception and error handlers |
+| `UiFailures`, `GuideFailures`, `CrashLog`, `ExitNotice` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the exit message box |
 | `LogConfigurator`, `StderrHandler`, `RecentHandler`, `FileRelayHandler`, `LogFileHandler`, `LineFormatter`, `RetainingLogManager` | Logging |
 | `FileLog` | The debug log file (`LogFiles`) and pruning |
 | `UnopenedNames` | Command-line names a launch does not open, and the message |
@@ -30,7 +30,7 @@ from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
 | 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
-| 4 | `UiFailures` quit the application |
+| 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
 `Main` calls `System.exit` only for a nonzero status, which arises before the
 Display exists or, for 4, after the quit. After a normal close `main` returns
@@ -163,7 +163,9 @@ window is open, so a caller reading them through a pipe reaches the end;
    When `qlogg_error.flag` exists, the session's tabs and windows are skipped
    (see [UI-thread failures](#ui-thread-failures)).
 10. Runs the event loop (`Gui.loop`) until every window is disposed, or until
-    a quit `UiFailures` ran throws, then disposes the Display and returns.
+    a quit `UiFailures` ran throws. After a `UiFailures` quit that did not
+    throw it shows the exit message box. Then it disposes the Display and
+    returns.
 
 The instance saves the tab list only when it holds the session lock and
 restored the session; `-m` never takes the lock. New Window goes through the
@@ -211,25 +213,53 @@ It then closes the `InstanceServer`, which deletes the endpoint file.
 (`Display.setRuntimeExceptionHandler`, `setErrorHandler`), which SWT calls for
 a failure of a listener, `asyncExec` or timer task; the event loop passes it
 any failure out of `readAndDispatch` as well. Each failure is logged at ERROR
-with its stack, so the recent-log warning marker shows, and the loop continues.
-More than 10 runtime exceptions within 1 s, or any `Error`, writes
-`qlogg_error.flag` in the settings directory (`ErrorExitMarker`), runs
-`WindowSet.quit` once and makes `Gui.run` return 4. That quit saves the session
-and shows no dialog. A failure during the quit is logged and starts no second
-one. When the quit throws, `UiFailures` logs it at ERROR and the loop ends at
-once with status 4 and the marker written; the session is not saved; disposing
-the Display disposes the windows left open. The marker write runs on the UI
-thread without SWT, because a dialog or a worker may not run after an `Error`.
+with its stack, so the recent-log warning marker shows.
+
+| Failure | Action |
+|---|---|
+| Runtime exception or `SWTError` | The loop continues |
+| Runtime exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `GuideFailures` calls `MainWindow.failGuide` on every open main window: an open guide window closes and the guide opens through its fallback, once ([User guide window](../qlogg-ui-swt/docs/dialogs.md#user-guide-window)). The loop continues |
+| More than 10 runtime exceptions or `SWTError`s within 1 s | Quit |
+| Any other `Error` (`VirtualMachineError`, `LinkageError` and the rest) | Quit |
+
+The browser row exists because WebView2 throws its initialization failure
+(`Aborting Edge initialization after 5 retries`) from a callback in the event
+loop, outside every `GuideWindow` call. `GuideFailures` holds the
+`MainWindowSlot`s, so it reaches a window a win32 theme switch rebuilt.
+
+The quit, on the UI thread and in order:
+
+1. `CrashLog` writes the failure's stack to
+   `<settings>/logs/crash-<yyyyMMdd'T'HHmmssSSS'Z'>-<pid>.log`, owner-only,
+   with or without `-l`, and deletes the crash files past the newest 10. A
+   failed write logs a WARN and the quit goes on. `FileLog.prune` leaves crash
+   files alone.
+2. `ErrorExitMarker` writes `qlogg_error.flag` in the settings directory,
+   holding the crash file's name.
+3. `WindowSet.quit` runs once and `Gui.run` returns 4. That quit saves the
+   session and shows no dialog. A failure during the quit is logged and starts
+   no second one.
+4. Once the windows have closed, `Gui` shows the `ExitNotice`, by default
+   `ErrorExitBox`: a native message box with the error on one line and the
+   crash file (`ERROR_EXIT_BOX`), over a hidden shell from
+   `MainWindow.iconShell`. A failure to show it logs a WARN.
+
+When the quit throws, `UiFailures` logs it at ERROR and the loop ends at once
+with status 4, the crash file and the marker written, the session not saved and
+no message box; disposing the Display disposes the windows left open. The crash
+file and the marker are written on the UI thread without SWT, because a dialog
+or a worker may not run after an `Error`.
 
 `Gui.run` reads the marker before the Display opens:
 
-| Launch | Session tabs | Notice, when the marker is empty | Marker afterwards |
+| Launch | Session tabs | Notice, when the marker is pending | Marker afterwards |
 |---|---|---|---|
-| Restores the session, without `-m` | Skipped | `NOTICE_ERROR_EXIT` | Deleted |
-| Restores the session, with `-m` | Skipped | `NOTICE_ERROR_EXIT` | `noticeShown` |
-| Does not restore (files given, or `-n`) | Not loaded | `NOTICE_ERROR_EXIT_LOG`, which claims no skipped tabs | `noticeShown` |
+| Restores the session, without `-m` | Skipped | `NOTICE_ERROR_EXIT_FILE`, or `NOTICE_ERROR_EXIT` without a crash file | Deleted |
+| Restores the session, with `-m` | Skipped | `NOTICE_ERROR_EXIT_FILE`, or `NOTICE_ERROR_EXIT` without a crash file | `noticeShown` |
+| Does not restore (files given, or `-n`) | Not loaded | `NOTICE_ERROR_EXIT_LOG_FILE`, or `NOTICE_ERROR_EXIT_LOG` without a crash file; neither claims skipped tabs | `noticeShown` |
 
-A marker holding `noticeShown` shows no notice. A launch that skips the tabs
+A marker holding `noticeShown` shows no notice. The `_FILE` notices name the
+crash file; a marker naming anything but a `CrashLog` name counts as none. A launch that skips the tabs
 loads no `qlogg_session.conf`: no tabs, further windows, Always on Top or
 dropped-comment notice. It opens the command-line files and owns the session
 as a restoring launch does, so its quit replaces the saved tabs. Settings,

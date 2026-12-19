@@ -2185,10 +2185,17 @@ public final class ApplicationController
    * Shows the notice that the last run closed after an internal error.
    *
    * @param tabsSkipped true when this launch did not restore the session's tabs
+   * @param crashFile the last run's crash file, or null for none
    */
-  public void noticeErrorExit(boolean tabsSkipped) {
-    view.queueNotice(
-        (tabsSkipped ? UiText.NOTICE_ERROR_EXIT : UiText.NOTICE_ERROR_EXIT_LOG).text());
+  public void noticeErrorExit(boolean tabsSkipped, Path crashFile) {
+    if (crashFile == null) {
+      view.queueNotice(
+          (tabsSkipped ? UiText.NOTICE_ERROR_EXIT : UiText.NOTICE_ERROR_EXIT_LOG).text());
+    } else {
+      view.queueNotice(
+          (tabsSkipped ? UiText.NOTICE_ERROR_EXIT_FILE : UiText.NOTICE_ERROR_EXIT_LOG_FILE)
+              .format(crashFile));
+    }
   }
 
   /**

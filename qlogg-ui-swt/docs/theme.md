@@ -83,8 +83,8 @@ while open, Marks List while a comment edit is open, the scratchpad while a
 transform runs. Disposing any of them would drop the user's input or the
 dialog's result. It also waits while any other window shows a modal or native
 chooser (`ModalShells.shown`): the new shell could open over it and leave it out
-of reach. Every `FileDialog`, `DirectoryDialog` and `ColorDialog` opens through
-`NativeDialogs`, which counts it on its top-level shell.
+of reach. Every `FileDialog`, `DirectoryDialog`, `ColorDialog` and `MessageBox`
+opens through `NativeDialogs`, which counts it on its top-level shell.
 
 `WindowViews` records the side each window was built under and rebuilds a
 window only while that side differs from the current one: a switch and back

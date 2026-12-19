@@ -28,10 +28,11 @@ import org.slf4j.LoggerFactory;
  * browser loads only the guide's file: every other location, a web address included, is refused,
  * and anchors within the page work.
  *
- * <p>An {@link SWTException} or {@link SWTError} from a browser call, or a page not loaded within
- * {@link #LOAD_BOUND_MILLIS} of a load request, closes the window and passes the guide's file to
- * the fallback; no browser exception reaches the caller. The bound runs on {@link
- * UiDispatcher#timerExec}, so the UI thread never waits for the browser.
+ * <p>An {@link SWTException} or {@link SWTError} from a browser call, a page not loaded within
+ * {@link #LOAD_BOUND_MILLIS} of a load request, or a browser failure the event loop reports through
+ * {@link MainWindow#failGuide}, closes the window and passes the guide's file to the fallback,
+ * once; no browser exception reaches the caller. The bound runs on {@link UiDispatcher#timerExec},
+ * so the UI thread never waits for the browser.
  *
  * <p>A bound that expires while this window's own browser or shell call is on the stack closes the
  * window after that call returns: on Cocoa an SWT timer runs inside any nested run loop a native
@@ -210,9 +211,11 @@ final class GuideWindow {
 
   /**
    * Closes the window once and hands the guide's file to the fallback, or defers that until this
-   * window's own call returns.
+   * window's own call returns. Does nothing once the window failed or closed.
+   *
+   * @param reason the failure, one line
    */
-  private void fail(String reason) {
+  void fail(String reason) {
     if (failed || shell.isDisposed()) {
       return;
     }

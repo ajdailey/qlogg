@@ -14,10 +14,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The file {@code qlogg_error.flag} in the settings directory, present after a run that quit for
- * UI-thread failures: empty until a launch shows the notice, then the line {@value #SHOWN}. A
- * launch that would restore the session and finds it does not restore the saved session's tabs.
- * Blocking; a failure is logged at WARN and not thrown. Uses no SWT and starts no thread, so the
- * failure handler can call {@link #write} on the UI thread.
+ * UI-thread failures: the crash file's name, or empty when none was written, until a launch shows
+ * the notice, then the line {@value #SHOWN}. A launch that would restore the session and finds it
+ * does not restore the saved session's tabs. Blocking; a failure is logged at WARN and not thrown.
+ * Uses no SWT and starts no thread, so the failure handler can call {@link #write} on the UI
+ * thread.
  */
 public final class ErrorExitMarker {
   /** The file name in the settings directory. */
@@ -38,6 +39,9 @@ public final class ErrorExitMarker {
 
   private static final Logger LOG = LoggerFactory.getLogger(ErrorExitMarker.class);
 
+  /** Bytes read from the file. */
+  private static final int MAX_BYTES = 256;
+
   private final SettingsLocation location;
 
   /**
@@ -55,7 +59,18 @@ public final class ErrorExitMarker {
    * @return false when the write failed
    */
   public boolean write() {
-    return write(new byte[0]);
+    return write((String) null);
+  }
+
+  /**
+   * Writes the marker atomically holding a crash file's name, creating a per-user directory first.
+   *
+   * @param crashFile the crash file's name in the logs folder, or null for none
+   * @return false when the write failed
+   */
+  public boolean write(String crashFile) {
+    return write(
+        crashFile == null ? new byte[0] : (crashFile + "\n").getBytes(StandardCharsets.UTF_8));
   }
 
   /**
@@ -91,18 +106,36 @@ public final class ErrorExitMarker {
    * @return the state; {@link State#ABSENT} when the file is missing or cannot be read
    */
   public State read() {
-    try (InputStream in = Files.newInputStream(SafePaths.child(location.directory(), FILE))) {
-      String text = new String(in.readNBytes(SHOWN.length() + 2), StandardCharsets.US_ASCII);
-      return SHOWN.equals(text.strip()) ? State.SHOWN : State.PENDING;
-    } catch (NoSuchFileException e) {
+    String text = content();
+    if (text == null) {
       return State.ABSENT;
+    }
+    return SHOWN.equals(text) ? State.SHOWN : State.PENDING;
+  }
+
+  /**
+   * Returns the crash file's name a pending marker holds.
+   *
+   * @return the name, unchecked; null when the marker is absent, shown or empty
+   */
+  public String crashFile() {
+    String text = content();
+    return text == null || text.isEmpty() || SHOWN.equals(text) ? null : text;
+  }
+
+  /** Returns the file's first {@link #MAX_BYTES} bytes, stripped, or null when it is absent. */
+  private String content() {
+    try (InputStream in = Files.newInputStream(SafePaths.child(location.directory(), FILE))) {
+      return new String(in.readNBytes(MAX_BYTES), StandardCharsets.UTF_8).strip();
+    } catch (NoSuchFileException e) {
+      return null;
     } catch (IOException e) {
       LOG.warn(
           "Cannot read {} in {}: {}",
           FILE,
           LogText.oneLine(location.directory()),
           LogText.oneLine(e.getMessage()));
-      return State.ABSENT;
+      return null;
     }
   }
 
