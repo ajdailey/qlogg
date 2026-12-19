@@ -160,7 +160,7 @@ false. Help > User Guide then opens the guide outside the embedded browser
 | `FileConfinement` | Windows | macOS | Linux |
 |---|---|---|---|
 | `confineHome` | nothing | nothing | sets `user.home` to the settings directory outside per-user mode |
-| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir` to the WebView2 data folder `BrowserData.folder` creates, and adds one inheritable full-access ALLOW entry for the user (`Accounts.user`, never the folder's owner) unless one already lets the user write; WebView2 writes the folder as the unelevated user even under an elevated QLogg | returns true | returns true |
+| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir` to the WebView2 data folder `BrowserData.folder` creates, and adds one inheritable full-access ALLOW entry for the user (`Accounts.user`, never the folder's owner) unless one already lets the user write. When it adds the entry, or a directory directly inside lacks a user write entry, it first deletes the folder's contents without following links, since Windows does not pass a new inheritable entry to existing children. A DENY write entry naming the user fails it before any delete; a DENY entry for a group (Everyone, Users) is not checked, since Java cannot test the token's group membership. WebView2 writes the folder as the unelevated user even under an elevated QLogg | returns true | returns true |
 | `embedsGuide` | true | true | per-user mode only |
 
 `OsTraits.description()` is the About line: `os.name`, `os.version` and
