@@ -159,7 +159,10 @@ created: `apply` marks every shell it runs on. SWT 3.135.0 gives the list
 it, and the themed list draws the white-on-white row under light too. Outside a
 colored dialog, `ListHook.before` therefore clears the theme at the list's
 first message under light after a dark one (`AllowDarkModeForWindow` false,
-`SetWindowTheme` with no theme).
+`SetWindowTheme` with no theme). SWT 3.136.0 clears that theme itself at the
+first drop-down after the display turns light (`Combo.updateDropDownTheme`);
+the hook stays, and the selected row reads the same with either version
+(measured on build 26300).
 
 Disposing the combo restores the window procedure. A `SWT.SIMPLE` combo is left
 native. If an SWT upgrade drops a member, one WARN is logged, the native

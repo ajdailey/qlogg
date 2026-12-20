@@ -161,7 +161,10 @@ frame (`SWP_FRAMECHANGED`), where its scroll bars draw:
 The table is read from SWT 3.135.0 source (`createHandle` of `Scrollable`,
 `Tree`, `Table`, `Combo` and `Slider`, `OS.setTheme`). An unthemed scroll bar
 keeps the side of its creation (the log view track `#f0f0f0` under dark until
-the rebuild).
+the rebuild). SWT 3.136.0 gives a `List` created under dark `DarkMode_Explorer`
+without `AllowDarkModeForWindow` (`List.maybeEnableDarkSystemTheme`); `follow`
+keeps the row above, and a list's selected row stays readable under dark and
+light with either version (measured on build 26300).
 
 - Main windows: `Win32ThemeFollow` themes every `Slider`, `Tree`, `Table` and
   scrolled `Canvas`, so the log views' scroll bars change at once. Fields,
