@@ -140,6 +140,11 @@ class FolderSearchControllerTest {
     }
 
     @Override
+    public void endNotice(String message) {
+      notices.remove(message);
+    }
+
+    @Override
     public void setActive() {
       active++;
     }

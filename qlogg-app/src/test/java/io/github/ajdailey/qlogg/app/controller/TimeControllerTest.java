@@ -463,7 +463,7 @@ class TimeControllerTest {
 
   @Test
   void escDuringAGoToTimeLeavesLoadingForTheSecondPress() throws Exception {
-    DocumentController document = growingDocument("k.log");
+    final DocumentController document = growingDocument("k.log");
     fixture.application.setFocusedView(document);
     document.time().goToTime(nanos(BASE.plusSeconds(20)));
     fixture.application.execute(CommandId.STOP);
@@ -475,9 +475,17 @@ class TimeControllerTest {
 
     fixture.application.execute(CommandId.STOP);
     assertTrue(document.document().status().loadingStopped());
-    assertEquals(
-        UiText.NOTICE_LOADING_STOPPED.format(document.document().index().lineCount()),
-        fixture.view.lastNotice());
+    cpu.countDown();
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !document.state().indexing()
+                && UiText.NOTICE_LOADING_STOPPED
+                    .format(document.document().index().lineCount())
+                    .equals(fixture.view.lastNotice());
+          }
+        });
   }
 
   /**

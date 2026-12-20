@@ -37,7 +37,9 @@ final class WindowsFileConfinement implements FileConfinement {
     try {
       Path folder = data.folder();
       System.setProperty(EDGE_DATA_DIR, folder.toString());
-      grant(folder, System.getProperty("user.name"));
+      if (grant(folder, System.getProperty("user.name"))) {
+        data.cleared(folder);
+      }
       return true;
     } catch (IOException | UnsupportedOperationException | SecurityException e) {
       data.failed(e.toString());
@@ -67,13 +69,14 @@ final class WindowsFileConfinement implements FileConfinement {
    * @param name the user's account name, as in {@code user.name}; resolved through {@link
    *     Accounts#user}, never taken from the folder's owner, which is {@code
    *     BUILTIN\Administrators} for a folder an elevated process created
+   * @return true when everything inside the folder was deleted
    * @throws IOException when the name does not resolve, a DENY entry names the user, an entry
    *     inside cannot be deleted, or an ACL cannot be read or written
    */
-  static void grant(Path folder, String name) throws IOException {
+  static boolean grant(Path folder, String name) throws IOException {
     AclFileAttributeView view = Files.getFileAttributeView(folder, AclFileAttributeView.class);
     if (view == null) {
-      return;
+      return false;
     }
     UserPrincipal user = Accounts.user(folder.getFileSystem(), name);
     List<AclEntry> acl = new ArrayList<AclEntry>(view.getAcl());
@@ -92,11 +95,11 @@ final class WindowsFileConfinement implements FileConfinement {
       }
     }
     if (granted && childrenWritable(folder, user)) {
-      return;
+      return false;
     }
     clear(folder);
     if (granted) {
-      return;
+      return true;
     }
     int at = 0;
     while (at < acl.size() && acl.get(at).type() == AclEntryType.DENY) {
@@ -111,6 +114,7 @@ final class WindowsFileConfinement implements FileConfinement {
             .setFlags(INHERIT)
             .build());
     view.setAcl(acl);
+    return true;
   }
 
   private static boolean allowsWrites(AclEntry entry, UserPrincipal user) {

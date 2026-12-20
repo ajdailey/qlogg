@@ -33,4 +33,12 @@ public interface NotificationService {
    * @param message one line
    */
   void queueNotice(String message);
+
+  /**
+   * Ends a notice: it leaves the status bar when showing, or the queue when waiting ({@link
+   * NoticeQueue#end}). Does nothing when it is neither.
+   *
+   * @param message the notice as shown
+   */
+  void endNotice(String message);
 }

@@ -60,6 +60,7 @@ view's `Line` only shows it.
 | Call | Use for | Shows |
 |---|---|---|
 | `NotificationService.showNotice` (`NoticeQueue.showNow`) | The result of the user's own command, prompt answer or click in the window, including a worker's result for it | At once. A queued notice it replaces goes back to the front of the waiting ones and later shows for a full 8 s; a `showNotice` notice it replaces is dropped |
+| `NotificationService.endNotice` (`NoticeQueue.end`) | A notice whose subject ended: Stop Loading's notice once a reloaded tab's load completes | Removes it from the line, or from the waiting ones |
 | `NotificationService.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup (error exit, unopened names, dropped comments), a launch, handoff or session file that does not open, session marks and filter tabs not restored, a rotated set's left-out files, file changes and the reopen after one, follow stopped by a trigger, trigger, record and filter tab growth limits, a Search in Folder set dropped | After the notices before it, in arrival order |
 
 - A notice equal to the one showing or one waiting is not added again. When it

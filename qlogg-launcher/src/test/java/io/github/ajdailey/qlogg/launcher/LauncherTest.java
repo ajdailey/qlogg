@@ -22,8 +22,12 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -262,6 +266,52 @@ class LauncherTest {
     assertTrue(
         PlatformSetup.apply(
             OsTraits.of("Linux"), new SettingsLocation(SettingsMode.PER_USER, temp)));
+  }
+
+  /** A cleared WebView2 data folder logs one INFO line naming it. */
+  @Test
+  void aClearedBrowserDataFolderLogsOneInfoLine() {
+    final Path folder = temp.resolve("cache").resolve("webview2");
+    FileConfinement clearing =
+        new FileConfinement() {
+          @Override
+          public void confineHome(boolean perUser, Path settings) {}
+
+          @Override
+          public boolean placeBrowserData(BrowserData data) {
+            data.cleared(folder);
+            return true;
+          }
+
+          @Override
+          public boolean embedsGuide(boolean perUser) {
+            return true;
+          }
+        };
+    final List<String> records = new ArrayList<String>();
+    Handler capture =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            records.add(record.getLevel().getName() + " " + record.getMessage());
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    Logger logger = Logger.getLogger(PlatformSetup.class.getName());
+    logger.addHandler(capture);
+    try {
+      assertTrue(PlatformSetup.apply(clearing, new SettingsLocation(SettingsMode.PER_USER, temp)));
+    } finally {
+      logger.removeHandler(capture);
+    }
+    assertEquals(
+        List.of("INFO Cleared WebView2 data folder " + folder + " to give the user write access"),
+        records);
   }
 
   private static void assertWebView2(Path settings, SettingsLocation location) {

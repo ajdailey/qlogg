@@ -154,7 +154,8 @@ is true on macOS for its default case-insensitive volumes.
 `PlatformSetup` calls `confineHome` and `placeBrowserData` on every system
 before the Display exists. `placeBrowserData` throws nothing: on a failure it
 calls `BrowserData.failed`, where `PlatformSetup` logs one WARN, and returns
-false. Help > User Guide then opens the guide outside the embedded browser
+false. A delete of the folder's contents calls `BrowserData.cleared`, where
+`PlatformSetup` logs one INFO line. Help > User Guide then opens the guide outside the embedded browser
 (`UserGuide.embedded`).
 
 | `FileConfinement` | Windows | macOS | Linux |

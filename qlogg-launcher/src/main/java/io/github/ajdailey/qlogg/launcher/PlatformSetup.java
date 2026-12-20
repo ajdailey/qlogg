@@ -24,8 +24,8 @@ final class PlatformSetup {
   /**
    * Keeps the files GTK SWT and the user guide's WebView2 browser write inside the settings
    * directory ({@link FileConfinement}): the WebView2 data folder is {@code
-   * <settings>/cache/webview2}, created here on Windows. A folder that cannot be prepared logs one
-   * WARN.
+   * <settings>/cache/webview2}, created here on Windows. A cleared folder logs one INFO line, and a
+   * folder that cannot be prepared one WARN.
    *
    * @param os the system
    * @param settings the settings directory
@@ -53,6 +53,13 @@ final class PlatformSetup {
                 SafePaths.child(SafePaths.child(settings.directory(), UserGuide.FOLDER), WEBVIEW2);
             SafePaths.settingsDirectory(folder);
             return folder;
+          }
+
+          @Override
+          public void cleared(Path folder) {
+            LOG.info(
+                "Cleared WebView2 data folder {} to give the user write access",
+                LogText.oneLine(folder));
           }
 
           @Override

@@ -47,7 +47,8 @@ loads `qlogg.conf`. Before the load, `PlatformSetup` sets, from
 | `user.home` | Explicit and portable mode, Linux | The settings directory | GTK SWT writes `.swt/trims.prefs` there |
 | `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2`, created and granted to the user | The user guide's WebView2 browser keeps its data in the settings directory |
 
-When the folder cannot be created or granted, `PlatformSetup.apply` logs a WARN
+When the grant deletes the folder's contents, `PlatformSetup.apply` logs one
+INFO line. When the folder cannot be created or granted, it logs a WARN
 and returns false; `Launcher` passes that to `Gui.withBrowserData`, and Help >
 User Guide opens the guide outside the embedded browser without creating a
 `Browser`.

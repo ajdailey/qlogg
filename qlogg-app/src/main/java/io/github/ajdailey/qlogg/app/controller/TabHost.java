@@ -127,6 +127,11 @@ final class TabHost
   }
 
   @Override
+  public void endNotice(String message) {
+    view.endNotice(message);
+  }
+
+  @Override
   public SearchOptions initialOptions() {
     return window.initialOptions();
   }

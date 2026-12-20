@@ -733,6 +733,11 @@ class WindowSetTest {
               }
 
               @Override
+              public void cleared(Path folder) {
+                throw new AssertionError("cleared() called");
+              }
+
+              @Override
               public void failed(String reason) {
                 failures.add(reason);
               }

@@ -225,6 +225,14 @@ worker, and the copies and saves of both views. It also stops loading:
 indexing ends and growth stays unindexed until a reload. While a go to time
 runs, `STOP` cancels only that and leaves loading for the next press.
 
+A stop during an indexing pass shows `Loading stopped at <n> lines.`
+(`StopNotice`) at the first flush after the pass ends, so `<n>` is the line
+count of the final index, the count the position field shows. The pass
+publishes the lines it appended since its last snapshot when it ends, so a
+count read at the stop can be up to one publish interval short. The tab a
+reload or reopen puts in its place ends that notice (`endNotice`) once its own
+load completes.
+
 ### Follow
 
 Follow (`F`, `F10`, `setFollowing`) scrolls to the last line at each flush and

@@ -1389,6 +1389,7 @@ public final class ApplicationController
     LabelState labels = old.labels();
     takeTab(old, replacement);
     replacement.mapHistory(carried.map());
+    replacement.replaces(old);
     if (kept) {
       replacement.restore(labels, document.marks().size() > 0);
       if (!carried.marksComplete()) {

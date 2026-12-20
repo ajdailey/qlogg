@@ -1916,6 +1916,13 @@ public final class MainWindow implements MainView, ApplicationListener {
     }
   }
 
+  @Override
+  public void endNotice(String message) {
+    if (!shell.isDisposed()) {
+      notices.end(message);
+    }
+  }
+
   /**
    * Takes over another window's notices, the one showing included, and gives it this window's.
    *

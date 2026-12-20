@@ -40,6 +40,11 @@ class FileConfinementTest {
     }
 
     @Override
+    public void cleared(Path folder) {
+      throw new AssertionError("cleared() called");
+    }
+
+    @Override
     public void failed(String reason) {
       throw new AssertionError("failed() called: " + reason);
     }
@@ -53,8 +58,9 @@ class FileConfinementTest {
 
   /**
    * A folder with inheritance removed and the user at read and execute, as under a protected
-   * installation folder, gets one full-access entry for the user and becomes writable; a second
-   * call leaves the ACL unchanged. CI runners are elevated, so the folder's owner is not the user.
+   * installation folder, gets one full-access entry for the user and becomes writable, and the
+   * clear is reported; a second call leaves the ACL unchanged and reports none. CI runners are
+   * elevated, so the folder's owner is not the user.
    */
   @Test
   @EnabledOnOs(OS.WINDOWS)
@@ -86,11 +92,17 @@ class FileConfinementTest {
             }
           });
       final List<String> failures = new ArrayList<String>();
+      final List<Path> clears = new ArrayList<Path>();
       FileConfinement.BrowserData data =
           new FileConfinement.BrowserData() {
             @Override
             public Path folder() {
               return folder;
+            }
+
+            @Override
+            public void cleared(Path cleared) {
+              clears.add(cleared);
             }
 
             @Override
@@ -104,9 +116,11 @@ class FileConfinementTest {
           Files.createDirectories(folder.resolve("EBWebView")).resolve("after.txt"), "mock");
       List<AclEntry> granted = view.getAcl();
       assertEquals(1, writeEntries(granted, user), granted.toString());
+      assertEquals(List.of(folder), clears);
 
       assertTrue(windows.placeBrowserData(data), failures.toString());
       assertEquals(granted, view.getAcl());
+      assertEquals(List.of(folder), clears);
       assertEquals(List.of(), failures);
     } finally {
       view.setAcl(
@@ -154,8 +168,10 @@ class FileConfinementTest {
       List<AclEntry> granted = view.getAcl();
       assertEquals(1, writeEntries(granted, user), granted.toString());
       Path created = Files.writeString(Files.createDirectories(sub).resolve("new.txt"), "mock");
+      assertEquals(List.of(folder), data.clears);
 
       assertTrue(windows.placeBrowserData(data), data.failures.toString());
+      assertEquals(List.of(folder), data.clears);
       assertTrue(Files.exists(created));
       assertEquals(granted, view.getAcl());
       assertEquals(List.of(), data.failures);
@@ -186,6 +202,7 @@ class FileConfinementTest {
       List<AclEntry> acl = Files.getFileAttributeView(folder, AclFileAttributeView.class).getAcl();
       assertEquals(1, writeEntries(acl, user), acl.toString());
       Files.writeString(Files.createDirectories(child).resolve("new.txt"), "mock");
+      assertEquals(List.of(folder), data.clears);
       assertEquals(List.of(), data.failures);
     } finally {
       open(folder, user);
@@ -212,15 +229,17 @@ class FileConfinementTest {
       Recorder data = new Recorder(folder);
       assertFalse(OsTraits.of("Windows 11").confinement().placeBrowserData(data));
       assertEquals(1, data.failures.size(), data.failures.toString());
+      assertEquals(List.of(), data.clears);
       assertTrue(Files.exists(file));
     } finally {
       open(folder, user);
     }
   }
 
-  /** Returns the folder and records each failure. */
+  /** Returns the folder and records each clear and failure. */
   private static final class Recorder implements FileConfinement.BrowserData {
     final List<String> failures = new ArrayList<String>();
+    final List<Path> clears = new ArrayList<Path>();
     private final Path folder;
 
     Recorder(Path folder) {
@@ -230,6 +249,11 @@ class FileConfinementTest {
     @Override
     public Path folder() {
       return folder;
+    }
+
+    @Override
+    public void cleared(Path cleared) {
+      clears.add(cleared);
     }
 
     @Override

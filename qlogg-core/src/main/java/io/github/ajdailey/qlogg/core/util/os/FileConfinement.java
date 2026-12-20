@@ -28,7 +28,7 @@ public interface FileConfinement {
    * writes the folder as that user even when QLogg runs elevated. Returns true elsewhere without
    * touching {@code data}.
    *
-   * @param data names and creates the folder, and receives a failure
+   * @param data names and creates the folder, and receives a clear or a failure
    * @return true when the embedded browser may use the folder; false after {@link
    *     BrowserData#failed}
    */
@@ -44,7 +44,7 @@ public interface FileConfinement {
    */
   boolean embedsGuide(boolean perUser);
 
-  /** Names the WebView2 data folder and receives a failure to prepare it. */
+  /** Names the WebView2 data folder and receives a clear of it or a failure to prepare it. */
   interface BrowserData {
     /**
      * Returns the folder, created.
@@ -53,6 +53,14 @@ public interface FileConfinement {
      * @throws IOException when the folder cannot be named or created
      */
     Path folder() throws IOException;
+
+    /**
+     * Receives notice that everything inside the folder was deleted, so WebView2 recreates it
+     * writable by the user; called at most once per {@link #placeBrowserData}.
+     *
+     * @param folder the folder
+     */
+    void cleared(Path folder);
 
     /**
      * Receives the reason the folder cannot be used; called at most once per {@link

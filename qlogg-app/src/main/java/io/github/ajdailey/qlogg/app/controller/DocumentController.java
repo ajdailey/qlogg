@@ -117,6 +117,7 @@ public final class DocumentController extends LineViewController {
   private final AtomicLong indexStarted = new AtomicLong();
 
   private final AtomicBoolean trimMarks = new AtomicBoolean();
+  private final StopNotice stopNotice;
   private final Events events = new Events();
   private final UiUpdateQueue updates;
   private final SearchController search;
@@ -207,6 +208,7 @@ public final class DocumentController extends LineViewController {
       Derivation derivation) {
     super(document, workers, ui, clipboard, notifications, activity, budget);
     this.document = document;
+    this.stopNotice = new StopNotice(notifications);
     this.time = new TimeController(this);
     this.folds = new FoldMap(budget);
     this.columns = new ColumnController(this);
@@ -290,6 +292,9 @@ public final class DocumentController extends LineViewController {
             index.indexedBytes(),
             (System.nanoTime() - started) / 1_000_000,
             index.sparse() ? ", sparse" : "");
+      }
+      if (outcome == OperationOutcome.COMPLETED) {
+        stopNotice.loaded();
       }
       if (outcome == OperationOutcome.COMPLETED && trimMarks.compareAndSet(true, false)) {
         document.marks().removeFrom(document.index().lineCount());
@@ -440,8 +445,19 @@ public final class DocumentController extends LineViewController {
   }
 
   /**
+   * Ends the replaced tab's stop notice once this document's load completes. Call on the UI thread
+   * before {@link #start}.
+   *
+   * @param old the replaced tab's controller
+   */
+  void replaces(DocumentController old) {
+    stopNotice.replaces(old.stopNotice.shown());
+  }
+
+  /**
    * Cancels a go to time, a mark toggle, a mark step and the copies and saves of both views. Unless
-   * a go to time was running, also stops loading; growth stays unindexed until a reload.
+   * a go to time was running, also stops loading; growth stays unindexed until a reload. Stopping a
+   * running pass shows its notice ({@link StopNotice}) when the pass ends.
    */
   public void stop() {
     boolean searching = time.running();
@@ -452,8 +468,7 @@ public final class DocumentController extends LineViewController {
     cancelExports();
     filtered.cancelExports();
     if (!searching && document.stopIndexing()) {
-      notifications()
-          .showNotice(UiText.NOTICE_LOADING_STOPPED.format(document.index().lineCount()));
+      stopNotice.stopped();
     }
     updates.post();
   }
@@ -1451,6 +1466,7 @@ public final class DocumentController extends LineViewController {
     }
     state = buildState(status);
     fireState(state);
+    stopNotice.flushed(status.indexing(), index.lineCount());
     refreshRows(count);
     overview.refresh();
     search.appended();

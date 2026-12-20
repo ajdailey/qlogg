@@ -552,4 +552,9 @@ public final class MainWindowSlot implements MainView {
   public void queueNotice(String message) {
     view.queueNotice(message);
   }
+
+  @Override
+  public void endNotice(String message) {
+    view.endNotice(message);
+  }
 }
