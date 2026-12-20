@@ -17,7 +17,7 @@ class UnopenedNamesTest {
   @TempDir Path temp;
 
   private StartupRequest request(SessionMode session) {
-    // The DataSync+ log monitor's launch: -f --window-width 1200 --window-height 720.
+    // A log-monitor launch script's launch: -f --window-width 1200 --window-height 720.
     return new StartupRequest(
         List.of(new FileRequest(temp.resolve("zz.txt"), 0)),
         true,

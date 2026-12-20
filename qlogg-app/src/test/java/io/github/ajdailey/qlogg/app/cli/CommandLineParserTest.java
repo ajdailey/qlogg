@@ -26,7 +26,7 @@ class CommandLineParserTest {
   }
 
   @Test
-  void dataSyncMonitorLogCommandLine() throws Exception {
+  void monitorScriptCommandLine() throws Exception {
     Path file = CWD.getRoot().resolve("var").resolve("log").resolve("app.log");
     CommandLine line = parse("-m", "-f", file.toString());
     assertEquals(CommandLine.Action.RUN, line.action());

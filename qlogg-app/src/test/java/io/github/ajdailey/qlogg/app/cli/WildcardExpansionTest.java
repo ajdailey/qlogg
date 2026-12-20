@@ -17,7 +17,7 @@ class WildcardExpansionTest {
             new String[] {"-m", "D:\\n\\zz.txt", "D:\\n\\\u65e5\u672c.txt"},
             JAR + " -m D:\\n\\??.txt",
             JAR));
-    // The DataSync+ log monitor's command line.
+    // A log-monitor launch script's command line.
     assertEquals(
         List.of("D:\\n\\??.txt"),
         WildcardExpansion.patterns(
