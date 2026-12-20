@@ -43,7 +43,7 @@ button face.
 
 `Win32ChromeColors` reads `DialogColors.nativeDark` at its first `apply` and
 keeps it, one instance per window: the side the window's controls were created
-under, also while the window waits for a rebuild. SWT 3.135.0 gives a `Text`
+under, also while the window waits for a rebuild. SWT 3.136.0 gives a `Text`
 the `DarkMode_Explorer` theme when a color is set on it under the dark setting
 and never removes it, and that field draws `#212121` under light colors. So,
 until `Win32FieldTheme` changes a field's theme (below):
@@ -113,7 +113,7 @@ sets:
 - The top row's separators: a `Label` with `SWT.SEPARATOR` draws an etched
   pair, 1 px `#a0a0a0` and 1 px `#ffffff`, whatever its colors.
 - A table header under dark dialog colors: once `setHeaderBackground` is set,
-  SWT 3.135.0 custom-draws the header with `DrawText`, no `DT_END_ELLIPSIS`, 6
+  SWT 3.136.0 custom-draws the header with `DrawText`, no `DT_END_ELLIPSIS`, 6
   px in from each column edge, and aligns column 0 by the column's style while
   win32 draws column 0's cells left. Every QLogg table creates column 0
   `SWT.LEFT` (`TableColumn.setAlignment` ignores column 0 on win32) and opens
@@ -154,7 +154,7 @@ The hook reads the side at each message: a dialog combo follows its dialog
 recolored at a live switch, and a main window combo reads
 `DialogColors.nativeDark`, applied at the next paint.
 `Win32DialogColors.dialog` tells dialogs from main windows when the combo is
-created: `apply` marks every shell it runs on. SWT gives the list
+created: `apply` marks every shell it runs on. SWT 3.135.0 gives the list
 `DarkMode_Explorer` at each drop-down under the dark setting and never removes
 it, and the themed list draws the white-on-white row under light too. Outside a
 colored dialog, `ListHook.before` therefore clears the theme at the list's

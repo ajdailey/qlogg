@@ -8,7 +8,7 @@ import org.eclipse.swt.widgets.ToolItem;
 /**
  * GTK 4: turns off shrinking on a tool item's GtkPicture through SWT internals ({@code
  * ToolItem.imageHandle}, {@code GTK4.gtk_picture_set_can_shrink}), the one Public SWT API exception
- * for icons. SWT 3.135.0 wraps the picture in a box that measures 0 high for any width under GTK
+ * for icons. SWT 3.136.0 wraps the picture in a box that measures 0 high for any width under GTK
  * 4.14, so the tool bar lays an image-only item out at its padding, 12 px, and shows no icon.
  * Without either internal, the items keep that layout.
  */

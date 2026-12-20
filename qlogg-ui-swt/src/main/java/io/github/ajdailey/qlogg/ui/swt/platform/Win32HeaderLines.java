@@ -5,7 +5,7 @@ import org.eclipse.swt.widgets.Display;
 
 /**
  * The divider color of win32 table headers with header colors set, through the Display data key
- * {@link #KEY}; without it SWT 3.135.0 draws the dividers in {@code COLOR_3DFACE}, {@code #f0f0f0}.
+ * {@link #KEY}; without it SWT 3.136.0 draws the dividers in {@code COLOR_3DFACE}, {@code #f0f0f0}.
  * A listed Public SWT API exception: the key names an SWT internal, and ArchUnit {@code
  * headerLineKeyOnlyInWin32HeaderLines} keeps the string in this class. If an SWT upgrade drops the
  * key, the dividers draw light again and {@code DialogGridLinesTest} fails on win32. Confined to

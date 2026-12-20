@@ -13,7 +13,7 @@ import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeColumn;
 
 /**
- * Column header text of a win32 {@link Table} or {@link Tree} with header colors. SWT 3.135 draws
+ * Column header text of a win32 {@link Table} or {@link Tree} with header colors. SWT 3.136 draws
  * such a header itself, with {@code DrawText} and no {@code DT_END_ELLIPSIS}, 6 px in from each
  * column edge, so a column narrower than its text cuts the text off. While {@link #follow} is on,
  * each column shows its text shortened to fit with {@value #ELLIPSIS} at every resize, with the

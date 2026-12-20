@@ -61,7 +61,7 @@ brings the title bars, scroll bars and open dialogs to the new side
 
 The pop-up menu theme (menu bar menus, cascades, context menus) is
 process-wide: uxtheme draws menus in their first side until `FlushMenuThemes`
-runs, which SWT 3.135.0 never calls and no public API reaches.
+runs, which SWT 3.136.0 never calls and no public API reaches.
 `Win32MenuThemes.flush` calls it as uxtheme ordinal 136 (no exported name):
 `LoadLibraryA("uxtheme.dll")`, then `GetProcAddress` by ordinal, through
 `java.lang.foreign` by reflection, because that API is a preview in Java 21.
@@ -126,7 +126,7 @@ stall is accepted. The user guide reloads at its last anchor; JavaScript is
 off, so the scroll position within a section is lost.
 
 `WindowPlacement.restore` gives a new shell the bounds of the shell it
-replaces. On win32 under monitor-specific scaling (SWT 3.135.0's default),
+replaces. On win32 under monitor-specific scaling (SWT 3.136.0's default),
 `getBounds` and `setBounds` convert through whole points, so at 150% a value 1
 px above a multiple of 3 px grows by 1 px. `Win32WindowPlacement.restore`
 compares the two shells' sizes (`getSize`) and client area offsets
@@ -167,7 +167,7 @@ the rebuild).
   scrolled `Canvas`, so the log views' scroll bars change at once. Fields,
   combos and buttons follow through `Win32ChromeColors`
   ([Chrome colors](win32-dark.md#chrome-colors)).
-- Title bars: SWT 3.135.0 sets `DWMWA_USE_IMMERSIVE_DARK_MODE` only when it
+- Title bars: SWT 3.136.0 sets `DWMWA_USE_IMMERSIVE_DARK_MODE` only when it
   creates a shell under the dark setting. `Win32TitleBars.follow` calls
   `Shell.setDarkThemePreferred`, public API that sets that attribute, on every
   open shell, then redraws its frame.
@@ -315,7 +315,7 @@ holds it, not from the palette or the main shell.
 
 ### GTK 4 tool item size
 
-SWT 3.135.0 on GTK 4 wraps a `ToolItem`'s GtkPicture in a box that measures 0
+SWT 3.136.0 on GTK 4 wraps a `ToolItem`'s GtkPicture in a box that measures 0
 high for any width under GTK 4.14, so the tool bar lays an image-only item out
 at its padding (12 px) and shows no icon. `ToolIcons.apply` calls
 `ToolItemSizing.PLATFORM.keepIconSize` before `setImage`.

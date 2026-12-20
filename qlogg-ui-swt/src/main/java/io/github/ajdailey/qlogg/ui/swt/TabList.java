@@ -131,7 +131,7 @@ final class TabList {
    *
    * <p>{@code CTabFolder} puts a new last item at the end of its show order. When the selected new
    * tab fits beside the run already shown, the folder keeps that order, measures no width for the
-   * tab and does not show it (SWT 3.135 {@code CTabFolder.updateItems}). Ending MRU mode rebuilds
+   * tab and does not show it (SWT 3.136 {@code CTabFolder.updateItems}). Ending MRU mode rebuilds
    * the order from the first tab shown, and the next layout measures the tab.
    */
   void showSelection() {

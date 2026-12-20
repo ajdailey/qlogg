@@ -33,11 +33,12 @@ import org.slf4j.LoggerFactory;
  * at a live switch. A main window combo follows the dark native setting live. Under the light
  * setting a combo outside a colored dialog keeps the native drawing.
  *
- * <p>SWT gives the list the {@code DarkMode_Explorer} theme at each drop-down under the dark native
- * setting and never removes it, and the themed list draws its selected row white on white under
- * either setting (measured on build 26300). Outside a colored dialog the hook clears that theme at
- * the list's first message after a switch to light, so the native light row shows. A member that
- * does not resolve logs one WARN and leaves the native selection. Confined to the UI thread.
+ * <p>SWT 3.135.0 gives the list the {@code DarkMode_Explorer} theme at each drop-down under the
+ * dark native setting and never removes it, and the themed list draws its selected row white on
+ * white under either setting (measured on build 26300). Outside a colored dialog the hook clears
+ * that theme at the list's first message after a switch to light, so the native light row shows. A
+ * member that does not resolve logs one WARN and leaves the native selection. Confined to the UI
+ * thread.
  */
 final class Win32ComboListSelection implements ComboListSelection {
   /** Posted to the list when it shows; the hook repaints on it and keeps it from the list. */

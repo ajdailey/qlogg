@@ -33,7 +33,7 @@ and a restored session.
   - win32 and cocoa do nothing.
 - `windowBounds` and `windowMaximized` report the normal bounds from the last
   unmaximized move or resize, and the maximized state; both keep the state
-  before [Full Screen](#full-screen). On GTK 4, SWT 3.135 reads the surface
+  before [Full Screen](#full-screen). On GTK 4, SWT 3.136 reads the surface
   state with GTK 3's bit values: a maximized shell reads `getMinimized()` true,
   fires `SWT.Iconify` and reads `getMaximized()` false. Tracking skips it as
   minimized, so the normal bounds stay right, but `windowMaximized` reports
@@ -164,7 +164,7 @@ from `UiText.TAB_LIST`; the buttons take no focus.
   previous tab through `TabList.choose`, a reversal restarts the sum, and a
   step past either end clears it without wrapping. A win32 or GTK notch sends
   about 3; a cocoa trackpad sends many counts of 1 or 2.
-- `TabList.showSelection` works around an SWT 3.135 defect: a selected new
+- `TabList.showSelection` works around an SWT 3.136 defect: a selected new
   last tab that fits beside the shown run keeps no width and stays hidden.
   Turning MRU mode on and off rebuilds the show order.
 
@@ -396,7 +396,7 @@ cocoa `CocoaTabElements` puts one lightweight `Accessible` per tab in the
 folder's `AXChildren` and hit test, answering what `CTabFolder` answers for the
 tab's child id: role, name, tool tip, bounds, state and selection. `AXTabs` and
 the focused element stay SWT's child-id elements, whose action is the folder's
-and opens the selected tab's menu: SWT 3.135 `Accessible` answers a lightweight
+and opens the selected tab's menu: SWT 3.136 `Accessible` answers a lightweight
 `Accessible` in `AXTabs` and as the focused element with its control's view,
 the folder.
 
@@ -558,7 +558,7 @@ request; no name-change event is sent.
 | `OverviewBar` | Overview | group |
 | `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
 | `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
-| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab; the folder itself, the selected tab's text. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.135 maps a lightweight `Accessible` there to the folder's view | tab |
+| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab; the folder itself, the selected tab's text. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.136 maps a lightweight `Accessible` there to the folder's view | tab |
 | Icon tool items of the top row and the search row | The title without keys: the command title, or the search row's label, such as `Match case` | - |
 
 ### Tab names
@@ -584,7 +584,7 @@ ATK object of the item's inner GtkButton, the object AT-SPI reads, through
 `Widget.handle`, `GTK3.gtk_bin_get_child`, `GTK3.gtk_widget_get_accessible` and
 `OS.g_object_set` by reflection. A member that does not resolve logs one WARN
 and leaves the items unnamed. `NoNativeNames` does nothing on GTK 4, win32 and
-cocoa; SWT 3.135.0 binds no GTK 4 accessible call.
+cocoa; SWT 3.136.0 binds no GTK 4 accessible call.
 
 ## Platform traits
 

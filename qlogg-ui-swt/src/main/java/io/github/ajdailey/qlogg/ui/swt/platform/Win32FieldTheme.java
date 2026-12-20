@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * win32: the theme of a {@link Text}, {@link Combo} or {@code Button} in a window built under the
- * other native setting while it waits for its rebuild. SWT 3.135 reads the setting when it creates
+ * other native setting while it waits for its rebuild. SWT 3.136 reads the setting when it creates
  * a control: under the dark one it gives a button and a colored field {@code DarkMode_Explorer}, a
  * bordered field {@code WS_BORDER} and a combo {@code DarkMode_CFD}, under the light one no theme
  * and {@code WS_EX_CLIENTEDGE}; a combo's frame is the same under both. A colored field also takes

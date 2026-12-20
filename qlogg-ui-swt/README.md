@@ -71,8 +71,8 @@ no other view class and the header line key in no class but
 
 ### GTK 4
 
-GTK 3 is the Linux default. GTK 4 is an experimental opt-in on linux-x86_64
-(`SWT_GTK4=1`; linux-aarch64 has no SWT GTK 4 natives). When GTK 4 fails to
+GTK 3 is the Linux default. GTK 4 is an experimental opt-in (`SWT_GTK4=1`),
+not yet run on linux-aarch64. When GTK 4 fails to
 load, SWT falls back to GTK 3, and `LoadedToolkit` logs a WARN and QLogg uses
 its GTK 3 behavior. Open SWT GTK 4 defects affect the log view: slow
 scrolling, custom painting and missing mouse events.

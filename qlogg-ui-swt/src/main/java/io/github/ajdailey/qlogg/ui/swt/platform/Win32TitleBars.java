@@ -5,7 +5,7 @@ import org.eclipse.swt.widgets.Shell;
 import org.slf4j.LoggerFactory;
 
 /**
- * win32: the title bar side of the open shells at a live switch. SWT 3.135 sets {@code
+ * win32: the title bar side of the open shells at a live switch. SWT 3.136 sets {@code
  * DWMWA_USE_IMMERSIVE_DARK_MODE} on a shell created under the dark native setting and never on an
  * open one, so {@link #follow} calls {@link Shell#setDarkThemePreferred}, which sets that attribute
  * on win32, on every open shell, then redraws each frame ({@code SWP_FRAMECHANGED}) through {@link

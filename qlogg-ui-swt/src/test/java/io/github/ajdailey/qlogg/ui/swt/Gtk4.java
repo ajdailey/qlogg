@@ -7,11 +7,11 @@ import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Display;
 
-/** Known SWT 3.135.0 GTK 4 failures, skipped only when SWT loaded GTK 4. */
+/** Known SWT 3.136.0 GTK 4 failures, skipped only when SWT loaded GTK 4. */
 public final class Gtk4 {
   /**
    * {@code Control.print} returns false: the GTK 4 branch snapshots the widget's paintable, and the
-   * snapshot yields no render node (SWT 3.135.0 bytecode; measured under Xvfb).
+   * snapshot yields no render node (SWT 3.136.0 source; measured under Xvfb).
    */
   static final String NO_PRINT = "SWT GTK 4: Control.print returns false (empty widget snapshot)";
 
