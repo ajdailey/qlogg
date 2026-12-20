@@ -55,8 +55,8 @@ public interface FileConfinement {
     Path folder() throws IOException;
 
     /**
-     * Receives notice that everything inside the folder was deleted, so WebView2 recreates it
-     * writable by the user; called at most once per {@link #placeBrowserData}.
+     * Receives notice that the folder's contents were deleted, so WebView2 recreates them writable
+     * by the user; called at most once per {@link #placeBrowserData}, and not for an empty folder.
      *
      * @param folder the folder
      */

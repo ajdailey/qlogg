@@ -69,7 +69,7 @@ final class WindowsFileConfinement implements FileConfinement {
    * @param name the user's account name, as in {@code user.name}; resolved through {@link
    *     Accounts#user}, never taken from the folder's owner, which is {@code
    *     BUILTIN\Administrators} for a folder an elevated process created
-   * @return true when everything inside the folder was deleted
+   * @return true when at least one entry inside the folder was deleted
    * @throws IOException when the name does not resolve, a DENY entry names the user, an entry
    *     inside cannot be deleted, or an ACL cannot be read or written
    */
@@ -97,9 +97,9 @@ final class WindowsFileConfinement implements FileConfinement {
     if (granted && childrenWritable(folder, user)) {
       return false;
     }
-    clear(folder);
+    boolean cleared = clear(folder);
     if (granted) {
-      return true;
+      return cleared;
     }
     int at = 0;
     while (at < acl.size() && acl.get(at).type() == AclEntryType.DENY) {
@@ -114,7 +114,7 @@ final class WindowsFileConfinement implements FileConfinement {
             .setFlags(INHERIT)
             .build());
     view.setAcl(acl);
-    return true;
+    return cleared;
   }
 
   private static boolean allowsWrites(AclEntry entry, UserPrincipal user) {
@@ -159,9 +159,11 @@ final class WindowsFileConfinement implements FileConfinement {
    * walk would enter it.
    *
    * @param folder the folder
+   * @return true when at least one entry was deleted
    * @throws IOException when an entry cannot be read or deleted
    */
-  private static void clear(final Path folder) throws IOException {
+  private static boolean clear(final Path folder) throws IOException {
+    final boolean[] deleted = new boolean[1];
     Files.walkFileTree(
         folder,
         new SimpleFileVisitor<Path>() {
@@ -170,6 +172,7 @@ final class WindowsFileConfinement implements FileConfinement {
               throws IOException {
             if (!dir.equals(folder) && attrs.isOther()) {
               Files.delete(dir);
+              deleted[0] = true;
               return FileVisitResult.SKIP_SUBTREE;
             }
             return FileVisitResult.CONTINUE;
@@ -179,6 +182,7 @@ final class WindowsFileConfinement implements FileConfinement {
           public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
               throws IOException {
             Files.delete(file);
+            deleted[0] = true;
             return FileVisitResult.CONTINUE;
           }
 
@@ -190,9 +194,11 @@ final class WindowsFileConfinement implements FileConfinement {
             }
             if (!dir.equals(folder)) {
               Files.delete(dir);
+              deleted[0] = true;
             }
             return FileVisitResult.CONTINUE;
           }
         });
+    return deleted[0];
   }
 }

@@ -116,11 +116,12 @@ class FileConfinementTest {
           Files.createDirectories(folder.resolve("EBWebView")).resolve("after.txt"), "mock");
       List<AclEntry> granted = view.getAcl();
       assertEquals(1, writeEntries(granted, user), granted.toString());
-      assertEquals(List.of(folder), clears);
+      // An empty folder (a first start) has nothing to clear.
+      assertEquals(List.of(), clears);
 
       assertTrue(windows.placeBrowserData(data), failures.toString());
       assertEquals(granted, view.getAcl());
-      assertEquals(List.of(folder), clears);
+      assertEquals(List.of(), clears);
       assertEquals(List.of(), failures);
     } finally {
       view.setAcl(
