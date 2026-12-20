@@ -1,38 +1,27 @@
 # Command line
 
-QLogg's launchers take the options, return the exit statuses and read the JVM
-options file below; the [user guide](user-guide.md) covers the viewer.
-
-## Options
+QLogg's exit statuses, Windows launchers and JVM options file. The options are
+in the user guide's [Command line](user-guide.md#command-line) section, and
+`qlogg --help` prints them.
 
 ```text
 qlogg [options] [[+line:N] file]...
 java -jar qlogg.jar [options] [[+line:N] file]...
 ```
 
-The options and what each does are in the user guide's
-[Command line](user-guide.md#command-line) table.
-
-Options combine: `-mf`, `--opt=value`, `-d2`. A command-line error prints a
-message to stderr.
-
-```text
-qlogg -f +line:120 app.log server.log
-```
-
 ## Exit status
 
 | Exit status | Meaning |
 |---|---|
-| `0` | Normal exit, `-h` or `-v`, or the files went to the running instance |
-| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a directory; or the window or log could not be set up, with `qlogg: <reason>` on stderr |
-| `2` | Java older than 21, an unsupported platform, not started from `qlogg.jar`, or the macOS main-thread relaunch failed |
-| `3` | The SWT natives could not be prepared or the display could not start, for example without the GTK libraries |
-| `4` | A Java `Error` other than an SWT error on the UI thread, or more than 10 runtime exceptions or SWT errors there within 1 s, ended the run; the session is saved unless that quit failed too, and the error goes to a crash file in `logs` ([Sessions](user-guide.md#sessions-recent-files-and-favorites)) |
+| `0` | Normal exit, `-h` or `-v`, or the files went to the running QLogg |
+| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a folder; or the window or log could not be set up, with `qlogg: <reason>` on standard error |
+| `2` | Java older than 21, an unsupported platform, not started from `qlogg.jar`, or the macOS main-thread restart failed |
+| `3` | The display could not start, for example without the GTK libraries, or QLogg's native libraries could not be prepared |
+| `4` | QLogg closed after an internal error. The session is saved unless saving it failed too, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |
 
 ## Windows launchers
 
-On Windows `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
+On Windows, `qlogg` is `qlogg.exe`, or `qlogg.cmd` where Windows blocks the
 `.exe`. Both print `-h`, `-v` and error messages only when the output is
 redirected or piped, as in `qlogg.cmd -v | more`.
 
@@ -42,23 +31,29 @@ redirected or piped, as in `qlogg.cmd -v | more`.
 - A batch file that runs it waits until QLogg closes, unless the launch hands
   its files to a running QLogg; `start "" qlogg.exe` returns at once.
 - Copied out of its folder, it shows that it cannot find Java or
-  `<folder>\lib\qlogg.jar` and exits 1; run it from the QLogg folder or a
+  `<folder>\lib\qlogg.jar` and exits 1. Run it from the QLogg folder or a
   shortcut to it.
 
 `qlogg.cmd`:
 
 - Exits 0 once Java starts.
+- A batch file that runs `call qlogg.cmd` keeps its echo setting.
 - Passes a file name dropped on it or typed after it as given, including `&`,
   `^`, `%` and `!`, and runs nothing in it.
 - Started from a command prompt opened with `cmd /q`, it cannot read its
-  arguments: it prints
+  arguments, prints
   `qlogg.cmd could not read its arguments through "<file>".` and starts
   nothing.
-- A batch file that runs `call qlogg.cmd` keeps its echo setting.
 - A program reading its output through a pipe reaches the end once the QLogg
   window opens; QLogg's later output is discarded. When the batch line that
   runs `qlogg.cmd` has a redirect, such as `>nul`, the pipe ends only when
   QLogg exits. Remove the redirect to get the end while QLogg runs.
+- Does not start from a folder whose path holds `;`.
+
+Neither launcher starts from a folder outside the Windows code page for
+non-Unicode programs (see [Known issues](user-guide.md#known-issues)).
+
+### File names outside the code page
 
 A file name with characters outside the Windows code page for non-Unicode
 programs, such as a Japanese name on an English system:
@@ -67,16 +62,13 @@ programs, such as a Japanese name on an English system:
 |---|---|
 | Dropped on `qlogg.exe` or `qlogg.cmd`, or passed to either by a program or shortcut | Opens |
 | Typed after `qlogg.exe` at a command prompt | Opens |
-| Typed after `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a status bar notice names it with `?` in place of the characters |
-| `java -jar qlogg.jar`, quoted | Not opened; a status bar notice names it with `?` in place of the characters |
+| Typed after `qlogg.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`). Under another code page it does not open, and a status bar notice names it with `?` in place of the characters |
+| `java -jar qlogg.jar`, quoted | Does not open; a status bar notice names it with `?` in place of the characters |
 | `java -jar qlogg.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
-- A launch with that notice does not restore the previous session unless
-  `-s` is given, and while QLogg runs it opens its own window beside the
-  running one.
-- `qlogg.cmd` does not start from a folder whose path holds `;`.
-- Neither launcher starts from a folder outside the code page (see
-  [Known issues](user-guide.md#known-issues)).
+A launch with that notice does not restore the previous session unless `-s`
+is given. While QLogg runs, it opens its own window beside the running one.
+Open such files from **File > Open...**.
 
 ## JVM options file
 
@@ -94,28 +86,28 @@ the maximum heap:
 | Launcher | Files read, in order |
 |---|---|
 | `qlogg.exe` | `qlogg.vmoptions` beside `qlogg.exe` |
-| `bin/qlogg` on Linux | `qlogg.vmoptions` in the install folder, the parent of `bin` (`/opt/qlogg/qlogg.vmoptions` for the `.deb` and `.rpm`); then `$XDG_CONFIG_HOME/qlogg/qlogg.vmoptions`, by default `~/.config/qlogg/qlogg.vmoptions`, except in a portable folder |
+| `bin/qlogg` on Linux | `qlogg.vmoptions` in the install folder, the parent of `bin` (`/opt/qlogg/qlogg.vmoptions` for the `.deb` and `.rpm`); then `$XDG_CONFIG_HOME/qlogg/qlogg.vmoptions`, by default `~/.config/qlogg/qlogg.vmoptions`, except in a portable copy |
 
 - A later option wins, so on Linux the per-user file wins over the install
   folder's.
-- No launcher reads the file from the current directory.
-- `qlogg.cmd`, `java -jar` and the macOS app read no options file, and the
-  `qlogg.l4j.ini` of QLogg 0.1.0 is not read.
-- On macOS QLogg keeps `-XX:MaxRAMPercentage=50`. Started from a terminal
-  through `qlogg`, Java also reads the `JAVA_TOOL_OPTIONS` variable, as in
-  `JAVA_TOOL_OPTIONS=-Xmx8g qlogg`, and prints `Picked up JAVA_TOOL_OPTIONS`
-  on standard error.
-- The Windows uninstaller keeps a `qlogg.vmoptions` in the install folder; the
+- No launcher reads the file from the current folder.
+- `qlogg.cmd`, `java -jar` and the macOS app read no options file. QLogg
+  0.1.0's `qlogg.l4j.ini` is not read; move its options to `qlogg.vmoptions`.
+- On macOS QLogg keeps `-XX:MaxRAMPercentage=50`. Start QLogg from a terminal
+  through `qlogg` with the options in the `JAVA_TOOL_OPTIONS` variable, as in
+  `JAVA_TOOL_OPTIONS=-Xmx8g qlogg`. Java then prints
+  `Picked up JAVA_TOOL_OPTIONS` on standard error.
+- The Windows uninstaller keeps a `qlogg.vmoptions` in the install folder. The
   `.deb` and `.rpm` do not own the file, so removing the package leaves it.
 
 File format:
 
-- UTF-8, with or without a BOM.
+- UTF-8, with or without a byte order mark.
 - One option per line, as written: no quoting and no variable expansion.
-- Spaces and tabs around a line are dropped; blank lines and lines starting
+- Spaces and tabs around a line are dropped. Blank lines and lines starting
   with `#` are skipped.
 - At most 65,536 bytes, 4,096 bytes a line and 256 options.
-- On Windows each option must fit the code page for non-Unicode programs.
+- On Windows, each option must fit the code page for non-Unicode programs.
 
 The memory options are checked before Java starts, and a value out of range is
 refused, not adjusted:
@@ -129,7 +121,7 @@ refused, not adjusted:
 
 The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
 on Linux; both are slightly below the installed amount. When it cannot be read,
-the bounds that use it are dropped.
+the limits that use it are not checked.
 
 Errors stop the launch:
 
@@ -139,7 +131,7 @@ Errors stop the launch:
 | A line over a limit, or a malformed or out-of-range value | `QLogg cannot read <file>, line <n>: <reason>.` |
 | Java rejects an option | `qlogg.exe`: `QLogg could not start Java with the options in <file>.`; `bin/qlogg`: Java's own message |
 
-For example
+For example:
 `QLogg cannot read /opt/qlogg/qlogg.vmoptions, line 2: -Xmx64m is out of range: 128m to 15872m.`
-For the first two, `qlogg.exe` shows the message in a dialog and `bin/qlogg`
-prints it to standard error; both exit 1.
+For the first two causes, `qlogg.exe` shows the message in a dialog and
+`bin/qlogg` prints it to standard error; both exit 1.

@@ -28,7 +28,7 @@ class UserGuidePageTest {
     while (id.find()) {
       ids.add(id.group(1));
     }
-    assertTrue(ids.contains("opening-files"), "heading anchors are rendered");
+    assertTrue(ids.contains("open-files"), "heading anchors are rendered");
     Matcher target = TARGET.matcher(page);
     int links = 0;
     while (target.find()) {

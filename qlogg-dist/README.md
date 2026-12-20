@@ -47,7 +47,7 @@ are in `Resources/swt/`.
 `portable.txt` (from `src/dist/`, CRLF in the Windows zip) or `qlogg.conf` in
 `qlogg/` selects portable mode on Linux and Windows; on Linux either in
 `qlogg/bin/` also does, and `qlogg/` wins when both directories hold one
-([Settings directory](../docs/user-guide.md#settings-directory)). Only the
+([Settings folder](../docs/user-guide.md#settings-folder)). Only the
 archives hold the marker: `posix-bundle` adds it to the tree for `tar` and
 deletes it before the packages are built, and the Windows zip adds it from
 outside the tree, which the setup lists whole. No archive holds `qlogg.conf`,

@@ -20,10 +20,10 @@ logs into columns, highlights lines by rule, folds multi-line entries, and
 lines up several files by timestamp. It runs locally, needs no account and
 has no telemetry.
 
-QLogg is written in Java 21 with SWT. It makes no automatic network calls:
-Help > Check for Updates opens the releases page in the browser, and the only
-socket is a loopback endpoint that passes files from a second launch to the
-running instance.
+QLogg is written in Java 21 with SWT. It makes no network calls on its own:
+**Help > Check for Updates...** opens the releases page in the browser, and a
+second launch passes its files to the running QLogg over a connection that
+stays on the computer.
 
 QLogg is not an editor or a log collector, and it runs no macros, scripts or
 plugins.
@@ -37,38 +37,37 @@ plugins.
 
 | Area | Summary | Guide |
 |---|---|---|
-| Large files | Any size and line count; content stays on disk while indexing runs in the background, and the first lines show at once | [Opening files](docs/user-guide.md#opening-files) |
-| Opening | Command line, File > Open, Recent Files and Recently Closed with Open All, Reopen Closed Tab, Favorites, drop on the window, clipboard text (up to 16 MiB, in memory); reload keeps marks and labels | [Opening files](docs/user-guide.md#opening-files), [Recent files](docs/user-guide.md#sessions-recent-files-and-favorites) |
-| Following | Follow a growing file; reopen by name after truncation, replacement, rotation or a retargeted link, with retries; Keep file closed, on by default on Windows, for writers that rename over the file | [Following a growing file](docs/user-guide.md#following-a-growing-file) |
-| Rotated files | A log and its rotated files (`app.log.1`, dated names) as one tab that follows the log through rotation, from File > Include Rotated Files or `--rotated` | [Rotated files](docs/user-guide.md#rotated-files) |
-| Encodings | Detection (BOM, UTF-16, UTF-8, windows-1252 fallback) and a forced charset per file | [Opening files](docs/user-guide.md#opening-files) |
+| Large files | Any size and line count; content stays on disk while indexing runs in the background, and the first lines show at once | [Opening files](docs/user-guide.md#open-files) |
+| Opening | Command line, **File > Open...**, Recent Files and Recently Closed with Open All, Reopen Closed Tab, Favorites, drop on the window, clipboard text (up to 16 MiB, in memory); reload keeps marks and labels | [Opening files](docs/user-guide.md#open-files), [Recent files](docs/user-guide.md#reopen-recent-and-closed-files) |
+| Following | Follow a growing file; reopen by name after truncation, replacement, rotation or a retargeted link, with retries; Keep file closed, on by default on Windows, for writers that rename over the file | [Follow a growing file](docs/user-guide.md#follow-a-growing-file) |
+| Rotated files | A log and its rotated files (`app.log.1`, dated names) as one tab that follows the log through rotation, from **File > Include Rotated Files** or `--rotated` | [Rotated files](docs/user-guide.md#open-a-log-with-its-rotated-files) |
+| Encodings | Detection (BOM, UTF-16, UTF-8, windows-1252 fallback) and a forced charset per file | [Choose the encoding](docs/user-guide.md#choose-the-encoding) |
 | Search | Regex or literal, match case, whole word, inverse, combined expressions, in selection, start and end lines, auto-refresh, history, predefined filters, search with the selection, quick find, search all open files, search the files of a folder without opening them (exclude globs, ten kept result sets with pin, `F4` steps) | [Search](docs/user-guide.md#search-and-the-filtered-view) |
 | Filtered view | Matches, marks or both, with source line numbers, kept result tabs, context lines and range filters; an overview bar of matches and marks | [Search](docs/user-guide.md#search-and-the-filtered-view) |
-| Filter tabs | A search's results as a tab that grows with the file, can be searched again, and goes back to its source line; kept in the session | [Filter tabs](docs/user-guide.md#filter-tabs) |
+| Filter tabs | A search's results as a tab that grows with the file, can be searched again, and goes back to its source line; kept in the session | [Filter tabs](docs/user-guide.md#open-results-in-a-filter-tab) |
 | Highlighting | Highlighter sets (regex or text, line or match, capture groups, opacity, variance), automatic set selection, color labels, match highlight, keyword triggers on appended lines; syntax colors for timestamps, levels, stack traces, class names, URLs, keys and strings | [Highlighters](docs/user-guide.md#highlighters-and-color-labels), [Syntax colors](docs/user-guide.md#syntax-colors) |
-| Column view | CSV, TSV, Apache access log, Serilog CLEF and log4j XML detected, or any of them or the timestamp split chosen from View > Columns, and shown in cells under a resizable header, with frozen columns, widths kept per format, multi-line records as one row, column-restricted search (`level:"ERROR"` and a Column drop-down), filters and highlighters, copy and save as tab-separated cells or original lines, and Show Record | [Column view](docs/user-guide.md#column-view) |
+| Column view | CSV, TSV, Apache access log, Serilog CLEF and log4j XML detected, or any of them or the timestamp split chosen from **View > Columns**, and shown in cells under a resizable header, with frozen columns, widths kept per format, multi-line records as one row, column-restricted search (`level:"ERROR"` and a Column drop-down), filters and highlighters, copy and save as tab-separated cells or original lines, and Show Record | [Column view](docs/user-guide.md#column-view) |
 | Marks | Marks and mark comments, gutter bullets, Marks List | [Marks](docs/user-guide.md#marks-and-quick-find) |
 | Timestamps | Format detection and user formats, time zones, caret and selection times, offsets, Go to Time, Scroll All Tabs and Time Sync groups, time spread on the overview bar | [Timestamps](docs/user-guide.md#timestamps) |
-| Viewing | Line numbers, go to line and `+line:N`, Go Back and Go Forward over jumps, block selection, copy with line numbers, save of a selection or the filtered view, text wrap, whitespace and line-end markers, control characters as boxed hex codes, hidden ANSI colors, folding of multi-line entries, font zoom, light, dark and system themes, view color schemes apart from the theme (Light, Dark, nine bundled and user scheme files) | [Moving around](docs/user-guide.md#moving-around), [Selecting](docs/user-guide.md#selecting-copying-and-saving), [Folding](docs/user-guide.md#folding-multi-line-entries), [View options](docs/user-guide.md#view-options), [View colors](docs/user-guide.md#view-colors) |
-| Multiple files and windows | Movable, renamable tabs with a dot for new lines or matches, a tab menu, Open, tab list (with the hidden count) and Close buttons beside the tabs, Switch to File, options to close the window with its last tab and to show the last used tab after a close; several main windows, tabs moved between them as they are, Always on Top and Full Screen per window | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
-| Sessions and settings | Session restore of tabs, filter tabs, marks, offsets and sync groups; remembered position, encoding and time format per file; remembered window state; Tools > Preferences with a shortcut editor | [Sessions](docs/user-guide.md#sessions-recent-files-and-favorites), [Preferences](docs/user-guide.md#preferences) |
-| Portable settings | Settings beside the installation, or on Linux beside `bin/qlogg`, when `portable.txt` or `qlogg.conf` is there, or in `--settings <dir>` | [Settings directory](#settings-directory) |
-| Single instance | A second launch hands its files to the running QLogg over an authenticated loopback connection, or to the next one while it quits; any other failure opens a window of its own, which keeps the session only when no other QLogg does. Ending the process saves settings and the session | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
-| Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system's HTML application); macOS application menu | [Command palette](docs/user-guide.md#moving-around), [Scratchpad](docs/user-guide.md#scratchpad), [Help](docs/user-guide.md#help-menu-and-logs) |
+| Viewing | Line numbers, go to line and `+line:N`, Go Back and Go Forward over jumps, block selection, copy with line numbers, save of a selection or the filtered view, text wrap, whitespace and line-end markers, control characters as boxed hex codes, hidden ANSI colors, folding of multi-line entries, font zoom, light, dark and system themes, view color schemes apart from the theme (Light, Dark, nine bundled and user scheme files) | [Move around](docs/user-guide.md#move-around-a-file), [Copy and save](docs/user-guide.md#copy-and-save-lines), [Folding](docs/user-guide.md#fold-multi-line-entries), [View options](docs/user-guide.md#view-options), [View colors](docs/user-guide.md#choose-view-colors) |
+| Multiple files and windows | Movable, renamable tabs with a dot for new lines or matches, a tab menu, Open, tab list (with the hidden count) and Close buttons beside the tabs, Switch to File, options to close the window with its last tab and to show the last used tab after a close; several main windows, tabs moved between them as they are, Always on Top and Full Screen per window | [Tabs and windows](docs/user-guide.md#tabs-and-windows) |
+| Sessions and settings | Session restore of tabs, filter tabs, marks, offsets and sync groups; remembered position, encoding and time format per file; remembered window state; **Tools > Preferences...** with a shortcut editor | [Sessions](docs/user-guide.md#sessions-and-recent-files), [Customize QLogg](docs/user-guide.md#customize-qlogg) |
+| Portable settings | Settings beside the installation, or on Linux beside `bin/qlogg`, when `portable.txt` or `qlogg.conf` is there, or in `--settings <dir>` | [Settings folder](#settings-folder) |
+| Single instance | A second launch hands its files to the running QLogg over an authenticated loopback connection, or to the next one while it quits; any other failure opens a window of its own, which keeps the session only when no other QLogg does. Ending the process saves settings and the session | [Launch QLogg again](docs/user-guide.md#launch-qlogg-again-while-it-runs) |
+| Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system's HTML application); macOS application menu | [Command palette](docs/user-guide.md#find-a-command-or-key), [Scratchpad](docs/user-guide.md#scratchpad), [Logs and troubleshooting](docs/user-guide.md#logs-and-troubleshooting) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
-and Help > Keyboard Shortcuts every key binding.
+and **Help > Keyboard Shortcuts** lists every key binding.
 
 ## Installing
 
-The installers, packages and disk images hold the same tree as the target's
-bundle ([Targets](#targets)).
-
 Each release offers a Windows setup, portable zip and tar.gz archives,
-`.deb` and `.rpm` packages and a macOS disk image. Each download, the
-Windows setup choices, silent setup and its exit codes, Homebrew trust and
-switching package repositories are in
-[docs/installing.md](docs/installing.md).
+`.deb` and `.rpm` packages, a macOS disk image and zip, and a universal zip
+for an installed Java 21. Every downloaded file installs without a network
+connection. The [user guide](docs/user-guide.md#install-qlogg) has the install
+steps for each; [docs/installing.md](docs/installing.md) has the install
+folders, silent setup and its exit codes, the package repository channels and
+the Homebrew casks.
 
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
 repository, amd64 or arm64, and upgrade with the system's updates. apt needs
@@ -128,13 +127,13 @@ prompts at first launch:
 
 | Platform | First launch |
 |---|---|
-| Windows | A new release can show SmartScreen's "Windows protected your PC"; choose More info, then Run anyway. `qlogg.cmd` cannot be signed: from a zip extracted without unblocking it first (Properties, Unblock), choose Run at "The publisher could not be verified". |
-| macOS | macOS asks once whether to open an app downloaded from the Internet; choose Open. |
+| Windows | A new release can show SmartScreen's "Windows protected your PC"; choose **More info**, then **Run anyway**. `qlogg.cmd` cannot be signed: from a zip extracted without unblocking it first (**Properties**, **Unblock**), choose **Run** at "The publisher could not be verified". |
+| macOS | macOS asks once whether to open an app downloaded from the Internet; choose **Open**. |
 
-A local or container build is not signed. On Windows, choose More info, then
-Run anyway at SmartScreen; on macOS, choose Open Anyway in System Settings >
-Privacy & Security, or run `xattr -dr com.apple.quarantine QLogg.app` before
-the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
+A local or container build is not signed. On Windows, choose **More info**,
+then **Run anyway** at SmartScreen; on macOS, choose **Open Anyway** in
+**System Settings > Privacy & Security**, or run
+`xattr -dr com.apple.quarantine QLogg.app` before the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
 lists the SHA-256 of every archive in `SHA256SUMS`.
 
 ## Building
@@ -167,7 +166,7 @@ the split gate, coverage, archives and the container build;
   zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
-  [portable mode](#settings-directory); the universal zip and the macOS
+  [portable mode](#settings-folder); the universal zip and the macOS
   bundles hold no marker.
 - Linux targets need the system GTK 3 libraries. GTK 4 is an experimental
   opt-in on linux-x86_64: start QLogg with `bin/qlogg --gtk4` or
@@ -201,28 +200,32 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | `-f`, `--follow` | Follow the files given |
 | `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QLogg as tabs |
 | `-s`, `--load-session` / `-n`, `--new-session` | Restore the last session's tabs / start without them |
-| `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
+| `-d`, `--debug <level>`, `-l`, `--log` | Log level on standard error; also write the debug log file |
 | `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the size at the last exit, else 1024 x 768 |
-| `--settings <dir>` | Settings directory |
+| `--settings <dir>` | Settings folder |
 | `+line:N` | Open the next file at line N |
 
 - `qlogg --help` prints every option; the user guide's
   [Command line](docs/user-guide.md#command-line) has the full table.
-- [Command line](docs/command-line.md) has the exit statuses, the Windows
-  launchers' rules and the JVM options file.
+- [docs/command-line.md](docs/command-line.md) has the exit statuses, the
+  Windows launchers' rules and the JVM options file.
 - To raise the maximum heap on Windows or Linux, put an option such as
   `-Xmx8g` in `qlogg.vmoptions` beside `qlogg.exe` or in the install folder
   ([JVM options file](docs/command-line.md#jvm-options-file)).
 
-## Settings directory
+## Settings folder
 
-QLogg keeps its settings, session, logs and cache per user (Linux
-`$XDG_CONFIG_HOME/qlogg`, default `~/.config/qlogg`; Windows
-`%APPDATA%\QLogg`; macOS `~/Library/Application Support/QLogg`), in the installation directory or on
-Linux beside `bin/qlogg` when `portable.txt` or `qlogg.conf` is there, or in
-`--settings <dir>`. The user guide's
-[Settings directory](docs/user-guide.md#settings-directory) has the rules and
-the files.
+QLogg keeps its settings, session, logs and cache in one folder:
+
+- Per user: Windows `%APPDATA%\QLogg`; Linux `$XDG_CONFIG_HOME/qlogg`, by
+  default `~/.config/qlogg`; macOS `~/Library/Application Support/QLogg`.
+- Portable: the installation folder, or on Linux `bin`, when `portable.txt` or
+  `qlogg.conf` is there.
+- The folder given with `--settings <dir>`.
+
+**Help > Open Settings Folder** opens it. The user guide's
+[Settings folder](docs/user-guide.md#settings-folder) has the rules and the
+files.
 
 ## Layout
 
