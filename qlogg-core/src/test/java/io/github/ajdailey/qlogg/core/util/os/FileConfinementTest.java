@@ -58,9 +58,9 @@ class FileConfinementTest {
 
   /**
    * A folder with inheritance removed and the user at read and execute, as under a protected
-   * installation folder, gets one full-access entry for the user and becomes writable, and the
-   * clear is reported; a second call leaves the ACL unchanged and reports none. CI runners are
-   * elevated, so the folder's owner is not the user.
+   * installation folder, gets one full-access entry for the user and becomes writable, and no clear
+   * is reported; a second call leaves the ACL unchanged. CI runners are elevated, so the folder's
+   * owner is not the user.
    */
   @Test
   @EnabledOnOs(OS.WINDOWS)
