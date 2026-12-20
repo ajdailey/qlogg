@@ -26,7 +26,7 @@ redistributed as part of the Temurin Windows runtime
   License: Microsoft Visual C++ Redistributable license terms.
 
 mingw-w64 runtime startup code (Windows bundles only: qlogg.exe), statically
-linked by llvm-mingw 20261104
+linked by llvm-mingw 20261215
   License: MinGW-w64 runtime license. https://www.mingw-w64.org
 
 ==============================================================================
