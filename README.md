@@ -42,7 +42,7 @@ plugins.
 | Following | Follow a growing file; reopen by name after truncation, replacement, rotation or a retargeted link, with retries; Keep file closed, on by default on Windows, for writers that rename over the file | [Follow a growing file](docs/user-guide.md#follow-a-growing-file) |
 | Rotated files | A log and its rotated files (`app.log.1`, dated names) as one tab that follows the log through rotation, from **File > Include Rotated Files** or `--rotated` | [Rotated files](docs/user-guide.md#open-a-log-with-its-rotated-files) |
 | Encodings | Detection (BOM, UTF-16, UTF-8, windows-1252 fallback) and a forced charset per file | [Choose the encoding](docs/user-guide.md#choose-the-encoding) |
-| Search | Regex or literal, match case, whole word, inverse, combined expressions, in selection, start and end lines, auto-refresh, history, predefined filters, search with the selection, quick find, search all open files, search the files of a folder without opening them (exclude globs, ten kept result sets with pin, `F4` steps) | [Search](docs/user-guide.md#search-and-the-filtered-view) |
+| Search | Regex or literal, match case, whole word, inverse, combined expressions, in selection, start and end lines, auto-refresh, history, predefined filters, search with the selection, quick find, search all open files, search the files of a folder without opening them (exclude patterns, ten kept result sets with pin, `F4` steps) | [Search](docs/user-guide.md#search-and-the-filtered-view) |
 | Filtered view | Matches, marks or both, with source line numbers, kept result tabs, context lines and range filters; an overview bar of matches and marks | [Search](docs/user-guide.md#search-and-the-filtered-view) |
 | Filter tabs | A search's results as a tab that grows with the file, can be searched again, and goes back to its source line; kept in the session | [Filter tabs](docs/user-guide.md#open-results-in-a-filter-tab) |
 | Highlighting | Highlighter sets (regex or text, line or match, capture groups, opacity, variance), automatic set selection, color labels, match highlight, keyword triggers on appended lines; syntax colors for timestamps, levels, stack traces, class names, URLs, keys and strings | [Highlighters](docs/user-guide.md#highlighters-and-color-labels), [Syntax colors](docs/user-guide.md#syntax-colors) |
@@ -198,10 +198,10 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | Option | Effect |
 |---|---|
 | `-f`, `--follow` | Follow the files given |
-| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QLogg as tabs |
+| `-m`, `--multi` | Open in a separate QLogg; without it, the files go to the running QLogg as tabs |
 | `-s`, `--load-session` / `-n`, `--new-session` | Restore the last session's tabs / start without them |
 | `-d`, `--debug <level>`, `-l`, `--log` | Log level on standard error; also write the debug log file |
-| `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the size at the last exit, else 1024 x 768 |
+| `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame; without them, the size at the last exit, else 1024 x 768 |
 | `--settings <dir>` | Settings folder |
 | `+line:N` | Open the next file at line N |
 

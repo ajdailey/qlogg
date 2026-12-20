@@ -18,6 +18,7 @@ import io.github.ajdailey.qlogg.core.model.DocumentServices;
 import io.github.ajdailey.qlogg.core.model.LineReader;
 import io.github.ajdailey.qlogg.core.model.LogDocument;
 import io.github.ajdailey.qlogg.core.search.MutableLineSet;
+import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchLimit;
 import io.github.ajdailey.qlogg.core.search.SearchListener;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
@@ -470,7 +471,10 @@ public final class FolderSearch {
       if (failure instanceof PatternSyntaxException syntax) {
         throw syntax;
       }
-      String detail = failure == null ? null : LogText.oneLine(failure.getMessage());
+      String detail =
+          failure == null || failure instanceof SearchEngine.WorkerFailure
+              ? null
+              : LogText.oneLine(failure.getMessage());
       return FileHits.skipped(file.path(), FileHits.Status.FAILED, detail, file.reserved());
     }
 

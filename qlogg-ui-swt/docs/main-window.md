@@ -291,10 +291,10 @@ it runs `SearchController.clear` and the tab stays.
 ### Quick find bar
 
 `QuickFindBar` is the row above the status bar while quick find is open: the
-field, Match case (the inverse of `QuickFindState.ignoreCase`), Incremental and
-Regex (the `quickFind.*` preferences), Previous, Next, the last notice and
-Close. Enter finds in the direction the bar was opened for, Shift+Enter finds
-backward, and Escape in any of the bar's controls closes it.
+field, Match case (the inverse of `QuickFindState.ignoreCase`), Search while
+typing and Regex (the `quickFind.*` preferences), Previous, Next, the last
+notice and Close. Enter finds in the direction the bar was opened for,
+Shift+Enter finds backward, and Escape in any of the bar's controls closes it.
 
 ### Status bar
 

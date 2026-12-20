@@ -87,6 +87,7 @@ lines (`SearchQuery.records()` is null).
 | `RESULTS` refuses the next chunk's matches | `COMPLETED` | `MEMORY`; the results up to the last whole chunk stay |
 | `cancel()`, a read on a closed source, or closed workers | `CANCELED` | `NONE` |
 | A regex that does not compile (`PatternSyntaxException`), a term naming a column the query cannot test (`ColumnException`), a regex that overflows the stack on a line (`PatternTooComplexException` with the line), an I/O error, or a file shorter than its index | `FAILED` | `NONE` |
+| A worker ended with an exception the workers' failure handler logged | `FAILED` with `SearchEngine.WorkerFailure`, whose message is for the log only | `NONE` |
 
 ### Buffers and long lines
 
@@ -295,7 +296,7 @@ runs a coordinator on a `qlogg-search-` virtual thread:
 | `UNREADABLE` | A file or folder the walk cannot read, a link whose target is missing, or a file that does not open or index; `detail()` gives the reason |
 | `ACCESS_DENIED` | As `UNREADABLE`, for an `AccessDeniedException`: permissions refuse listing the folder or reading the file; `detail()` is null |
 | `NOT_TEXT` | A one-byte encoding with a NUL byte in the first 64 KiB, such as a compressed rotation `app.log.2.gz` |
-| `FAILED` | That file's search failed, for example a regex that overflows the stack on one of its lines; the walk goes on |
+| `FAILED` | That file's search failed, for example a regex that overflows the stack on one of its lines; the walk goes on. `detail()` is null for a `SearchEngine.WorkerFailure` |
 
 - A symbolic link to a file is searched, because an open follows it. A link
   to a folder is not entered.

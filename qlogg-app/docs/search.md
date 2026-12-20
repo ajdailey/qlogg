@@ -54,7 +54,9 @@ A column term the view cannot test fails with its own message
 unknown column or in text view, and `Column level cannot be searched in a range
 search on this format` for a range search or range selection on a multi-line
 format. Search All Open Files shows each tab's message in its group. Quick
-find reports regex errors through the same helper.
+find reports regex errors through the same helper. `SearchErrors.reason` gives
+any other failure's message, or `an internal error; the log has the details`
+for a `SearchEngine.WorkerFailure` or a failure without a message.
 
 ### Progress reports
 

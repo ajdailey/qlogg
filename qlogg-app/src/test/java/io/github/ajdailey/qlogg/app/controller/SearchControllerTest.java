@@ -263,7 +263,7 @@ class SearchControllerTest {
         new SearchOptions(MatchMode.LITERAL, true, false, false, true, false, false, false));
     assertEquals(SearchViewState.Phase.FAILED, search.state().phase());
     assertEquals(
-        "Error in expression at column 8: expected a quoted pattern, not or (",
+        "Error in expression at column 8: expected a quoted pattern, \"not\" or \"(\"",
         search.state().statusText());
     assertEquals(0, view.active.get());
     search.run("(unclosed", SearchOptions.DEFAULTS);

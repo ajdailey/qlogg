@@ -345,16 +345,16 @@ public final class CommandLineParser {
           -v, --version            Print the version and exit
           -d, --debug <level>      Log level: 1 info, 2 debug, 3 trace, or a level name
           -l, --log                Also write the log to a file
-          -m, --multi              Run as an independent instance
+          -m, --multi              Open in a separate QLogg, not the running one
           -s, --load-session       Restore the previous session
           -n, --new-session        Do not restore the previous session
           -f, --follow             Follow the files given
-              --rotated            Open each file with its rotated files as one view
-              --window-width <px>  Initial client-area width
-              --window-height <px> Initial client-area height
-              --window-x <px>      Initial left edge of the window
-              --window-y <px>      Initial top edge of the window
-              --settings <dir>     Settings directory
+              --rotated            Open each file with its rotated files as one tab
+              --window-width <px>  Window width in pixels, without the frame
+              --window-height <px> Window height in pixels, without the frame
+              --window-x <px>      Window left edge in pixels
+              --window-y <px>      Window top edge in pixels
+              --settings <dir>     Settings folder
           +line:N                  Open the next file at line N
           --                       End of options; the remaining arguments are files
         """;

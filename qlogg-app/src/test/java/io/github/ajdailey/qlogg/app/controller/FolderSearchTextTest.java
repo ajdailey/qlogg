@@ -73,7 +73,9 @@ class FolderSearchTextTest {
     assertEquals("Not text", FolderSearchText.status(FileHits.Status.NOT_TEXT, true, 0, null));
     assertEquals(
         "Access denied", FolderSearchText.status(FileHits.Status.ACCESS_DENIED, true, 0, null));
-    assertEquals("Failed: null", FolderSearchText.status(FileHits.Status.FAILED, false, 0, null));
+    assertEquals(
+        "Failed: an internal error; the log has the details",
+        FolderSearchText.status(FileHits.Status.FAILED, false, 0, null));
   }
 
   @Test

@@ -36,7 +36,7 @@ public record UserFormat(String name, String locate, String pattern) implements 
       throw new IllegalArgumentException("The name is empty");
     }
     if (name.length() > MAX_CHARS || locate.length() > MAX_CHARS || pattern.length() > MAX_CHARS) {
-      throw new IllegalArgumentException("A value is longer than " + MAX_CHARS + " chars");
+      throw new IllegalArgumentException("A value is longer than " + MAX_CHARS + " characters");
     }
     compileLocate(locate);
     compilePattern(pattern);

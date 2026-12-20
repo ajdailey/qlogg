@@ -104,7 +104,9 @@ public final class FolderSearchText {
           complete ? UiText.FOLDER_STATUS_DONE.text() : UiText.FOLDER_STATUS_PARTIAL.format(listed);
       case UNREADABLE -> UiText.FOLDER_STATUS_UNREADABLE.format(String.valueOf(detail));
       case NOT_TEXT -> UiText.FOLDER_STATUS_NOT_TEXT.text();
-      case FAILED -> UiText.FOLDER_STATUS_FAILED.format(String.valueOf(detail));
+      case FAILED ->
+          UiText.FOLDER_STATUS_FAILED.format(
+              detail == null ? UiText.SEARCH_WORKER_FAILED.text() : detail);
       case ACCESS_DENIED -> UiText.FOLDER_STATUS_ACCESS_DENIED.text();
     };
   }

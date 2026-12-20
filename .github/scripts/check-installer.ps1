@@ -589,7 +589,7 @@ try {
   if ("$($result.heldError)" -notlike '*QLogg uninstall: another program has LICENSE open in *') { throw "standard user uninstall with LICENSE held wrote [$($result.heldError)] to standard error" }
   if (-not $result.heldKept) { throw 'standard user uninstall with LICENSE held removed qlogg.exe, the entry, the verb or the Start menu shortcut' }
   if ($result.machineExit -ne 5) { throw "standard user setup /S /MACHINE exited $($result.machineExit), expected 5" }
-  if ("$($result.machineError)" -notlike '*/MACHINE needs an elevated caller*') { throw "standard user setup /S /MACHINE wrote [$($result.machineError)] to standard error" }
+  if ("$($result.machineError)" -notlike '*/MACHINE needs administrator rights*') { throw "standard user setup /S /MACHINE wrote [$($result.machineError)] to standard error" }
   if ($result.programFiles) { throw 'standard user setup /S /MACHINE wrote into Program Files' }
   if (-not $result.removed) { throw "standard user uninstall left the folder, holding [$(@($result.left) -join ', ')]" }
   if ($result.entryAfter) { throw 'standard user uninstall left the Installed apps entry' }

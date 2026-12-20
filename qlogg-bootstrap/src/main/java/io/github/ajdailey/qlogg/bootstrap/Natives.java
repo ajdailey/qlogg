@@ -173,7 +173,7 @@ final class Natives {
   static void createOwnerOnly(Path dir) throws IOException {
     createMissingOwnerOnly(dir);
     if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
-      throw new IOException(dir + " is not a directory");
+      throw new IOException(dir + " is not a folder");
     }
     if (posix(dir)) {
       Files.setPosixFilePermissions(dir, OWNER_DIR);

@@ -69,7 +69,7 @@ qlogg-<version>-windows-x86_64-setup.exe /S /MACHINE /DESKTOP
 ```
 
 - `/S` alone installs for the current user, or upgrades the all-users install
-  when the caller is elevated and one exists.
+  when run with administrator rights and one exists.
 - Silent setup never starts QLogg.
 - `"<folder>\uninstall.exe" /S` uninstalls silently, with the same rule for an
   all-users install.
@@ -82,7 +82,7 @@ status and write the reason to standard error:
 | 0 | Success |
 | 2 | The folder is refused, including an all-users folder outside Program Files or an existing all-users install outside it |
 | 3 | Current user only: Windows gives the account no `%LOCALAPPDATA%` |
-| 5 | `/MACHINE` from a caller that is not elevated |
+| 5 | `/MACHINE` without administrator rights, or an all-users uninstall without them |
 | 6 | The folder holds characters outside the code page |
 | 7 | QLogg runs from the folder; nothing changed |
 | 8 | Another program holds open a file that setup or the uninstaller would change; nothing changed |

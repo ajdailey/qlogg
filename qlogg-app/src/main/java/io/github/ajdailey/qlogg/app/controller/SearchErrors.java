@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.app.controller;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.search.ColumnException;
+import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.util.regex.PatternSyntaxException;
 
@@ -26,5 +27,22 @@ final class SearchErrors {
     }
     return UiText.SEARCH_REGEX_ERROR.format(
         Math.max(0, error.getIndex()) + 1, LogText.oneLine(error.getDescription()));
+  }
+
+  /**
+   * Describes why a search failed: the failure's message on one line, or {@link
+   * UiText#SEARCH_WORKER_FAILED} for a {@link SearchEngine.WorkerFailure}, a null failure or a
+   * failure without a message.
+   *
+   * @param failure the failure, or null
+   * @return the reason
+   */
+  static String reason(Exception failure) {
+    if (failure == null
+        || failure instanceof SearchEngine.WorkerFailure
+        || failure.getMessage() == null) {
+      return UiText.SEARCH_WORKER_FAILED.text();
+    }
+    return LogText.oneLine(failure.getMessage());
   }
 }

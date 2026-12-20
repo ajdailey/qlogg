@@ -201,11 +201,15 @@ public final class SearchEngine {
         < (long) settings.maxChunksInFlight() * settings.chunkBytes();
   }
 
-  /** A worker ended with an exception the workers' failure handler received. */
-  private static final class WorkerFailure extends Exception {
+  /**
+   * The failure a search reports when a worker ended with an exception the workers' failure handler
+   * received and logged. Its message is for the log, not for display.
+   */
+  public static final class WorkerFailure extends Exception {
     private static final long serialVersionUID = 1L;
 
-    WorkerFailure() {
+    /** Creates the failure. */
+    public WorkerFailure() {
       super("A search worker failed");
     }
   }

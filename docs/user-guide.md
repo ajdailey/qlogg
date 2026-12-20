@@ -384,8 +384,8 @@ as curly quotes and the euro sign.
 To force another encoding, choose it from the **Encoding** menu, or
 **Encoding > Other** for one not listed. **Encoding > Auto** returns to
 detection. QLogg remembers the choice for the file, and the status bar shows
-the encoding with `(forced)`. An encoding that only decodes is refused with
-`<encoding> is not supported: it decodes only`.
+the encoding with `(forced)`. An encoding that QLogg cannot search is refused
+with `<encoding> is not supported: QLogg cannot search files in this encoding`.
 
 ### Open a file in an editor
 
@@ -639,10 +639,10 @@ a tab for each.
    no folder kept, the shown file's folder.
 2. Set the fields:
    - **Folder**: the folder to search, or **Browse...**.
-   - **File names**: globs separated by `;`. The default `*.log*` matches a log
-     and its rotated copies.
-   - **Exclude**: globs, separated the same way, for files to leave out, such
-     as `*.gz` for compressed rotations.
+   - **File names**: patterns with `*` and `?` wildcards, separated by `;`.
+     The default `*.log*` matches a log and its rotated copies.
+   - **Exclude**: patterns in the same form, for files to leave out, such as
+     `*.gz` for compressed rotations.
    - **Include subfolders**: also search the folders below it. Links to
      folders are not followed.
    - **Search**: the search text.
@@ -713,7 +713,7 @@ filtered view.
 1. Open the quick find bar: **Search > Find...** (`Ctrl+F`, macOS: `Cmd+F`),
    `'` to search forward or `"` to search backward. A selection within one
    line, up to 1,000 characters, goes into the field.
-2. Type the text. With **Incremental** on, the bar moves as you type. `Enter`
+2. Type the text. With **Search while typing** on, the bar moves as you type. `Enter`
    finds the next occurrence in the direction the bar opened with.
 3. Press `Esc` to close the bar.
 
@@ -740,8 +740,8 @@ list wins.
 
 - Several sets can be active at once from the **Highlighters** menu.
 - **Highlighters > Automatic Highlighters...** picks a set when a file opens.
-  The first matching rule wins: **File name** rules are globs and
-  **First line** rules are regular expressions.
+  The first matching rule wins: **File name** patterns use `*` and `?`
+  wildcards, and **First line** patterns are regular expressions.
 - **Import...** and **Export...** in the dialog read and write sets.
 - **Highlighters > Highlight Search Matches** colors the last search's
   matches; the **Match Highlight** tab sets the color.
@@ -758,9 +758,9 @@ Color labels color every occurrence of the selected text.
 
 **Highlighters > Color Label** and the log view's context menu list the labels
 by name. The **Color Labels** tab of **Configure Highlighters...** names them
-and sets which take part in the `Ctrl+D` cycle. On macOS, `Cmd+Shift+3`,
-`Cmd+Shift+4` and `Cmd+Shift+5` take screenshots; set those labels from
-**Highlighters > Color Label**.
+and sets which take part in the **Next Color Label** cycle (`Ctrl+D`). On
+macOS, `Cmd+Shift+3`, `Cmd+Shift+4` and `Cmd+Shift+5` take screenshots; set
+those labels from **Highlighters > Color Label**.
 
 ### Syntax colors
 
@@ -782,7 +782,7 @@ A highlighter rule can also act on lines appended to an open file. In
 
 | Action | Effect |
 |---|---|
-| **Stop follow** | Follow turns off. The status bar names the rule, and a tab that is not shown gets the purple dot |
+| **Stop following** | Follow turns off. The status bar names the rule, and a tab that is not shown gets the purple dot |
 | **Set mark with comment** | The line is marked. A comment on the line stays; otherwise the comment is the template with its placeholders expanded |
 | **Do not light the tab dot** | The line does not count as new, and a search match on it does not count as a new match |
 
@@ -931,7 +931,7 @@ tool tip names the format, the time zone and the offset, and a click opens
 ### Time across a selection
 
 Within one line the position field counts the selected characters, a tab or
-a control character being one, for example `Sel 3 chars`. With several lines
+a control character being one, for example `Sel 3 characters`. With several lines
 selected, it adds the time from the first to the last selected line, for
 example `Sel 4 lines  +00:01:23.456`, or `+2d 03:00:00.000` past a day. A
 negative time means the lines are out of order. In the filtered view the lines
@@ -945,8 +945,8 @@ remembers the format for each file.
 To define your own format:
 
 1. Select **View > Timestamps > Edit Formats...**.
-2. Fill in **Name**, **Locate (regex with a group named ts)**, a regular
-   expression whose `ts` group finds the time in the first 256 characters, and
+2. Fill in **Name**; **Find (regular expression with a group named ts)**,
+   whose `ts` group finds the time in the first 256 characters; and
    **Pattern**, such as `yyyy-MM-dd HH:mm:ss.SSS`.
 3. Check the value the dialog reads from the current line, shown as
    `Caret line: <time>`, and click **OK**.
@@ -1059,10 +1059,10 @@ space, `at `, `Caused by:` or `... N more`. To change the rules for every file:
      start with a date.
    - **Continuation patterns**, one per line, used while the entry start
      pattern is empty: a line matching any of them continues the entry above.
-3. Click **OK**. A new rule expands every fold.
+3. Click **OK**. Changing the patterns expands every fold.
 
 Patterns are Java regular expressions found anywhere in the line, so anchor
-them with `^`. A pattern that does not compile is refused with the reason.
+them with `^`. A pattern that is not valid is refused with the reason.
 **Restore Defaults** brings the built-in rules back.
 
 ## Column view
@@ -1431,7 +1431,7 @@ window, and the same command returns it.
 
 ### Change preferences
 
-1. Select **Tools > Preferences...** (`Ctrl+,`; macOS: **QLogg > Preferences**,
+1. Select **Tools > Preferences...** (`Ctrl+,`; macOS: **QLogg > Preferences...**,
    `Cmd+,`).
 2. Select a tab. `Ctrl+PgDn` and `Ctrl+PgUp` from a field select the next and
    previous tab; on macOS the focus moves into the new tab, so the keys repeat.
@@ -1457,8 +1457,8 @@ table says otherwise.
 | View | View colors | Follow theme | [Choose view colors](#choose-view-colors) |
 | View | Open a file in a detected column format in column view | On | [Column formats](#column-formats) |
 | File | Default encoding | windows-1252 | Used when detection finds no other encoding |
-| File | Use directory change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS it adds nothing to the check interval |
-| File | Check interval (ms) | 1000 | How often open files are checked for changes, 100 to 60,000 |
+| File | Use folder change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS it adds nothing to the check interval |
+| File | Check interval (milliseconds) | 1000 | How often open files are checked for changes, 100 to 60,000 |
 | Shortcuts | The command list | Built-in keys | [Change key bindings](#change-key-bindings) |
 | Advanced | Stop a search after this many matches (0 for no limit) | 0 | Takes effect at the next start |
 | Advanced | Keep file closed: open a log only while reading it | On (Windows), Off (Linux, macOS) | [Keep file closed](#keep-file-closed) |
@@ -1663,7 +1663,7 @@ QLogg source repository.
 | `-n`, `--new-session` | Start without the last session and leave it saved as it was |
 | `-f`, `--follow` | Follow the files given |
 | `--rotated` | Open each file with its rotated files (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first ([Open a log with its rotated files](#open-a-log-with-its-rotated-files)); without it a file opens alone |
-| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each on its own, not saved; without them, the size at the last exit, else 1024 x 768 |
+| `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, each on its own, not saved; without them, the size at the last exit, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4 |
 | `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing |
 | `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
@@ -1760,7 +1760,7 @@ into the report, and attach the debug log or crash file if there is one.
   whose path the code page can represent.
 - Windows: with **Keep file closed** on, the default, the folder that holds an
   open log can be renamed outside QLogg, but a folder above it cannot while
-  **Use directory change notifications** is on; turn that off as well to rename
+  **Use folder change notifications** is on; turn that off as well to rename
   any folder above it. With **Keep file closed** off, renaming either folder is
   refused while the file is open.
 - macOS: menus and the menu bar follow the macOS appearance setting, not the

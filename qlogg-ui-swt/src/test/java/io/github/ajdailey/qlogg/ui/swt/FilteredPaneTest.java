@@ -439,7 +439,7 @@ class FilteredPaneTest {
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
-                return window.positionText().endsWith("Sel 5 chars");
+                return window.positionText().endsWith("Sel 5 characters");
               }
             }),
         window.positionText());

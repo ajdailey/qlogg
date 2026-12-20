@@ -732,7 +732,7 @@ Function .onInit
   ${If} $Mode == machine
   ${AndIf} $IsAdmin != 1
   ${AndIf} ${Silent}
-    Push "QLogg setup: /MACHINE needs an elevated caller. Run setup from an elevated prompt, or use /USER."
+    Push "QLogg setup: /MACHINE needs administrator rights. Run setup from an administrator command prompt, or use /USER."
     Call WriteStderr
     SetErrorLevel 5
     Quit
@@ -1060,7 +1060,7 @@ Function un.onInit
     Pop $1
     ${If} $1 != "Admin"
       ${If} ${Silent}
-        Push "QLogg uninstall: removing QLogg for all users needs an elevated caller."
+        Push "QLogg uninstall: removing QLogg for all users needs administrator rights."
         Call un.WriteStderr
         SetErrorLevel 5
         Quit

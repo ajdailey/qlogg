@@ -166,7 +166,7 @@ public final class Boot {
     Natives.createMissingOwnerOnly(dir);
     Path real = dir.toRealPath();
     if (!Files.isDirectory(real)) {
-      throw new IOException(real + " is not a directory");
+      throw new IOException(real + " is not a folder");
     }
     return real;
   }

@@ -128,7 +128,7 @@ public record RotatedSet(
     Path directory = absolute.getParent();
     Path name = absolute.getFileName();
     if (directory == null || name == null) {
-      throw new IOException(absolute + " names no file in a directory");
+      throw new IOException(absolute + " names no file in a folder");
     }
     MemberNames names = MemberNames.of(name.toString(), ignoreCase);
     List<Candidate> found = list(directory, names, held);

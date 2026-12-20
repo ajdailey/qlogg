@@ -141,7 +141,7 @@ public final class AtomicFiles {
     Path file = linkEnd(target);
     Path dir = file.getParent();
     if (dir == null) {
-      throw new IOException("No parent directory");
+      throw new IOException("No parent folder");
     }
     boolean replacing = Files.exists(file);
     if (replacing) {
@@ -204,7 +204,7 @@ public final class AtomicFiles {
     Path file = restrict ? target.toAbsolutePath() : linkEnd(target);
     Path dir = file.getParent();
     if (dir == null) {
-      throw new IOException("No parent directory");
+      throw new IOException("No parent folder");
     }
     if (!restrict
         || posix(dir)

@@ -1223,8 +1223,7 @@ public final class SearchController {
     }
     String message = failure == null ? null : LogText.oneLine(failure.getMessage());
     LOG.warn("Search in {} failed: {}", LogText.oneLine(document.document().path()), message);
-    return UiText.SEARCH_FAILED.format(
-        message == null ? UiText.SEARCH_WORKER_FAILED.text() : message);
+    return UiText.SEARCH_FAILED.format(SearchErrors.reason(failure));
   }
 
   private static SearchViewState failed(
