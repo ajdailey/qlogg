@@ -69,10 +69,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Follow: while following, each flush and each viewport resize scrolls to the last line. A user
  * move that leaves the bottom releases follow; with {@code follow.onOverscroll}, scrolling down
- * {@link #OVERSCROLL_ROWS} rows past the bottom engages it. Growth the document indexes re-runs an
- * auto-refresh search over the new lines. A truncated, replaced or modified file goes to the {@link
- * DocumentHost}, which reopens it; a missing file keeps its content and shows a notice, unless a
- * failed reopen already showed one.
+ * {@link #OVERSCROLL_ROWS} rows past the bottom engages it. The count adds the rows each downward
+ * scroll could not move, so lines that arrive between scrolls do not reset it; an upward scroll
+ * does. Growth the document indexes re-runs an auto-refresh search over the new lines. A truncated,
+ * replaced or modified file goes to the {@link DocumentHost}, which reopens it; a missing file
+ * keeps its content and shows a notice, unless a failed reopen already showed one.
  *
  * <p>Rows map to lines through a {@link RowMap}: {@link ColumnRows} in a file tab, which owns its
  * document ({@link OwnedDocument}), and {@link DerivedRows} in a filter tab, which shares its root
@@ -388,13 +389,16 @@ public final class DocumentController extends LineViewController {
 
   @Override
   public void scrollLines(long delta) {
-    boolean atBottom = viewport().atBottom();
+    long topBefore = viewport().topLine();
     super.scrollLines(delta);
-    if (delta <= 0 || !atBottom || following || !host.followOnOverscroll()) {
+    if (delta < 0 || following || !host.followOnOverscroll()) {
       overscroll = 0;
       return;
     }
-    overscroll += delta;
+    long moved = viewport().topLine() - topBefore;
+    if (viewport().atBottom() && delta > moved) {
+      overscroll += delta - moved;
+    }
     if (overscroll >= OVERSCROLL_ROWS) {
       setFollowing(true);
     }

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
 import java.util.logging.Level;
@@ -311,5 +312,18 @@ class FileLogTest {
     assertEquals(0, log.prune(Instant.now(), FileLog::running));
     assertFalse(Files.exists(temp.resolve("logs")));
     assertTrue(FileLog.running(ProcessHandle.current().pid()));
+  }
+
+  @Test
+  void onlyAProcessThatCanBeQloggCountsAsRunning() {
+    assertFalse(FileLog.qloggCommand(Optional.of("C:\\Windows\\System32\\svchost.exe")));
+    assertFalse(FileLog.qloggCommand(Optional.of("/usr/sbin/sshd")));
+    assertFalse(FileLog.qloggCommand(Optional.of("/opt/qlogg-tools/javac")));
+    assertTrue(FileLog.qloggCommand(Optional.<String>empty()));
+    assertTrue(FileLog.qloggCommand(Optional.of("/usr/lib/jvm/bin/java")));
+    assertTrue(
+        FileLog.qloggCommand(Optional.of("C:\\Program Files\\QLogg\\runtime\\bin\\JavaW.EXE")));
+    assertTrue(FileLog.qloggCommand(Optional.of("C:\\Program Files\\QLogg\\qlogg.exe")));
+    assertTrue(FileLog.qloggCommand(Optional.of("/Applications/QLogg.app/Contents/MacOS/QLogg")));
   }
 }

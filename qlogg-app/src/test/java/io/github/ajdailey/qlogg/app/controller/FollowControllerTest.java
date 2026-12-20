@@ -138,6 +138,34 @@ class FollowControllerTest {
   }
 
   @Test
+  void overscrollCountsTheOvershootWhileTheFileGrowsBetweenScrolls() throws Exception {
+    DocumentController document = open(Preferences.DEFAULTS, 100);
+    document.execute(CommandId.GO_TO_BOTTOM);
+    document.scrollLines(3);
+    append(lines(100, 102));
+    fixture.runUntil(lineCount(document, 102));
+    document.scrollLines(3);
+    assertFalse(document.following());
+    append(lines(102, 104));
+    fixture.runUntil(lineCount(document, 104));
+    document.scrollLines(3);
+    assertTrue(document.following());
+  }
+
+  @Test
+  void anUpwardScrollResetsTheOverscrollCount() throws Exception {
+    DocumentController document = open(Preferences.DEFAULTS, 100);
+    document.execute(CommandId.GO_TO_BOTTOM);
+    document.scrollLines(3);
+    document.scrollLines(-1);
+    document.scrollLines(1);
+    document.scrollLines(3);
+    assertFalse(document.following());
+    document.scrollLines(2);
+    assertTrue(document.following());
+  }
+
+  @Test
   void followOnLoadAndTheCommandLineFollowEveryFile() throws Exception {
     DocumentController document =
         open(Preferences.DEFAULTS.withFollow(new FollowSettings(true, true, false)), 30);

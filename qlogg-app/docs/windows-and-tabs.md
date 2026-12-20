@@ -123,7 +123,10 @@ watched, followed or reloaded, and the path commands show a notice instead.
 
 `restoreSession` opens a `Session`'s tabs on one `qlogg-index-` worker with
 their names, follow state, marks and mark comments, then shows its active tab
-and makes this instance the session's owner. Marks and comments are added
+and makes this instance the session's owner. `openAtLaunch` during a restore
+holds the command-line files until `restoreFinished`, then opens them, so the
+last one that opens is the active tab and a restored file keeps its tab and
+session marks. Marks and comments are added
 before indexing starts, as a reload adds them; a comment on an unmarked line is
 dropped. Only the owner writes the tab list. The launcher makes an instance the
 owner when it restored the session and has no `-m`.

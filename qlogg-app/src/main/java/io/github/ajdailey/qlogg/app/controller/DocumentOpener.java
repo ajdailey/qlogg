@@ -401,6 +401,22 @@ final class DocumentOpener {
             new Runnable() {
               @Override
               public void run() {
+                try {
+                  restoreTabs();
+                } finally {
+                  // Launch files wait for this call (ApplicationController.openAtLaunch).
+                  post(
+                      new Runnable() {
+                        @Override
+                        public void run() {
+                          listener.restoreFinished();
+                        }
+                      });
+                }
+              }
+
+              @WorkerThread
+              private void restoreTabs() {
                 LogDocument activeDocument = null;
                 LogDocument delivered = null;
                 for (int i = 0; i < tabs.size() && !closed; i++) {
@@ -446,13 +462,6 @@ final class DocumentOpener {
                         }
                       });
                 }
-                post(
-                    new Runnable() {
-                      @Override
-                      public void run() {
-                        listener.restoreFinished();
-                      }
-                    });
               }
             });
     if (!started) {

@@ -120,7 +120,9 @@ arguments through the environment, where neither applies (`qlogg-bootstrap`).
 
 Under `qlogg.cmd` `CmdStreams` closes standard output and error once the first
 window is open, so a caller reading them through a pipe reaches the end;
-`-v`, `-h` and command-line errors print before that.
+`-v`, `-h` and command-line errors print before that. A redirect on the
+caller's batch line keeps the pipe open until QLogg exits
+([Launchers](../qlogg-dist/docs/launchers.md)).
 
 ## Gui
 
@@ -345,7 +347,10 @@ A primary instance started with the file attached runs `FileLog.prune` on a
 `qlogg-lifecycle-` worker. It deletes each regular file in `logs` named
 `qlogg-<pid>.log` (the name `FileLog.fileName` gives a process without the
 lock), or its rolled `qlogg-<pid>.log.1`, that was modified more than 7 days
-ago and whose process is not running (`ProcessHandle.of`). Both checks protect
+ago and whose process is not running. `FileLog.running` counts a process as
+running when `ProcessHandle.of` finds it and its reported command, if any, is
+`java`, `javaw` or `qlogg`: Windows ignores the low two bits of a process id,
+so `ProcessHandle.of(1111)` finds a running process 1108. Both checks protect
 a live instance's file: its process runs, and its writes keep it young.
 `qlogg.log` and other names are never deleted.
 

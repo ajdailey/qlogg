@@ -107,11 +107,11 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `FollowControllerTest` | Follow and its release, `-f`, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
+| `FollowControllerTest` | Follow and its release, overscroll engaging follow while lines arrive between scrolls and an upward scroll resetting the count, `-f`, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
 | `ReopenRetryTest` | A failing reopen retrying until the file opens, with one queued notice, a failed reload's notice shown at once, `F5`, `Esc` and tab close during the wait. Regressions: one failed reopen ended following while the status read Following; a rotation gap's first failure logged WARN instead of DEBUG |
 | `ReloadTest` | `F5` keeping marks, comments and labels inside the file; a change on disk clearing them |
 | `RotatedSetTest` | `--rotated` sets over real files: title, notices, Include Rotated Files, roll-over renumbering, files in another case, session marks, Search in Folder, CSV sets. Rotations every 400 ms during reload (regression: on Windows the set dropped the active file when every new file started with the same line) |
-| `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, the comment cap notice, relative paths |
+| `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, the comment cap notice, relative paths, a file named at a launch that restores the session ending as the active tab whether the session has it or not |
 | `StateStoresTest` | Session and position keys round-tripping (time offset, sync group, columns, rotated and filter tabs, Search in Folder fields, window bounds), malformed values as defaults, the 4 MiB session load cap, file-name case rules |
 | `ErrorExitMarkerTest` | The error-exit marker's write, `markShown`, `clear`, and a write that fails; the crash file name a pending marker holds |
 | `ColumnFileTest` | `columns.*` keys round-tripping, 256 names per format with the least recently shown dropped, invalid entries skipped on load |

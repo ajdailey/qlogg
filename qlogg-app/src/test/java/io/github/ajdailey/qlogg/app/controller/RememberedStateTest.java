@@ -126,6 +126,51 @@ class RememberedStateTest {
     }
   }
 
+  /** Saves a session of three tabs with the last one active. */
+  private List<Path> saveThreeTabSession() throws Exception {
+    List<Path> files =
+        List.of(lines("svc-a.log", 20_000), lines("svc-b.log", 20_000), lines("svc-c.log", 20_000));
+    try (Run run = new Run()) {
+      run.application.restoreSession(Session.EMPTY);
+      List<FileRequest> requests = new ArrayList<FileRequest>();
+      for (Path file : files) {
+        requests.add(new FileRequest(file, 0));
+      }
+      run.application.open(requests);
+      run.untilOpen(3);
+      run.application.activate(run.tab("svc-c.log"));
+    }
+    return files;
+  }
+
+  /** Restores the saved session with a file named at the launch and waits for every open. */
+  private String restoreWithLaunchFile(final Run run, Path named, final int tabs) throws Exception {
+    run.application.restoreSession(run.config.sessions().load());
+    run.application.openAtLaunch(List.of(new FileRequest(named, 0)), false);
+    run.untilOpen(tabs);
+    run.until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !run.workers.liveThreadNames().contains(Workers.Kind.INDEX.prefix())
+                && run.ui.queued() == 0;
+          }
+        });
+    return run.application.activeDocument().state().title();
+  }
+
+  @Test
+  void aFileNamedAtTheLaunchIsInFrontAfterTheSessionRestore() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    try (Run run = new Run()) {
+      assertEquals("svc-b.log", restoreWithLaunchFile(run, files.get(1), 3));
+    }
+    Path added = lines("svc-d.log", 10);
+    try (Run run = new Run()) {
+      assertEquals("svc-d.log", restoreWithLaunchFile(run, added, 4));
+    }
+  }
+
   private Path lines(String name, int count) throws IOException {
     Path file = temp.resolve(name);
     try (BufferedWriter out = Files.newBufferedWriter(file, StandardCharsets.US_ASCII)) {

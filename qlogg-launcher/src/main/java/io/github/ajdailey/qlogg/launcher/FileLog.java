@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongPredicate;
 import java.util.regex.Matcher;
@@ -154,13 +155,46 @@ final class FileLog implements LogFiles {
   }
 
   /**
-   * Reports whether a process id names a running process.
+   * Reports whether a process id names a running QLogg process: one that is present and whose
+   * reported command passes {@link #qloggCommand}. Windows ignores the low two bits of a process
+   * id, so {@code ProcessHandle.of(1111)} finds a running process 1108.
    *
    * @param pid a process id
-   * @return true while it runs
+   * @return true while a process that can be QLogg runs under it
    */
   static boolean running(long pid) {
-    return ProcessHandle.of(pid).isPresent();
+    Optional<ProcessHandle> handle = ProcessHandle.of(pid);
+    return handle.isPresent() && qloggCommand(handle.get().info().command());
+  }
+
+  /**
+   * Reports whether a process command can be QLogg: its file name, case-insensitive and with or
+   * without {@code .exe}, is {@code java}, {@code javaw} or {@code qlogg}.
+   *
+   * @param command the executable path the process reports
+   * @return true for such a name, or when no command is reported
+   */
+  static boolean qloggCommand(Optional<String> command) {
+    if (command.isEmpty()) {
+      return true;
+    }
+    String path = command.get();
+    String name = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+    if (endsWithIgnoreCase(name, ".exe")) {
+      name = name.substring(0, name.length() - ".exe".length());
+    }
+    return sameIgnoringCase(name, "java")
+        || sameIgnoringCase(name, "javaw")
+        || sameIgnoringCase(name, "qlogg");
+  }
+
+  private static boolean endsWithIgnoreCase(String text, String suffix) {
+    int start = text.length() - suffix.length();
+    return start >= 0 && text.regionMatches(true, start, suffix, 0, suffix.length());
+  }
+
+  private static boolean sameIgnoringCase(String text, String other) {
+    return text.length() == other.length() && text.regionMatches(true, 0, other, 0, other.length());
   }
 
   @Override

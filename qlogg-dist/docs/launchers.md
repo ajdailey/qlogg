@@ -82,7 +82,12 @@ message, pauses and exits 1.
   `-v`, `-h` and errors print when it is redirected or piped, and not in an
   interactive console, as with `qlogg.exe`. Once its window opens QLogg
   closes both handles (`CmdStreams`), so a caller reading a pipe reaches its
-  end while QLogg runs. A double-clicked `qlogg.cmd` leaves no console open.
+  end while QLogg runs, provided the batch line that runs `qlogg.cmd` has no
+  redirect. With any redirect on that line, such as `<nul >nul 2>&1`, `start`
+  also hands Java the caller's pipe handles that cmd saved, which QLogg
+  cannot close, so the pipe ends only when QLogg exits. A caller that needs
+  the end while QLogg runs drops the redirect. A double-clicked `qlogg.cmd`
+  leaves no console open.
 
 ## JVM options file
 

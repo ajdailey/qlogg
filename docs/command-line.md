@@ -56,7 +56,9 @@ redirected or piped, as in `qlogg.cmd -v | more`.
   nothing.
 - A batch file that runs `call qlogg.cmd` keeps its echo setting.
 - A program reading its output through a pipe reaches the end once the QLogg
-  window opens; QLogg's later output is discarded.
+  window opens; QLogg's later output is discarded. When the batch line that
+  runs `qlogg.cmd` has a redirect, such as `>nul`, the pipe ends only when
+  QLogg exits. Remove the redirect to get the end while QLogg runs.
 
 A file name with characters outside the Windows code page for non-Unicode
 programs, such as a Japanese name on an English system:

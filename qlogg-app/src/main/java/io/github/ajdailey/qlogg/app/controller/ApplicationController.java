@@ -125,6 +125,10 @@ public final class ApplicationController
 
   private final WindowSet set;
   private long droppedComments;
+  // True from a session restore's start to its restoreFinished; launch files wait for it.
+  private boolean restoring;
+  private List<FileRequest> launchFiles = List.of();
+  private boolean launchFollow;
   private final Workers workers;
   private final UiDispatcher ui;
   private final MainView view;
@@ -694,12 +698,18 @@ public final class ApplicationController
 
   /**
    * Opens the files the launch's command line names, as {@link #open(List, boolean)} does; a file
-   * that does not open is named in a notice.
+   * that does not open is named in a notice. During a session restore the open starts once the
+   * restore ends, so the last file that opens is the active tab.
    *
    * @param files the command-line files
    * @param follow true to follow each one, as {@code -f} asks
    */
   public void openAtLaunch(List<FileRequest> files, boolean follow) {
+    if (restoring) {
+      launchFiles = List.copyOf(files);
+      launchFollow = follow;
+      return;
+    }
     open(files, follow, DocumentOpener.Source.LAUNCH);
   }
 
@@ -845,6 +855,10 @@ public final class ApplicationController
     public void restoreFinished() {
       noticeDroppedComments();
       set.derivedTabs().sessions().restored(ApplicationController.this);
+      restoring = false;
+      List<FileRequest> files = launchFiles;
+      launchFiles = List.of();
+      open(files, launchFollow, DocumentOpener.Source.LAUNCH);
     }
   }
 
@@ -2144,8 +2158,9 @@ public final class ApplicationController
 
   /**
    * Restores a session's tabs on a worker, each with its name, follow state and marks, and shows
-   * its active tab. This instance then saves the tab list. Mark comments the last save left out
-   * show one notice once the tabs are restored, and a save follows, which clears their count.
+   * its active tab; files named at the launch open after it ({@link #openAtLaunch}). This instance
+   * then saves the tab list. Mark comments the last save left out show one notice once the tabs are
+   * restored, and a save follows, which clears their count.
    *
    * @param session the session
    */
@@ -2159,6 +2174,7 @@ public final class ApplicationController
     if (session.tabs().isEmpty()) {
       noticeDroppedComments();
     } else if (!shuttingDown) {
+      restoring = true;
       opener.restore(session, set.services());
     }
   }

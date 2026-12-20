@@ -233,7 +233,9 @@ each viewport resize.
 - A user move that leaves the bottom (scroll, page, caret, go to line, scroll
   bar) releases follow.
 - With `follow.onOverscroll` (`DocumentHost.followOnOverscroll`), scrolling
-  down 5 rows past the bottom engages it.
+  down 5 rows past the bottom engages it. The count adds the rows each downward
+  scroll could not move; lines arriving between scrolls keep it, an upward
+  scroll resets it.
 - Indexed growth needs no action beyond the flush, which also calls
   `SearchController.appended`.
 
