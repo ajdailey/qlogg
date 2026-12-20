@@ -25,7 +25,7 @@ command builds and smoke-tests `qlogg.jar` ([Archives](#archives)).
 
 ## GUI tests
 
-Tests tagged `swt` open windows.
+Tests tagged `swt` open windows or need the host's SWT fragment.
 
 | Host | `swt` tests |
 |---|---|

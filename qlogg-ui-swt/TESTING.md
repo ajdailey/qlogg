@@ -79,7 +79,10 @@ a display; the untagged classes run without one. Module overview:
   filter to the Display current on the test thread after `@BeforeEach` and
   fails the test when a shell shows while a visible modal shell does not own
   it. A Display created in the test method itself is not covered, and a test
-  marked `@ModalStackingCheck.Stacks` is skipped.
+  marked `@ModalStackingCheck.Stacks` is skipped. Only `swt`-tagged tests are
+  checked: touching `Display` loads the SWT natives, and under
+  `-Dqlogg.target=<target>` the fragment is another platform's, so SWT exits
+  the test JVM.
 - Pixel assertions read the screen through `GC.copyArea` or a control through
   `Control.print`; on GTK, `Control.print` draws a tab strip the screen does
   not show. Each read goes through `Pixels.read`, which takes the image at the
@@ -229,7 +232,7 @@ upgrade that removes one fails there.
 
 | Class | Covers |
 |---|---|
-| `PlatformTraitsTest` | No display: every value and seam class for win32, cocoa, GTK 3 and GTK 4, `nativeNames` included, and `windowRaise` on GTK 3 per GDK backend; `LoadedToolkit` choosing GTK 4 from the loaded version; no boolean method but `macKeys` |
+| `PlatformTraitsTest` | No display: every value and seam class for win32, cocoa, GTK 3 and GTK 4, `nativeNames` included, and `windowRaise` on GTK 3 per GDK backend; `LoadedToolkit` choosing GTK 4 from the loaded version; no boolean method but `macKeys`. The three tests of the host's own choice are tagged `swt`, since they need the host's fragment |
 | `PlatformSeamsTest` | Each platform's seam classes constructed directly: which rebuild windows, record the side, ink menus, minimize, give Always on Top a tool tip, raise link contrast, build tool window menus, wait for launch documents, show the guide notice, draw cell images |
 | `WindowStackingTest` | Each stacking class on its own platform: `_NET_WM_STATE_ABOVE` on GTK 3 X11, `WindowManagerStacking` on GTK 4 and Wayland, `WS_EX_TOPMOST`, cocoa window levels with nested dialogs and a minimized tool window leaving its owner on screen |
 | `WindowPlacementTest` | Each `WindowPlacement` class: win32's second placement, no position under Wayland, `GtkWindowPlacement.afterOpen` and `Gtk4WindowPlacement.afterOpen` maximizing, `Win32WindowPlacement.fit` and `pixels`, `restore`, `restack` and `openInPlace` without activation |

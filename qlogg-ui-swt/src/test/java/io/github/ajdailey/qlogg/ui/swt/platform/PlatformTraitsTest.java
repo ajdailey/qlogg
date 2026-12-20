@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.swt.SWT;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -19,7 +20,9 @@ import org.junit.jupiter.api.function.Executable;
 /**
  * Every value of every platform's traits that needs no Display or SWT internals, and the class of
  * each seam it creates, so a Linux run checks the win32 and cocoa choices too. The running
- * platform's choice is checked on its own OS; win32 and cocoa run in CI.
+ * platform's choice is checked on its own OS; win32 and cocoa run in CI. Those three tests are
+ * tagged {@code swt}: they need the host's SWT fragment, which a {@code -Dqlogg.target} build
+ * replaces.
  */
 class PlatformTraitsTest {
   /** The boolean value traits; any other boolean method would be a behavior switch. */
@@ -237,18 +240,21 @@ class PlatformTraitsTest {
   }
 
   @Test
+  @Tag("swt")
   @EnabledOnOs(OS.WINDOWS)
   void win32IsChosenOnWindows() {
     assertEquals(Win32Traits.class, PlatformTraits.PLATFORM.getClass());
   }
 
   @Test
+  @Tag("swt")
   @EnabledOnOs(OS.MAC)
   void cocoaIsChosenOnMacOs() {
     assertEquals(CocoaTraits.class, PlatformTraits.PLATFORM.getClass());
   }
 
   @Test
+  @Tag("swt")
   @EnabledOnOs(OS.LINUX)
   void gtkIsChosenOnLinuxFollowingTheLoadedGtk() {
     assertEquals("gtk", SWT.getPlatform());

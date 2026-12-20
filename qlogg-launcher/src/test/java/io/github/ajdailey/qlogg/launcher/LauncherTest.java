@@ -25,6 +25,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -92,15 +94,19 @@ class LauncherTest {
 
   /**
    * Files from open-document events before a failed handoff go with the launch that becomes the
-   * primary, and with one that runs alone.
+   * primary, and with one that runs alone. The primary closes once the launch reads the events, so
+   * the launch has failed its claim first; after a fixed delay instead, a slow launch claims the
+   * free lock and reads no events.
    */
   @Test
   void openDocumentFilesStayWithALaunchWhoseHandoffFailed() throws Exception {
     final Path sent = temp.resolve("sent.log");
+    final CountDownLatch read = new CountDownLatch(1);
     LaunchDocuments events =
         new LaunchDocuments() {
           @Override
           public List<String> await(LaunchDocuments.Wait wait) {
+            read.countDown();
             return List.of(sent.toString());
           }
         };
@@ -117,7 +123,7 @@ class LauncherTest {
             @Override
             public void run() {
               try {
-                Thread.sleep(200);
+                read.await(10, TimeUnit.SECONDS);
               } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
               }

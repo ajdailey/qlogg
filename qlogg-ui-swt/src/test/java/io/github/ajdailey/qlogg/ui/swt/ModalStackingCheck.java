@@ -21,8 +21,10 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * Fails a test in which a shell shows while a modal shell it is not owned by is visible: on GTK
  * that shell or the modal can end up out of reach with input blocked. Covers the test method on the
  * Display current on the test thread once its {@code @BeforeEach} methods ran; a test that creates
- * its Display in the method itself is not covered. Registered for every test in this module through
- * {@code META-INF/services/org.junit.jupiter.api.extension.Extension}.
+ * its Display in the method itself is not covered. Checks only tests tagged {@code swt}: the first
+ * use of {@code Display} loads the SWT natives, and SWT exits the JVM when the class path holds
+ * another platform's fragment, as in a {@code -Dqlogg.target} build. Registered for every test in
+ * this module through {@code META-INF/services/org.junit.jupiter.api.extension.Extension}.
  */
 public final class ModalStackingCheck
     implements BeforeTestExecutionCallback, AfterTestExecutionCallback {
@@ -57,7 +59,8 @@ public final class ModalStackingCheck
   @Override
   public void beforeTestExecution(ExtensionContext context) {
     Optional<Method> method = context.getTestMethod();
-    if (method.isPresent() && method.get().isAnnotationPresent(Stacks.class)) {
+    if (!context.getTags().contains("swt")
+        || method.isPresent() && method.get().isAnnotationPresent(Stacks.class)) {
       return;
     }
     Display display = Display.getCurrent();
