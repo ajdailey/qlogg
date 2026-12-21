@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Startup on Java 21 and later: maps the platform to a target, relaunches on macOS when needed,
- * prepares the SWT natives, and runs {@code io.github.ajdailey.qlogg.launcher.Main} through a
- * {@link NestedJarClassLoader} over the target's fragment and the application jars.
+ * Startup on Java 21 and later: maps the platform to a target, checks its {@link
+ * SystemRequirements}, relaunches on macOS when needed, prepares the SWT natives, and runs {@code
+ * io.github.ajdailey.qlogg.launcher.Main} through a {@link NestedJarClassLoader} over the target's
+ * fragment and the application jars.
  *
  * <p>Sets {@code swt.library.path} to the natives directory, so SWT never extracts a library
  * itself, and {@code qlogg.home} to the jar's installation directory: the parent of {@code lib/}
@@ -29,6 +30,9 @@ public final class Boot {
 
   /** Exit status when the SWT natives cannot be prepared. */
   public static final int EXIT_NATIVES = 3;
+
+  /** Exit status when the system fails a platform requirement, such as glibc 2.34 on Linux. */
+  public static final int EXIT_SYSTEM_REQUIREMENTS = 5;
 
   private static final String LAUNCHER = "io.github.ajdailey.qlogg.launcher.Main";
 
@@ -50,6 +54,12 @@ public final class Boot {
     if (target == null) {
       System.err.println(Target.unsupportedMessage());
       return EXIT_UNSUPPORTED;
+    }
+    SystemRequirements requirements = SystemRequirements.of(target, env, System.err);
+    String failure = requirements.check();
+    if (failure != null) {
+      requirements.report(failure);
+      return EXIT_SYSTEM_REQUIREMENTS;
     }
     Path jar = ownJar();
     if (jar == null) {

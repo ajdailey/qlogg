@@ -50,6 +50,39 @@ if [ "$(uname -s)" = Darwin ]; then
     exec "$java" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 -XstartOnFirstThread -jar "$home/lib/qlogg.jar" "$@"
 fi
 
+# The SWT natives need glibc 2.34. Below it, prints the reason, shows it in the
+# first of zenity, kdialog and xmessage installed when a display is set, and
+# exits 5. No getconf, or output other than "glibc <major>.<minor>", as on
+# musl, skips the check. Matches LinuxSystemRequirements in the bootstrap.
+glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || glibc=
+case $glibc in
+    'glibc '*.*)
+        glibc_major=${glibc#glibc }
+        glibc_major=${glibc_major%%.*}
+        glibc_minor=${glibc#glibc *.}
+        glibc_minor=${glibc_minor%%[!0-9]*}
+        ;;
+    *) glibc_major= glibc_minor= ;;
+esac
+case $glibc_major$glibc_minor in
+    '' | *[!0-9]*) glibc_major= ;;
+esac
+if [ -n "$glibc_major" ] && [ -n "$glibc_minor" ] && [ "${#glibc_major}" -le 6 ] && [ "${#glibc_minor}" -le 6 ] \
+    && { [ "$glibc_major" -lt 2 ] || { [ "$glibc_major" -eq 2 ] && [ "$glibc_minor" -lt 34 ]; }; }; then
+    glibc_message="QLogg needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). This system has glibc $glibc_major.$glibc_minor."
+    printf '%s\n' "$glibc_message" >&2
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        if command -v zenity >/dev/null 2>&1; then
+            zenity --error --title=QLogg --text="$glibc_message" </dev/null >/dev/null 2>&1 &
+        elif command -v kdialog >/dev/null 2>&1; then
+            kdialog --title QLogg --error "$glibc_message" </dev/null >/dev/null 2>&1 &
+        elif command -v xmessage >/dev/null 2>&1; then
+            xmessage -center "$glibc_message" </dev/null >/dev/null 2>&1 &
+        fi
+    fi
+    exit 5
+fi
+
 # Appends each option in file $1 to vmopts, single-quoted for eval, with the
 # rules of qlogg.exe's vmoptions.c. One option per line; spaces, tabs, CR, FF
 # and VT around a line are dropped; an empty line or one starting with # is

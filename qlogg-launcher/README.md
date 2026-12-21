@@ -22,8 +22,8 @@ module except the bootstrap, so it holds the architecture rules.
 
 ## Exit status
 
-`Launcher.run` returns the exit status; the user-facing table, with status 2
-from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
+`Launcher.run` returns the exit status; the user-facing table, with the
+bootstrap's statuses, is [Exit status](../docs/command-line.md#exit-status).
 
 | Status | Cause |
 |---|---|

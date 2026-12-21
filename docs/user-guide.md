@@ -65,6 +65,10 @@ Each release offers these files. `<arch>` is `x86_64` or `aarch64`.
 | `qlogg-<version>-macos-<arch>.zip` | macOS | App without install | Yes |
 | `qlogg-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qlogg.jar` with the `bin/qlogg` and `qlogg.cmd` scripts | Yes |
 
+On Linux, QLogg needs glibc 2.34 or later: Ubuntu 22.04, Debian 12, RHEL 9,
+Fedora 35 or newer. On an older system it shows the glibc it needs and the
+glibc it found, and does not start.
+
 Every file except the universal zip includes its own Java runtime. Silent
 setup, its switches and exit codes, the install folders and the package
 repository channels are in `docs/installing.md` in the QLogg source
@@ -123,8 +127,7 @@ To install without prompts, use silent setup, described in
 ### Install on Linux from the package repository
 
 The signed package repository serves amd64 and arm64 packages, and the
-system's updates then keep QLogg current. apt needs version 2.0 or later
-(Ubuntu 20.04, Debian 11).
+system's updates then keep QLogg current.
 
 Debian and Ubuntu, releases:
 
@@ -1748,6 +1751,7 @@ into the report, and attach the debug log or crash file if there is one.
 | **Help > User Guide** shows only a notice naming a file | Open that file in a web browser |
 | A second launch opens its own window instead of a tab in the running QLogg | See the Caution in [Launch QLogg again while it runs](#launch-qlogg-again-while-it-runs). **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
 | QLogg closed after an internal error | Restart it. Report the crash file named in the message ([After an internal error](#after-an-internal-error)) |
+| Linux: `QLogg needs glibc 2.34 or later` | The system is older than Ubuntu 22.04, Debian 12 or RHEL 9. Upgrade the system, or run QLogg on a newer one |
 | Windows: QLogg does not start from a folder | See [Known issues](#known-issues) |
 
 ### Known issues

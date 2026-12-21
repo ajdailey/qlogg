@@ -69,9 +69,10 @@ steps for each; [docs/installing.md](docs/installing.md) has the install
 folders, silent setup and its exit codes, the package repository channels and
 the Homebrew casks.
 
-On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
-repository, amd64 or arm64, and upgrade with the system's updates. apt needs
-version 2.0 or later (Ubuntu 20.04, Debian 11).
+On Linux, QLogg needs glibc 2.34 or later: Ubuntu 22.04, Debian 12, RHEL 9,
+Fedora 35 or newer. On Debian and Ubuntu, or Fedora and RHEL, install from the
+signed package repository, amd64 or arm64, and upgrade with the system's
+updates.
 
 Releases, Debian and Ubuntu:
 

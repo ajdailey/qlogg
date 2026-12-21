@@ -14,7 +14,7 @@ use the network.
 
 | Download | Installs |
 |---|---|
-| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and **Open With** for text and log files. Requires GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3` |
+| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and **Open With** for text and log files. Requires glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9, Fedora 35 or newer) and GTK 3: `libc6 (>= 2.34)` and `libgtk-3-0t64` or `libgtk-3-0`, or `glibc >= 2.34` and `gtk3` |
 | `-setup.exe`, for all users | `C:\Program Files\QLogg`, or another folder under Program Files |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |

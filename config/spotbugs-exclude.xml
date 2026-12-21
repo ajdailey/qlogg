@@ -13,6 +13,13 @@
     <Bug pattern="COMMAND_INJECTION"/>
   </Match>
 
+  <!-- LinuxSystemRequirements runs getconf and the dialog tools from fixed
+       program names; the message is one list element and no shell parses it. -->
+  <Match>
+    <Class name="io.github.ajdailey.qlogg.bootstrap.LinuxSystemRequirements$SystemCommands"/>
+    <Bug pattern="COMMAND_INJECTION"/>
+  </Match>
+
   <!-- Natives.extract names its temporary file after a library name that
        Natives.child has checked against [A-Za-z0-9._-]+ and the directory. -->
   <Match>

@@ -27,9 +27,11 @@ overrides:
   deb:
     depends:
       - libgtk-3-0t64 | libgtk-3-0
+      - libc6 (>= 2.34)
   rpm:
     depends:
       - gtk3
+      - glibc >= 2.34
 deb:
   compression: xz
 rpm:

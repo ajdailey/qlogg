@@ -16,6 +16,7 @@ loads every other QLogg class, and SWT, through its own class loader.
 | `Natives`, `NativesLocation` | Native library verification and extraction |
 | `NestedJarClassLoader` | Classes and resources from nested jars |
 | `MacRelaunch` | Relaunch with `-XstartOnFirstThread` |
+| `SystemRequirements` | Platform checks before SWT loads: `LinuxSystemRequirements`, `WindowsSystemRequirements`, `MacSystemRequirements` |
 | `CmdArguments` | The arguments `qlogg.cmd` passes in `QLOGG_CMDLINE` |
 
 ## Startup
@@ -32,10 +33,22 @@ then:
 1. Maps `os.name` and `os.arch` to a `Target` (`Target.current`); any other
    platform prints one line and exits 2. `NativesLocation` and `MacRelaunch`
    branch on that `Target`.
-2. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
-3. Reads `META-INF/qlogg/index.properties` and prepares the natives
+2. Checks the target's `SystemRequirements` (`SystemRequirements.of`).
+   `WindowsSystemRequirements` and `MacSystemRequirements` check nothing.
+   `LinuxSystemRequirements` requires glibc 2.34, the floor of the SWT
+   natives:
+   - It reads `getconf GNU_LIBC_VERSION`, bounded at 5 seconds. No `getconf`,
+     or output other than `glibc <major>.<minor>`, as on musl, passes.
+   - Below 2.34 it prints `QLogg needs glibc 2.34 or later (Ubuntu 22.04,
+     Debian 12, RHEL 9 or newer). This system has glibc <major>.<minor>.`,
+     starts the first of `zenity`, `kdialog` and `xmessage` that starts, with
+     the message, when `DISPLAY` or `WAYLAND_DISPLAY` is set, and exits 5
+     without waiting for the dialog.
+   - No command runs through a shell.
+3. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
+4. Reads `META-INF/qlogg/index.properties` and prepares the natives
    (`Natives`).
-4. Sets `swt.library.path` and `qlogg.home`, builds a `NestedJarClassLoader`
+5. Sets `swt.library.path` and `qlogg.home`, builds a `NestedJarClassLoader`
    over the target's SWT fragment and the application jars, makes it the
    context class loader, and runs `io.github.ajdailey.qlogg.launcher.Main`.
 
@@ -134,10 +147,12 @@ inherited.
 | Class | Covers |
 |---|---|
 | `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
+| `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
+| `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, the natives location precedence with either portable marker, a relative `XDG_CACHE_HOME` ignored, the relaunch decision and each argument kept as one |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |
 | `RelaunchTest` | A relaunch parent killed with `Process.destroy` (SIGTERM; the child gone when the parent has exited) and `destroyForcibly` (SIGKILL; the child gone within a bound). On macOS the parent runs the real relaunch with `-XstartOnFirstThread` over a generated jar; elsewhere it runs the child through `MacRelaunch.run`. On Windows both kills end the parent without hooks, so both take the standard input path |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with a message naming both, `current` matching this JVM |
 | `NativesTest` | Extraction into an owner-only directory, an existing cache directory set owner-only, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources from nested jars |
-| `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target` (the last two shown to fail on `archfixture.BootViolations`) |
+| `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target` (the last two shown to fail on `archfixture.BootViolations`) |

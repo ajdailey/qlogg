@@ -42,10 +42,10 @@ class BootstrapArchitectureTest {
   }
 
   @Test
-  void onlyTheMacRelaunchStartsProcesses() {
+  void onlyTheMacRelaunchAndLinuxRequirementsStartProcesses() {
     noClasses()
         .that()
-        .doNotHaveFullyQualifiedName(MacRelaunch.class.getName())
+        .doNotBelongToAnyOf(MacRelaunch.class, LinuxSystemRequirements.class)
         .should()
         .dependOnClassesThat()
         .haveFullyQualifiedName(ProcessBuilder.class.getName())

@@ -109,8 +109,9 @@ setup](docs/windows-setup.md).
 
 The package version is the project version with `-` replaced by `~`
 (`0.2.0-rc1` as `0.2.0~rc1`, release `1`), so a release candidate sorts before
-its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0`, the `.rpm`
-on `gtk3`. The desktop entry sets `StartupWMClass=QLogg`, the main window's
+its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0` and
+`libc6 (>= 2.34)`, the `.rpm` on `gtk3` and `glibc >= 2.34`: the SWT 3.136
+natives need glibc 2.34. The desktop entry sets `StartupWMClass=QLogg`, the main window's
 `WM_CLASS` under GTK 3 (measured with `xprop`, and checked by CI), so the
 GNOME dock shows the QLogg icon. Its `MimeType` lists `text/plain` and
 `text/x-log` for Open With. The package scripts are empty: the icon cache and
@@ -225,7 +226,7 @@ drops out of the report without an error. Running the profile is in
 
 | Launcher | Behavior |
 |---|---|
-| `bin/qlogg` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, plus `-XstartOnFirstThread` on Darwin, elsewhere the [JVM options file](docs/launchers.md#jvm-options-file). Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` exports `SWT_GTK4=1` and is dropped; after `--` it is a file name. In explicit and portable mode (`--settings` before `--`, the portable markers, as `SettingsLocation` reads them) exports `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` as `<settings>/cache/shaders` unless already set, and creates that folder owner-only in an existing settings directory the user owns. Runs only `uname`, `readlink` and `mkdir` besides Java |
+| `bin/qlogg` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, plus `-XstartOnFirstThread` on Darwin, elsewhere the [JVM options file](docs/launchers.md#jvm-options-file). Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` exports `SWT_GTK4=1` and is dropped; after `--` it is a file name. In explicit and portable mode (`--settings` before `--`, the portable markers, as `SettingsLocation` reads them) exports `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` as `<settings>/cache/shaders` unless already set, and creates that folder owner-only in an existing settings directory the user owns. Off Darwin, below glibc 2.34 (`getconf GNU_LIBC_VERSION`; no `getconf` or other output skips the check) prints the message, starts the first of `zenity`, `kdialog` and `xmessage` installed in the background when `DISPLAY` or `WAYLAND_DISPLAY` is set, and exits 5, as `LinuxSystemRequirements` in the bootstrap does. Runs only `uname`, `readlink`, `mkdir`, `getconf` and those dialog tools besides Java |
 | `qlogg.exe` (C, GUI subsystem) | Runs Java in its own process through `jvm.dll` ([qlogg.exe](docs/launchers.md#qloggexe)) |
 | `qlogg.cmd` (cmd.exe) | Runs `lib\qlogg.jar` with `javaw.exe` ([qlogg.cmd](docs/launchers.md#qloggcmd)) |
 | `register-associations.cmd` (cmd.exe) | `HKCU` only: the `QLogg.File` ProgID in the `OpenWithProgids` of `.log` and `.txt`, `Applications\qlogg.exe` and the `QLogg.Open` verb, all for the `qlogg.exe` beside it; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them (`reg` has no `/ifempty`). The path expands after cmd splits the line, so a folder name holding `&`, `(` or `^` stays literal |
