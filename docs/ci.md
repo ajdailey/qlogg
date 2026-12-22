@@ -30,10 +30,10 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run` at 1280x1024); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qlogg-ui-swt`, `qlogg-launcher`, `qlogg-dist` and the modules they need, with `SWT_GTK4=1`; a test that hits a known GTK 4 defect skips itself |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` commits `coverage.svg` to the `badges` branch |
-| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qlogg-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qlogg-archives` |
+| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qlogg-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). `sbom-components.sh` adds the generic components to the SBOM and checks it. Uploads the 15 files and the SBOM as `qlogg-archives` |
 | `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages; checks the launchers, signatures, notarization and install, upgrade and uninstall ([qlogg-dist testing](../qlogg-dist/TESTING.md#ci-bundle-check)), and the container scripts |
-| `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
-| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
+| `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files, checks the SBOM and creates a draft GitHub Release ([Releases](#releases)) |
+| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: checks the SBOM, then `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
 - `test`: Linux installs `libwebkit2gtk-4.1-0` for the user guide's
@@ -301,10 +301,11 @@ nothing, and `actions`, which checks the workflows.
   writes the CycloneDX SBOM to `dist/`: the shipped modules and every compile
   and runtime dependency, plus the six SWT fragments `qlogg.jar` carries. It
   leaves out build-only tools and `qlogg-bench`. The `package` job's
-  `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases
-  ([qlogg-dist](../qlogg-dist/README.md#release-artifacts)). Name the goal by
-  its plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix up
-  on Central.
+  `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases and
+  checks the result; `release` and `continuous` repeat the check before
+  publishing ([qlogg-dist](../qlogg-dist/README.md#release-artifacts)).
+  Name the goal by its plugin coordinates: a `cyclonedx:` prefix makes Maven
+  look the prefix up on Central.
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM
   declares is never contacted. A settings mirror replaces `central` with its

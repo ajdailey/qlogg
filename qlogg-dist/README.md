@@ -203,9 +203,20 @@ jars from the reactor. Do not bind it to `package`: the parent's `package` runs
 before the modules build, so the goal requests their jars from Maven Central. The
 `sbom` profile here adds the six SWT fragments as dependencies so the SBOM
 lists them; `stage-lib` excludes `org.eclipse.platform`, so the archives are
-unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
-releases `dist.xml` downloads, the llvm-mingw release whose mingw-w64 runtime
-`qlogg.exe` links, and NSIS.
+unchanged.
+
+`.github/scripts/sbom-components.sh` runs after the goal in CI's `package`
+job, the container build and the local command in
+[building](../docs/building.md#sbom):
+
+- It adds the Temurin releases `dist.xml` downloads, the llvm-mingw release
+  whose mingw-w64 runtime `qlogg.exe` links, and NSIS, with versions read
+  from `dist.xml`.
+- It exits 1 when the SBOM lacks one of them or the root component
+  (`qlogg-parent`), or a purl holds a build-host path (`/home`, `/tmp`,
+  `/Users`, `/runner`).
+- `sbom-components.sh check FILE` runs only the check; the `release` and
+  `continuous` jobs run it on the downloaded SBOM before publishing.
 
 The archive and SBOM names carry the version `-Drevision` sets. The CI
 values, the draft Release, `continuous` and the release steps are in

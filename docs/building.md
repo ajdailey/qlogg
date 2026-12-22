@@ -97,6 +97,21 @@ How each format is made reproducible is in
 [qlogg-dist](../qlogg-dist/README.md#reproducible-output); checking a build
 against a CI run's hashes is in [ci.md](ci.md#rebuild-and-compare).
 
+## SBOM
+
+The SBOM needs the full package, then `sbom-components.sh` (which needs
+`jq`), as in CI's `package` job and the container build:
+
+```sh
+./mvnw clean package -Pall-targets,sbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+.github/scripts/sbom-components.sh
+```
+
+The script adds the components Maven cannot see to
+`dist/qlogg-<version>-sbom.cdx.json` and fails when one is missing. It needs
+exactly one SBOM in `dist/`, which `clean` does not empty. Contents and the
+check are in [qlogg-dist](../qlogg-dist/README.md#release-artifacts).
+
 ## Container build
 
 A host with Docker (or Podman with compose) and no JDK builds in the image

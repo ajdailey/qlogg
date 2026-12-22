@@ -483,6 +483,8 @@ jobs:
           sha256sum -- *.zip *.tar.gz *.dmg *.exe *.deb *.rpm > SHA256SUMS
           cat SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 15
+      - name: SBOM check
+        run: .github/scripts/sbom-components.sh check release/*-sbom.cdx.json
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -522,6 +524,8 @@ jobs:
           sha256sum -- *.zip *.tar.gz *.dmg *.exe *.deb *.rpm > SHA256SUMS
           cat SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 15
+      - name: SBOM check
+        run: .github/scripts/sbom-components.sh check release/*-sbom.cdx.json
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
