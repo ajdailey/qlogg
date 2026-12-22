@@ -99,14 +99,23 @@ final class Win32FieldTheme {
   }
 
   /**
-   * Gives a control the theme SWT gives it when created on a side, at a live switch, and redraws
-   * its frame, where its scroll bars draw. A {@link Tree} or {@link Table} keeps {@code Explorer}
-   * with {@code AllowDarkModeForWindow} for the side, and also themes its scrolling parent window
-   * (a tree with columns) or its header (a table); a {@link Combo} takes {@code CFD} under dark;
-   * any {@link Text}, {@link List}, {@link Button}, {@link Slider} and a scrolled or bordered
-   * {@link Canvas} take {@code Explorer} under dark and no theme under light. A bordered field,
-   * list, table, tree or canvas takes the side's frame ({@code WS_BORDER} under dark, {@code
-   * WS_EX_CLIENTEDGE} under light). Other controls are left alone.
+   * Gives a control the theme SWT 3.136 gives it when created on a side, at a live switch, since
+   * SWT themes a control only at creation, and redraws its frame, where its scroll bars draw:
+   *
+   * <ul>
+   *   <li>a {@link Tree} or {@link Table} keeps {@code Explorer} with {@code
+   *       AllowDarkModeForWindow} for the side, and also themes its scrolling parent window (a tree
+   *       with columns) or its header (a table);
+   *   <li>a {@link List} takes {@code DarkMode_Explorer} with {@code AllowDarkModeForWindow} false
+   *       under dark; with it true, Windows can draw the selected row and its text white;
+   *   <li>a {@link Combo} takes {@code CFD} under dark;
+   *   <li>a {@link Text}, {@link Button}, {@link Slider} and a scrolled or bordered {@link Canvas}
+   *       take {@code Explorer} under dark;
+   *   <li>all but a tree or table take no theme under light.
+   * </ul>
+   *
+   * <p>A bordered field, list, table, tree or canvas takes the side's frame ({@code WS_BORDER}
+   * under dark, {@code WS_EX_CLIENTEDGE} under light). Other controls are left alone.
    *
    * @param control the control
    * @param dark true for the dark side
@@ -135,6 +144,8 @@ final class Win32FieldTheme {
         }
       } else if (control instanceof Combo && dark) {
         os.comboTheme(hwnd);
+      } else if (control instanceof List && dark) {
+        os.listBoxTheme(hwnd);
       } else {
         theme(os, hwnd, dark);
       }

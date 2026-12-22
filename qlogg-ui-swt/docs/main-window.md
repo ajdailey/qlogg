@@ -458,8 +458,8 @@ Display exists (GTK reads the backend the Display records). SWT has no public
 call, so each implementation reaches SWT internals by reflection and the
 product compiles against every platform's SWT jar.
 `ArchitectureTest.reflectionOnlyInExceptionClasses` allows reflection only in
-these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (combo list and list
-selection), `Win32FieldTheme` (field, combo and button themes),
+these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (window themes,
+frames and bounds), `Win32FieldTheme` (field, combo and button themes),
 `Gtk3NativeNames` ([tool item names](#tool-item-names)), `GtkX11Raise`
 ([Raise](#raise)), `Win32ElevatedDrop` ([input and
 commands](#input-and-commands)), and the foreign-function callers
@@ -606,10 +606,9 @@ load, and QLogg uses the GTK 4 traits with no WARN. When neither loads,
 `LoadedToolkit` logs the failure at DEBUG and chooses the GTK 3 traits, and
 `Gui` exits 3 (`Launcher.EXIT_SWT`).
 
-`AccessibleLabels`, `ComboListSelection`, `ElevatedDrop`, `KeyBehavior`,
-`LaunchDocuments`, `ListSelection`, `MenuBehavior`, `NativeNames`,
-`ToolItemSizing`, `WindowPlacement` and `WindowStacking` hold the running
-platform's instance as `PLATFORM`.
+`AccessibleLabels`, `ElevatedDrop`, `KeyBehavior`, `LaunchDocuments`,
+`MenuBehavior`, `NativeNames`, `ToolItemSizing`, `WindowPlacement` and
+`WindowStacking` hold the running platform's instance as `PLATFORM`.
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest`
 checks every value and seam class on Linux; `PlatformSeamsTest` and
@@ -664,8 +663,6 @@ choose platform code calls a seam instead.
 | `WindowRaise` (`windowRaise`) | `NativeRaise`: `forceActive` | `NativeRaise` | `GtkX11Raise` on X11: focus with the X server time; else `NativeRaise` | `NativeRaise` | `MainWindow.toFront` ([Raise](#raise)) |
 | `ToolItemSizing` (`toolItemSizing`) | `NativeToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `Gtk4ToolItemSizing` | `ToolIcons` |
 | `NativeNames` (`nativeNames`) | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames` | `NoNativeNames` | `ToolBarNames.name` ([tool item names](#tool-item-names)) |
-| `ComboListSelection` (`comboListSelection`) | `Win32ComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | every `Combo` at creation ([win32-dark.md](win32-dark.md#combo-list-selection)) |
-| `ListSelection` (`listSelection`) | `Win32ListSelection` | `NativeListSelection` | `NativeListSelection` | `NativeListSelection` | `Dialogs.list` ([win32-dark.md](win32-dark.md#list-selection)) |
 
 `Win32WindowPlacement` places again with the measured trim, then fits the
 shell into its monitor's work area (`WindowGeometry.fit`), since a placement

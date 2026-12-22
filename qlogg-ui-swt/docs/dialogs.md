@@ -27,8 +27,7 @@ Windows start ([win32-dark.md](win32-dark.md#dialog-colors));
 `ArchitectureTest.ownedShellsInheritIcons` and `ownedShellsTakeDialogColors`
 fail an owned `Shell` created without either. A modeless `Dialogs.shell` takes
 its main window's menus on macOS ([menus.md](menus.md#tool-window-menus)).
-`Dialogs.combo` and `Dialogs.list` create dialog combos and lists with their
-selected row drawn by the platform's `ComboListSelection` and `ListSelection`.
+`Dialogs.combo` and `Dialogs.list` create dialog combos and lists.
 
 A title taken from a menu, command or button label goes through
 `CommandId.title` or `UiText.title` (`WindowTitles.plain`), which removes the

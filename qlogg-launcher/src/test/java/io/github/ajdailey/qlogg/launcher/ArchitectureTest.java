@@ -1764,7 +1764,7 @@ class ArchitectureTest {
         .because("a native TabFolder keeps a light tab row under a dark win32 start");
   }
 
-  /** Only {@code Dialogs.list} creates a {@code List}, so every list draws its selection. */
+  /** Only {@code Dialogs.list} creates a {@code List}, so a change to every list lands there. */
   @Test
   void listsOnlyThroughDialogs() {
     listsOnlyThroughDialogsRule().check(classes);
@@ -1784,7 +1784,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(ROOT + ".ui.swt.Dialogs")
         .should()
         .callConstructorWhere(newInstanceOf(org.eclipse.swt.widgets.List.class))
-        .because("win32 draws a List's selected row white under the dark theme; use Dialogs.list");
+        .because(
+            "every List takes its style and any per-platform handling there; use Dialogs.list");
   }
 
   @Test

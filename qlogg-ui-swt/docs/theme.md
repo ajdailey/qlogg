@@ -146,7 +146,7 @@ window ends on top.
 At a change of side on win32, `Win32ThemeFollow.showOnWindows` brings the open
 windows to the new side before `WindowRebuild.rebuild`, so a main window that
 waits for its rebuild behind Preferences matches its dialogs.
-`Win32FieldTheme.follow` gives a control the window theme SWT 3.135.0 gives it
+`Win32FieldTheme.follow` gives a control the window theme SWT 3.136.0 gives it
 at creation on that side, through `Win32ListBox`'s members, then redraws its
 frame (`SWP_FRAMECHANGED`), where its scroll bars draw:
 
@@ -155,16 +155,14 @@ frame (`SWP_FRAMECHANGED`), where its scroll bars draw:
 | `Tree`, `Table` | `Explorer`, `AllowDarkModeForWindow` true | `Explorer`, `AllowDarkModeForWindow` false |
 | A table's header (`LVM_GETHEADER`), a tree's scrolling parent window | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | `Combo` | `CFD`, `AllowDarkModeForWindow` true | No theme |
-| `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| `List` | `DarkMode_Explorer`, `AllowDarkModeForWindow` false | No theme |
+| `Text`, `Button`, `Slider`, a `Canvas` with scroll bars or a border | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
 
-The table is read from SWT 3.135.0 source (`createHandle` of `Scrollable`,
-`Tree`, `Table`, `Combo` and `Slider`, `OS.setTheme`). An unthemed scroll bar
-keeps the side of its creation (the log view track `#f0f0f0` under dark until
-the rebuild). SWT 3.136.0 gives a `List` created under dark `DarkMode_Explorer`
-without `AllowDarkModeForWindow` (`List.maybeEnableDarkSystemTheme`); `follow`
-keeps the row above, and a list's selected row stays readable under dark and
-light with either version (measured on build 26300).
+The table is read from SWT 3.136.0 source (`createHandle` of `Scrollable`,
+`Tree`, `Table`, `Combo` and `Slider`, `List.maybeEnableDarkSystemTheme`,
+`OS.setTheme`). An unthemed scroll bar keeps the side of its creation (the log
+view track `#f0f0f0` under dark until the rebuild).
 
 - Main windows: `Win32ThemeFollow` themes every `Slider`, `Tree`, `Table` and
   scrolled `Canvas`, so the log views' scroll bars change at once. Fields,
@@ -188,9 +186,8 @@ light with either version (measured on build 26300).
   selected command and a captured key not yet added. Every other dialog and tool
   window is recolored in place (`restyle`): each control follows, takes the
   `style` colors or has `unstyle` clear the ones `style` set, so a color the
-  dialog set stays. The grid rules, unfocused selection, empty-field hint and
-  list and combo selection hooks read at each paint or message whether the
-  dialog is colored.
+  dialog set stays. The grid rules, unfocused selection and empty-field hint
+  read at each paint whether the dialog is colored.
 
 Not followed until the window is rebuilt or the dialog reopened: the menu bar
 (no public SWT API redraws it in the other side); About's logo, picked at

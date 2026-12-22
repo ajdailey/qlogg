@@ -18,7 +18,7 @@ icons from `src/icons/*.svg` ([theme](docs/theme.md)).
 | `Dialogs` and the dialog classes, `WindowDialogs`, `TextWindow`, `CommandPaletteWindow`, `TableFit`, `GuideWindow`, `ErrorExitBox`, `ScratchpadWindow`, `MultiSearchWindow`, `FolderSearchWindow`, `MarksWindow`, `ColorField`, `EncodingCombo`, `RuleColumnField`, `SaveForms`, `KeyCapture` | Dialogs and tool windows | [docs/dialogs.md](docs/dialogs.md) |
 | `ModalShells` | Waits for visible modal dialogs and native choosers, and the innermost modal owner | [docs/dialogs.md](docs/dialogs.md#modal-shells) |
 | `SwtThemeService`, `Icons`, `ToolIcons` | Native widget theme, cocoa chrome, tab strip colors, icons | [docs/theme.md](docs/theme.md) |
-| `Win32ChromeColors`, `Win32DialogColors`, `Win32DialogTabs`, `Win32ComboListSelection`, `Win32ListSelection` (`ui.swt.platform`) | Main window, dialog and list colors under dark on win32 | [docs/win32-dark.md](docs/win32-dark.md) |
+| `Win32ChromeColors`, `Win32DialogColors`, `Win32DialogTabs` (`ui.swt.platform`) | Main window and dialog colors under dark on win32 | [docs/win32-dark.md](docs/win32-dark.md) |
 | `WindowViews`, `MainWindowSlot`, `RebuildState`, `ActivationOrder`, `NativeDialogs` | Rebuilding a main window over its controllers for a theme switch on win32 | [docs/theme.md](docs/theme.md#window-rebuild) |
 | `SwtUiDispatcher` | `UiDispatcher` over the Display | [UI thread](#ui-thread) |
 | Package `ui.swt.platform` | `PlatformTraits`, the seam interfaces and their classes per platform, and helpers (`KeyboardMenu`, `CocoaChrome`, `NativeTheme`, `NativePrograms`, `Contrast`, `Zoom`) | [docs/main-window.md](docs/main-window.md#platform-traits) |
@@ -63,7 +63,7 @@ no other view class and the header line key in no class but
 | `Gtk4ToolItemSizing` | GTK 4 tool item size | [theme](docs/theme.md#gtk-4-tool-item-size) |
 | `Gtk3NativeNames` | GTK 3 tool item names for screen readers | [main window](docs/main-window.md#tool-item-names) |
 | `GtkX11Raise` | Raising a window on GTK 3 under X11 with the X server time | [main window](docs/main-window.md#raise) |
-| `Win32ListBox` | The dark win32 combo list and list selection | [combo lists](docs/win32-dark.md#combo-list-selection), [lists](docs/win32-dark.md#list-selection) |
+| `Win32ListBox` | Window themes, frames and bounds for `Win32FieldTheme`, `Win32TitleBars` and `Win32WindowPlacement` | [live switch](docs/theme.md#live-switch) |
 | `Win32FieldTheme` | Field, combo and button themes of a window waiting for its rebuild | [text fields](docs/win32-dark.md#chrome-colors) |
 | `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` for dark dialog header dividers (no reflection) | [win32 dark](docs/win32-dark.md#dialog-colors) |
 | `Win32MenuThemes` | uxtheme `FlushMenuThemes` through `java.lang.foreign`, by reflection, after a live theme switch | [theme](docs/theme.md#window-rebuild) |

@@ -214,10 +214,8 @@ does not show the window.
 | `LiveSwitchTest` | A switch with Preferences and Keyboard Shortcuts open (`SlotWindows`): on win32 Preferences replaced with its state and bounds (`SameRectangle`); from screen pixels, pages, tables, scroll tracks, fields and title bars dark under 0.2 luminance and light over 0.8, checked toggles at 3:1. Regression: each of those stayed on its creation side until reopen or rebuild |
 | `ComboListGuiTest` | A read-only combo's closed field and open list under dark and switches; on win32 x86-64 the unselected row at `ComboCapture.READABLE` (4.45, absorbing the native `#0078d7` selection's 4.499:1) |
 | `ComboSelectionGuiTest` | win32 only, dark start: open combo lists under four colorings, the shipped two readable |
-| `Win32ComboListTest` | win32 only, from screen pixels: an open combo list's selected row through `ComboListSelection` readable at 4.5:1 under dark and light starts and after switches, on open and after posted Down keys. Regression: a selected row drawn white on white under the dark setting |
 | `Win32ContextFieldTest` | win32 only, from screen pixels: a light-built text field behind a modal dialog through three Dark -> Light round trips reading `#2b2b2b` and the system color, never `#212121` |
 | `Win32FindRowTest` | win32 only, from screen pixels: the quick find button, box and find row fields dark behind Preferences under Dark and light after the switch back. Regression: a light-built window kept light faces, boxes and borders |
-| `Win32ListTest` | win32 only, from screen pixels: a dark dialog list's selected row `#626262` focused and `#747474` not, text at 4.5:1. Regression: the row drawn solid white under white text |
 | `Win32DarkDialogsTest` | win32 only: every dialog, tool window and Preferences tab under dark and light starts reading `#202020` with text at 4.5:1 or more, tab rows, hover and check box interiors, enabled and disabled push button labels. Where a screen read fails (`windows-11-arm`) it prints the first label through `Control.print`. Saves to `target/diagnostics/win32-dark-dialogs/` |
 | `ResourceLeakTest` | Display tracking (`DeviceData.tracking`) through rounds of tabs, theme, zoom and menu sync: each tracked type's count back to the warm-up's, with each new object's allocation stack on failure. SWT 3.136.0 does not track `Color` |
 | `PlatformBehaviorTest` | Each view-layer platform branch on the running platform against `SWT.getPlatform()` and the loaded GTK version. Each CI platform pins its own row |
@@ -251,10 +249,9 @@ upgrade that removes one fails there.
 | `Win32MenuInkTest` | `Win32MenuBehavior.ink` following the start side and a `Win32MenuThemes` flush |
 | `Win32MenuThemesTest` | The foreign-function names `Win32MenuThemes` resolves; on win32 uxtheme ordinal 136 linking and flushing each way |
 | `Win32ElevatedDropTest` | Every `java.lang.foreign` name `Win32ElevatedDrop` uses resolving; on win32 its SWT members, the linked calls and the token read, the GitHub runner reading as elevated, nothing registered unelevated, a throwing hook returning false from `register` without throwing, and a registered shell taking a posted `WM_DROPFILES` until disposal restores SWT's window procedure. Fails after an SWT or JDK change removes a member |
-| `Win32ComboListSelectionTest` | win32 only: a combo list's window procedure replaced and restored on dispose; `SWT.SIMPLE` left alone |
-| `Win32ListSelectionTest` | win32 only: `Win32ListBox`'s members resolving, a single-selection dark dialog list's window procedure replaced and restored |
+| `Win32ListBoxTest` | win32 only: every member `Win32ListBox` reflects on resolves in this SWT |
 | `Win32TitleBarsTest` | win32 only, from screen pixels: `Win32TitleBars.set` turning an open shell's title bar dark and back |
-| `Win32FieldThemeTest` | win32 only: `Win32FieldTheme.dark` and `clear` on fields, combos and buttons, resolving every member |
+| `Win32FieldThemeTest` | win32 only: `Win32FieldTheme.dark` and `clear` on fields, combos and buttons, and `follow` on a `List` both ways, resolving every member |
 | `Win32DisabledButtonTest` | `Win32DisabledButton.label` dropping mnemonic `&` and keeping `&&` as `&` |
 | `Win32HeaderTextTest` | `Win32HeaderText.fit` shortening a header to a prefix and `...` with the full text as tool tip |
 

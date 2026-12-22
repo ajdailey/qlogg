@@ -85,7 +85,7 @@ class Win32ContextFieldTest {
         RGB ground = ground(field);
         String step = "round trip " + i + (dark ? ", dark" : ", light");
         if (i == 0 && dark) {
-          // As Win32ListTest: the dark field has no theme defect, so its color shows the screen.
+          // The dark field has no theme defect, so its color shows the screen.
           assumeTrue(
               ground.equals(field.getBackground().getRGB()),
               "the screen shows the field; ground " + ground);

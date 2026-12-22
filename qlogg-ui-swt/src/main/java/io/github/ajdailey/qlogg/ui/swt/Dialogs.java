@@ -1,10 +1,8 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
-import io.github.ajdailey.qlogg.ui.swt.platform.ComboListSelection;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogColors;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogTabs;
-import io.github.ajdailey.qlogg.ui.swt.platform.ListSelection;
 import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
 import org.eclipse.swt.SWT;
@@ -155,31 +153,24 @@ final class Dialogs {
   }
 
   /**
-   * Creates a bordered single-selection list with a vertical scroll bar, its selected row drawn by
-   * {@link ListSelection#PLATFORM}.
+   * Creates a bordered single-selection list with a vertical scroll bar.
    *
    * @param parent the parent
    * @return the list
    */
   static org.eclipse.swt.widgets.List list(Composite parent) {
-    org.eclipse.swt.widgets.List list =
-        new org.eclipse.swt.widgets.List(parent, SWT.BORDER | SWT.SINGLE | SWT.V_SCROLL);
-    ListSelection.PLATFORM.draw(list);
-    return list;
+    return new org.eclipse.swt.widgets.List(parent, SWT.BORDER | SWT.SINGLE | SWT.V_SCROLL);
   }
 
   /**
-   * Creates a drop-down combo, its open list's selected row drawn by {@link
-   * ComboListSelection#PLATFORM}.
+   * Creates a drop-down combo.
    *
    * @param parent the parent
    * @param editable true for a field that also takes free text, false for read-only
    * @return the combo
    */
   static Combo combo(Composite parent, boolean editable) {
-    Combo combo = new Combo(parent, editable ? SWT.DROP_DOWN : SWT.READ_ONLY | SWT.DROP_DOWN);
-    ComboListSelection.PLATFORM.draw(combo);
-    return combo;
+    return new Combo(parent, editable ? SWT.DROP_DOWN : SWT.READ_ONLY | SWT.DROP_DOWN);
   }
 
   /**

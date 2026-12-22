@@ -155,26 +155,6 @@ class PlatformTraitsTest {
   }
 
   @Test
-  void onlyWin32PaintsTheComboListSelection() {
-    assertInstanceOf(
-        Win32ComboListSelection.class, PlatformTraits.of("win32", false).comboListSelection());
-    assertInstanceOf(
-        NativeComboListSelection.class, PlatformTraits.of("cocoa", false).comboListSelection());
-    assertInstanceOf(
-        NativeComboListSelection.class, PlatformTraits.of("gtk", false).comboListSelection());
-    assertInstanceOf(
-        NativeComboListSelection.class, PlatformTraits.of("gtk", true).comboListSelection());
-  }
-
-  @Test
-  void onlyWin32PaintsTheListSelection() {
-    assertInstanceOf(Win32ListSelection.class, PlatformTraits.of("win32", false).listSelection());
-    assertInstanceOf(NativeListSelection.class, PlatformTraits.of("cocoa", false).listSelection());
-    assertInstanceOf(NativeListSelection.class, PlatformTraits.of("gtk", false).listSelection());
-    assertInstanceOf(NativeListSelection.class, PlatformTraits.of("gtk", true).listSelection());
-  }
-
-  @Test
   void onlyGtk3NamesToolItemsThroughAtk() {
     assertInstanceOf(Gtk3NativeNames.class, PlatformTraits.of("gtk", false).nativeNames());
     assertInstanceOf(NoNativeNames.class, PlatformTraits.of("gtk", true).nativeNames());
