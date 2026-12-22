@@ -268,6 +268,12 @@ To release:
    --draft=false`. Publishing starts the [package
    repository](distribution.md#package-repository) and [Homebrew
    tap](distribution.md#homebrew-tap) updates.
+7. Copy the user guide's Windows setup pages from the tag's CI run, whose
+   footer shows the version, and commit them with the next `-SNAPSHOT`:
+
+   ```sh
+   tools/screenshots.sh installer <run-id>
+   ```
 
 To fix a bad draft, delete the draft and the tag
 (`gh release delete v<version> --cleanup-tag`) and tag again.
