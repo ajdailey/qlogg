@@ -234,9 +234,9 @@ move as they are; nothing is reopened.
   clipboard, notices, activity), which the move points at the target. An
   activity reported before the move ends in the window it started in.
 - The source detaches the tab without closing it
-  (`ApplicationListener.documentMovedOut`), cancels its quick find and drops it
-  from the search across files. The target inserts it (`documentMovedIn`) with
-  its Rename Tab name and shows it.
+  (`ApplicationListener.documentMovedOut`), cancels its quick find, dropping a
+  result already posted, and drops it from the search across files. The target
+  inserts it (`documentMovedIn`) with its Rename Tab name and shows it.
 - A window left with no tab stays open, even with
   `tabs.closeWindowWithLastTab` on.
 - The settings and session save once, without the debounce.

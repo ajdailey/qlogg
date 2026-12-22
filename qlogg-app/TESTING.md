@@ -57,7 +57,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `SaveRetryTest` | A failed session or settings save retrying at 1 s, 2 s and 4 s and landing once the blocking folder goes; no retry timer after quit |
 | `SaveBackoffTest` | The retry delay doubling from 1 s to the 60 s cap |
 | `AlwaysOnTopTest` | View > Always on Top toggling, saved and restored per window, and disabled on a view that does not support it |
-| `TabMoveTest` | A moved tab keeping its document and view state, its time offset and sync; drop placement; refusal into a window showing the file or during a reload; the moved document closing once |
+| `TabMoveTest` | A moved tab keeping its document and view state, its time offset and sync; drop placement; refusal into a window showing the file or during a reload; the moved document closing once; a quick find result posted before the move dropped |
 | `TabHostTest` | An activity reported before a move ending in its first window |
 | `OpenPathAtCaretTest` | Open Path at Caret: relative, absolute and `:line:column` paths, Java frames, the clipboard, each notice, and a newer run dropping an older result |
 | `TabCommandsTest` | The tab menu, Close Multiple Tabs, the path commands and Open in Editor (no fallback for a runnable type), dropped files and folders, open from clipboard |

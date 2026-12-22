@@ -40,7 +40,8 @@ import java.util.regex.PatternSyntaxException;
  * <p>Each find compiles the pattern and scans on a {@code qlogg-search-} worker ({@link
  * LineFinder}) inside a document entry, holding the {@link ActivityIndicator} active until its
  * result is applied. A newer find cancels the older one, and a result whose generation is not the
- * newest is dropped. Confined to the UI thread.
+ * newest is dropped. {@link #cancelRunning} also drops a result the scan already produced, so a
+ * find whose tab moved or closed never reaches the window. Confined to the UI thread.
  */
 public final class QuickFindController {
   /** The longest selection, in chars, that opening the bar takes as its text. */
@@ -166,7 +167,7 @@ public final class QuickFindController {
   /** Hides the bar and cancels a running find. */
   public void close() {
     seeds++;
-    cancelRunning();
+    stopRunning();
     generation++;
     publish(withOpen(false, ""));
   }
@@ -255,13 +256,23 @@ public final class QuickFindController {
         });
   }
 
-  /** Cancels a running find; for shutdown and tab switches. */
+  /** Cancels a running find and drops its result; for shutdown, tab switches and moves. */
   void cancelRunning() {
-    if (running != null) {
-      running.cancel();
-      running = null;
-      runningOwner = null;
+    if (stopRunning()) {
+      publish(running(false));
     }
+  }
+
+  /** Cancels a running find and drops its result without publishing; false when none runs. */
+  private boolean stopRunning() {
+    if (running == null) {
+      return false;
+    }
+    running.cancel();
+    running = null;
+    runningOwner = null;
+    generation++;
+    return true;
   }
 
   /**
@@ -308,7 +319,7 @@ public final class QuickFindController {
       column = 0;
       row = towardEnd ? row + 1 : row;
     }
-    cancelRunning();
+    stopRunning();
     final long started = ++generation;
     final CancellationToken token = new CancellationToken();
     running = token;

@@ -409,4 +409,46 @@ class TabMoveTest {
         set.moveDocument(first, document, null, new WindowSet.Placement(0, null, null)),
         "nothing moves while quitting");
   }
+
+  /**
+   * A quick find scan that ended before its tab moved posts its result after the move; the result
+   * is dropped, so no notice reaches the source window, which may be disposed by then.
+   */
+  @Test
+  void aQuickFindResultArrivingAfterItsTabMovedIsDropped() throws Exception {
+    DocumentController document = openIn(first, lines("moved.log", 10));
+    openIn(first, lines("other.log", 10));
+    first.activate(document);
+    final QuickFindController quickFind = first.quickFind();
+    quickFind.open(true);
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return ui.queued() == 0;
+          }
+        });
+    quickFind.setText("absent");
+    assertTrue(quickFind.state().running());
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return ui.queued() > 0 && !workers.liveThreadNames().contains("qlogg-search-");
+              }
+            },
+            BOUND),
+        "the scan posted its result");
+    first.moveToNewWindow(document, null, null);
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return views.get(0).active.get() == 0;
+          }
+        });
+    assertFalse(views.get(0).notices.contains(UiText.NOTICE_END_OF_FILE.text()));
+    assertFalse(quickFind.state().running());
+  }
 }
