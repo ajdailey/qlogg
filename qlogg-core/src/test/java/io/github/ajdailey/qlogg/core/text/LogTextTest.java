@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.core.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 class LogTextTest {
@@ -24,5 +25,12 @@ class LogTextTest {
   @Test
   void nullIsText() {
     assertEquals("null", LogText.oneLine(null));
+  }
+
+  @Test
+  void messageFallsBackToTheClassNameForANullOrBlankMessage() {
+    assertEquals("IOException", LogText.message(new IOException()));
+    assertEquals("IllegalStateException", LogText.message(new IllegalStateException(" ")));
+    assertEquals("disk_full", LogText.message(new IOException("disk\nfull")));
   }
 }

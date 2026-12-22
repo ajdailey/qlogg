@@ -50,6 +50,6 @@ final class OpenFailure {
           ? UiText.OPEN_REASON_NO_FOLDER.text()
           : UiText.OPEN_REASON_MISSING.text();
     }
-    return LogText.oneLine(error.getMessage());
+    return LogText.message(error);
   }
 }

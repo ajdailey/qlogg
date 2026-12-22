@@ -280,7 +280,7 @@ final class OpenPathAtCaret {
         return new Target(null, 0, UiText.OPEN_PATH_REFUSED.format(form));
       }
       if (Files.isRegularFile(path)) {
-        return new Target(null, 0, UiText.OPEN_PATH_REFUSED.format(e.getMessage()));
+        return new Target(null, 0, UiText.OPEN_PATH_REFUSED.format(LogText.message(e)));
       }
       return new Target(null, 0, UiText.OPEN_PATH_MISSING.format(path));
     }

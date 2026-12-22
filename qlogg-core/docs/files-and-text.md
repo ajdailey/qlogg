@@ -174,8 +174,11 @@ unmappable input replaced by U+FFFD and drops one trailing CR unit; a lone CR el
 `LogText.oneLine` reduces a value that did not originate in QLogg's code (a
 path, a pattern, an exception message) to one line before it reaches a logger.
 C0 controls, DEL, NEL, U+2028 and U+2029 become `_`, and the result is cut at
-1,024 chars. `config/findsecbugs-taint.txt` registers it with find-sec-bugs as
-removing CR and LF.
+1,024 chars. `LogText.message` gives a failure's message on one line, or its
+simple class name when the message is null or blank; a failure notice uses it,
+so a failure without a message never shows as `null`.
+`config/findsecbugs-taint.txt` registers both with find-sec-bugs as removing CR
+and LF.
 
 `BoundedChars` is the `CharSequence` a user regex runs over outside a search.
 `charAt` throws `BoundedChars.LimitReached` past the limit given to `reset`,

@@ -2715,7 +2715,7 @@ public final class ApplicationController
             }
           });
     } catch (RejectedExecutionException e) {
-      listener.failed(UiText.SCRATCHPAD_FAILED.format(String.valueOf(e.getMessage())));
+      listener.failed(UiText.SCRATCHPAD_FAILED.format(LogText.message(e)));
     }
   }
 
@@ -2726,7 +2726,7 @@ public final class ApplicationController
     } catch (Transforms.TooLongException e) {
       return new String[] {null, e.getMessage()};
     } catch (IllegalArgumentException e) {
-      return new String[] {null, UiText.SCRATCHPAD_FAILED.format(String.valueOf(e.getMessage()))};
+      return new String[] {null, UiText.SCRATCHPAD_FAILED.format(LogText.message(e))};
     }
   }
 

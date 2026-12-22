@@ -106,7 +106,7 @@ then shows the notice "Folders are not opened".
   search, save, and filter and highlighter import and export show the same
   wording. A denied, missing or folder path gets a fixed reason, because
   `AccessDeniedException` and `NoSuchFileException` carry only the path; any
-  other failure shows its message.
+  other failure shows its message, or its class name when it has none.
 - The end of the first indexing pass (`DocumentController`) and of every search
   (`SearchController`) is logged at INFO with its duration and counts.
 

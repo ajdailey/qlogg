@@ -578,10 +578,10 @@ public final class TimeController {
       request.token().cancel();
       ended = true;
     } catch (IOException e) {
-      failure = LogText.oneLine(e.getMessage());
+      failure = LogText.message(e);
       ended = true;
     } catch (UncheckedIOException e) {
-      failure = LogText.oneLine(e.getCause().getMessage());
+      failure = LogText.message(e.getCause());
       ended = true;
     } finally {
       if (admitted) {

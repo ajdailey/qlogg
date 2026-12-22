@@ -346,7 +346,7 @@ final class DocumentOpener {
                     }
                   });
             } catch (IOException e) {
-              final String message = LogText.oneLine(e.getMessage());
+              final String message = LogText.message(e);
               // A reopen a check started runs again at the next check while the tab is open; a
               // reload runs again only when the file changes, so its failure warns.
               if (change != null && !closed && !old.document().status().closed()) {
@@ -609,7 +609,7 @@ final class DocumentOpener {
           e instanceof LogDocument.PastedTextException refused
               ? UiText.NOTICE_CLIPBOARD_TOO_LARGE.format(
                   mebibytes(refused.size()), mebibytes(refused.limit()))
-              : LogText.oneLine(e.getMessage());
+              : LogText.message(e);
       LOG.warn("Clipboard text not opened: {}", message);
       post(
           new Runnable() {

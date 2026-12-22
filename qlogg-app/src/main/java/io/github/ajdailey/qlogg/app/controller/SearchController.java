@@ -878,10 +878,9 @@ public final class SearchController {
       token.cancel();
       return RangeResult.NONE;
     } catch (UncheckedIOException e) {
-      return new RangeResult(
-          null, UiText.SEARCH_FAILED.format(LogText.oneLine(e.getCause().getMessage())));
+      return new RangeResult(null, UiText.SEARCH_FAILED.format(LogText.message(e.getCause())));
     } catch (IOException e) {
-      return new RangeResult(null, UiText.SEARCH_FAILED.format(LogText.oneLine(e.getMessage())));
+      return new RangeResult(null, UiText.SEARCH_FAILED.format(LogText.message(e)));
     } catch (PatternSyntaxException | PatternTooComplexException e) {
       return new RangeResult(null, failureText(e));
     } finally {

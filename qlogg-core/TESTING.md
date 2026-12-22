@@ -51,7 +51,7 @@ Regression cases:
 | `LineDecoderTest` | One trailing CR dropped, a UTF-16 unit containing `0x0d` kept, a malformed byte as U+FFFD, decoding stopping when the output is full |
 | `Windows1252Test` | All 256 bytes decoding to one char, the five undefined bytes as C1 code points, the encoder round trip; `TextEncoding` and `Charsets` substituting it for the JDK charset under every alias |
 | `PathAtCaretTest` | Run bounds at spaces and punctuation, quoted paths, `:line` and `:line:column` split off, drives and UNC paths, a Java frame's file and line, URLs |
-| `LogTextTest` | `oneLine` replacing every line break and control character, the `MAX_CHARS` cap, null |
+| `LogTextTest` | `oneLine` replacing every line break and control character, the `MAX_CHARS` cap, null; `message` falling back to the class name for a null or blank message |
 | `ControlCharsTest` | Which chars `boxed` covers (C0 except tab, DEL, C1) and their labels; `LineReader` counting a boxed char once and giving it two columns |
 
 ## Formats
@@ -78,7 +78,7 @@ with all whitespace removed.
 | `MutableLineSetTest` | Random edits against a `TreeSet`: `select`, `rank`, `ceiling`, `floor` and `contains` over 2^40 lines; the array-to-bitmap switch at 4,097 entries and back at 2,048; `retainedBytes()` and `copy` against the `RESULTS` charge |
 | `RestrictedSearchTest` | A restricted search against a full search intersected with the set, for set shapes, chunk sizes, read gaps and query kinds, in UTF-16LE and over a sparse index; chained restrictions; the exact bytes `ChunkReader.readRuns` reads for members around the gap; `CANCELED` and `FAILED` mid-chunk; `MAX_RESULTS` |
 | `LargeFileSearchTest` | A 2.2 GB sparse file with matches at the first line, past 2^31 bytes and in a partial last line; a line past `MAX_LINE_BYTES` skipped |
-| `FolderSearchTest` | The walk (globs, order, subfolders, binary and UTF-16 files); a 64 MiB file under a 32 MiB budget; the `RESULTS` stop and a retry after `resultsRefused`; cancel of a runaway regex within 1 s with every reservation returned; access errors and links (POSIX); a missing folder, a file as the folder and a bad regex failing |
+| `FolderSearchTest` | The walk (globs, order, subfolders, binary and UTF-16 files); a 64 MiB file under a 32 MiB budget; the `RESULTS` stop and a retry after `resultsRefused`; cancel of a runaway regex within 1 s with every reservation returned; access errors and links (POSIX); a missing folder, a file as the folder and a bad regex failing; a file failure without a message |
 | `ExpressionParserTest` | Operator precedence and negated forms; quoted terms and escapes; each parse error with its reason and column; nesting to `MAX_DEPTH`; column prefixes |
 | `ExpressionColumnsTest` | The search bar column applied to each term without its own; a written prefix parsing back to its pattern |
 | `SearchLifecycleTest` | 25 rounds of open, index, search and close with cancels at random points; then no thread survives `Workers.close()`, every file is closed and `LINE_INDEX` and `RESULTS` are back to 0 |

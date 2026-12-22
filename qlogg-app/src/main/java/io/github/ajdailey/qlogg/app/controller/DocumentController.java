@@ -277,8 +277,7 @@ public final class DocumentController extends LineViewController {
     public void indexFinished(OperationOutcome outcome, IOException cause) {
       // A file replaced under a keep-closed read: the check that follows reloads the tab.
       if (outcome == OperationOutcome.FAILED && !(cause instanceof FileChangedException)) {
-        String message =
-            cause == null ? UiText.INDEXING_FAILED.text() : LogText.oneLine(cause.getMessage());
+        String message = cause == null ? UiText.INDEXING_FAILED.text() : LogText.message(cause);
         failure = message;
         LOG.warn("Indexing {} failed: {}", LogText.oneLine(document.path()), message);
       }

@@ -51,7 +51,13 @@ a display; the untagged classes run without one. Module overview:
 - `EventLoop.runUntil` dispatches events until a condition holds, with a bound
   and no fixed sleep. Do not use an empty queue as the condition: the 20 ms
   wake timer queues an event after every sleep. Drain pending events with a
-  `while (display.readAndDispatch())` loop.
+  `while (display.readAndDispatch())` loop. A condition that waits on a worker
+  result and prints a control spaces its prints at least 250 ms apart with
+  `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables only on an
+  empty message queue, and a print on every check keeps the queue from
+  emptying, so the result never reaches the control. A retry loop that stops
+  at the first good print of a painted control (`Win32DarkDialogsTest`) needs
+  no pacing.
 - `ScreenProbe` checks that a screen read shows a test window: a probe child of
   a known color must read back through `GC.copyArea`. A covering window (the
   `windows-11-arm` runner's first-run screen) and GTK 4 fail the read.

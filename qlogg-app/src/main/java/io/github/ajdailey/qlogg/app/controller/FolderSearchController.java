@@ -224,7 +224,7 @@ public final class FolderSearchController {
       NamePattern.of(next.names());
       NamePattern.of(next.exclude());
     } catch (IllegalArgumentException e) {
-      return UiText.FOLDER_BAD_NAMES.format(LogText.oneLine(e.getMessage()));
+      return UiText.FOLDER_BAD_NAMES.format(LogText.message(e));
     }
     return null;
   }

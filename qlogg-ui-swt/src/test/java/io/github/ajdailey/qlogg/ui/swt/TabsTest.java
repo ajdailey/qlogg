@@ -198,12 +198,14 @@ class TabsTest {
     final int height = window.canvas().lineHeight();
     Rgb lineNumbers = window.canvas().palette().lineNumbers();
     final RGB expected = new RGB(lineNumbers.red(), lineNumbers.green(), lineNumbers.blue());
+    final PrintPacing pacing = new PrintPacing();
     assertTrue(
         runUntil(
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
                 return set.lines().contains(4)
+                    && pacing.due()
                     && expected.equals(pixel(canvas, canvas.getSize().x / 2, 2 * height));
               }
             }),

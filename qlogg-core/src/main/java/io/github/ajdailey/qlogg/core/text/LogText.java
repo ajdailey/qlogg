@@ -28,6 +28,20 @@ public final class LogText {
     return out.toString();
   }
 
+  /**
+   * Returns a failure's message on one line ({@link #oneLine}), or its simple class name when the
+   * message is null or blank.
+   *
+   * @param error the failure
+   * @return the text, never {@code "null"} for a missing message
+   */
+  public static String message(Throwable error) {
+    String message = error.getMessage();
+    return message == null || message.isBlank()
+        ? error.getClass().getSimpleName()
+        : oneLine(message);
+  }
+
   private static boolean isBreak(char c) {
     return c < 0x20 || c == 0x7f || c == 0x85 || c == 0x2028 || c == 0x2029;
   }

@@ -1475,7 +1475,7 @@ public abstract class LineViewController {
       // Closed while reading: the controller is detached and drops the result.
       block = null;
     } catch (IOException | UncheckedIOException e) {
-      error = LogText.oneLine(e.getMessage());
+      error = LogText.message(e);
     } finally {
       if (admitted) {
         document.exit();

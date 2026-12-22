@@ -236,7 +236,7 @@ final class Gui {
         Display.setAppName("QLogg");
         display = new Display();
       } catch (LinkageError | SWTError e) {
-        err.println("qlogg: SWT failed to start: " + LogText.oneLine(e.getMessage()));
+        err.println("qlogg: SWT failed to start: " + LogText.message(e));
         LOG.debug("SWT failed to start", e);
         return Launcher.EXIT_SWT;
       }

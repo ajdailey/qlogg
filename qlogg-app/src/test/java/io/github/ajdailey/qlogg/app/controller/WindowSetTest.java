@@ -67,6 +67,7 @@ class WindowSetTest {
   private final class FakeLogFiles implements LogFiles {
     volatile boolean attached;
     volatile boolean fail;
+    volatile String failMessage = "mock failure";
 
     @Override
     public Path directory() {
@@ -81,7 +82,7 @@ class WindowSetTest {
     @Override
     public void attach() throws IOException {
       if (fail) {
-        throw new IOException("mock failure");
+        throw new IOException(failMessage);
       }
       attached = true;
     }
@@ -593,6 +594,21 @@ class WindowSetTest {
           @Override
           public boolean getAsBoolean() {
             return firstView.notices.contains(UiText.NOTICE_LOG_FILE_FAILED.format("mock failure"));
+          }
+        });
+    assertFalse(first.debugLogFile());
+  }
+
+  @Test
+  void aDebugLogFileFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    logFiles.fail = true;
+    logFiles.failMessage = null;
+    first.execute(CommandId.DEBUG_LOG_FILE);
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return firstView.notices.contains(UiText.NOTICE_LOG_FILE_FAILED.format("IOException"));
           }
         });
     assertFalse(first.debugLogFile());

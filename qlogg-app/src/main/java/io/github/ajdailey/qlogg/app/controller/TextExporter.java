@@ -223,7 +223,7 @@ final class TextExporter {
     } catch (CancellationException | ClosedChannelException e) {
       result = new Result(null, null, charged, 0);
     } catch (IOException | UncheckedIOException e) {
-      String reason = LogText.oneLine(e.getMessage());
+      String reason = LogText.message(e);
       String refusal =
           output == Output.FILE
               ? UiText.SAVE_FAILED.format(reason)

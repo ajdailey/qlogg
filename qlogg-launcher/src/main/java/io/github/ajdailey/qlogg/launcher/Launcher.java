@@ -140,7 +140,7 @@ public final class Launcher {
       try {
         settings = SafePaths.settingsDirectory(request.settingsDirectory());
       } catch (IOException e) {
-        err.println("qlogg: --settings: " + LogText.oneLine(e.getMessage()));
+        err.println("qlogg: --settings: " + LogText.message(e));
         return EXIT_USAGE;
       }
     }
@@ -183,7 +183,7 @@ public final class Launcher {
           .withBrowserData(browserData)
           .run();
     } catch (IOException e) {
-      err.println("qlogg: " + LogText.oneLine(e.getMessage()));
+      err.println("qlogg: " + LogText.message(e));
       return EXIT_USAGE;
     } finally {
       if (server != null) {

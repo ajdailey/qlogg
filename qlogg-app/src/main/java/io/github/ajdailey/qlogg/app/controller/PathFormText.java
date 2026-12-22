@@ -31,13 +31,13 @@ final class PathFormText {
   }
 
   /**
-   * Returns {@link #reason}, or the failure's message on one line when it is not a rejected path.
+   * Returns {@link #reason}, or {@link LogText#message} when it is not a rejected path.
    *
    * @param error the failure
    * @return the text
    */
   static String message(Throwable error) {
     String reason = reason(error);
-    return reason != null ? reason : LogText.oneLine(error.getMessage());
+    return reason != null ? reason : LogText.message(error);
   }
 }

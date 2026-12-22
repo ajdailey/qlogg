@@ -412,7 +412,7 @@ public final class QuickFindController {
     } catch (CancellationException | ClosedChannelException e) {
       return new Scan(null, null, true);
     } catch (IOException | UncheckedIOException e) {
-      return new Scan(null, UiText.COPY_READ_FAILED.format(LogText.oneLine(e.getMessage())), false);
+      return new Scan(null, UiText.COPY_READ_FAILED.format(LogText.message(e)), false);
     } finally {
       target.document().exit();
     }

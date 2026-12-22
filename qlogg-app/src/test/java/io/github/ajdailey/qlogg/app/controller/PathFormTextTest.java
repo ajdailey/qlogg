@@ -62,6 +62,11 @@ class PathFormTextTest {
     assertEquals("mock_failure", PathFormText.message(other));
   }
 
+  @Test
+  void aFailureWithoutAMessageNamesItsClass() {
+    assertEquals("IOException", PathFormText.message(new IOException()));
+  }
+
   private static PathFormException refusal(final String path) {
     return assertThrows(
         PathFormException.class,

@@ -474,7 +474,7 @@ public final class FolderSearch {
       String detail =
           failure == null || failure instanceof SearchEngine.WorkerFailure
               ? null
-              : LogText.oneLine(failure.getMessage());
+              : LogText.message(failure);
       return FileHits.skipped(file.path(), FileHits.Status.FAILED, detail, file.reserved());
     }
 
@@ -688,7 +688,6 @@ public final class FolderSearch {
       String reason = system.getReason();
       return LogText.oneLine(reason != null ? reason : failure.getClass().getSimpleName());
     }
-    String message = failure.getMessage();
-    return LogText.oneLine(message != null ? message : failure.getClass().getSimpleName());
+    return LogText.message(failure);
   }
 }

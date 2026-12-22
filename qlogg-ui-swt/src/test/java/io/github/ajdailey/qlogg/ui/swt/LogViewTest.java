@@ -1081,11 +1081,15 @@ class LogViewTest {
     assertTrue(inkTo <= width, "column 170 ends at " + inkTo + " px of a " + width + " px canvas");
     // The row's text can reach the canvas after the line is indexed.
     final ImageData[] painted = new ImageData[1];
+    final PrintPacing pacing = new PrintPacing();
     assertTrue(
         runUntil(
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
+                if (!pacing.due()) {
+                  return false;
+                }
                 painted[0] = capture();
                 return hasInk(painted[0], inkFrom, inkTo, height, backgroundX);
               }

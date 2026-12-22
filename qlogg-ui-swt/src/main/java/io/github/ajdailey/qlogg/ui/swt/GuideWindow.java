@@ -268,7 +268,7 @@ final class GuideWindow {
     try {
       Dialogs.open(shell, 900, 700);
     } catch (SWTException | SWTError e) {
-      fail(e.getMessage());
+      fail(LogText.message(e));
     } finally {
       returned();
     }
@@ -297,7 +297,7 @@ final class GuideWindow {
       shell.setActive();
     } catch (SWTException | SWTError e) {
       file = guide;
-      fail(e.getMessage());
+      fail(LogText.message(e));
     } finally {
       returned();
     }

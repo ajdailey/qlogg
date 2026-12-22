@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.core.concurrent.CancellationToken;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryShare;
 import io.github.ajdailey.qlogg.core.concurrent.OperationHandle;
@@ -16,7 +17,10 @@ import io.github.ajdailey.qlogg.core.index.IndexSettings;
 import io.github.ajdailey.qlogg.core.index.Indexer;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
+import io.github.ajdailey.qlogg.core.search.LineMatcher;
+import io.github.ajdailey.qlogg.core.search.LineText;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
+import io.github.ajdailey.qlogg.core.search.MatcherFactory;
 import io.github.ajdailey.qlogg.core.search.SearchEngine;
 import io.github.ajdailey.qlogg.core.search.SearchLimit;
 import io.github.ajdailey.qlogg.core.search.SearchQuery;
@@ -24,9 +28,11 @@ import io.github.ajdailey.qlogg.core.search.SearchSettings;
 import io.github.ajdailey.qlogg.core.search.StandardMatchers;
 import io.github.ajdailey.qlogg.core.testkit.Poll;
 import io.github.ajdailey.qlogg.core.testkit.SyntheticLog;
+import io.github.ajdailey.qlogg.core.text.TextEncoding;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,6 +69,10 @@ class FolderSearchTest {
   private DocumentServices services;
 
   private void start(MemoryBudget limit) {
+    start(limit, StandardMatchers.INSTANCE);
+  }
+
+  private void start(MemoryBudget limit, MatcherFactory matchers) {
     budget = limit;
     workers =
         new Workers(
@@ -78,9 +88,7 @@ class FolderSearchTest {
             workers,
             new Indexer(workers, IndexSettings.defaults(workers.cpuThreads(), budget)),
             new SearchEngine(
-                workers,
-                StandardMatchers.INSTANCE,
-                SearchSettings.defaults(workers.cpuThreads(), budget)),
+                workers, matchers, SearchSettings.defaults(workers.cpuThreads(), budget)),
             new BlockCache(65536, 1 << 20),
             budget,
             StandardCharsets.ISO_8859_1);
@@ -407,6 +415,33 @@ class FolderSearchTest {
         run(NamePattern.DEFAULT, false, SearchQuery.of("(", MatchMode.REGEX), results);
     assertEquals(OperationOutcome.FAILED, recording.outcome);
     assertInstanceOf(PatternSyntaxException.class, recording.failure);
+    results.close();
+    assertReleased();
+  }
+
+  @Test
+  void aFileFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    start(
+        MemoryBudget.of(1L << 30),
+        new MatcherFactory() {
+          @Override
+          public LineMatcher create(
+              SearchQuery query, TextEncoding encoding, CancellationToken token) {
+            return new LineMatcher() {
+              @Override
+              public boolean matches(LineText line) {
+                throw new UncheckedIOException(new IOException());
+              }
+            };
+          }
+        });
+    write("a.log", "flagword\n");
+    FolderResults results = new FolderResults(budget);
+    Recording recording = run(NamePattern.DEFAULT, false, literal("flagword"), results);
+    assertEquals(OperationOutcome.COMPLETED, recording.outcome);
+    FileHits file = results.files().get(0);
+    assertEquals(FileHits.Status.FAILED, file.status());
+    assertEquals("IOException", file.detail());
     results.close();
     assertReleased();
   }

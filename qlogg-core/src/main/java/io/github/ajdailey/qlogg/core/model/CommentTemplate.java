@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.core.model;
 
 import io.github.ajdailey.qlogg.core.text.BoundedChars;
+import io.github.ajdailey.qlogg.core.text.LogText;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -197,7 +198,7 @@ public final class CommentTemplate {
     } catch (StackOverflowError e) {
       throw new TemplateException("the regular expression overflowed the stack");
     } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-      throw new TemplateException(String.valueOf(e.getMessage()));
+      throw new TemplateException(LogText.message(e));
     }
   }
 

@@ -65,7 +65,7 @@ final class CellCommands {
           title = UiText.SHOW_RECORD_TITLE.format(record.first() + 1);
           text = RecordText.show(record);
         } catch (IOException | UncheckedIOException e) {
-          failure = UiText.COPY_READ_FAILED.format(LogText.oneLine(e.getMessage()));
+          failure = UiText.COPY_READ_FAILED.format(LogText.message(e));
         } finally {
           document.exit();
         }
