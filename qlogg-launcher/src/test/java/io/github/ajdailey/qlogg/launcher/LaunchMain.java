@@ -8,23 +8,27 @@ import io.github.ajdailey.qlogg.app.search.FilterFile;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.io.FileByteSource;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A child process for {@code LauncherProcessTest}: one launch through {@link Launcher#handOff}.
  * Prints {@link #READY}, waits for a line on standard input, then prints {@link #OUTCOME} and the
- * result. A {@code PRIMARY} takes launches. A line {@link #ROUTE} and a route name runs that route
- * on {@code instance.lock} and prints {@link #DONE} and the name; any other line or end of input
- * closes and prints {@link #RECEIVED} and the count.
+ * result; a launch that fails its claim prints {@link #HANDING} before its handoff. A {@code
+ * PRIMARY} takes launches. A line {@link #ROUTE} and a route name runs that route on {@code
+ * instance.lock} and prints {@link #DONE} and the name; any other line or end of input closes and
+ * prints {@link #RECEIVED} and the count.
  *
  * <p>With a second argument {@link #HOLD} it claims the lock, starts the listener, prints {@link
- * #HOLDING} and never delivers, so every handoff stays open until the test kills it.
+ * #HOLDING}, prints {@link #HELD} at the first request and answers none, so every handoff stays
+ * open until the test kills it.
  */
 public final class LaunchMain {
   static final String READY = "ready";
@@ -34,6 +38,8 @@ public final class LaunchMain {
   static final String DONE = "done ";
   static final String HOLD = "hold";
   static final String HOLDING = "holding";
+  static final String HELD = "held";
+  static final String HANDING = "handing";
 
   private LaunchMain() {}
 
@@ -55,18 +61,20 @@ public final class LaunchMain {
     if (in.readLine() == null) {
       return;
     }
+    final String file = directory.resolve("mock.txt").toString();
     StartupRequest request =
-        new StartupRequest(
-            List.of(new FileRequest(directory.resolve("mock.txt"), 0)),
-            false,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            false);
-    Launcher launcher = new Launcher(System.out, System.err);
+        new StartupRequest(List.of(), false, null, null, null, null, null, null, false);
+    // The file comes as an open-document event, read only after a failed claim.
+    Launcher launcher =
+        new Launcher(System.out, System.err)
+            .withDocumentEvents(
+                new LaunchDocuments() {
+                  @Override
+                  public List<String> await(LaunchDocuments.Wait wait) {
+                    say(HANDING);
+                    return List.of(file);
+                  }
+                });
     Launcher.Handoff outcome = launcher.handOff(directory, request);
     say(OUTCOME + outcome);
     if (outcome != Launcher.Handoff.PRIMARY) {
@@ -98,7 +106,21 @@ public final class LaunchMain {
   private static void hold(Path directory) throws IOException {
     try (Workers workers = new Workers(1, new Launcher.FailureLogger());
         InstanceServer server = InstanceServer.claim(directory)) {
+      final CountDownLatch never = new CountDownLatch(1);
       server.start(workers);
+      server.deliverTo(
+          new InstanceServer.Receiver() {
+            @Override
+            public boolean deliver(List<FileRequest> files, boolean follow) {
+              say(HELD);
+              try {
+                never.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              return false;
+            }
+          });
       say(HOLDING);
       System.in.read();
     }
