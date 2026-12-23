@@ -46,7 +46,7 @@ class LauncherTest {
         .run(args);
   }
 
-  private static StartupRequest handoff(Path file) {
+  static StartupRequest handoff(Path file) {
     return new StartupRequest(
         List.of(new FileRequest(file, 0)),
         false,

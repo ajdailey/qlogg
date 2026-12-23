@@ -11,7 +11,9 @@ tabs](windows-and-tabs.md#windows).
 
 1. takes a `ProcessLock` on `instance.lock`
    ([qlogg-core](../../qlogg-core/docs/files-and-text.md#process-lock));
-2. deletes any `instance.endpoint`;
+2. deletes any `instance.endpoint` through `AtomicFiles.deleteIfExists`, which
+   retries on Windows while another launch's read holds the file open without
+   delete sharing;
 3. binds an ephemeral loopback port;
 4. writes the endpoint (`version=1`, `port`, `token` as 64 hex) owner-only
    through `AtomicFiles.writeOwnerOnly`, which replaces a symbolic link
@@ -139,11 +141,15 @@ S: OK | ERR
   discards the `ERR` before the client reads it.
 - A launch naming more than 256 files is not handed off; it opens its own
   window.
-- Every step throws `IOException`. The launcher then waits for a successor
-  primary (`InstanceClient.endpointId` tells a new endpoint from the one that
-  failed) and opens its own window when none comes, at once for a
+- A failed step throws `HandoffFailedException`, whose `endpointId` names the
+  endpoint the handoff read (null when it read none), or
+  `HandoffConfigurationException`. The launcher then waits for a successor
+  primary (an `InstanceClient.endpointId` other than the failed one) and opens
+  its own window when none comes, at once for a
   `HandoffConfigurationException`
   ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
+  `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
+  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is.
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one
 deadline, because `ArchitectureTest` bans `java.net.Socket`, whose timeouts a

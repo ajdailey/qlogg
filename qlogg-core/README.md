@@ -71,7 +71,8 @@ Every operation on a document's file holds a `LogDocument` entry
 - Every path from outside the process goes through `SafePaths`.
 - `AtomicFiles` replaces a file through a temporary file in the target's
   directory; nothing goes to `java.io.tmpdir`. `writeUserFile` keeps a user
-  file's group and mode.
+  file's group and mode. `AtomicFiles.deleteIfExists` deletes a file another
+  process may hold open on Windows.
 - Nothing is memory mapped.
 - A value that did not originate in QLogg's code passes `LogText.oneLine`
   before it reaches a logger.

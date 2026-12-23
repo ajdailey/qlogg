@@ -109,7 +109,8 @@ the file it names is replaced. `writeOwnerOnly` replaces the link itself, so a
 secret is never written where a link points. Where POSIX permissions do not exist (Windows), a move that throws a
 `FileSystemException` is tried up to 10 times, 25 ms apart: a target another
 process holds open without delete sharing refuses the move for that moment.
-Any other `IOException` throws at once.
+Any other `IOException` throws at once. `AtomicFiles.deleteIfExists` retries a
+delete the same way.
 
 - `write(Path, InputStream)` streams the content through a 64 KiB buffer.
 - `writeOwnerOnly`, for a secret, where there are ACLs but no POSIX

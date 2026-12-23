@@ -5,7 +5,6 @@ import io.github.ajdailey.qlogg.core.io.SafePaths;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.Properties;
@@ -67,12 +66,13 @@ record Endpoint(int port, byte[] token) {
   }
 
   /**
-   * Deletes the endpoint file.
+   * Deletes the endpoint file through {@link AtomicFiles#deleteIfExists(Path)}, which retries on
+   * Windows while another launch's read holds the file open.
    *
    * @param directory the settings directory
    * @throws IOException when it exists and cannot be deleted
    */
   static void delete(Path directory) throws IOException {
-    Files.deleteIfExists(SafePaths.child(directory, FILE));
+    AtomicFiles.deleteIfExists(SafePaths.child(directory, FILE));
   }
 }

@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import io.github.ajdailey.qlogg.core.util.os.Accounts;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
@@ -19,6 +22,7 @@ import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
@@ -118,6 +122,47 @@ class AtomicFilesTest {
         },
         2);
     assertEquals(2, calls.get());
+  }
+
+  @Test
+  void deleteIfExistsReportsWhetherItDeletedTheFile() throws IOException {
+    Path file = Files.writeString(temp.resolve("instance.endpoint"), "mock");
+    assertTrue(AtomicFiles.deleteIfExists(file));
+    assertFalse(Files.exists(file));
+    assertFalse(AtomicFiles.deleteIfExists(file));
+  }
+
+  /**
+   * A reader holding the file open without delete sharing refuses the delete; the delete succeeds
+   * on the try after the handle closes.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aDeleteRefusedByAnOpenHandleSucceedsOnceTheHandleCloses() throws IOException {
+    Path file = Files.writeString(temp.resolve("instance.endpoint"), "mock");
+    final SeekableByteChannel held =
+        Files.newByteChannel(file, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_DELETE);
+    final AtomicInteger refusals = new AtomicInteger();
+    try {
+      assertTrue(
+          AtomicFiles.deleteIfExists(
+              file,
+              new Runnable() {
+                @Override
+                public void run() {
+                  refusals.incrementAndGet();
+                  try {
+                    held.close();
+                  } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                  }
+                }
+              }));
+    } finally {
+      held.close();
+    }
+    assertEquals(1, refusals.get());
+    assertFalse(Files.exists(file));
   }
 
   @Test

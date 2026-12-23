@@ -41,9 +41,9 @@ import java.util.Set;
  * #writeUserFile} resolve a target that is a symbolic link first, dangling or not, so the link
  * stays a link and the file it names is replaced. {@link #writeOwnerOnly} replaces the link itself,
  * so a secret is never written where a link points. Where POSIX permissions do not exist (Windows),
- * a move that throws a {@code FileSystemException} is tried up to {@value #MOVE_ATTEMPTS} times,
- * {@value #MOVE_RETRY_MILLIS} ms apart: a target another process holds open without delete sharing
- * refuses the move for that moment.
+ * a move or a {@link #deleteIfExists(Path)} that throws a {@code FileSystemException} is tried up
+ * to {@value #MOVE_ATTEMPTS} times, {@value #MOVE_RETRY_MILLIS} ms apart: a file another process
+ * holds open without delete sharing refuses the move or delete for that moment.
  *
  * <p>{@link #write} and {@link #writeOwnerOnly} write QLogg's own files, owner-only where POSIX
  * permissions exist. {@link #writeUserFile} writes a file the user names and keeps the target's
@@ -56,10 +56,10 @@ public final class AtomicFiles {
   /** Bytes read from a stream at a time. */
   private static final int COPY_BUFFER = 64 * 1024;
 
-  /** Tries of a refused move on a file system without POSIX permissions. */
+  /** Tries of a refused move or delete on a file system without POSIX permissions. */
   static final int MOVE_ATTEMPTS = 10;
 
-  /** Milliseconds between tries of a refused move. */
+  /** Milliseconds between tries of a refused move or delete. */
   static final long MOVE_RETRY_MILLIS = 25;
 
   /** Most symbolic links followed from a target. */
@@ -70,14 +70,55 @@ public final class AtomicFiles {
   /** The step {@link #tryMove} repeats. */
   interface Move {
     /**
-     * Moves the file.
+     * Moves or deletes the file.
      *
-     * @throws IOException when the move fails
+     * @throws IOException when the step fails
      */
     void run() throws IOException;
   }
 
+  private static final Runnable NO_ACTION =
+      new Runnable() {
+        @Override
+        public void run() {}
+      };
+
   private AtomicFiles() {}
+
+  /**
+   * Deletes a file if it exists. Where the file system has no POSIX permissions (Windows), a delete
+   * that throws a {@code FileSystemException} is tried again, as a move is.
+   *
+   * @param file the file
+   * @return true when this call deleted it
+   * @throws IOException the last refusal, or any other failure at once; an interrupt during the
+   *     wait ends the tries with the refusal and keeps the interrupt status
+   */
+  public static boolean deleteIfExists(Path file) throws IOException {
+    return deleteIfExists(file, NO_ACTION);
+  }
+
+  /**
+   * Deletes a file if it exists, as {@link #deleteIfExists(Path)} does.
+   *
+   * @param file the file
+   * @param refused runs after each refused try that is tried again
+   * @return true when this call deleted it
+   * @throws IOException as {@link #deleteIfExists(Path)}
+   */
+  static boolean deleteIfExists(final Path file, Runnable refused) throws IOException {
+    final boolean[] deleted = new boolean[1];
+    retry(
+        new Move() {
+          @Override
+          public void run() throws IOException {
+            deleted[0] = Files.deleteIfExists(file);
+          }
+        },
+        posix(file) ? 1 : MOVE_ATTEMPTS,
+        refused);
+    return deleted[0];
+  }
 
   /**
    * Writes a file atomically.
@@ -312,6 +353,11 @@ public final class AtomicFiles {
    *     wait ends the tries with the refusal and keeps the interrupt status
    */
   static void tryMove(Move move, int attempts) throws IOException {
+    retry(move, attempts, NO_ACTION);
+  }
+
+  /** Runs {@link #tryMove}'s loop, calling {@code refused} before each wait. */
+  private static void retry(Move move, int attempts, Runnable refused) throws IOException {
     int attempt = 1;
     while (true) {
       try {
@@ -322,6 +368,7 @@ public final class AtomicFiles {
           throw e;
         }
         attempt++;
+        refused.run();
         try {
           Thread.sleep(MOVE_RETRY_MILLIS);
         } catch (InterruptedException interrupted) {
