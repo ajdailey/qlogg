@@ -63,6 +63,10 @@ a display; the untagged classes run without one. Module overview:
   emptying, so the result never reaches the control. A retry loop that stops
   at the first good print of a painted control (`Win32DarkDialogsTest`) needs
   no pacing.
+- `PostedInput` dispatches for 20 ms after each posted key, which does not
+  cover the key's handling on a loaded host. A test that posts several keys
+  waits for each key's effect before posting the next (`FocusCycleGuiTest`
+  waits for each F6's focus).
 - `ScreenProbe` checks that a screen read shows a test window: a probe child of
   a known color must read back through `GC.copyArea`. A covering window (the
   `windows-11-arm` runner's first-run screen) and GTK 4 fail the read.

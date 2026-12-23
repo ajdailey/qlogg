@@ -134,11 +134,9 @@ class FocusCycleGuiTest {
     CTabFolder tabs = window.tabStrip().tabs();
     PostedInput.f6(display, true);
     assertEquals("search", awaitFocus("search"), "Shift+F6 from the main view " + events);
-    PostedInput.f6(display, false);
-    assertEquals("main", awaitFocus("main"), "F6 from the search field " + events);
-    PostedInput.f6(display, false);
-    PostedInput.f6(display, false);
-    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from the main view " + events);
+    f6("main", "F6 from the search field", events);
+    f6("filtered", "F6 from the main view", events);
+    f6("file tabs", "F6 from the filtered view", events);
     CTabItem selected = tabs.getSelection();
     DocumentController document = (DocumentController) selected.getData();
     // The strip's one menu, created hidden so a listener can see it open.
@@ -183,9 +181,9 @@ class FocusCycleGuiTest {
   void aClickOnAnotherTabOfTheFocusedFileTabRowFocusesTheMainView() throws IOException {
     PostedInput.assumeGtk();
     openTwoFiles();
-    PostedInput.f6(display, false);
-    PostedInput.f6(display, false);
-    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from the main view");
+    List<String> events = recordInput();
+    f6("filtered", "F6 from the main view", events);
+    f6("file tabs", "F6 from the filtered view", events);
     CTabFolder tabs = window.tabStrip().tabs();
     final DocumentController first = (DocumentController) tabs.getItem(0).getData();
     clickTab(tabs.getItem(0));
@@ -211,10 +209,10 @@ class FocusCycleGuiTest {
     search(document, "line d");
     final CTabFolder sets = window.results().sets();
     assertEquals(2, sets.getItemCount());
-    for (int i = 0; i < 3; i++) {
-      PostedInput.f6(display, false);
-    }
-    assertEquals("result tabs", awaitFocus("result tabs"), "F6 three times from the main view");
+    List<String> events = recordInput();
+    f6("filtered", "F6 from the main view", events);
+    f6("file tabs", "F6 from the filtered view", events);
+    f6("result tabs", "F6 from the file tab row", events);
     final CTabItem other = sets.getItem(sets.getSelectionIndex() == 0 ? 1 : 0);
     clickTab(other);
     assertTrue(
@@ -371,6 +369,15 @@ class FocusCycleGuiTest {
     controller.execute(command);
     windows.settle();
     return region(display.getFocusControl());
+  }
+
+  /**
+   * Posts F6 and waits for focus in the region it should reach, so the next key starts from that
+   * region. A failure names the step and the recorded input.
+   */
+  private void f6(String wanted, String step, List<String> events) {
+    PostedInput.f6(display, false);
+    assertEquals(wanted, awaitFocus(wanted), step + " " + events);
   }
 
   /** Waits for focus in a region and returns the region that holds it. */

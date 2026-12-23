@@ -221,20 +221,19 @@ class ThemeAndHighlightTest {
   @Test
   void theDarkSettingDarkensNativeControlsOnGtk() {
     assumeTrue("gtk".equals(SWT.getPlatform()), "native dark chrome is GTK's");
-    Shell shell = new Shell(display);
+    final Shell shell = new Shell(display);
     try {
       SwtThemeService.open(display, ThemeMode.DARK);
       shell.open();
-      final long end = System.nanoTime() + Duration.ofMillis(500).toNanos();
       EventLoop.runUntil(
           display,
           new BooleanSupplier() {
             @Override
             public boolean getAsBoolean() {
-              return System.nanoTime() >= end;
+              return ToolIcons.dark(shell.getBackground());
             }
           },
-          Duration.ofSeconds(5));
+          SlotWindows.BOUND);
       assertTrue(ToolIcons.dark(shell.getBackground()), shell.getBackground().toString());
     } finally {
       SwtThemeService.open(display, ThemeMode.LIGHT);

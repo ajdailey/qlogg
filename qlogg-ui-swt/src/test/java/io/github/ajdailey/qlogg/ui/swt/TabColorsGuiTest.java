@@ -428,20 +428,36 @@ class TabColorsGuiTest {
     assertAboutFits();
   }
 
+  /** Opens About, which collects its details on a worker, and waits for its window to fit. */
   private void assertAboutFits() {
     controller.execute(CommandId.ABOUT);
-    settle();
-    Shell about = null;
-    for (Shell shell : display.getShells()) {
-      if (shell.getText().equals("About QLogg")) {
-        about = shell;
-      }
-    }
-    assertTrue(about != null, "no About window");
-    Point size = about.getSize();
-    Point wanted = about.computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
-    about.dispose();
-    assertTrue(size.x >= wanted.x && size.y >= wanted.y, size + " < " + wanted);
+    final Shell[] about = new Shell[1];
+    boolean fits =
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                for (Shell shell : display.getShells()) {
+                  if (shell.getText().equals("About QLogg")) {
+                    about[0] = shell;
+                  }
+                }
+                return about[0] != null && fits(about[0]);
+              }
+            },
+            SlotWindows.BOUND);
+    assertTrue(about[0] != null, "no About window");
+    Point size = about[0].getSize();
+    Point wanted = about[0].computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
+    about[0].dispose();
+    assertTrue(fits, size + " < " + wanted);
+  }
+
+  private static boolean fits(Shell shell) {
+    Point size = shell.getSize();
+    Point wanted = shell.computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
+    return size.x >= wanted.x && size.y >= wanted.y;
   }
 
   /** Runs the event loop for a fixed turn: nothing signals that GTK finished restyling. */
