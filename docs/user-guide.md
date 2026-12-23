@@ -1298,7 +1298,7 @@ and each window's position, size, maximized state and **Always on Top**.
   or `-n`, does not save its tabs either, so the saved session stays as it was.
 - With `-s` and files on the command line, the files open after the session and
   the last one that opens is the shown tab. A file the session already has
-  keeps its one tab.
+  keeps its one tab. Until they open, the title bar shows only QLogg.
 - A filter tab is saved as the tab it came from and its search, and runs the
   search again at start.
 - A session keeps at most 1,000 mark comments over all tabs; a notice counts
