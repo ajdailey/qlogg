@@ -4,9 +4,16 @@ Tests of the [qlogg-dist](README.md) jar, bundles, launchers and installers,
 and the CI checks of each archive.
 
 `SmokeTest` (tag `swt`) runs at `integration-test` against the built jar and,
-on linux-x86_64, the extracted bundle. Each run ends by destroying the
-process's descendants, then the process, so the macOS relaunched child does not
-outlive the build:
+on linux-x86_64, the extracted bundle. Each child runs under `ChildRun`, which
+reads its merged output on a thread:
+
+- A wait that ends because the output ended returns only after the thread has
+  queued every line, so a child that exits at once keeps its output.
+- Each failure message gives the exit code, the time since the start and the
+  output read.
+- Each run ends by destroying the process's descendants, then the process, so
+  the macOS relaunched child does not outlive the build.
+
 
 | Case | Checks |
 |---|---|
@@ -31,6 +38,7 @@ The module's other test classes and probes:
 | `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qlogg` under `/bin/sh`, `dash` and `bash`, each where installed, against a stub `runtime/bin/java` printing `LC_ALL` and its arguments: both files and their order, `XDG_CONFIG_HOME` unset or relative, the portable markers, quotes, `$`, backquotes and backslashes passed as written, byte lengths under a UTF-8 `LC_ALL`, which reaches Java unchanged, the limits, an unreadable file, and the memory bounds against the host's `MemTotal`; a fault prints one line and Java does not run |
 | `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QLOGG_OWNED_NAME` macro, one test per top-level entry; `QLOGG_UNINSTALL_FILES`, a `Delete /REBOOTOK` per file then an `RMDir /REBOOTOK` per folder, deepest first; and `QLOGG_FIND_HELD`, one call per file by relative path; each sorted by name, `$` written `$$` |
 | `NsisScriptTest` | `src/windows/qlogg.nsi`: `CheckDir` calls `CheckProgramFiles` for `$Mode == machine`, the install section calls it before any write, and `OUTSIDE_PROGRAM_FILES_EXIT` equals `check-installer.ps1`'s `$outsideProgramFilesExit` |
+| `ChildRunTest` | `CharsetProbe`, which prints and exits at once, run to its exit first: a wait for a line it never prints returns with `done` read, and the exit code is 0 |
 | `CharsetProbe` | Run by the bundle's `java`; fails unless every charset the Encoding menu lists is supported |
 | `LauncherProbe` | Run as `lib\qlogg.jar` under `qlogg.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QLOGG_PROBE_OUT` names |
 
