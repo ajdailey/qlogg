@@ -132,6 +132,7 @@ public final class ApplicationController
   private final Workers workers;
   private final UiDispatcher ui;
   private final MainView view;
+  private final WindowTitle title;
   private final ConfigStore config;
   private final AtomicReference<Preferences> preferences;
   private final List<ApplicationListener> listeners = new ArrayList<ApplicationListener>();
@@ -222,6 +223,7 @@ public final class ApplicationController
     this.workers = set.workers();
     this.ui = set.ui();
     this.view = view;
+    this.title = new WindowTitle(view);
     this.config = set.config();
     this.preferences = set.preferences();
     this.remembered = new RememberedState(set, config, this::isShuttingDown);
@@ -708,6 +710,9 @@ public final class ApplicationController
     if (restoring) {
       launchFiles = List.copyOf(files);
       launchFollow = follow;
+      if (!files.isEmpty()) {
+        title.hold();
+      }
       return;
     }
     open(files, follow, DocumentOpener.Source.LAUNCH);
@@ -715,12 +720,11 @@ public final class ApplicationController
 
   /**
    * Opens files on a worker; for a {@link DocumentOpener.Source#HANDOFF}, a file another window
-   * shows already is shown there instead of opening a second tab.
+   * shows already is shown there instead of opening a second tab. Returns false when no open
+   * started, so no listener call follows.
    */
-  private void open(List<FileRequest> files, boolean follow, DocumentOpener.Source source) {
-    if (!shuttingDown) {
-      opener.open(files, follow, source, set.services());
-    }
+  private boolean open(List<FileRequest> files, boolean follow, DocumentOpener.Source source) {
+    return !shuttingDown && opener.open(files, follow, source, set.services());
   }
 
   /**
@@ -743,7 +747,9 @@ public final class ApplicationController
     boolean follow = opening.follow();
     DocumentController shown = find(document.path());
     ApplicationController holder =
-        opening.handed() && shown == null ? set.holderOf(document.path()) : null;
+        opening.source() == DocumentOpener.Source.HANDOFF && shown == null
+            ? set.holderOf(document.path())
+            : null;
     if (holder != null) {
       closeOnWorker(document);
       holder.showHanded(document.path(), line, follow);
@@ -774,6 +780,22 @@ public final class ApplicationController
     }
     // A burst builds the views for its last tab only, and for its first in an empty window.
     present(shown, line, follow, active == null || opening.last());
+    if (opening.last() && opening.source() == DocumentOpener.Source.LAUNCH) {
+      endLaunchHold();
+    }
+  }
+
+  /**
+   * Ends the title hold of the launch open a session restore held, and writes the title it skipped;
+   * does nothing during the restore or a window close. Only the end of the {@link
+   * DocumentOpener.Source#LAUNCH} open calls it, so another open that ends first leaves the hold
+   * on.
+   */
+  private void endLaunchHold() {
+    if (!restoring && !shuttingDown) {
+      title.release();
+      title.catchUp(active);
+    }
   }
 
   /**
@@ -808,8 +830,13 @@ public final class ApplicationController
     }
 
     @Override
-    public void openEnded(Path path) {
-      restoredActive(path);
+    public void openEnded(Path path, DocumentOpener.Source source) {
+      if (path != null) {
+        restoredActive(path);
+      }
+      if (source == DocumentOpener.Source.LAUNCH) {
+        endLaunchHold();
+      }
     }
 
     @Override
@@ -858,7 +885,9 @@ public final class ApplicationController
       restoring = false;
       List<FileRequest> files = launchFiles;
       launchFiles = List.of();
-      open(files, launchFollow, DocumentOpener.Source.LAUNCH);
+      if (!open(files, launchFollow, DocumentOpener.Source.LAUNCH)) {
+        endLaunchHold();
+      }
     }
   }
 
@@ -1087,7 +1116,7 @@ public final class ApplicationController
     active = document;
     focused = document;
     tabs.use().shown(document);
-    view.setTitle(UiText.WINDOW_TITLE_FILE.format(document.state().title()));
+    title.show(document);
     for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
       listener.activeDocumentChanged(document);
     }
@@ -1258,7 +1287,7 @@ public final class ApplicationController
     active = null;
     focused = null;
     if (documents.isEmpty()) {
-      view.setTitle(UiText.WINDOW_TITLE.text());
+      title.show(null);
       for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
         listener.activeDocumentChanged(null);
       }

@@ -87,7 +87,8 @@ class DocumentOpenerTest {
     assertEquals(first, recorder.documents.get(0).path());
     assertEquals(second, recorder.documents.get(1).path());
     assertEquals(
-        new DocumentOpener.Opening(3, true, false, true, false, 0, 0, false),
+        new DocumentOpener.Opening(
+            3, true, false, true, DocumentOpener.Source.COMMAND, 0, 0, false),
         recorder.openings.get(0));
     assertTrue(recorder.openings.get(1).last());
     assertEquals(0, opener.unclaimedCount());
@@ -105,11 +106,30 @@ class DocumentOpenerTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return recorder.events.contains("ended a.log");
+            return recorder.events.contains("ended a.log COMMAND");
           }
         });
-    assertEquals(List.of("opened a.log", "failed", "ended a.log"), recorder.events);
+    assertEquals(List.of("opened a.log", "failed", "ended a.log COMMAND"), recorder.events);
     assertFalse(recorder.openings.get(0).last());
+  }
+
+  @Test
+  void anOpenWhereNoFileOpensEndsWithNoPath() throws Exception {
+    opener.open(
+        List.of(
+            new FileRequest(temp.resolve("missing.log"), 0),
+            new FileRequest(temp.resolve("missing-2.log"), 0)),
+        false,
+        DocumentOpener.Source.LAUNCH,
+        services);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return recorder.events.contains("ended LAUNCH");
+          }
+        });
+    assertEquals(List.of("failed", "failed", "ended LAUNCH"), recorder.events);
   }
 
   @Test
@@ -270,7 +290,7 @@ class DocumentOpenerTest {
         List.of("opened a.log", "name a.log first", "opened b.log", "active a.log"),
         recorder.events);
     assertEquals(
-        new DocumentOpener.Opening(0, true, true, true, false, 0, 0, false),
+        new DocumentOpener.Opening(0, true, true, true, DocumentOpener.Source.SESSION, 0, 0, false),
         recorder.openings.get(1));
     assertTrue(recorder.documents.get(1).marks().contains(0));
   }
@@ -348,7 +368,9 @@ class DocumentOpenerTest {
   void aClosedOpenerStartsNothing() throws Exception {
     DocumentController old = fixture.open(fixture.lines("app.log", 3));
     opener.close();
-    opener.open(List.of(request(latin1("a.log"))), false, DocumentOpener.Source.COMMAND, services);
+    assertFalse(
+        opener.open(
+            List.of(request(latin1("a.log"))), false, DocumentOpener.Source.COMMAND, services));
     opener.paste("Clipboard 1", "text\n", 1024, services);
     assertFalse(opener.reopen(old, null, false, services));
     fixture.ui.runPending();
@@ -482,8 +504,8 @@ class DocumentOpenerTest {
     }
 
     @Override
-    public void openEnded(Path path) {
-      events.add("ended " + path.getFileName());
+    public void openEnded(Path path, DocumentOpener.Source source) {
+      events.add((path == null ? "ended" : "ended " + path.getFileName()) + " " + source.name());
     }
   }
 }

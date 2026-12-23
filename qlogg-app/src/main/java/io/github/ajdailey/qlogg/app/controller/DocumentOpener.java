@@ -94,17 +94,21 @@ final class DocumentOpener {
     default void foldersSkipped() {}
 
     /**
-     * The final file of a multi-file open did not open; {@code path} is the last one that did,
-     * delivered with {@link Opening#last} false. Called after that file's {@link #opened}.
+     * The final file of an open did not open; {@code path} is the last one that did, delivered with
+     * {@link Opening#last} false, or null when none did. Called after every file's {@link #opened}
+     * or {@link #openFailed}.
+     *
+     * @param path the last file opened, or null
+     * @param source what started the open
      */
-    default void openEnded(Path path) {}
+    default void openEnded(Path path, Source source) {}
   }
 
   /** What started an open. */
   enum Source {
     /** A command in the window: File > Open, a recent file, a drop, a path at the caret. */
     COMMAND,
-    /** The command line of the launch that created the window. */
+    /** The command line of the launch that created the window; one open per window. */
     LAUNCH,
     /** Another launch, or a file the system opens with QLogg. */
     HANDOFF,
@@ -119,7 +123,7 @@ final class DocumentOpener {
    * @param follow true to follow
    * @param marksCopied true when session marks were added
    * @param marksComplete false when the {@code RESULTS} share refused part of them
-   * @param handed true when another launch handed the file over
+   * @param source what started the open; {@link Source#COMMAND} for pasted text
    * @param timeOffset the restored tab's time offset in nanoseconds, else 0
    * @param syncGroup the restored tab's time sync group number, else 0
    * @param last true for the final file of an open and for pasted text; false for the earlier files
@@ -130,7 +134,7 @@ final class DocumentOpener {
       boolean follow,
       boolean marksCopied,
       boolean marksComplete,
-      boolean handed,
+      Source source,
       long timeOffset,
       int syncGroup,
       boolean last) {}
@@ -189,9 +193,10 @@ final class DocumentOpener {
    * @param follow true to follow each one
    * @param source what started the open
    * @param services the services the documents open with
+   * @return false when no worker started, so no listener call follows
    */
-  void open(List<FileRequest> files, boolean follow, Source source, DocumentServices services) {
-    open(files, follow, source, false, services);
+  boolean open(List<FileRequest> files, boolean follow, Source source, DocumentServices services) {
+    return open(files, follow, source, false, services);
   }
 
   /**
@@ -209,14 +214,14 @@ final class DocumentOpener {
     open(files, false, Source.COMMAND, true, services);
   }
 
-  private void open(
+  private boolean open(
       List<FileRequest> files,
       final boolean follow,
       final Source source,
       final boolean dropped,
       final DocumentServices services) {
     if (closed || files.isEmpty()) {
-      return;
+      return false;
     }
     final List<FileRequest> requests = List.copyOf(files);
     boolean started =
@@ -250,13 +255,13 @@ final class DocumentOpener {
                     lastDelivered = last;
                   }
                 }
-                if (delivered != null && !lastDelivered) {
-                  final Path shown = delivered.path();
+                if (!lastDelivered) {
+                  final Path shown = delivered == null ? null : delivered.path();
                   post(
                       new Runnable() {
                         @Override
                         public void run() {
-                          listener.openEnded(shown);
+                          listener.openEnded(shown, source);
                         }
                       });
                 }
@@ -274,6 +279,7 @@ final class DocumentOpener {
     if (!started) {
       LOG.warn("Cannot open {} files: workers are closed", requests.size());
     }
+    return started;
   }
 
   /**
@@ -547,7 +553,7 @@ final class DocumentOpener {
               follow,
               copied,
               marksComplete,
-              source == Source.HANDOFF,
+              source,
               tab == null ? 0 : tab.timeOffset(),
               tab == null ? 0 : tab.syncGroup(),
               last);
@@ -595,7 +601,7 @@ final class DocumentOpener {
       if (!register(document)) {
         return;
       }
-      final Opening opening = new Opening(0, false, false, true, false, 0, 0, true);
+      final Opening opening = new Opening(0, false, false, true, Source.COMMAND, 0, 0, true);
       deliver(
           document,
           new Runnable() {

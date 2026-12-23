@@ -126,10 +126,22 @@ their names, follow state, marks and mark comments, then shows its active tab
 and makes this instance the session's owner. `openAtLaunch` during a restore
 holds the command-line files until `restoreFinished`, then opens them, so the
 last one that opens is the active tab and a restored file keeps its tab and
-session marks. Marks and comments are added
-before indexing starts, as a reload adds them; a comment on an unmarked line is
-dropped. Only the owner writes the tab list. The launcher makes an instance the
-owner when it restored the session and has no `-m`.
+session marks. Marks and comments are added before indexing starts, as a
+reload adds them; a comment on an unmarked line is dropped. Only the owner
+writes the tab list. The launcher makes an instance the owner when it restored
+the session and has no `-m`.
+
+From the hold until the launch open ends, `WindowTitle` skips title writes, so
+the title names no tab before the launch's final one. The open ends at:
+
+- the last file's `opened`;
+- `openEnded` when the last file fails, with a null path when no file opened;
+- `restoreFinished` when no worker starts.
+
+Only the `LAUNCH` open, one per window, ends the hold: `Opening.source` and the
+`source` argument of `openEnded` mark its end events. A File > Open, drop,
+paste or handoff that ends first leaves the hold on and its title write
+skipped; when the hold ends, `catchUp` names the tab shown then.
 
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the

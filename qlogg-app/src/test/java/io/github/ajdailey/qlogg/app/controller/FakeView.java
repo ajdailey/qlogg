@@ -28,6 +28,10 @@ final class FakeView implements MainView {
   private final AtomicReference<AssertionError> afterDispose =
       new AtomicReference<AssertionError>();
   String title = "QLogg";
+
+  /** Every title given to {@code setTitle}, in order. */
+  final List<String> titles = new ArrayList<String>();
+
   boolean hidden;
   boolean disposed;
   String clipboard;
@@ -75,6 +79,7 @@ final class FakeView implements MainView {
   public void setTitle(String title) {
     check("setTitle");
     this.title = title;
+    titles.add(title);
   }
 
   @Override

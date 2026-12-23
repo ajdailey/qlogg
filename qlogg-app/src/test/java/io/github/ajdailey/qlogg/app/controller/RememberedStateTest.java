@@ -25,6 +25,7 @@ import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.model.MarkComments;
 import io.github.ajdailey.qlogg.core.model.Selection;
 import io.github.ajdailey.qlogg.core.model.TextPosition;
+import io.github.ajdailey.qlogg.core.testkit.Poll;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -145,8 +146,24 @@ class RememberedStateTest {
 
   /** Restores the saved session with a file named at the launch and waits for every open. */
   private String restoreWithLaunchFile(final Run run, Path named, final int tabs) throws Exception {
+    return restoreWithLaunchFiles(run, List.of(named), tabs);
+  }
+
+  /** Restores the saved session with files named at the launch and waits for every open. */
+  private String restoreWithLaunchFiles(final Run run, List<Path> named, final int tabs)
+      throws Exception {
     run.application.restoreSession(run.config.sessions().load());
-    run.application.openAtLaunch(List.of(new FileRequest(named, 0)), false);
+    List<FileRequest> requests = new ArrayList<FileRequest>();
+    for (Path path : named) {
+      requests.add(new FileRequest(path, 0));
+    }
+    run.application.openAtLaunch(requests, false);
+    untilSettled(run, tabs);
+    return run.application.activeDocument().state().title();
+  }
+
+  /** Runs the UI queue until {@code tabs} tabs are indexed, no open runs and the queue is empty. */
+  private static void untilSettled(final Run run, int tabs) throws InterruptedException {
     run.untilOpen(tabs);
     run.until(
         new BooleanSupplier() {
@@ -156,7 +173,17 @@ class RememberedStateTest {
                 && run.ui.queued() == 0;
           }
         });
-    return run.application.activeDocument().state().title();
+  }
+
+  /** True once more than {@code queued} tasks wait on the UI queue and no open runs. */
+  private static BooleanSupplier opensQueued(final Run run, final int queued) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return run.ui.queued() > queued
+            && !run.workers.liveThreadNames().contains(Workers.Kind.INDEX.prefix());
+      }
+    };
   }
 
   @Test
@@ -168,6 +195,88 @@ class RememberedStateTest {
     Path added = lines("svc-d.log", 10);
     try (Run run = new Run()) {
       assertEquals("svc-d.log", restoreWithLaunchFile(run, added, 4));
+    }
+  }
+
+  @Test
+  void theTitleNamesNoRestoredTabWhileAFileNamedAtTheLaunchWaits() throws Exception {
+    String front = UiText.WINDOW_TITLE_FILE.format("svc-c.log");
+    assertEquals(
+        List.of(UiText.WINDOW_TITLE_FILE.format("svc-d.log")),
+        titlesAtRestore(lines("svc-d.log", 10), 4));
+    assertEquals(
+        List.of(UiText.WINDOW_TITLE_FILE.format("svc-b.log")),
+        titlesAtRestore(temp.resolve("svc-b.log"), 3));
+    // The named file is the restored front tab, so showing it again changes no tab.
+    assertEquals(List.of(front), titlesAtRestore(temp.resolve("svc-c.log"), 3));
+    assertEquals(List.of(front), titlesAtRestore(temp.resolve("absent.log"), 3));
+  }
+
+  // Regression: an earlier launch file that did not open wrote the restored front tab's title.
+  @Test
+  void theTitleNamesOnlyTheFinalTabOfALaunchNamingTwoFiles() throws Exception {
+    String added = UiText.WINDOW_TITLE_FILE.format("svc-d.log");
+    Path absent = temp.resolve("absent.log");
+    Path present = lines("svc-d.log", 10);
+    List<List<String>> titles = new ArrayList<List<String>>();
+    titles.add(titlesAtRestore(List.of(absent, present), 4));
+    titles.add(titlesAtRestore(List.of(present, absent), 4));
+    titles.add(titlesAtRestore(List.of(absent, temp.resolve("absent-2.log")), 3));
+    assertEquals(
+        List.of(
+            List.of(added), List.of(added), List.of(UiText.WINDOW_TITLE_FILE.format("svc-c.log"))),
+        titles);
+  }
+
+  // Regression: a File > Open or a handoff that ended before the launch open ended the title hold,
+  // so the title named its tab until the launch's file opened.
+  @Test
+  void anOpenThatEndsBeforeTheLaunchOpenLeavesTheTitleHeld() throws Exception {
+    String added = UiText.WINDOW_TITLE_FILE.format("svc-d.log");
+    Path other = lines("other.log", 10);
+    List<List<String>> titles = new ArrayList<List<String>>();
+    titles.add(titlesWithOpenBeforeLaunchEnds(other, false));
+    titles.add(titlesWithOpenBeforeLaunchEnds(other, true));
+    assertEquals(List.of(List.of(added), List.of(added)), titles);
+  }
+
+  /**
+   * Restores the three-tab session with svc-d.log named at the launch, delivering {@code other}
+   * from File > Open or a handoff after the restore ends and before the launch open's file; returns
+   * each title set.
+   */
+  private List<String> titlesWithOpenBeforeLaunchEnds(Path other, boolean handed) throws Exception {
+    saveThreeTabSession();
+    Path named = lines("svc-d.log", 10);
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.application.openAtLaunch(List.of(new FileRequest(named, 0)), false);
+      // The restore's deliveries wait on the UI queue, its restoreFinished call last.
+      assertTrue(Poll.until(opensQueued(run, 0), BOUND), "the restore opened");
+      int queued = run.ui.queued();
+      List<FileRequest> requests = List.of(new FileRequest(other, 0));
+      if (handed) {
+        run.application.openHanded(requests, false);
+      } else {
+        run.application.open(requests);
+      }
+      assertTrue(Poll.until(opensQueued(run, queued), BOUND), "the other file opened");
+      // restoreFinished starts the launch open, so its delivery runs after the other file's.
+      untilSettled(run, 5);
+      return List.copyOf(run.view.titles);
+    }
+  }
+
+  private List<String> titlesAtRestore(Path named, int tabs) throws Exception {
+    return titlesAtRestore(List.of(named), tabs);
+  }
+
+  /** Restores the three-tab session with files named at the launch; returns each title set. */
+  private List<String> titlesAtRestore(List<Path> named, int tabs) throws Exception {
+    saveThreeTabSession();
+    try (Run run = new Run()) {
+      restoreWithLaunchFiles(run, named, tabs);
+      return List.copyOf(run.view.titles);
     }
   }
 
