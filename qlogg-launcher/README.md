@@ -11,6 +11,7 @@ module except the bootstrap, so it holds the architecture rules.
 |---|---|
 | `Main` | Entry point; installs logging, calls `Launcher.run`, exits on a nonzero status |
 | `Launcher` | Settings directory, platform setup, single-instance handoff, debug log file |
+| `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the user guide may use the embedded browser |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
@@ -72,7 +73,12 @@ calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
 the handoff goes ahead (measured in QCaret on Windows 11; unverified in QLogg).
 
 A handing launch that names no file first calls `LaunchDocuments.await`
-through `OpenDocuments.await` (`qlogg-ui-swt`). On cocoa
+through `HandoffDocuments.beforeHandoff` and `OpenDocuments.await`
+(`qlogg-ui-swt`); `Launcher.withDocumentEvents` replaces the events in tests.
+The default, `HandoffDocuments.PLATFORM`, reads `LaunchDocuments.PLATFORM` at
+the first wait. A launch that prints help or version, exits on a usage error
+or claims the lock does not initialize `PlatformTraits` there, so SWT's GTK
+library loads after `PlatformSetup`. On cocoa
 (`CocoaLaunchDocuments`) Finder Open With can start a second copy of the bundle
 with no arguments and send the files as `SWT.OpenDocument` once a Display
 exists, so the wait creates a Display without a window, dispatches events until

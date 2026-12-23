@@ -15,17 +15,12 @@ import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
-import io.github.ajdailey.qlogg.ui.swt.OpenDocuments;
 import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import org.eclipse.swt.SWTError;
-import org.eclipse.swt.SWTException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * opens its own window without the handoff ({@code Handoff.ALONE}), which restores and saves the
  * session and window placement only if it takes the session lock ({@link Gui}). A handing launch
  * without file arguments first collects the files the platform sends as open-document events
- * ({@link OpenDocuments}) and keeps them if it then becomes the primary or runs alone; a primary
+ * ({@link HandoffDocuments}) and keeps them if it then becomes the primary or runs alone; a primary
  * that claims the lock at once receives them through {@code AppMenu}.
  *
  * <p>Records logged after the command line parses and before the debug log file opens are kept
@@ -194,46 +189,6 @@ public final class Launcher {
     }
   }
 
-  /**
-   * Returns the files the platform sent as open-document events, through {@link OpenDocuments}; a
-   * Display that fails to start gives none.
-   */
-  private List<FileRequest> openedDocuments() {
-    List<String> texts;
-    try {
-      texts = OpenDocuments.await(documentEvents);
-    } catch (SWTError | SWTException | LinkageError e) {
-      LOG.warn("Open-document events not read: {}", LogText.oneLine(String.valueOf(e)));
-      return List.of();
-    }
-    List<FileRequest> files = new ArrayList<FileRequest>();
-    for (String text : texts) {
-      try {
-        files.add(new FileRequest(Path.of(text), 0));
-      } catch (InvalidPathException e) {
-        LOG.warn("Cannot open {}: {}", LogText.oneLine(text), LogText.oneLine(e.getMessage()));
-      }
-    }
-    return files;
-  }
-
-  /** Returns the request with the given files, or the request itself when there are none. */
-  private static StartupRequest withFiles(StartupRequest request, List<FileRequest> files) {
-    if (files.isEmpty()) {
-      return request;
-    }
-    return new StartupRequest(
-        files,
-        request.follow(),
-        request.session(),
-        request.width(),
-        request.height(),
-        request.x(),
-        request.y(),
-        request.settingsDirectory(),
-        request.multi());
-  }
-
   /** What the single-instance step decided. */
   enum Handoff {
     /** The files went to the running instance. */
@@ -246,7 +201,7 @@ public final class Launcher {
 
   private InstanceServer primary;
 
-  private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
+  private LaunchDocuments documentEvents = HandoffDocuments.PLATFORM;
 
   /** The request {@link #handOff} sent or would send: the command line, with macOS's files. */
   private StartupRequest sent;
@@ -275,7 +230,7 @@ public final class Launcher {
   /**
    * Sets where a handing launch that names no file takes the platform's open-document events from.
    *
-   * @param events the events; {@link LaunchDocuments#PLATFORM} by default
+   * @param events the events; {@link HandoffDocuments#PLATFORM} by default
    * @return this launcher
    */
   Launcher withDocumentEvents(LaunchDocuments events) {
@@ -309,9 +264,7 @@ public final class Launcher {
       LOG.info("An instance is running; this launch opens its own window for its message");
       return Handoff.ALONE;
     }
-    if (request.files().isEmpty()) {
-      sent = withFiles(request, openedDocuments());
-    }
+    sent = HandoffDocuments.beforeHandoff(request, documentEvents);
     grantForeground();
     for (int attempt = 1; ; attempt++) {
       String tried = InstanceClient.endpointId(directory);
