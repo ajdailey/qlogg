@@ -238,7 +238,8 @@ class ScreenshotsTest {
                     new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings"))),
                 preferences,
                 err,
-                observer)
+                observer,
+                new RecordingPrograms())
             .run());
     assertTrue(saved[0], "screenshot not taken");
   }

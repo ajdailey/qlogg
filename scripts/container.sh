@@ -20,7 +20,8 @@ usage: container.sh [--rebuild] [--out DIR] [command]
                  and the SBOM into dist/
   build          same as no command
   check [ARGS]   xvfb-run ./mvnw clean verify [ARGS] at 1280x1024: every test,
-                 SWT included; check -Pcoverage adds the coverage report
+                 SWT included; stops after 90 minutes with exit status 124;
+                 check -Pcoverage adds the coverage report
   clean          ./mvnw clean, and empty dist/
   shell          an interactive shell in the build image
   <anything>     run verbatim inside the image at the repository root
@@ -76,7 +77,7 @@ CMD=()
 case "$SUB" in
   # Empty: compose.yaml's command runs.
   build) ;;
-  check) CMD=(xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify "${@:2}") ;;
+  check) CMD=(timeout 90m xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify "${@:2}") ;;
   # dist/ is a mount source: empty it, never remove it.
   clean) CMD=(sh -c './mvnw -B clean && find dist -mindepth 1 -delete') ;;
   shell) CMD=(bash); INTERACTIVE=1 ;;

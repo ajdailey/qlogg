@@ -186,7 +186,7 @@ class CloseWithWorkGuiTest {
   }
 
   private ApplicationController window(WindowSet owner, int x) {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     windows.add(window);
     ApplicationController created = new ApplicationController(owner, window);
     window.attach(created);

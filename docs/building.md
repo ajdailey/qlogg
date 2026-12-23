@@ -133,6 +133,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 ```
 
 - Any other command runs verbatim in the image at the repository root.
+- `check` stops after 90 minutes with exit status 124. A browser that a GUI
+  test starts and that keeps the build's output open otherwise holds Maven
+  after the tests end.
 - Windows uses `scripts\container.bat` with the same arguments, from cmd or
   PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
   uses the Linux script. A double-clicked `container.bat` waits for a key

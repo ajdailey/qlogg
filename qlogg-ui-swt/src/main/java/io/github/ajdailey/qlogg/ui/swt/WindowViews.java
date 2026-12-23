@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.ui.swt.platform.DialogColors;
+import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowRebuild;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +22,9 @@ import org.eclipse.swt.widgets.Shell;
  * window that {@link #holdWhile} marks as holding input, a native chooser runs over it ({@link
  * NativeDialogs}) or a menu bar menu shows, and is checked again every {@link #RECHECK_MILLIS} ms:
  * disposing it would dispose the dialog and drop its result. It also waits while any window shows a
- * modal or native dialog ({@link ModalShells#shown}), which the new window could cover. Confined to
- * the UI thread.
+ * modal or native dialog ({@link ModalShells#shown}), which the new window could cover. Every
+ * window and its rebuilds start desktop programs through {@link #programs}. Confined to the UI
+ * thread.
  */
 public final class WindowViews implements WindowRebuild {
   /** Milliseconds between checks of a window that waits for its dialogs. */
@@ -49,6 +51,7 @@ public final class WindowViews implements WindowRebuild {
   private final Display display;
   private final UiDispatcher ui;
   private final ActivationOrder order;
+  private final SystemPrograms programs;
   private final List<Entry> entries = new ArrayList<Entry>();
   private final Runnable step =
       new Runnable() {
@@ -74,9 +77,10 @@ public final class WindowViews implements WindowRebuild {
    * Creates the set.
    *
    * @param display the Display
+   * @param programs starts the windows' desktop programs
    */
-  public WindowViews(Display display) {
-    this(display, new SwtUiDispatcher(display));
+  public WindowViews(Display display, SystemPrograms programs) {
+    this(display, new SwtUiDispatcher(display), programs);
   }
 
   /**
@@ -84,18 +88,29 @@ public final class WindowViews implements WindowRebuild {
    *
    * @param display the Display
    * @param ui the UI-thread dispatcher
+   * @param programs starts the windows' desktop programs
    */
-  WindowViews(Display display, UiDispatcher ui) {
+  WindowViews(Display display, UiDispatcher ui, SystemPrograms programs) {
     this.display = display;
     this.ui = ui;
     this.order = new ActivationOrder(display);
+    this.programs = programs;
+  }
+
+  /**
+   * Returns the programs every window of the set is built with.
+   *
+   * @return the instance given at creation
+   */
+  public SystemPrograms programs() {
+    return programs;
   }
 
   /**
    * Puts a new window, built under the native setting now ({@link DialogColors#nativeDark}), in a
    * slot; attach the slot to its controller next.
    *
-   * @param window the window, not yet attached
+   * @param window the window, built with {@link #programs} and not yet attached
    * @return the slot
    */
   public MainWindowSlot add(MainWindow window) {
@@ -104,7 +119,7 @@ public final class WindowViews implements WindowRebuild {
         entries.remove(old);
       }
     }
-    MainWindowSlot slot = new MainWindowSlot(window);
+    MainWindowSlot slot = new MainWindowSlot(window, programs);
     entries.add(new Entry(slot, DialogColors.nativeDark(display)));
     return slot;
   }

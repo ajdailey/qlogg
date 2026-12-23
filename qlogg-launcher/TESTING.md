@@ -5,7 +5,8 @@ Tests of [qlogg-launcher](README.md).
 Classes tagged `swt` open windows and run under a display (Xvfb under
 `xvfb-run`). Surefire plants `java.util.logging.config.file`
 (`planted-logging.properties`) so `LogConfiguratorTest` can check that
-`install` removes it.
+`install` removes it. Each test builds `Gui` over `RecordingPrograms`, so no
+test starts a desktop program.
 
 | Class | Covers |
 |---|---|

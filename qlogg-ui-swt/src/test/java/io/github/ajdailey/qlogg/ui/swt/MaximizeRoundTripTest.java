@@ -145,7 +145,7 @@ class MaximizeRoundTripTest {
             new BlockCache(65536, 1 << 20),
             budget,
             StandardCharsets.ISO_8859_1);
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

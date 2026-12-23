@@ -202,6 +202,13 @@ final class ViewViolations {
     }
   }
 
+  /** Starts a desktop program outside {@code SystemPrograms}. */
+  static final class LaunchesAProgram {
+    boolean open(String url) {
+      return Program.launch(url);
+    }
+  }
+
   /** Branches on value traits outside their reviewed callers. */
   static final class BranchesOnAValue {
     int pick(PlatformTraits traits, OsTraits os, Path file) {

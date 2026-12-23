@@ -204,7 +204,8 @@ class LargeFileGuiTest {
                     new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings"))),
                 Preferences.DEFAULTS,
                 err,
-                observer)
+                observer,
+                new RecordingPrograms())
             .run());
     System.out.printf(
         "LargeFileGuiTest: wrote %d bytes in %d ms; first lines %d ms, indexed %d ms,"

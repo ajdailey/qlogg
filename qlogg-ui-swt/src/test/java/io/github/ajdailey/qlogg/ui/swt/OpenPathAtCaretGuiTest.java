@@ -74,7 +74,7 @@ class OpenPathAtCaretGuiTest {
             new BlockCache(65536, 1 << 20),
             budget,
             StandardCharsets.ISO_8859_1);
-    window = new MainWindow(display);
+    window = new MainWindow(display, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

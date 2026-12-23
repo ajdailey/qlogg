@@ -59,7 +59,7 @@ class PlatformBehaviorTest {
 
   @Test
   void mainWindowAnswers() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     try {
       assertTrue(
           window.toolkitDescription().startsWith("SWT " + SWT.getVersion() + " " + PLATFORM),

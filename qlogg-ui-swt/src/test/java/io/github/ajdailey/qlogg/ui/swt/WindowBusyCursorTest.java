@@ -33,7 +33,7 @@ class WindowBusyCursorTest {
   @BeforeEach
   void open() {
     display = new Display();
-    window = new MainWindow(display);
+    window = new MainWindow(display, new RecordingPrograms());
     window.place(new WindowGeometry.Request(null, null, 600, 400), null);
     window.open();
     busy = display.getSystemCursor(PlatformTraits.PLATFORM.busyCursor());

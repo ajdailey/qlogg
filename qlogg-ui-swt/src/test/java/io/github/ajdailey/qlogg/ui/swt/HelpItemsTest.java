@@ -16,6 +16,7 @@ import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.WindowSet;
+import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.log.LogFiles;
 import io.github.ajdailey.qlogg.app.log.RecentLog;
 import io.github.ajdailey.qlogg.app.theme.ThemeService;
@@ -71,6 +72,7 @@ class HelpItemsTest {
 
   private final List<Throwable> failures = new CopyOnWriteArrayList<Throwable>();
   private final RecentLog recent = new RecentLog(20, 200);
+  private final RecordingPrograms programs = new RecordingPrograms();
   private volatile boolean attached;
   private Display display;
   private Workers workers;
@@ -130,7 +132,7 @@ class HelpItemsTest {
             attached = false;
           }
         });
-    window = new MainWindow(display);
+    window = new MainWindow(display, programs);
     controller = new ApplicationController(set, window);
     window.attach(controller);
     window.place(new WindowGeometry.Request(0, 0, 1100, 700), null);
@@ -423,6 +425,37 @@ class HelpItemsTest {
     assertTrue(guide.shell().isDisposed());
     guide.fail("mock browser failure");
     assertEquals(List.of(copy), fallbacks);
+  }
+
+  /**
+   * Regression: a guide window that failed under load sent the fallback to the desktop's default
+   * browser, which held the test process's output open. The fallback goes to the window's {@link
+   * RecordingPrograms}, which starts nothing, and the notice names the file. Without a browser the
+   * controller's fallback runs directly.
+   */
+  @Test
+  void theGuideFallbackLaunchesThroughTheWindowsPrograms() throws Exception {
+    final Path copy = Files.writeString(temp.resolve("guide.html"), "<p>mock</p>");
+    GuideWindow guide = null;
+    if (!Gtk4.active() && window.showGuideAt(copy, null)) {
+      guide = window.guideWindow();
+    }
+    if (guide == null) {
+      controller.showGuideElsewhere(copy);
+    } else {
+      window.failGuide("mock browser failure");
+      assertTrue(guide.shell().isDisposed());
+    }
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return UiText.NOTICE_GUIDE_AT.format(copy).equals(window.noticeText());
+              }
+            }),
+        window.noticeText());
+    assertEquals(List.of(copy.toString()), programs.launched);
   }
 
   @Test

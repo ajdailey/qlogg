@@ -3,7 +3,7 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 import org.eclipse.swt.program.Program;
 
 /** The system's program registry. Only this package calls {@link Program#findProgram}. */
-public final class NativePrograms {
+final class NativePrograms {
   private NativePrograms() {}
 
   /**
@@ -11,7 +11,7 @@ public final class NativePrograms {
    *
    * @return the program, or null when {@code .txt} has no association
    */
-  public static Program text() {
+  static Program text() {
     return Program.findProgram("txt");
   }
 }

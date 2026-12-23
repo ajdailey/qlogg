@@ -87,9 +87,7 @@ class WindowViewsTest {
   void open() throws IOException {
     display = new Display();
     turns = new Turns();
-    windows =
-        new SlotWindows(
-            display, temp.resolve("config"), ThemeMode.LIGHT, new WindowViews(display, turns));
+    windows = new SlotWindows(display, temp.resolve("config"), ThemeMode.LIGHT, turns);
     windows.open(40, 40, 700, 450);
     windows.open(80, 80, 700, 450);
     windows.settle();

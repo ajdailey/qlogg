@@ -4,7 +4,7 @@ rem compose.yaml holds the configuration; WSL uses scripts/container.sh.
 rem
 rem   container.bat                 archives, installers, packages, SBOM into dist\
 rem   container.bat --out D:\rel    write the archives to D:\rel
-rem   container.bat check           every test, SWT included, under Xvfb
+rem   container.bat check           every test, SWT included, under Xvfb; stops after 90 minutes with exit status 124
 rem   container.bat check -Pcoverage  the same, plus the coverage report
 rem   container.bat clean           mvnw clean, and empty dist\
 rem   container.bat shell           a shell in the build image
@@ -75,7 +75,7 @@ rem as typed. check passes its arguments to mvnw; the other named commands take
 rem none, and an empty one runs compose.yaml's own.
 set "CMD=!TOK!!REST!"
 if /i "!TOK!"=="build" set "CMD="
-if /i "!TOK!"=="check" set "CMD=xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify!REST!"
+if /i "!TOK!"=="check" set "CMD=timeout 90m xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify!REST!"
 rem dist is a mount source: empty it, never remove it.
 if /i "!TOK!"=="clean" set CMD=sh -c "./mvnw -B clean && find dist -mindepth 1 -delete"
 if /i "!TOK!"=="shell" set "CMD=bash"

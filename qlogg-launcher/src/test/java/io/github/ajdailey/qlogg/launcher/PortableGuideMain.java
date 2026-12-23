@@ -109,7 +109,9 @@ public final class PortableGuideMain {
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     int status =
-        new Gui(request, config, config.load(), err, observer).withBrowserData(browserData).run();
+        new Gui(request, config, config.load(), err, observer, new RecordingPrograms())
+            .withBrowserData(browserData)
+            .run();
     System.out.println(GUIDE + shown[0]);
     System.out.println(EXIT + status);
   }

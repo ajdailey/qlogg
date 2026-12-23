@@ -111,7 +111,7 @@ class ColumnShotsProbe {
             new BlockCache(65536, 1 << 20),
             budget,
             StandardCharsets.ISO_8859_1);
-    final MainWindow window = new MainWindow(display);
+    final MainWindow window = new MainWindow(display, new RecordingPrograms());
     final ApplicationController controller =
         new ApplicationController(
             workers,

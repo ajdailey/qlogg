@@ -621,11 +621,12 @@ checks every value and seam class on Linux; `PlatformSeamsTest` and
 | `swtInternalNamesOnlyInPlatformClasses` | A string starting `org.eclipse.swt.internal.`, such as a GTK property name, in a class outside that package and the reflection classes |
 | `behaviorOnlyThroughSeams` | A call outside `ui.swt.platform` and `core.util.os` of a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `macKeymap`, `takesCtrlShiftZero`, `runsInsteadOfOpening`, `keepFileClosedByDefault`, `watchServiceByDefault` and `fileNamesIgnoreCase` |
 | `platformQueriesOnlyInThePlatformPackage` | A call outside `ui.swt.platform` of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram` |
+| `programOnlyInSystemPrograms` | A use of `Program` outside `SwtSystemPrograms` and `NativePrograms` |
 | `valueTraitsOnlyInReviewedCallers` | A caller of a value trait not listed in `VALUE_TRAIT_CALLERS` (`SwtKeys`, `Keymap`, `PathCommands`, `FollowSettings`, `MonitorSettings`, `PathCase`) |
 | `osNameOnlyInTheOsSeam` | An `os.name` read outside `core.util.os`; `Target` (bootstrap) reads it before the launcher loads |
 
 `SwtThemeService` reads the system setting through `NativeTheme.systemDark`,
-and `MainWindow.launchAsText` finds the text program through
+and `SwtSystemPrograms.launchAsText` finds the text program through
 `NativePrograms.text`. ArchUnit sees a value trait's call, not the condition
 around it, so a new caller is reviewed before it is added to
 `VALUE_TRAIT_CALLERS`: one that passes the value on stays, and one that would
@@ -683,14 +684,20 @@ WebKitGTK 6.0 aborts the JVM when the browser starts.
 
 ## Platform services
 
+`MainWindow` starts desktop programs through the `SystemPrograms` it is built
+with. The launcher builds each window and `WindowViews` over
+`SystemPrograms.DESKTOP` (`SwtSystemPrograms`, over SWT's `Program`);
+`WindowViews` hands it to each `MainWindowSlot` for the windows a rebuild
+creates.
+
 | Method | Implementation |
 |---|---|
 | `clipboardText` | Reads the text of the `TextTransfer` clipboard, created on first use and disposed with the shell |
 | `setText` | Writes the text to that clipboard; an `SWTError` from `setContents` gets one retry, and a second shows the Copy failed notice and logs one WARN |
-| `launch` | `Program.launch` on a folder or file: the desktop's file association, no shell |
-| `launchAsText` | `NativePrograms.text` (`Program.findProgram("txt")`), then `Program.execute` on the file, no shell; `NO_PROGRAM` when `.txt` has no association |
+| `launch` | `SystemPrograms.launch`: `Program.launch` on a folder or file: the desktop's file association, no shell |
+| `launchAsText` | `SystemPrograms.launchAsText`: `NativePrograms.text` (`Program.findProgram("txt")`), then `Program.execute` on the file, no shell; `NO_PROGRAM` when `.txt` has no association |
 | `system` | `OsTraits.current()` |
-| `launchUrl` | `Program.launch` on the fixed issue or project page |
+| `launchUrl` | `SystemPrograms.launch`: `Program.launch` on the fixed issue or project page |
 | `setActive`, `setIdle` | A `BusyCounter` driving `WindowBusyCursor`; see [Busy cursor](#busy-cursor) |
 
 ## Busy cursor

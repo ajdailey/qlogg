@@ -139,7 +139,8 @@ class PortableRunTest {
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    assertEquals(0, new Gui(request, config, config.load(), err, observer).run());
+    assertEquals(
+        0, new Gui(request, config, config.load(), err, observer, new RecordingPrograms()).run());
     assertTrue(done[0], first ? "file not opened" : "session not restored");
   }
 

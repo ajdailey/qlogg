@@ -109,7 +109,10 @@ class RestoredPositionGuiTest {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     StartupRequest request =
         new StartupRequest(List.of(), false, SessionMode.LOAD, 800, 500, null, null, null, false);
-    assertEquals(0, new Gui(request, settings, Preferences.DEFAULTS, err, observer).run());
+    assertEquals(
+        0,
+        new Gui(request, settings, Preferences.DEFAULTS, err, observer, new RecordingPrograms())
+            .run());
     assertEquals(
         List.of("rows before shown 1", "top " + TOP, "caret " + CARET, "column " + COLUMN),
         observed);

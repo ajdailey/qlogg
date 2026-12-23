@@ -17,6 +17,7 @@ import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.OpenDocuments;
 import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
+import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.InvalidPathException;
@@ -178,7 +179,8 @@ public final class Launcher {
         }
       }
       LogConfigurator.endHold();
-      return new Gui(request, config, preferences, err, null, server, logFile)
+      return new Gui(
+              request, config, preferences, err, null, server, logFile, SystemPrograms.DESKTOP)
           .withMessage(message)
           .withBrowserData(browserData)
           .run();

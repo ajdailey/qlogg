@@ -101,7 +101,13 @@ class ChromeWindowTest {
             new BlockCache(65536, 1 << 20),
             budget,
             StandardCharsets.ISO_8859_1);
-    window = new MainWindow(display, Keymap.defaults(), Palette.LIGHT, WIN32.chromeColors(display));
+    window =
+        new MainWindow(
+            display,
+            Keymap.defaults(),
+            Palette.LIGHT,
+            WIN32.chromeColors(display),
+            new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

@@ -205,7 +205,7 @@ class ModalShellsTest {
   }
 
   private MainWindow mainWindow() {
-    MainWindow main = new MainWindow(display);
+    MainWindow main = new MainWindow(display, new RecordingPrograms());
     main.place(new WindowGeometry.Request(0, 0, 800, 500), null);
     main.open();
     return main;
@@ -223,7 +223,7 @@ class ModalShellsTest {
   @Test
   void aSlotsErrorWaitsForAModalInAnotherWindowAndOpensOverItsOwn() {
     final MainWindow main = mainWindow();
-    MainWindowSlot slot = new MainWindowSlot(main);
+    MainWindowSlot slot = new MainWindowSlot(main, new RecordingPrograms());
     Shell elsewhere = modal(other, "elsewhere");
     slot.showError("Mock error", "mock message");
     assertNull(modalChild(main.shell()));

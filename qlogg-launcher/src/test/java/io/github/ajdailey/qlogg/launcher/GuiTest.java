@@ -116,7 +116,8 @@ class GuiTest {
                     new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings"))),
                 Preferences.DEFAULTS,
                 err,
-                observer)
+                observer,
+                new RecordingPrograms())
             .run());
     assertEquals(3, observed.size(), observed.toString());
     assertEquals(List.of("app.log - QLogg", "900x600"), observed.subList(0, 2));
@@ -669,7 +670,7 @@ class GuiTest {
 
   private int run(StartupRequest request, Preferences preferences, Gui.Observer observer) {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, settings(), preferences, err, observer)
+    return new Gui(request, settings(), preferences, err, observer, new RecordingPrograms())
         .withExitNotice(
             new ExitNotice() {
               @Override

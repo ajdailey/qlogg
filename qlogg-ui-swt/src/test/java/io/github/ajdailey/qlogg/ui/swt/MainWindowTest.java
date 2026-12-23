@@ -41,7 +41,7 @@ class MainWindowTest {
 
   @Test
   void opensAtTheRequestedClientSizeAndLocation() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     window.place(new WindowGeometry.Request(50, 40, 900, 600), null);
     window.open();
     final Shell shell = window.shell();
@@ -67,7 +67,7 @@ class MainWindowTest {
 
   @Test
   void aRefusedClipboardWriteRetriesOnceThenShowsANotice() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     window.open();
     final int[] writes = new int[1];
     final int[] refusals = {1};
@@ -93,7 +93,7 @@ class MainWindowTest {
 
   @Test
   void anAmpersandShowsInNoticesAndErrorDialogs() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     window.open();
     window.showNotice("Cannot open a&b.log");
     assertEquals("Cannot open a&&b.log", window.noticeText());
@@ -112,7 +112,7 @@ class MainWindowTest {
 
   @Test
   void aQueuedNoticeWaitsAndAnActionNoticeShowsAtOnce() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     window.open();
     window.queueNotice("mock one");
     window.queueNotice("mock two");
@@ -127,7 +127,7 @@ class MainWindowTest {
 
   @Test
   void hugeRequestClampsToTheWorkArea() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     window.place(new WindowGeometry.Request(null, null, 100000, 100000), null);
     window.open();
     Rectangle work = display.getPrimaryMonitor().getClientArea();
@@ -138,7 +138,7 @@ class MainWindowTest {
 
   @Test
   void closeRequestGoesToTheHandler() {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     final int[] requests = new int[1];
     window.onCloseRequest(
         new Runnable() {

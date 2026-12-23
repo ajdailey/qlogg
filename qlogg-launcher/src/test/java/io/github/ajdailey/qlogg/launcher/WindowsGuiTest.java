@@ -150,7 +150,8 @@ class WindowsGuiTest {
                 err,
                 observer,
                 server,
-                LogFiles.NONE)
+                LogFiles.NONE,
+                new RecordingPrograms())
             .run());
     assertEquals(List.of("windows 2", "handed", "second 1", "first 1"), observed);
     assertFalse(Files.exists(settings.resolve("instance.endpoint")));
@@ -223,7 +224,8 @@ class WindowsGuiTest {
                   err,
                   observer,
                   server,
-                  LogFiles.NONE)
+                  LogFiles.NONE,
+                  new RecordingPrograms())
               .run());
     }
     assertTrue(observed.contains("tabs 2"), observed.toString());

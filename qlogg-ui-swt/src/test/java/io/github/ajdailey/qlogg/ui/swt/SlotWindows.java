@@ -10,6 +10,7 @@ import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.WindowSet;
 import io.github.ajdailey.qlogg.app.theme.ThemeController;
 import io.github.ajdailey.qlogg.app.theme.ThemeMode;
+import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
@@ -44,6 +45,7 @@ final class SlotWindows implements AutoCloseable {
   final Display display;
   final SwtThemeService system;
   final WindowViews views;
+  final RecordingPrograms programs = new RecordingPrograms();
   final WindowSet set;
   final List<MainWindowSlot> slots = new ArrayList<MainWindowSlot>();
   final List<ApplicationController> controllers = new ArrayList<ApplicationController>();
@@ -53,13 +55,15 @@ final class SlotWindows implements AutoCloseable {
 
   /**
    * Composes the windows' services; the views rebuild through the given dispatcher, or the
-   * Display's when null.
+   * Display's when null, and launch through {@link #programs}.
    */
-  SlotWindows(Display display, Path config, ThemeMode theme, WindowViews views) throws IOException {
+  SlotWindows(Display display, Path config, ThemeMode theme, UiDispatcher turns)
+      throws IOException {
     this.display = display;
     this.theme = theme;
     system = SwtThemeService.open(display, theme);
-    this.views = views == null ? new WindowViews(display) : views;
+    this.views =
+        new WindowViews(display, turns == null ? new SwtUiDispatcher(display) : turns, programs);
     system.setWindows(this.views);
     workers =
         new Workers(
@@ -94,7 +98,8 @@ final class SlotWindows implements AutoCloseable {
   /** Opens a window at a given place. */
   ApplicationController open(int x, int y, int width, int height) {
     MainWindow window =
-        new MainWindow(display, set.keymap(), ThemeController.resolve(theme, system.systemDark()));
+        new MainWindow(
+            display, set.keymap(), ThemeController.resolve(theme, system.systemDark()), programs);
     MainWindowSlot slot = views.add(window);
     ApplicationController controller = new ApplicationController(set, slot);
     slot.attach(controller);

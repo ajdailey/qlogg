@@ -21,7 +21,7 @@ icons from `src/icons/*.svg` ([theme](docs/theme.md)).
 | `Win32ChromeColors`, `Win32DialogColors`, `Win32DialogTabs` (`ui.swt.platform`) | Main window and dialog colors under dark on win32 | [docs/win32-dark.md](docs/win32-dark.md) |
 | `WindowViews`, `MainWindowSlot`, `RebuildState`, `ActivationOrder`, `NativeDialogs` | Rebuilding a main window over its controllers for a theme switch on win32 | [docs/theme.md](docs/theme.md#window-rebuild) |
 | `SwtUiDispatcher` | `UiDispatcher` over the Display | [UI thread](#ui-thread) |
-| Package `ui.swt.platform` | `PlatformTraits`, the seam interfaces and their classes per platform, and helpers (`KeyboardMenu`, `CocoaChrome`, `NativeTheme`, `NativePrograms`, `Contrast`, `Zoom`) | [docs/main-window.md](docs/main-window.md#platform-traits) |
+| Package `ui.swt.platform` | `PlatformTraits`, the seam interfaces and their classes per platform, and helpers (`KeyboardMenu`, `CocoaChrome`, `NativeTheme`, `SystemPrograms`, `Contrast`, `Zoom`) | [docs/main-window.md](docs/main-window.md#platform-traits) |
 
 ## UI thread
 

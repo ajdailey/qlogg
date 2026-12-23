@@ -26,7 +26,7 @@ function Assert-Output([string] $Case, [string] $Got, [string[]] $Want) {
 if ($IsWindows -or $env:OS -eq 'Windows_NT') {
   $bat = Join-Path $repo 'scripts\container.bat'
   $run = 'docker compose run --rm build'
-  $check = 'xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify'
+  $check = 'timeout 90m xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B clean verify'
   $tail = "$gtk4 -Dx=a,b `"-Dpath=C:\a b`" `"-Dp=100%`" `"-Db=a!b`" `"-Dc=x^y`""
   # Each case: the argument text typed after container.bat, then the expected lines.
   $cases = @(
@@ -111,7 +111,7 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
   $env:QLOGG_CONTAINER_ENGINE = 'docker'
   $tailArgs = @($gtk4 -split ' ') + @('-Dx=a,b', '-Dpath=/tmp/a b', '-Dp=100%', '-Db=a!b', '-Dc=x^y')
   # printf %q quoting, as container.sh prints the line.
-  $check = 'xvfb-run -a -s -screen\ 0\ 1280x1024x24 ./mvnw -B clean verify'
+  $check = 'timeout 90m xvfb-run -a -s -screen\ 0\ 1280x1024x24 ./mvnw -B clean verify'
   $tail = '{0} -Dx=a\,b -Dpath=/tmp/a\ b -Dp=100% -Db=a\!b -Dc=x\^y' -f ($gtk4 -replace ',', '\,')
   $cases = @(
     @((@('--out', $out) + $tailArgs), @("QLOGG_OUT=$out", "$run $tail")),

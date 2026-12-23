@@ -11,6 +11,7 @@ import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.time.TimeContext;
 import io.github.ajdailey.qlogg.core.time.UserFormat;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
+import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -41,15 +42,18 @@ public final class MainWindowSlot implements MainView {
   private MainWindow window;
   private BusyCounter.Indicator cursor;
   private ApplicationController controller;
+  private SystemPrograms programs;
 
   /**
    * Creates the slot over a new window.
    *
    * @param window the window, not yet attached
+   * @param programs starts the desktop programs of the windows a {@link #rebuild} creates
    */
-  MainWindowSlot(MainWindow window) {
+  MainWindowSlot(MainWindow window, SystemPrograms programs) {
     this(window, new SwtUiDispatcher(window.shell().getDisplay()));
     this.window = window;
+    this.programs = programs;
     this.cursor = new WindowBusyCursor(window.shell());
   }
 
@@ -138,7 +142,8 @@ public final class MainWindowSlot implements MainView {
     RebuildState state = new RebuildState(old, controller, order);
     old.detach();
     MainWindow built =
-        new MainWindow(old.shell().getDisplay(), controller.keymap(), controller.theme().palette());
+        new MainWindow(
+            old.shell().getDisplay(), controller.keymap(), controller.theme().palette(), programs);
     built.takeNoticesFrom(old);
     window = built;
     view = built;

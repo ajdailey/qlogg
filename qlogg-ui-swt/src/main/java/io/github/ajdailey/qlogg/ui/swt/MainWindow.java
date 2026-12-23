@@ -37,8 +37,8 @@ import io.github.ajdailey.qlogg.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qlogg.ui.swt.platform.ElevatedDrop;
 import io.github.ajdailey.qlogg.ui.swt.platform.FullScreen;
 import io.github.ajdailey.qlogg.ui.swt.platform.GuideDisplay;
-import io.github.ajdailey.qlogg.ui.swt.platform.NativePrograms;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowPlacement;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowRaise;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowStacking;
@@ -69,7 +69,6 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.program.Program;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -169,6 +168,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   private final Label prefix;
   private final BusyCounter busy;
   private final SwtUiDispatcher dispatcher;
+  private final SystemPrograms programs;
   private final FullScreen fullScreen;
   // Command palette.
   private CommandPaletteWindow paletteWindow;
@@ -294,22 +294,13 @@ public final class MainWindow implements MainView, ApplicationListener {
       };
 
   /**
-   * Creates the window with the default keymap, not yet visible.
+   * Creates the window with the default keymap and the light palette, not yet visible.
    *
    * @param display the Display
+   * @param programs starts the window's desktop programs
    */
-  public MainWindow(Display display) {
-    this(display, Keymap.defaults());
-  }
-
-  /**
-   * Creates the window, not yet visible.
-   *
-   * @param display the Display
-   * @param keymap the key bindings for menus and the log views
-   */
-  public MainWindow(Display display, Keymap keymap) {
-    this(display, keymap, Palette.LIGHT);
+  public MainWindow(Display display, SystemPrograms programs) {
+    this(display, Keymap.defaults(), Palette.LIGHT, programs);
   }
 
   /**
@@ -318,9 +309,10 @@ public final class MainWindow implements MainView, ApplicationListener {
    * @param display the Display
    * @param keymap the key bindings for menus and the log views
    * @param palette the palette the views start with
+   * @param programs starts the window's desktop programs
    */
-  public MainWindow(Display display, Keymap keymap, Palette palette) {
-    this(display, keymap, palette, PlatformTraits.PLATFORM.chromeColors(display));
+  public MainWindow(Display display, Keymap keymap, Palette palette, SystemPrograms programs) {
+    this(display, keymap, palette, PlatformTraits.PLATFORM.chromeColors(display), programs);
   }
 
   /**
@@ -330,8 +322,15 @@ public final class MainWindow implements MainView, ApplicationListener {
    * @param keymap the key bindings for menus and the log views
    * @param palette the palette the views start with
    * @param chrome the colors of the window's own rows
+   * @param programs starts the window's desktop programs
    */
-  MainWindow(Display display, Keymap keymap, Palette palette, ChromeColors chrome) {
+  MainWindow(
+      Display display,
+      Keymap keymap,
+      Palette palette,
+      ChromeColors chrome,
+      SystemPrograms programs) {
+    this.programs = programs;
     this.keymap = keymap;
     this.palette = palette;
     this.dispatcher = new SwtUiDispatcher(display);
@@ -1711,16 +1710,12 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public boolean launch(Path target) {
-    return Program.launch(target.toString());
+    return programs.launch(target.toString());
   }
 
   @Override
   public TextLaunch launchAsText(Path file) {
-    Program program = NativePrograms.text();
-    if (program == null) {
-      return TextLaunch.NO_PROGRAM;
-    }
-    return program.execute(file.toString()) ? TextLaunch.OPENED : TextLaunch.FAILED;
+    return programs.launchAsText(file);
   }
 
   @Override
@@ -2194,7 +2189,7 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public boolean launchUrl(String url) {
-    return Program.launch(url);
+    return programs.launch(url);
   }
 
   /**

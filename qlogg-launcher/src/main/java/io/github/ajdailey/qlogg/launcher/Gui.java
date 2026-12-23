@@ -40,6 +40,7 @@ import io.github.ajdailey.qlogg.ui.swt.ModalShells;
 import io.github.ajdailey.qlogg.ui.swt.SwtThemeService;
 import io.github.ajdailey.qlogg.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qlogg.ui.swt.WindowViews;
+import io.github.ajdailey.qlogg.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -108,6 +109,7 @@ final class Gui {
   private final Observer observer;
   private final InstanceServer server;
   private final LogFiles logFiles;
+  private final SystemPrograms programs;
   private SessionLock sessionLock;
   private WindowViews views;
   private final GuideFailures guides = new GuideFailures();
@@ -120,8 +122,9 @@ final class Gui {
       ConfigStore config,
       Preferences preferences,
       PrintStream err,
-      Observer observer) {
-    this(request, config, preferences, err, observer, null, LogFiles.NONE);
+      Observer observer,
+      SystemPrograms programs) {
+    this(request, config, preferences, err, observer, null, LogFiles.NONE, programs);
   }
 
   /**
@@ -130,6 +133,7 @@ final class Gui {
    * @param server the handoff listener when this instance is the primary, else null; {@link #run}
    *     closes it
    * @param logFiles the debug log file
+   * @param programs starts every window's desktop programs
    */
   Gui(
       StartupRequest request,
@@ -138,7 +142,8 @@ final class Gui {
       PrintStream err,
       Observer observer,
       InstanceServer server,
-      LogFiles logFiles) {
+      LogFiles logFiles,
+      SystemPrograms programs) {
     this.request = request;
     this.config = config;
     this.preferences = preferences;
@@ -146,6 +151,7 @@ final class Gui {
     this.observer = observer;
     this.server = server;
     this.logFiles = logFiles;
+    this.programs = programs;
   }
 
   /**
@@ -299,7 +305,7 @@ final class Gui {
                 server == null ? null : server.heldLock(),
                 sessionLock == null ? null : sessionLock.heldLock()));
     final SwtThemeService system = SwtThemeService.open(display, preferences.theme());
-    views = new WindowViews(display);
+    views = new WindowViews(display, programs);
     system.setWindows(views);
     final Palette palette =
         ThemeController.resolve(
@@ -350,7 +356,7 @@ final class Gui {
           }
         });
     WindowState remembered = firstWindow(sessions, preferences.state().window());
-    final MainWindow window = new MainWindow(display, set.keymap(), palette);
+    final MainWindow window = new MainWindow(display, set.keymap(), palette, programs);
     MainWindowSlot slot = views.add(window);
     ApplicationController controller = new ApplicationController(set, slot);
     slot.attach(controller);
@@ -492,7 +498,7 @@ final class Gui {
       WindowGeometry.Request request,
       WindowGeometry.Request persisted,
       boolean maximized) {
-    MainWindow window = new MainWindow(display, set.keymap(), palette);
+    MainWindow window = new MainWindow(display, set.keymap(), palette, programs);
     MainWindowSlot slot = views.add(window);
     ApplicationController controller = new ApplicationController(set, slot);
     slot.attach(controller);

@@ -76,7 +76,7 @@ class OpenStallProbe {
             BlockCache.fromBudget(budget),
             budget,
             StandardCharsets.ISO_8859_1);
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     final ApplicationController controller =
         new ApplicationController(
             workers,

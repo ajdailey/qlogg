@@ -132,7 +132,7 @@ class TabMoveGuiTest {
   }
 
   private ApplicationController window(WindowSet owner, WindowGeometry.Request at) {
-    MainWindow window = new MainWindow(display);
+    MainWindow window = new MainWindow(display, new RecordingPrograms());
     windows.add(window);
     ApplicationController created = new ApplicationController(owner, window);
     window.attach(created);
