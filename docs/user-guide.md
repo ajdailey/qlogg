@@ -1289,10 +1289,14 @@ written.
 
 QLogg restores the last session at start when no file is given, while
 **Load the last session at startup** is on, on the **General** tab of
-**Tools > Preferences...**. The session holds the tabs of each window, the shown
-tab, tab names, follow, marks, mark comments, time offsets, Time Sync groups,
-and each window's position, size, maximized state and **Always on Top**.
+**Tools > Preferences...**. The session holds every window open when QLogg
+ended: the tabs of each window, the shown tab, tab names, follow, marks, mark
+comments, time offsets, Time Sync groups, and each window's position, size,
+maximized state and **Always on Top**.
 
+- A window you close before the last one is not restored. To bring every
+  window back, quit with **File > Exit** (macOS: **Quit** in the QLogg menu)
+  while they are open.
 - `-s` and `-n` on the command line decide for one run.
 - A start that does not restore the session, as with files on the command line
   or `-n`, does not save its tabs either, so the saved session stays as it was.
