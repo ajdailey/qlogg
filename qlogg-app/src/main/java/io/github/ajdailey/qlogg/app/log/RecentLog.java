@@ -25,6 +25,7 @@ public final class RecentLog {
   private final int capacity;
   private final int maxChars;
   private final Deque<String> lines;
+  private long appended;
   private final AtomicLong warnings = new AtomicLong();
   private volatile Runnable warningListener;
 
@@ -67,6 +68,7 @@ public final class RecentLog {
         lines.removeFirst();
       }
       lines.addLast(text);
+      appended++;
     }
     if (warning) {
       warnings.incrementAndGet();
@@ -93,6 +95,41 @@ public final class RecentLog {
    */
   public void setWarningListener(Runnable listener) {
     warningListener = listener;
+  }
+
+  /**
+   * Returns how many lines were appended, dropped lines included, so the count keeps growing once
+   * the log is full. Pass it to {@link #linesSince} to read the lines appended after this call.
+   *
+   * @return the count since creation
+   */
+  public long appended() {
+    synchronized (lines) {
+      return appended;
+    }
+  }
+
+  /**
+   * Returns the lines appended after {@link #appended} returned {@code mark}, oldest first. Lines
+   * already dropped are missing: a caller that appends more than {@code capacity} lines after the
+   * mark gets only the newest {@code capacity}.
+   *
+   * @param mark an earlier {@link #appended} result
+   * @return a copy
+   */
+  public List<String> linesSince(long mark) {
+    synchronized (lines) {
+      long first = appended - lines.size();
+      List<String> since = new ArrayList<String>();
+      long sequence = first;
+      for (String line : lines) {
+        if (sequence >= mark) {
+          since.add(line);
+        }
+        sequence++;
+      }
+      return since;
+    }
   }
 
   /**

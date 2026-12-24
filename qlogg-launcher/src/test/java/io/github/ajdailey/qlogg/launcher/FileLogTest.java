@@ -179,7 +179,7 @@ class FileLogTest {
     // A non-empty directory where the roll moves the file makes the move fail on every OS.
     Path blocker = Files.createDirectories(temp.resolve("logs").resolve("qlogg.log.1"));
     Files.writeString(blocker.resolve("keep.txt"), "mock\n");
-    int before = rollWarnings();
+    long mark = LogConfigurator.RECENT.appended();
     log = new FileLog(temp, FileLog.FILE, 512);
     log.attach();
     for (int i = 0; i < 20; i++) {
@@ -189,13 +189,13 @@ class FileLogTest {
     Path file = temp.resolve("logs").resolve("qlogg.log");
     assertTrue(Files.size(file) > 512);
     assertTrue(fileContains(file, "mock line past the failed roll 19"));
-    assertEquals(1, rollWarnings() - before);
+    assertEquals(1, rollWarnings(mark));
   }
 
-  /** Counts the failed-roll warnings in the recent lines, which every test shares. */
-  private static int rollWarnings() {
+  /** Counts the failed-roll warnings in the recent lines appended after {@code mark}. */
+  private static int rollWarnings(long mark) {
     int warnings = 0;
-    for (String line : LogConfigurator.RECENT.snapshot()) {
+    for (String line : LogConfigurator.RECENT.linesSince(mark)) {
       if (line.contains(" WARN ") && line.contains("Debug log file not rolled over")) {
         warnings++;
       }
@@ -233,6 +233,7 @@ class FileLogTest {
     // read-only log file then makes the reopen fail.
     Path blocker = Files.createDirectories(temp.resolve("logs").resolve("qlogg.log.1"));
     Files.writeString(blocker.resolve("keep.txt"), "mock\n");
+    long mark = LogConfigurator.RECENT.appended();
     log = new FileLog(temp, FileLog.FILE, 512);
     log.attach();
     LOG.debug("mock first line");
@@ -251,7 +252,7 @@ class FileLogTest {
       assertNull(LogConfigurator.file().target(), "file handler still attached");
       assertEquals(Level.INFO, LogConfigurator.level());
       boolean reported = false;
-      for (String line : LogConfigurator.RECENT.snapshot()) {
+      for (String line : LogConfigurator.RECENT.linesSince(mark)) {
         reported |=
             line.contains(" ERROR ") && line.contains("Debug log file closed after a write");
       }

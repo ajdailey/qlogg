@@ -18,6 +18,21 @@ class RecentLogTest {
   }
 
   @Test
+  void linesSinceCountsLinesTheBufferDropped() {
+    RecentLog log = new RecentLog(3, 100);
+    for (int i = 1; i <= 5; i++) {
+      log.append("line " + i);
+    }
+    long mark = log.appended();
+    assertEquals(5, mark);
+    assertEquals(List.of(), log.linesSince(mark));
+    log.append("line 6");
+    log.append("line 7");
+    assertEquals(List.of("line 6", "line 7"), log.linesSince(mark));
+    assertEquals(List.of("line 5", "line 6", "line 7"), log.linesSince(0));
+  }
+
+  @Test
   void cutsLongLines() {
     RecentLog log = new RecentLog(2, 4);
     log.append("abcdefgh");

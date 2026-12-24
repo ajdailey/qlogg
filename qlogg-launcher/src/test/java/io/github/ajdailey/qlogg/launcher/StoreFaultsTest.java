@@ -22,7 +22,6 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.swt.widgets.Display;
@@ -42,12 +41,6 @@ class StoreFaultsTest {
 
   private Path settings(String name) throws IOException {
     return Files.createDirectories(temp.resolve(name));
-  }
-
-  /** The recent log lines added since {@code from}. */
-  private static List<String> recentSince(int from) {
-    List<String> lines = LogConfigurator.RECENT.snapshot();
-    return new ArrayList<String>(lines.subList(Math.min(from, lines.size()), lines.size()));
   }
 
   /**
@@ -107,16 +100,17 @@ class StoreFaultsTest {
   }
 
   private void assertEmptyStartWithWarn(Path directory, String warning) {
-    int from = LogConfigurator.RECENT.snapshot().size();
+    long mark = LogConfigurator.RECENT.appended();
     Observed observed = start(directory, List.of());
     assertEquals(0, observed.exit);
     assertTrue(observed.ready, "window did not open empty");
     assertEquals(0, observed.documents);
     boolean warned = false;
-    for (String line : recentSince(from)) {
+    List<String> since = LogConfigurator.RECENT.linesSince(mark);
+    for (String line : since) {
       warned |= line.contains(" WARN ") && line.contains(warning);
     }
-    assertTrue(warned, recentSince(from).toString());
+    assertTrue(warned, since.toString());
   }
 
   @Test

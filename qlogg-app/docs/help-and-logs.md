@@ -85,6 +85,8 @@ Log. Append and snapshot each hold the deque's lock only to copy references.
 The launcher's `RecentHandler` feeds it and marks WARN and ERROR lines;
 `warnings()` counts them, and the warning listener runs on the logging thread
 after each one.
+`appended()` counts every line appended, dropped lines included;
+`linesSince(mark)` returns the held lines appended after that count.
 
 `LogFiles` is the debug log file as the controllers see it; the launcher's
 `FileLog` implements it.

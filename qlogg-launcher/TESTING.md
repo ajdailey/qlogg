@@ -8,6 +8,10 @@ Classes tagged `swt` open windows and run under a display (Xvfb under
 `install` removes it. Each test builds `Gui` over `RecordingPrograms`, so no
 test starts a desktop program.
 
+Every class in the JVM shares `LogConfigurator.RECENT`, which keeps 500 lines.
+A test that looks for its own log line takes `RECENT.appended()` first and
+reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
+
 | Class | Covers |
 |---|---|
 | `GuiTest` (`swt`) | The composed application: waits for the file to name the window at 900 x 600, location 50,40, shuts down, and checks that no `qlogg-` thread survives; a failing UI task leaving the window open with status 0; 11 failing tasks, or one `Error`, quitting with status 4 with the session saved, the marker naming the one crash file and one exit notice naming that file; `Gui.loop` on a Display without handlers routing a runtime exception and an `Error` out of `readAndDispatch` to `UiFailures`, the `Error` quitting with status 4; a quit that throws ending the loop with status 4, the crash file written and the window still open; with the marker, a `-s` launch with a file opens only that file, shows the notice and deletes the marker, and the next launch restores that file without the notice; a launch with a file and no restore shows the other notice once and keeps the marker, a second shows none, and a later `-s` launch skips the saved tab without a notice and deletes the marker; a marker naming a crash file shows the notice naming it, and one naming another file shows the notice without a file; the first window taking its session bounds, else the `qlogg.conf` ones; a `--window-*` size and an `-m` window not saved back, the session keeping its bounds; a launch while another holds `SessionLock` restoring no session and saving neither the session nor its placement; the quit releasing `SessionLock` before the instance lock, so a quit listener takes it within `SessionLock.WAIT` |
