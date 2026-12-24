@@ -116,7 +116,8 @@ check are in [qlogg-dist](../qlogg-dist/README.md#release-artifacts).
 
 A host with Docker (or Podman with compose) and no JDK builds in the image
 `docker/Dockerfile` defines: Temurin 21, git, jq, Xvfb, the X11 utilities,
-GTK 3 and 4 and WebKitGTK 4.1. `compose.yaml` holds the mounts and environment
+GTK 3 and 4, WebKitGTK 4.1 and Python 3, which the GUI tests that click
+through XTest need. `compose.yaml` holds the mounts and environment
 and runs the same `./mvnw`. The default command runs CI's `package` job, and
 `check` its Linux `test` job.
 
