@@ -14,7 +14,8 @@ import org.eclipse.swt.widgets.Shell;
  * oldest first. A {@link WindowFocusCycle} counts the next move from the newest one, so two moves
  * handled before the first FocusIn move focus two regions. A FocusIn inside a pending area drops
  * that area and every older one; a FocusIn anywhere else in the shell, such as a click or Tab,
- * drops them all. Used on the UI thread.
+ * drops them all. Where pending areas nest, the innermost area holding the FocusIn is the one it
+ * arrived in. Used on the UI thread.
  */
 final class PendingFocus {
   private final Shell shell;
@@ -82,12 +83,20 @@ final class PendingFocus {
     if (areas.isEmpty() || control.isDisposed() || control.getShell() != shell) {
       return;
     }
+    // The oldest entry of the innermost area that holds the control.
+    int match = -1;
     for (int i = 0; i < areas.size(); i++) {
-      if (WindowFocusCycle.holds(areas.get(i), control)) {
-        areas.subList(0, i + 1).clear();
-        return;
+      Control area = areas.get(i);
+      if (WindowFocusCycle.holds(area, control)
+          && (match < 0
+              || area != areas.get(match) && WindowFocusCycle.holds(areas.get(match), area))) {
+        match = i;
       }
     }
-    areas.clear();
+    if (match >= 0) {
+      areas.subList(0, match + 1).clear();
+    } else {
+      areas.clear();
+    }
   }
 }
