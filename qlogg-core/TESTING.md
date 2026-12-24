@@ -249,7 +249,7 @@ from a parser.
 
 | Class | Covers |
 |---|---|
-| `OsTraitsTest` | `os.name` selecting one class, every value of each class, `current()`, each class declaring every method itself, `EnvPaths.absolute`, `MacTraits.majorVersion`, `runsInsteadOfOpening` by name and execute bit |
+| `OsTraitsTest` | `os.name` selecting one class, every value of each class, `current()`, each class declaring every method itself, `EnvPaths.absolute`, `runsInsteadOfOpening` by name and execute bit |
 | `FileConfinementTest` | Linux and macOS `placeBrowserData` returning true without touching `BrowserData`; on Windows, a folder without inherited entries and the user at read and execute getting one full-access entry and becoming writable with no `cleared` call, since nothing was deleted, and a second call leaving the ACL unchanged; existing unwritable WebView2 files deleted before the entry is added, and nothing deleted on a second call; a directory inside a granted folder without a user write entry deleted, with no second entry; one `cleared` call for each delete and none otherwise; a DENY write entry for the user returning false with one `failed` call and nothing deleted |
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking through `java.lang.foreign`, so a JDK or Windows change that removes a member fails |
 | `RunnableTypesTest` | Every `WINDOWS` and `MAC` extension in either case, Windows trailing dots and spaces, `PATHEXT` entries |
