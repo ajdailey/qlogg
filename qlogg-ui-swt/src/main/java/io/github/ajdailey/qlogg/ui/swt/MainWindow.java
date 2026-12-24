@@ -139,6 +139,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   // Key sequences.
   private final AcceleratorHold acceleratorHold;
   private final PendingFocus pendingFocus;
+  private final ViewFocus viewFocus;
   private Keymap keymap;
   private final Composite topRow;
   private final ToolBar toolBar;
@@ -413,6 +414,7 @@ public final class MainWindow implements MainView, ApplicationListener {
               }
             });
     tabStrip.buttons().setLabels(toolTip(CommandId.OPEN), toolTip(CommandId.CLOSE));
+    viewFocus = new ViewFocus(shell, tabStrip.tabs());
     split = new SashForm(shell, SWT.VERTICAL);
     split.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
     split.setSashWidth(SASH_WIDTH);
@@ -784,6 +786,7 @@ public final class MainWindow implements MainView, ApplicationListener {
         new Runnable() {
           @Override
           public void run() {
+            viewFocus.cancel();
             if (canvas != null) {
               canvas.control().setFocus();
             }
@@ -1339,6 +1342,7 @@ public final class MainWindow implements MainView, ApplicationListener {
         new Runnable() {
           @Override
           public void run() {
+            viewFocus.cancel();
             filtered.control().setFocus();
           }
         });
@@ -1355,9 +1359,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     fitSplit();
     // Arrow keys on a focused tab row show the neighbor and keep the focus there; TabClick
     // focuses the view after a click.
-    if (!tabStrip.tabs().isFocusControl()) {
-      canvas.control().setFocus();
-    }
+    viewFocus.focus(canvas.control());
   }
 
   @Override
@@ -1616,12 +1618,14 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void focusSearch() {
+    viewFocus.cancel();
     searchBar.focus();
   }
 
   /** Regions in order: main view, filtered view, file tab row, results tab row, search field. */
   @Override
   public void cycleFocus(boolean forward) {
+    viewFocus.cancel();
     FocusCycle cycle = new WindowFocusCycle(shell, pendingFocus);
     if (canvas != null) {
       cycle.addRegion(canvas.control(), canvas.control());
@@ -1639,6 +1643,7 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void focusQuickFind() {
+    viewFocus.cancel();
     if (quickFindBar != null) {
       quickFindBar.focus();
     }
@@ -1646,6 +1651,7 @@ public final class MainWindow implements MainView, ApplicationListener {
 
   @Override
   public void focusView(boolean filtered) {
+    viewFocus.cancel();
     if (filtered && results != null) {
       results.canvas().control().setFocus();
     } else if (canvas != null) {
@@ -2138,6 +2144,7 @@ public final class MainWindow implements MainView, ApplicationListener {
       shell.setMinimized(false);
     }
     WindowRaise.PLATFORM.raise(shell);
+    viewFocus.raised();
   }
 
   @Override
@@ -2267,7 +2274,7 @@ public final class MainWindow implements MainView, ApplicationListener {
       boolean filtered = results != null && controller.focusedView() == results.canvas().document();
       showViews((DocumentController) canvas.document());
       if (filtered) {
-        results.canvas().control().setFocus();
+        viewFocus.focus(results.canvas().control());
       }
     }
   }

@@ -28,10 +28,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,8 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WindowsGuiTest {
-  private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(20);
-  private static final long QUIET_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
+  private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(30);
 
   @TempDir Path temp;
 
@@ -75,69 +76,98 @@ class WindowsGuiTest {
             owned[0] = workers;
             final WindowSet set = controller.windowSet();
             final Display display = window.shell().getDisplay();
-            final long deadline = System.nanoTime() + BOUND_NANOS;
-            // Activation events from opening the windows arrive late under load and would move
-            // the handoff target; the user's activation waits until none arrives for QUIET_NANOS.
-            final long[] lastActivation = {System.nanoTime()};
+            // The shell the latest activation event reached.
+            final Shell[] lastActivated = new Shell[1];
             display.addFilter(
                 SWT.Activate,
                 new Listener() {
                   @Override
                   public void handleEvent(Event event) {
-                    lastActivation[0] = System.nanoTime();
+                    if (event.widget instanceof Shell shell) {
+                      lastActivated[0] = shell;
+                    }
                   }
                 });
             controller.execute(CommandId.NEW_WINDOW);
             observed.add("windows " + set.windows().size());
-            display.timerExec(
-                20,
+            awaitSecondActive(display, set, otherMainShell(display, window.shell()), lastActivated);
+          }
+
+          /**
+           * The user activates the second window, as a window manager does on a click; the handoff
+           * starts once its activation event has arrived and it is the target.
+           */
+          private void awaitSecondActive(
+              final Display display,
+              final WindowSet set,
+              final Shell secondShell,
+              final Shell[] lastActivated) {
+            final ApplicationController second = set.windows().get(1);
+            whenTrue(
+                display,
+                new BooleanSupplier() {
+                  @Override
+                  public boolean getAsBoolean() {
+                    if (lastActivated[0] == secondShell && set.target() == second) {
+                      return true;
+                    }
+                    if (lastActivated[0] != secondShell) {
+                      secondShell.forceActive();
+                    }
+                    return false;
+                  }
+                },
                 new Runnable() {
                   @Override
                   public void run() {
-                    long now = System.nanoTime();
-                    if (now - lastActivation[0] < QUIET_NANOS && now < deadline) {
-                      display.timerExec(20, this);
-                      return;
-                    }
-                    // The user activates the second window, as a window manager reports a click.
-                    ApplicationController second = set.windows().get(1);
-                    second.windowActivated();
-                    if (set.target() != second) {
-                      observed.add("target is not the second window");
-                    }
-                    workers.start(
-                        Workers.Kind.IPC,
-                        new Runnable() {
-                          @Override
-                          public void run() {
-                            try {
-                              InstanceClient.handOff(
-                                  settings, List.of(new FileRequest(handed, 0)), false);
-                              observed.add("handed");
-                            } catch (IOException e) {
-                              observed.add("handoff failed: " + e.getMessage());
-                            }
-                          }
-                        });
+                    handOff(display, set, second);
                   }
-                });
-            display.timerExec(
-                20,
+                },
                 new Runnable() {
                   @Override
                   public void run() {
-                    ApplicationController second = set.windows().get(1);
-                    boolean ready =
-                        second.documents().size() == 1 && controller.documents().size() == 1;
-                    if (ready || System.nanoTime() > deadline) {
-                      observed.add("second " + second.documents().size());
-                      observed.add("first " + controller.documents().size());
-                      controller.shutdown();
-                    } else {
-                      display.timerExec(20, this);
+                    observed.add("second window not active: last activation " + lastActivated[0]);
+                    second.shutdown();
+                  }
+                });
+          }
+
+          /** Hands the file over from a worker and quits once each window shows one file. */
+          private void handOff(
+              Display display, final WindowSet set, final ApplicationController second) {
+            final ApplicationController first = set.windows().get(0);
+            owned[0].start(
+                Workers.Kind.IPC,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    try {
+                      InstanceClient.handOff(settings, List.of(new FileRequest(handed, 0)), false);
+                      observed.add("handed");
+                    } catch (IOException e) {
+                      observed.add("handoff failed: " + e.getMessage());
                     }
                   }
                 });
+            Runnable quit =
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    observed.add("second " + second.documents().size());
+                    observed.add("first " + first.documents().size());
+                    first.shutdown();
+                  }
+                };
+            whenTrue(
+                display,
+                new BooleanSupplier() {
+                  @Override
+                  public boolean getAsBoolean() {
+                    return second.documents().size() == 1 && first.documents().size() == 1;
+                  }
+                },
+                quit,
+                quit);
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
@@ -156,6 +186,52 @@ class WindowsGuiTest {
     assertEquals(List.of("windows 2", "handed", "second 1", "first 1"), observed);
     assertFalse(Files.exists(settings.resolve("instance.endpoint")));
     assertTrue(owned[0].isClosed());
+  }
+
+  /**
+   * Returns the visible top-level shell other than the given one.
+   *
+   * @param display the Display
+   * @param first the first main window's shell
+   * @return the shell
+   */
+  private static Shell otherMainShell(Display display, Shell first) {
+    for (Shell shell : display.getShells()) {
+      if (shell != first && shell.getParent() == null && shell.isVisible()) {
+        return shell;
+      }
+    }
+    throw new IllegalStateException("No second window shell");
+  }
+
+  /**
+   * Polls a condition on the UI thread every 20 ms, bounded by {@link #BOUND_NANOS}.
+   *
+   * @param display the Display
+   * @param condition the effect waited on
+   * @param then runs once the condition holds
+   * @param timedOut runs instead when the bound passes first
+   */
+  private static void whenTrue(
+      final Display display,
+      final BooleanSupplier condition,
+      final Runnable then,
+      final Runnable timedOut) {
+    final long deadline = System.nanoTime() + BOUND_NANOS;
+    display.timerExec(
+        20,
+        new Runnable() {
+          @Override
+          public void run() {
+            if (condition.getAsBoolean()) {
+              then.run();
+            } else if (System.nanoTime() > deadline) {
+              timedOut.run();
+            } else {
+              display.timerExec(20, this);
+            }
+          }
+        });
   }
 
   /** A launch that connects before the primary's composition starts waits, then shows as a tab. */

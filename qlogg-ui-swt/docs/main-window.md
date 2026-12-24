@@ -69,6 +69,10 @@ taken with `XCheckIfEvent`). A member that does not resolve or a call that fails
 logs one WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when
 an SWT upgrade removes a reflected member.
 
+After the raise, `toFront` calls `ViewFocus.raised`, so the raised window's
+view takes the focus at once without waiting for its `SWT.Activate`, which a
+window manager may send late or not at all ([Focus regions](#focus-regions)).
+
 ## Top row
 
 Left to right: a `ToolBar` with Open, Reload and Follow, a read-only path
@@ -433,6 +437,15 @@ outside every region it goes to the first or the last.
   `SWT.MouseDown` listener, before any listener added later, so `TabClick`
   records the selection in a Display filter and compares it in a folder
   listener.
+- `showViews` focuses the main view through `ViewFocus`: at once in the active
+  window and in a window raised since its last activation change
+  ([Raise](#raise)), otherwise at the window's next `SWT.Activate` or raise,
+  the newest request only, and not while the file tab row has focus;
+  `focusView`, `focusSearch`, `focusQuickFind`, `cycleFocus` and a tab click's
+  focus drop a waiting request. SWT
+  GTK activates the window of a control that takes focus, so a file that
+  finishes opening in another window would pull that window to the front and
+  make it the handoff target.
 - Each window keeps one `PendingFocus` across cycles: the areas that moves
   focused and whose FocusIn has not arrived. The next move counts from the
   newest of them, so two F6 presses handled before the first FocusIn move
