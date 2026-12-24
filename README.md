@@ -264,5 +264,6 @@ files.
 | [`qlogg-dist/docs/windows-setup.md`](qlogg-dist/docs/windows-setup.md) | The NSIS setup and uninstaller |
 | [`qlogg-launcher/docs/architecture-rules.md`](qlogg-launcher/docs/architecture-rules.md) | ArchUnit rules, their reasons and fixtures |
 | [`qlogg-dist/docs/launchers.md`](qlogg-dist/docs/launchers.md) | `qlogg.exe`, `qlogg.cmd`, the JVM options file, names outside the ANSI code page |
+| [`SECURITY.md`](SECURITY.md) | Reporting a vulnerability privately, supported versions |
 | [`LICENSE`](LICENSE) | The Apache License 2.0 |
 | [`NOTICE`](NOTICE), [`qlogg-dist/src/dist/THIRD-PARTY.txt`](qlogg-dist/src/dist/THIRD-PARTY.txt) | Licenses of shipped components |

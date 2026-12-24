@@ -27,9 +27,10 @@ replay_pid*.log
 Thumbs.db
 desktop.ini
 
-# Root-level markdown other than the project README is local working material.
+# Root-level markdown other than README.md and SECURITY.md is local working material.
 /*.md
 !README.md
+!SECURITY.md
 
 # Packaging output
 /dist/
