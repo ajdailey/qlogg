@@ -85,7 +85,7 @@ view's context menu. `MenuIcons.icon` maps each command to a `ToolIcons` name:
 | `systemCommands` | Minimize, Zoom | Minimize, Zoom | Minimize, Zoom | About, Preferences, Quit; none without a system menu |
 | `hookAppMenu` | nothing | nothing | nothing | connects the system application menu |
 | `applicationMenuItems` | none | none | none | the system menu's items; on the first call Preferences, Hide, Hide Others and Quit take their native keys as accelerators, which SWT otherwise reads as 0, and a later call leaves them as a hold left them |
-| `popupLocation` | the point | the point | the point | moved down by `POPUP_RISE`: 6 pt through macOS 15, else 1 pt |
+| `popupLocation` | the point | the point | the point | moved down by `POPUP_RISE`, 6 pt |
 | `showMenuRow` | `showSelection` / `showItem` | nothing | nothing | `showSelection` / `showItem` |
 
 `Win32MenuBehavior` and `Gtk3MenuBehavior` extend `ImageMenuBehavior`, which

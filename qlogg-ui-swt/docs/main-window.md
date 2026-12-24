@@ -406,20 +406,10 @@ stays and the point is the bottom of its visible part. The point is clamped to
 the visible rows, since a cocoa table reports rows in document coordinates.
 
 `KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point,
-because AppKit shows a pop-up menu's first item above the requested point.
-`CocoaMenuBehavior` moves the point down by `POPUP_RISE`, chosen once by
-`riseFor(OsTraits.macMajorVersion)`; the other platforms return the point
-unchanged.
-
-| macOS major version | `POPUP_RISE` | Measured |
-|---|---|---|
-| 1 to 15 (`RISE_THROUGH_15`) | 6 pt | 6 pt on the macOS 15 runners |
-| any other, 0 (unparsed) included (`RISE_FROM_26`) | 1 pt | 1.5 pt for the tab menus on macOS 27 |
-
-A JVM built against an older SDK reads a version from 16 to 25 on macOS 26 and
-later, so those take the macOS 26 rise. On macOS 27 AppKit adds an Ask Siri row above the items
-of the log views' menus; the rise is measured to the first QLogg item, not the
-panel's top.
+because AppKit shows a pop-up menu's top 6 pt above the requested point,
+measured from the menu's window frame on the macOS 15 runners and on macOS
+27.3. `CocoaMenuBehavior` moves the point down by `POPUP_RISE`, 6 pt on every
+macOS version; the other platforms return the point unchanged.
 
 ### Focus regions
 
