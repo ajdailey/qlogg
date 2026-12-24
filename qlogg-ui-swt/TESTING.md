@@ -66,7 +66,7 @@ a display; the untagged classes run without one. Module overview:
 - `PostedInput` dispatches for 20 ms after each posted key, which does not
   cover the key's handling on a loaded host. A test that posts several keys
   waits for each key's effect before posting the next (`FocusCycleGuiTest`
-  waits for each F6's focus).
+  waits for each F6's focus), except a test of keys posted back to back.
 - `ScreenProbe` checks that a screen read shows a test window: a probe child of
   a known color must read back through `GC.copyArea`. A covering window (the
   `windows-11-arm` runner's first-run screen) and GTK 4 fail the read.
@@ -170,7 +170,7 @@ does not show the window.
 | `ShortcutAddGuiTest` | A posted `Ctrl+Shift+O` reaching the shortcut field and Add naming the conflict; skips where posted keys do not reach the field |
 | `KeyboardMenuTest` | `KeyboardMenu.below` and `place` on tables and trees with headers (regression: GTK 4 `getBounds` leaves the header out), cocoa's `POPUP_RISE`, Shift+F10 requesting exactly one keyboard menu on GTK 3 and GTK 4 |
 | `CocoaWindowMenuTest` | cocoa only: `AXShowMenu` on both views and both tab rows opening the menu at the caret row or selected tab, read from `NSApp.windows` (`CocoaObjc`); each tab element listing only `AXShowMenu`, described; on an unselected file or results tab with the focus in a view, selecting it, moving the focus to the tab row and opening its menu below it. Regression: on macOS 27 SWT's own action opened the menu only with the pointer off the window, VoiceOver named an undescribed `AXPress` "action 1", an unselected tab's action opened the selected tab's menu, and it moved the focus and the VoiceOver cursor to the view |
-| `FocusCycleGuiTest` | Focus Next and Previous Region order and wrap, a filled split, Left on the tab row, posted F6, Shift+F6 and Shift+F10, and posted tab clicks moving focus to the views; `WindowFocusCycle` skipping empty, hidden and disabled regions |
+| `FocusCycleGuiTest` | Focus Next and Previous Region order and wrap, two moves in one event-loop turn, a filled split, Left on the tab row, posted F6, Shift+F6 and Shift+F10, F6 and Shift+F6 posted twice with no wait, and posted tab clicks moving focus to the views; `WindowFocusCycle` skipping empty, hidden and disabled regions and counting from a `PendingFocus` area until a FocusIn elsewhere |
 | `KeySequenceGuiTest` | A pending `Ctrl+E`: colliding menu accelerators cleared and restored after completion, `Esc`, focus loss, the 5 s timeout, a rebuild and a keymap change; the sequences running their commands; a window key filter stroke canceling it. Posted keys retry up to three times because a posted key occasionally never arrives on the macOS runners |
 | `NavigationGuiTest` | Go Back and Go Forward accelerators and enablement, Reopen Closed Tab, Recently Closed, the command palette filtering and running a command |
 | `EncodingSlicesTest` | A fill adding every item and completing once; a disposed shell or `stop` mid-fill ending it without the completion |

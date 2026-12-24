@@ -443,6 +443,12 @@ outside every region it goes to the first or the last.
   `SWT.MouseDown` listener, before any listener added later, so `TabClick`
   records the selection in a Display filter and compares it in a folder
   listener.
+- Each window keeps one `PendingFocus` across cycles: the areas that moves
+  focused and whose FocusIn has not arrived. The next move counts from the
+  newest of them, so two F6 presses handled before the first FocusIn move
+  focus two regions. A FocusIn inside a pending area drops it and the older
+  ones; a FocusIn anywhere else in the window, such as a click or Tab, drops
+  them all.
 - The search field region is the whole search row; a move into it focuses the
   pattern field.
 - `move` does nothing while focus is in another shell: on macOS a tool window

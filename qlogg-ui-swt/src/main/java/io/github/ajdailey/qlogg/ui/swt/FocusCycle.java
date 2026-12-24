@@ -28,8 +28,9 @@ interface FocusCycle {
 
   /**
    * Moves keyboard focus to the region after or before the one that holds it, wrapping at the ends;
-   * from outside every region, to the first or the last. Does nothing while the focus is in another
-   * shell.
+   * from outside every region, to the first or the last. While an earlier move's FocusIn has not
+   * arrived, the region that move focused counts as holding the focus. Does nothing while the focus
+   * is in another shell.
    *
    * @param forward true for the next region, false for the previous one
    * @return true when a region took focus

@@ -8,22 +8,27 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * The {@link FocusCycle} of one shell. A tab row takes focus through {@code forceFocus}, because
- * {@code CTabFolder.setFocus} passes it to a child such as the chevron's tool bar.
+ * The {@link FocusCycle} of one shell. A move counts from the newest {@link PendingFocus} area when
+ * that area is one of the cycle's regions, and from the focus control otherwise. A tab row takes
+ * focus through {@code forceFocus}, because {@code CTabFolder.setFocus} passes it to a child such
+ * as the chevron's tool bar.
  */
 final class WindowFocusCycle implements FocusCycle {
   private record Region(Control area, Control target, boolean tabRow) {}
 
   private final Shell shell;
+  private final PendingFocus pending;
   private final List<Region> regions = new ArrayList<Region>();
 
   /**
    * Creates an empty cycle.
    *
    * @param shell the window whose regions it holds
+   * @param pending the shell's pending moves, kept across cycles
    */
-  WindowFocusCycle(Shell shell) {
+  WindowFocusCycle(Shell shell, PendingFocus pending) {
     this.shell = shell;
+    this.pending = pending;
   }
 
   @Override
@@ -43,11 +48,10 @@ final class WindowFocusCycle implements FocusCycle {
       return false;
     }
     int count = regions.size();
-    int current = -1;
-    for (int i = 0; i < count; i++) {
-      if (holds(regions.get(i), focus)) {
+    int current = indexOf(pending.newest());
+    for (int i = 0; current < 0 && i < count; i++) {
+      if (holds(regions.get(i).area(), focus)) {
         current = i;
-        break;
       }
     }
     int start = current >= 0 ? current : forward ? -1 : count;
@@ -57,19 +61,39 @@ final class WindowFocusCycle implements FocusCycle {
         return false;
       }
       Region region = regions.get(index);
-      if (shown(region) && focus(region)) {
-        return true;
+      if (shown(region)) {
+        pending.add(region.area());
+        if (focus(region)) {
+          return true;
+        }
+        pending.drop(region.area());
       }
     }
     return false;
   }
 
-  private static boolean holds(Region region, Control focus) {
-    if (region.area() == null || region.area().isDisposed()) {
+  private int indexOf(Control area) {
+    for (int i = 0; area != null && i < regions.size(); i++) {
+      if (regions.get(i).area() == area) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Returns whether a control is an area or inside it.
+   *
+   * @param area a region's area, or null
+   * @param focus the control, or null
+   * @return true when {@code focus} or one of its parents in the same shell is {@code area}
+   */
+  static boolean holds(Control area, Control focus) {
+    if (area == null || area.isDisposed()) {
       return false;
     }
     for (Control control = focus; control != null; control = control.getParent()) {
-      if (control == region.area()) {
+      if (control == area) {
         return true;
       }
       if (control instanceof Shell) {

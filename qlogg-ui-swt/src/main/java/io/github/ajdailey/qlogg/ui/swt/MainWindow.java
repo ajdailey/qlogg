@@ -138,6 +138,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   private final Shell shell;
   // Key sequences.
   private final AcceleratorHold acceleratorHold;
+  private final PendingFocus pendingFocus;
   private Keymap keymap;
   private final Composite topRow;
   private final ToolBar toolBar;
@@ -337,6 +338,7 @@ public final class MainWindow implements MainView, ApplicationListener {
     shell = new Shell(display, SWT.SHELL_TRIM);
     // Key sequences.
     acceleratorHold = new AcceleratorHold(shell);
+    pendingFocus = new PendingFocus(shell);
     fullScreen = PlatformTraits.PLATFORM.fullScreen(shell, dispatcher);
     this.chrome = chrome;
     shell.setText(UiText.WINDOW_TITLE.text());
@@ -1620,7 +1622,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   /** Regions in order: main view, filtered view, file tab row, results tab row, search field. */
   @Override
   public void cycleFocus(boolean forward) {
-    FocusCycle cycle = new WindowFocusCycle(shell);
+    FocusCycle cycle = new WindowFocusCycle(shell, pendingFocus);
     if (canvas != null) {
       cycle.addRegion(canvas.control(), canvas.control());
     }
