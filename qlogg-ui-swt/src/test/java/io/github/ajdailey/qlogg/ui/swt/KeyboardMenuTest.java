@@ -42,9 +42,6 @@ import org.junit.jupiter.api.Test;
 class KeyboardMenuTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
 
-  /** The event loop time a scroll the request starts gets to settle; GTK animates it. */
-  private static final Duration SETTLE = Duration.ofMillis(500);
-
   private Display display;
   private Shell shell;
   private Table table;
@@ -89,9 +86,7 @@ class KeyboardMenuTest {
   }
 
   private void drain() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   @Test
@@ -177,23 +172,26 @@ class KeyboardMenuTest {
   }
 
   /**
-   * Checks a requested point against the row's bottom left once any scroll has settled, clamped to
-   * the control's bottom border.
+   * Checks a requested point against the row's bottom left, clamped to the control's bottom border,
+   * once any scroll the request started has reached it; GTK animates the scroll.
    */
-  private void assertAfterScroll(Control control, Item item, Point requested) {
-    final long until = System.nanoTime() + SETTLE.toNanos();
+  private void assertAfterScroll(final Control control, final Item item, final Point requested) {
     EventLoop.runUntil(
         display,
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return requested.equals(rowBottom(control, item));
           }
         },
         BOUND);
+    assertEquals(rowBottom(control, item), requested, "row bottom after any scroll, clamped");
+  }
+
+  /** Returns the point a menu below a row opens at, clamped to the control's bottom border. */
+  private static Point rowBottom(Control control, Item item) {
     int bottom = Math.min(extent(control, item)[1], visibleBottom(control));
-    Point expected = MenuBehavior.PLATFORM.popupLocation(control.toDisplay(bounds(item).x, bottom));
-    assertEquals(expected, requested, "row bottom after any scroll, clamped");
+    return MenuBehavior.PLATFORM.popupLocation(control.toDisplay(bounds(item).x, bottom));
   }
 
   /** Returns a row's first and past-last pixel rows that {@code getItem(Point)} maps to it. */

@@ -4,10 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
@@ -18,11 +16,13 @@ import org.eclipse.swt.widgets.Event;
  * and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code Display.post}
  * fails. Posts a primary-button click through XTest on both, since a posted mouse event does not
  * reach a {@code CTabFolder} under Xvfb on GTK 3. Skips the test where neither reaches the display.
- * Callers run on GTK only, apart from {@link #ctrl}, which also posts on win32.
+ * Callers run on GTK only, apart from {@link #ctrl}, which also posts on win32. A key chord first
+ * dispatches every pending event: GTK 3 rebuilds a window's accelerator table in an idle callback
+ * after a menu item's accelerator is added, as when the item enables, and a key that arrives first
+ * misses the accelerator and reaches the focused control. Each posted event is followed by a drain;
+ * the caller waits for the input's effect.
  */
 final class PostedInput {
-  private static final Duration SETTLE = Duration.ofMillis(20);
-
   private static final String XTEST =
       """
       import ctypes, sys
@@ -86,6 +86,7 @@ final class PostedInput {
    * @param letter the letter, {@code a} to {@code z}
    */
   static void ctrl(Display display, char letter) {
+    EventLoop.drain(display, EventLoop.BOUND);
     if (Gtk4.active()) {
       xtest(display, XTEST, "ffe3", Integer.toHexString(letter));
       return;
@@ -114,6 +115,7 @@ final class PostedInput {
 
   /** Presses a key, with Shift when asked; {@code keysym} is the key's X keysym in hex. */
   private static void press(Display display, boolean shift, int keyCode, String keysym) {
+    EventLoop.drain(display, EventLoop.BOUND);
     if (Gtk4.active()) {
       if (shift) {
         xtest(display, XTEST, "ffe1", keysym);
@@ -141,7 +143,7 @@ final class PostedInput {
 
   private static void post(Display display, Event event) {
     assertTrue(display.post(event), "Display.post failed");
-    settle(display);
+    EventLoop.drain(display, EventLoop.BOUND);
   }
 
   private static void xtest(Display display, String script, String... args) {
@@ -162,19 +164,6 @@ final class PostedInput {
       throw new AssertionError(e);
     }
     assumeTrue(exit == 0, "no python3 with libXtst for posted input");
-    settle(display);
-  }
-
-  private static void settle(Display display) {
-    final long until = System.nanoTime() + SETTLE.toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        Duration.ofSeconds(5));
+    EventLoop.drain(display, EventLoop.BOUND);
   }
 }

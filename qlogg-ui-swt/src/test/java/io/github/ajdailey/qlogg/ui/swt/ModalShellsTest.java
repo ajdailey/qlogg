@@ -173,8 +173,10 @@ class ModalShellsTest {
             });
     close.run();
     elsewhere.dispose();
-    EventLoop.runUntil(display, ran("opened"), Duration.ofMillis(4 * ModalShells.RECHECK_MILLIS));
-    assertTrue(ran.isEmpty(), ran.toString());
+    // The marker timer is due after the recheck the wait scheduled before the close.
+    ui.timerExec(ModalShells.RECHECK_MILLIS, record("marker"));
+    until(ran("marker"), "the marker after the next recheck");
+    assertEquals(List.of("marker"), ran);
   }
 
   @Test

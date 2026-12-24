@@ -41,7 +41,9 @@ import org.junit.jupiter.api.Test;
 @Tag("swt")
 class DialogTabsTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
-  private static final Duration KEY_BOUND = Duration.ofSeconds(1);
+
+  /** Shift releases dispatched while {@link #keyMoves} runs. */
+  private final int[] shiftReleases = {0};
 
   private Display display;
   private Shell owner;
@@ -250,6 +252,16 @@ class DialogTabsTest {
     button(tabs.page(0), "&Knock", pressed);
     button(tabs.page(1), "&Jump", pressed);
     Shell shell = tabs.control().getShell();
+    Listener counter =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (event.keyCode == SWT.SHIFT) {
+              shiftReleases[0]++;
+            }
+          }
+        };
+    display.addFilter(SWT.KeyUp, counter);
     shell.setSize(400, 300);
     shell.open();
     shell.forceActive();
@@ -264,37 +276,22 @@ class DialogTabsTest {
       tabs.select(0);
       fields.get(0).forceFocus();
       settle();
-      final int before = tabs.selection();
-      final DialogTabs watched = tabs;
+      int releases = shiftReleases[0] + ((key[0] & SWT.SHIFT) != 0 ? 2 : 1);
       post(key[0], key[1]);
-      EventLoop.runUntil(
-          display,
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              return watched.selection() != before;
-            }
-          },
-          KEY_BOUND);
+      awaitMarker(releases);
       moves.add(String.valueOf(tabs.selection()));
     }
     for (char mnemonic : new char[] {'k', 'j'}) {
       tabs.select(0);
       fields.get(0).forceFocus();
       settle();
-      final int before = pressed.size();
+      int before = pressed.size();
+      int releases = shiftReleases[0] + 1;
       post(SWT.ALT, mnemonic);
-      EventLoop.runUntil(
-          display,
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              return pressed.size() != before;
-            }
-          },
-          KEY_BOUND);
+      awaitMarker(releases);
       moves.add(mnemonic + "->" + pressed.subList(before, pressed.size()));
     }
+    display.removeFilter(SWT.KeyUp, counter);
     shell.dispose();
     return moves;
   }
@@ -323,6 +320,26 @@ class DialogTabsTest {
     for (int i = held.size() - 1; i >= 0; i--) {
       postKey(SWT.KeyUp, held.get(i), '\0');
     }
+  }
+
+  /**
+   * Posts Shift and waits until {@link #shiftReleases} reaches a count. Posted input dispatches in
+   * order, so the keys posted before it have had their effect, or none.
+   *
+   * @param count the releases counted before the key, plus the key's own and the marker's
+   */
+  private void awaitMarker(final int count) {
+    postKey(SWT.KeyDown, SWT.SHIFT, '\0');
+    postKey(SWT.KeyUp, SWT.SHIFT, '\0');
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return shiftReleases[0] >= count;
+          }
+        },
+        BOUND);
   }
 
   private void postKey(int type, int keyCode, char character) {
@@ -366,11 +383,8 @@ class DialogTabsTest {
     return fields;
   }
 
-  /** Dispatches pending events without sleeping. */
+  /** Runs every queued event ({@link EventLoop#drain}). */
   private void settle() {
-    long deadline = System.nanoTime() + BOUND.toNanos();
-    while (System.nanoTime() < deadline && display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 }

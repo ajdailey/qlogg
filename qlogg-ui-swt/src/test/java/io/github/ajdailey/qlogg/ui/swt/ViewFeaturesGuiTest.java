@@ -506,17 +506,9 @@ class ViewFeaturesGuiTest {
             }),
         "top " + trace.viewport().topLine() + " of " + trace.viewport().lineCount());
     final long top = trace.viewport().topLine();
-    assertFalse(
-        EventLoop.runUntil(
-            display,
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return trace.viewport().topLine() != top;
-              }
-            },
-            Duration.ofSeconds(1)),
-        "top moved from " + top + " to " + trace.viewport().topLine());
+    // Runs queued updates and a paint before checking that the top stays.
+    EventLoop.awaitPaint(display, canvas(), EventLoop.BOUND);
+    assertEquals(top, trace.viewport().topLine(), "top moved");
     int rows = 0;
     for (long line = top; line < lineCount; line++) {
       rows += window.canvas().wrappedRows(trace.lines(), line);

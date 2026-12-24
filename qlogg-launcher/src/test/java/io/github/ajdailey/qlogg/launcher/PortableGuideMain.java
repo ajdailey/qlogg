@@ -43,9 +43,6 @@ public final class PortableGuideMain {
 
   private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(30);
 
-  /** How long the run stays open after the guide's copy appears, for any writer to start. */
-  private static final long SETTLE_NANOS = TimeUnit.SECONDS.toNanos(3);
-
   private PortableGuideMain() {}
 
   /**
@@ -66,6 +63,7 @@ public final class PortableGuideMain {
             List.of(), false, SessionMode.DEFAULT, 800, 500, null, null, null, false);
     final Path copy = dir.resolve(UserGuide.FOLDER).resolve(UserGuide.FILE);
     final boolean[] shown = new boolean[1];
+    final RecordingPrograms programs = new RecordingPrograms();
     Gui.Observer observer =
         new Gui.Observer() {
           @Override
@@ -73,7 +71,6 @@ public final class PortableGuideMain {
               MainWindow window, final ApplicationController controller, Workers workers) {
             final Display display = window.shell().getDisplay();
             final long deadline = System.nanoTime() + BOUND_NANOS;
-            final long[] settled = {0};
             // A Show filter runs inside the guide window's open, before its page can load.
             display.addFilter(
                 SWT.Show,
@@ -94,11 +91,13 @@ public final class PortableGuideMain {
                 new Runnable() {
                   @Override
                   public void run() {
-                    long now = System.nanoTime();
-                    if (settled[0] == 0 && (!open || Files.isRegularFile(copy))) {
-                      settled[0] = now + SETTLE_NANOS;
-                    }
-                    if ((settled[0] != 0 && now > settled[0]) || now > deadline) {
+                    // The guide has opened once its copy was handed to a program or a browser
+                    // loaded it.
+                    boolean ended =
+                        !open
+                            || Files.isRegularFile(copy)
+                                && (!programs.launched.isEmpty() || shown[0]);
+                    if (ended || System.nanoTime() > deadline) {
                       controller.shutdown();
                     } else {
                       display.timerExec(50, this);
@@ -109,7 +108,7 @@ public final class PortableGuideMain {
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     int status =
-        new Gui(request, config, config.load(), err, observer, new RecordingPrograms())
+        new Gui(request, config, config.load(), err, observer, programs)
             .withBrowserData(browserData)
             .run();
     System.out.println(GUIDE + shown[0]);

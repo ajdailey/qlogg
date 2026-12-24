@@ -176,26 +176,25 @@ class ColumnViewGuiTest {
     settled();
   }
 
-  /** Waits until the view's rows are read for the current layout and scroll position. */
+  /**
+   * Waits until the view's rows are read for the current layout and scroll position, then for the
+   * view to paint them.
+   */
   private void settled() {
     assertTrue(
         runUntil(
             new BooleanSupplier() {
-              private int quiet;
-
               @Override
               public boolean getAsBoolean() {
-                boolean current =
-                    document().lines().cellView()
-                        && document().lines().contains(document().viewport().topLine())
-                        && document().lines().firstColumn() == document().viewport().firstColumn()
-                        && document().lines().frozenColumns() == layout().frozenWidth()
-                        && document().lines().width(document().viewport().topLine())
-                            == layout().width();
-                quiet = current ? quiet + 1 : 0;
-                return quiet > 20;
+                return document().lines().cellView()
+                    && document().lines().contains(document().viewport().topLine())
+                    && document().lines().firstColumn() == document().viewport().firstColumn()
+                    && document().lines().frozenColumns() == layout().frozenWidth()
+                    && document().lines().width(document().viewport().topLine())
+                        == layout().width();
               }
             }));
+    assertTrue(EventLoop.awaitPaint(display, view().control(), EventLoop.BOUND), "view painted");
   }
 
   private CellGrid cells() {

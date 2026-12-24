@@ -11,7 +11,6 @@ import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qlogg.ui.swt.platform.ThemeFollow;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowRebuild;
 import java.time.Duration;
-import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -113,16 +112,9 @@ class Win32ContextFieldTest {
     }
   }
 
+  /** Runs every queued event ({@link EventLoop#drain}) and paints. */
   private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        },
-        BOUND);
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 }

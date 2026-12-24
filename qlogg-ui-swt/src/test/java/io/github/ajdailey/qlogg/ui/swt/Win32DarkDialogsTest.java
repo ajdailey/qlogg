@@ -677,12 +677,9 @@ class Win32DarkDialogsTest {
     return null;
   }
 
-  /** Dispatches pending events without sleeping (see {@link EventLoop#runUntil}), then paints. */
+  /** Runs every queued event ({@link EventLoop#drain}) and paints. */
   private void settle() {
-    long deadline = System.nanoTime() + BOUND.toNanos();
-    while (System.nanoTime() < deadline && display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 

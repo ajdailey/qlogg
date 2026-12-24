@@ -249,15 +249,9 @@ class TabStripButtonsTest {
     return list;
   }
 
+  /** Runs every queued event ({@link EventLoop#drain}). */
   private void settle() {
-    final long end = System.nanoTime() + Duration.ofMillis(300).toNanos();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() >= end;
-          }
-        });
+    EventLoop.drain(display, EventLoop.BOUND);
   }
 
   @Test
@@ -733,9 +727,14 @@ class TabStripButtonsTest {
       controller.setTheme(mode);
       settle();
       click(buttons.listButton());
-      for (int i = 0; i < 5; i++) {
-        settle();
-      }
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return buttons.tabList().menu().isVisible();
+            }
+          });
+      EventLoop.awaitPaint(display, window.shell(), EventLoop.BOUND);
       System.out.println("Tab list menu visible: " + buttons.tabList().menu().isVisible());
       String name =
           "tab-list-" + (Gtk4.active() ? "gtk4-" : "gtk3-") + mode.name().toLowerCase() + ".png";

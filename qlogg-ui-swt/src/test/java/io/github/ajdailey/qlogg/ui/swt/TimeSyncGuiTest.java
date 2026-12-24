@@ -289,14 +289,14 @@ class TimeSyncGuiTest {
     Point corner = window.shell().toDisplay(420, 90);
     popup.setLocation(corner);
     popup.setVisible(true);
-    final long end = System.nanoTime() + 700_000_000L;
     runUntil(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > end;
+            return popup.isVisible();
           }
         });
+    EventLoop.awaitPaint(display, window.shell(), EventLoop.BOUND);
     Point size = window.shell().getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(display);

@@ -251,16 +251,8 @@ class PreferencesAndMenusTest {
     assertEquals(Dialogs.monospaceSize() + 3, controller.preferences().options().font().zoom());
     assertTrue(filtered.lineHeight() > height);
     assertTrue(main.document().viewport().rows() < rows);
-    // Let a queued rebuild run before checking that none happened.
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return false;
-          }
-        },
-        Duration.ofMillis(200));
+    // Runs a queued rebuild before checking that none happened.
+    EventLoop.drain(display, EventLoop.BOUND);
     assertSame(main, window.canvas());
     assertSame(filtered, window.results().canvas());
     assertSame(bar, window.shell().getMenuBar());

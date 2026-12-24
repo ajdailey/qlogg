@@ -55,18 +55,24 @@ a display; the untagged classes run without one. Module overview:
   it dispatches.
 - `EventLoop.runUntil` dispatches events until a condition holds, with a bound
   and no fixed sleep. Do not use an empty queue as the condition: the 20 ms
-  wake timer queues an event after every sleep. Drain pending events with a
-  `while (display.readAndDispatch())` loop. A condition that waits on a worker
+  wake timer queues an event after every sleep. Drain pending events with
+  `EventLoop.drain`; wait for a control's paint, as before a screen read, with
+  `EventLoop.awaitPaint`. `EventLoop.BOUND` (30 s) is the shared bound. A
+  condition that waits on a worker
   result and prints a control spaces its prints at least 250 ms apart with
   `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables only on an
   empty message queue, and a print on every check keeps the queue from
   emptying, so the result never reaches the control. A retry loop that stops
   at the first good print of a painted control (`Win32DarkDialogsTest`) needs
   no pacing.
-- `PostedInput` dispatches for 20 ms after each posted key, which does not
-  cover the key's handling on a loaded host. A test that posts several keys
-  waits for each key's effect before posting the next (`FocusCycleGuiTest`
-  waits for each F6's focus), except a test of keys posted back to back.
+- `PostedInput` drains pending events after each posted key and does not wait
+  for the key's handling. A test that posts several keys waits for each key's
+  effect before posting the next (`FocusCycleGuiTest` waits for each F6's
+  focus), except a test of keys posted back to back.
+- A test that shows nothing happened waits for a later marker and asserts only
+  the marker arrived: `ModalShellsTest` a timer due after the pending recheck,
+  `DialogTabsTest` a posted Shift press, `GuidePolicyTest` a later page's
+  request, `MaximizeRoundTripTest` the next maximize.
 - `ScreenProbe` checks that a screen read shows a test window: a probe child of
   a known color must read back through `GC.copyArea`. A covering window (the
   `windows-11-arm` runner's first-run screen) and GTK 4 fail the read.
@@ -164,14 +170,14 @@ does not show the window.
 | `TimestampsGuiTest` | The time and position fields, Go to Time, Time Offset, the format editor and Time Zone accepting and refusing input |
 | `TimeSpreadGuiTest` | Overview bar Time Spread pixels in both modes, the disorder color, the dark palette, Off; the cascade as a radio group |
 | `HelpItemsTest` | Debug Log File, the WARN marker and Show Log, Help > User Guide or its fallback, `GuideWindow`'s allowed locations, About and Preferences without an application menu, WebView2 startup failures, a browser failure while the guide window is open taking the fallback once, the guide fallback launching through the window's `RecordingPrograms` and naming the file in a notice. It reads the location from the `changed` event, never `Browser.getUrl`, which blocks on a WebView2 still starting |
-| `GuidePolicyTest` | The built guide making no remote request, and reaching a loopback server with its policy meta removed. Skips without a browser widget and under GTK 4 |
+| `GuidePolicyTest` | The built guide making no remote request before a later page without the policy does, and reaching a loopback server with its policy meta removed. Skips without a browser widget and under GTK 4 |
 | `PreferencesAndMenusTest` | Apply keeping settings changed elsewhere and writing only the changed box, each tab's controls, zoom in place, the Encoding, Favorites and Recent Files menus, the shortcut editor updating the same menu item and an open Keyboard Shortcuts window, live theme choice, dialog modality and icons; the dialog under 1024 px wide, GTK 4 included (regression: wrapping notes measured on one line opened it 1030 px wide) |
 | `KeyCaptureSurfaceTest` | No menu bar item or macOS application menu item holding an accelerator while the Preferences key field has focus, a second `applicationMenuItems` call included, and each key back after focus leaves and after the dialog closes; on GTK and win32 a posted `Ctrl+S` shown in the field with Focus Search not run. Regression: on macOS the menu bar took `Cmd+S` and the command ran |
 | `ShortcutAddGuiTest` | A posted `Ctrl+Shift+O` reaching the shortcut field and Add naming the conflict; skips where posted keys do not reach the field |
 | `KeyboardMenuTest` | `KeyboardMenu.below` and `place` on tables and trees with headers (regression: GTK 4 `getBounds` leaves the header out), `place` requesting a point 6 pt lower on cocoa, Shift+F10 requesting exactly one keyboard menu on GTK 3 and GTK 4 |
 | `CocoaWindowMenuTest` | cocoa only: `AXShowMenu` on both views and both tab rows opening the menu at the caret row or selected tab, read from `NSApp.windows` (`CocoaObjc`); each tab element listing only `AXShowMenu`, described; on an unselected file or results tab with the focus in a view, selecting it, moving the focus to the tab row and opening its menu below it. Regression: on macOS 27 SWT's own action opened the menu only with the pointer off the window, VoiceOver named an undescribed `AXPress` "action 1", an unselected tab's action opened the selected tab's menu, and it moved the focus and the VoiceOver cursor to the view |
 | `FocusCycleGuiTest` | Focus Next and Previous Region order and wrap, two moves in one event-loop turn, a filled split, Left on the tab row, posted F6, Shift+F6 and Shift+F10, F6 and Shift+F6 posted twice with no wait, and posted tab clicks moving focus to the views; `WindowFocusCycle` skipping empty, hidden and disabled regions and counting from a `PendingFocus` area until a FocusIn elsewhere; a FocusIn inside nested pending areas dropping the innermost and the older ones |
-| `KeySequenceGuiTest` | A pending `Ctrl+E`: colliding menu accelerators cleared and restored after completion, `Esc`, focus loss, the 5 s timeout, a rebuild and a keymap change; the sequences running their commands; a window key filter stroke canceling it. Posted keys retry up to three times because a posted key occasionally never arrives on the macOS runners |
+| `KeySequenceGuiTest` | A pending `Ctrl+E`: colliding menu accelerators cleared and restored after completion, `Esc`, focus loss, the 5 s timeout, a rebuild and a keymap change; the sequences running their commands; a window key filter stroke canceling it. Posted keys retry up to three times because a posted key occasionally never arrives on the macOS runners; each wait for a key or the timeout is bounded at 15 s, so three attempts fit under the 120 s hang watchdog |
 | `NavigationGuiTest` | Go Back and Go Forward accelerators and enablement, Reopen Closed Tab, Recently Closed, the command palette filtering and running a command |
 | `EncodingSlicesTest` | A fill adding every item and completing once; a disposed shell or `stop` mid-fill ending it without the completion |
 | `MainMenuBarTest` | Showing one menu leaving the others unchanged, a highlighter set named with `&` shown as written, the Encoding menu's items and checks, Other filling once the list arrives and at most `EncodingSlices.SLICE` items per UI turn (regression: one task added all 152, 180 to 240 ms on GTK 4), command icons per platform, the cocoa Window menu, `ActiveWindow.ownedBy`, tool window menu bars on cocoa (`ToolMenuBars`) |

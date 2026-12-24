@@ -20,6 +20,7 @@ import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.log.LogFiles;
 import io.github.ajdailey.qlogg.app.log.RecentLog;
 import io.github.ajdailey.qlogg.app.theme.ThemeService;
+import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
@@ -172,14 +173,7 @@ class HelpItemsTest {
       return;
     }
     shell.forceActive();
-    final long until = System.nanoTime() + 1_000_000_000L;
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
+    EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
     org.eclipse.swt.graphics.Rectangle bounds = shell.getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);
@@ -482,18 +476,51 @@ class HelpItemsTest {
             }));
     assertFalse(bound.armed());
 
-    final GuideWindow.LoadBound met =
-        new GuideWindow.LoadBound(new SwtUiDispatcher(display), 1, count);
+    // Records when the met bound's timer has run, so the check follows it.
+    final SwtUiDispatcher swt = new SwtUiDispatcher(display);
+    final boolean[] fired = {false};
+    UiDispatcher recording =
+        new UiDispatcher() {
+          @Override
+          public void asyncExec(Runnable task) {
+            swt.asyncExec(task);
+          }
+
+          @Override
+          public void timerExec(int delayMillis, final Runnable task) {
+            swt.timerExec(
+                delayMillis,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    task.run();
+                    fired[0] = true;
+                  }
+                });
+          }
+
+          @Override
+          public void cancelTimer(Runnable task) {
+            swt.cancelTimer(task);
+          }
+
+          @Override
+          public boolean isUiThread() {
+            return swt.isUiThread();
+          }
+        };
+    final GuideWindow.LoadBound met = new GuideWindow.LoadBound(recording, 1, count);
     met.arm();
     met.met();
-    final long until = System.nanoTime() + 200_000_000L;
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return fired[0];
+              }
+            }),
+        "the met bound's timer ran");
     assertEquals(1, expired[0]);
   }
 

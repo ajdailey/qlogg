@@ -52,6 +52,12 @@ class KeySequenceGuiTest {
   /** How long a posted key may take to arrive before the test skips. */
   private static final Duration POSTED_BOUND = Duration.ofSeconds(5);
 
+  /**
+   * How long a second stroke may take to arrive, or a pending sequence to time out, before the
+   * attempt starts over; three attempts fit under the per-test watchdog.
+   */
+  private static final Duration KEY_BOUND = Duration.ofSeconds(15);
+
   /** The events the history records. */
   private static final Map<Integer, String> EVENT_NAMES =
       Map.of(
@@ -330,13 +336,15 @@ class KeySequenceGuiTest {
       long start = System.nanoTime();
       assertEquals(Map.of(), accelerators());
       assertTrue(
-          windows.await(
+          EventLoop.runUntil(
+              display,
               new BooleanSupplier() {
                 @Override
                 public boolean getAsBoolean() {
                   return !accelerators().isEmpty();
                 }
-              }),
+              },
+              KEY_BOUND),
           "timeout");
       long millis = (System.nanoTime() - start) / 1_000_000;
       if (viewEnds == ends || attempt == 3) {
@@ -535,7 +543,7 @@ class KeySequenceGuiTest {
       reached.clear();
       int ends = viewEnds;
       postPrimary(key);
-      windows.await(arrived);
+      EventLoop.runUntil(display, arrived, KEY_BOUND);
       long millis = (System.nanoTime() - sequenceStart) / 1_000_000;
       windows.settle();
       if (!selected.isEmpty()) {

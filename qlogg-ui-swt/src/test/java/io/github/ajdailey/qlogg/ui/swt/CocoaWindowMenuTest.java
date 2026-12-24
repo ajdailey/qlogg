@@ -19,7 +19,6 @@ import io.github.ajdailey.qlogg.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qlogg.ui.swt.platform.MenuBehavior;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -104,7 +103,7 @@ class CocoaWindowMenuTest {
           }
         },
         "search ends");
-    settle(500);
+    EventLoop.drain(display, EventLoop.BOUND);
     report.append("macOS ").append(System.getProperty("os.version")).append('\n');
   }
 
@@ -127,7 +126,7 @@ class CocoaWindowMenuTest {
     document.select(Selection.caretAt(new TextPosition(2, 1)));
     LogCanvas view = window.canvas();
     view.control().setFocus();
-    settle(300);
+    awaitFocus(view.control());
     check("log-view", view.control(), view.belowCaret());
   }
 
@@ -136,7 +135,7 @@ class CocoaWindowMenuTest {
     document.filtered().select(Selection.caretAt(new TextPosition(1, 1)));
     LogCanvas view = window.results().canvas();
     view.control().setFocus();
-    settle(300);
+    awaitFocus(view.control());
     check("filtered-view", view.control(), view.belowCaret());
   }
 
@@ -145,7 +144,7 @@ class CocoaWindowMenuTest {
     document.select(Selection.caretAt(new TextPosition(2, 1)));
     Control view = window.canvas().control();
     view.setFocus();
-    settle(300);
+    awaitFocus(view);
     opensOnEachCallWithThePointerOff("log-view", view);
   }
 
@@ -154,7 +153,7 @@ class CocoaWindowMenuTest {
     document.filtered().select(Selection.caretAt(new TextPosition(1, 1)));
     Control view = window.results().canvas().control();
     view.setFocus();
-    settle(300);
+    awaitFocus(view);
     opensOnEachCallWithThePointerOff("filtered-view", view);
   }
 
@@ -162,7 +161,7 @@ class CocoaWindowMenuTest {
   void theFileTabsKeyboardMenuShowsAtTheTabsBottom() {
     CTabFolder tabs = window.tabStrip().tabs();
     tabs.forceFocus();
-    settle(300);
+    awaitFocus(tabs);
     check("file-tab", tabs, KeyboardMenu.below(tabs, tabs.getSelection()));
   }
 
@@ -170,7 +169,7 @@ class CocoaWindowMenuTest {
   void theResultTabsKeyboardMenuShowsAtTheTabsBottom() {
     CTabFolder sets = window.results().sets();
     sets.forceFocus();
-    settle(300);
+    awaitFocus(sets);
     check("result-tab", sets, KeyboardMenu.below(sets, sets.getSelection()));
   }
 
@@ -178,7 +177,7 @@ class CocoaWindowMenuTest {
   void eachFileTabsShowMenuActionIsDescribedAndOpensTheSelectedTabsMenu() {
     CTabFolder tabs = window.tabStrip().tabs();
     tabs.forceFocus();
-    settle(300);
+    awaitFocus(tabs);
     tabActionsOpenTheMenu("file-tab-action", tabs);
   }
 
@@ -186,7 +185,7 @@ class CocoaWindowMenuTest {
   void eachResultTabsShowMenuActionIsDescribedAndOpensTheSelectedTabsMenu() {
     CTabFolder sets = window.results().sets();
     sets.forceFocus();
-    settle(300);
+    awaitFocus(sets);
     tabActionsOpenTheMenu("result-tab-action", sets);
   }
 
@@ -233,7 +232,7 @@ class CocoaWindowMenuTest {
   private void unselectedTabsActionKeepsTheFocus(String label, CTabFolder folder, LogCanvas view) {
     // VoiceOver acts on a tab while the keyboard focus stays in the view.
     view.control().setFocus();
-    settle(300);
+    awaitFocus(view.control());
     List<Long> elements = CocoaObjc.children(CocoaObjc.view(folder));
     assertTrue(elements.size() > 1, report.toString());
     report.append("actions ").append(CocoaObjc.actionNames(elements.get(1).longValue()));
@@ -330,10 +329,17 @@ class CocoaWindowMenuTest {
   private void opensOnEachCallWithThePointerOff(String label, Control control) {
     Rectangle area = display.getPrimaryMonitor().getClientArea();
     window.shell().setBounds(area.x + 40, area.y + 40, 600, 400);
-    settle(300);
+    EventLoop.drain(display, EventLoop.BOUND);
     Point off = offWindow();
     display.setCursorLocation(off);
-    settle(300);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !window.shell().getBounds().contains(display.getCursorLocation());
+          }
+        },
+        "pointer off the window");
     long view = CocoaObjc.view(control);
     List<String> actions = CocoaObjc.actionNames(view);
     report.append("actions ").append(actions).append(", pointer at ").append(off).append('\n');
@@ -371,11 +377,15 @@ class CocoaWindowMenuTest {
 
   /**
    * Performs {@code AXShowMenu} on a view and returns the frame of the menu's window, read while
-   * the menu tracks, or null when no menu showed.
+   * the menu tracks once a window that was not visible before the action shows, or null when no
+   * menu showed. Returns once the menu is hidden.
    */
   private Rectangle showMenu(long view) {
+    final List<Long> before = visibleWindows();
     final Rectangle[] frame = {null};
     final int[] state = {0};
+    final Menu[] shown = {null};
+    final long deadline = System.nanoTime() + EventLoop.BOUND.toNanos();
     Listener show =
         new Listener() {
           @Override
@@ -384,11 +394,17 @@ class CocoaWindowMenuTest {
               return;
             }
             state[0] = 1;
+            shown[0] = menu;
+            // Polls inside the menu's tracking loop, where timers still run.
             display.timerExec(
-                300,
+                20,
                 new Runnable() {
                   @Override
                   public void run() {
+                    if (!appeared(before) && System.nanoTime() < deadline) {
+                      display.timerExec(20, this);
+                      return;
+                    }
                     frame[0] = menuWindow();
                     state[0] = 2;
                     if (!menu.isDisposed()) {
@@ -409,12 +425,42 @@ class CocoaWindowMenuTest {
               return state[0] == 2;
             }
           },
-          Duration.ofSeconds(3));
+          EventLoop.BOUND);
     } finally {
       display.removeFilter(SWT.Show, show);
     }
-    settle(200);
+    if (shown[0] != null) {
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return shown[0].isDisposed() || !shown[0].isVisible();
+            }
+          },
+          "menu hidden");
+    }
     return frame[0];
+  }
+
+  /** Reports whether a window not in {@code before} is visible. */
+  private static boolean appeared(List<Long> before) {
+    for (Long each : visibleWindows()) {
+      if (!before.contains(each)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Returns the ids of the visible windows. */
+  private static List<Long> visibleWindows() {
+    List<Long> visible = new ArrayList<Long>();
+    for (Long each : CocoaObjc.windows()) {
+      if (CocoaObjc.visible(each.longValue())) {
+        visible.add(each);
+      }
+    }
+    return visible;
   }
 
   /** Returns the frame of the visible window that is not the main window, a menu's by class. */
@@ -441,16 +487,15 @@ class CocoaWindowMenuTest {
     assertTrue(windows.await(condition), what);
   }
 
-  private void settle(long millis) {
-    final long until = System.nanoTime() + Duration.ofMillis(millis).toNanos();
-    EventLoop.runUntil(
-        display,
+  /** Waits for a control to hold the focus. */
+  private void awaitFocus(final Control control) {
+    await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return display.getFocusControl() == control;
           }
         },
-        SlotWindows.BOUND);
+        "focus in " + control);
   }
 }

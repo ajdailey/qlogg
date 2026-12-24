@@ -181,6 +181,7 @@ class ScreenshotsTest {
             final Display display = window.shell().getDisplay();
             final long deadline = System.nanoTime() + BOUND_NANOS;
             final int[] step = new int[1];
+            final String[] rangeTime = {null};
             display.timerExec(
                 50,
                 new Runnable() {
@@ -205,14 +206,15 @@ class ScreenshotsTest {
                           new Selection(new TextPosition(176, 0), new TextPosition(177, 5)));
                       controller.setFocusedView(document);
                       controller.execute(CommandId.TOGGLE_MARK);
-                    } else if (step[0] < 30
-                        || document.search().state().phase() == SearchViewState.Phase.RUNNING
+                    } else if (document.search().state().phase() == SearchViewState.Phase.RUNNING
                         || document.markingRunning()) {
-                      step[0]++;
+                      // Waits for the search and the mark.
                     } else if (document.selection().caret().line() != 180) {
-                      // Ten more ticks, so the time field reads the new caret line.
+                      rangeTime[0] = window.timeText();
                       document.select(Selection.caretAt(new TextPosition(180, 0)));
-                      step[0] = 20;
+                    } else if (window.timeText().isEmpty()
+                        || window.timeText().equals(rangeTime[0])) {
+                      // Waits for the time field to read the caret line.
                     } else {
                       save(window, png, !ColorSchemes.FOLLOW_THEME.equals(colors));
                       saved[0] = true;

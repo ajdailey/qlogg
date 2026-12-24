@@ -214,10 +214,9 @@ class TimeSpreadGuiTest {
     return new RGB(color.red(), color.green(), color.blue());
   }
 
+  /** Runs every queued event ({@link EventLoop#drain}). */
   private void settle() {
-    while (display.readAndDispatch()) {
-      // Paints and posted results.
-    }
+    EventLoop.drain(display, EventLoop.BOUND);
   }
 
   @Test

@@ -254,14 +254,7 @@ class FolderSearchGuiTest {
     if (dir == null) {
       return;
     }
-    final long until = System.nanoTime() + 500_000_000L;
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
+    EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
     Point size = shell.getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);

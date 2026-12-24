@@ -150,15 +150,21 @@ class GuiTest {
           @Override
           public void opened(
               final MainWindow window, final ApplicationController controller, Workers workers) {
-            Display display = window.shell().getDisplay();
+            final Display display = window.shell().getDisplay();
             display.asyncExec(new Failure(new IllegalStateException("mock listener failure")));
-            display.timerExec(
-                200,
+            // The second hop runs after any task the failure's handling queued.
+            display.asyncExec(
                 new Runnable() {
                   @Override
                   public void run() {
-                    open.add(!window.shell().isDisposed());
-                    controller.shutdown();
+                    display.asyncExec(
+                        new Runnable() {
+                          @Override
+                          public void run() {
+                            open.add(!window.shell().isDisposed());
+                            controller.shutdown();
+                          }
+                        });
                   }
                 });
           }
@@ -571,8 +577,9 @@ class GuiTest {
   }
 
   /**
-   * Runs a launch with the files, waits until one tab is indexed and 300 ms more, and returns
-   * "notice" or "noticeLog" when an error-exit notice showed at open, then the tab titles.
+   * Runs a launch with the files, waits until one tab is indexed and no index thread runs, so the
+   * launch's opens have ended, and returns "notice" or "noticeLog" when an error-exit notice showed
+   * at open, then the tab titles.
    */
   private List<String> launch(SessionMode mode, List<FileRequest> files) {
     return launch(
@@ -611,15 +618,17 @@ class GuiTest {
                 new Runnable() {
                   @Override
                   public void run() {
+                    // The launch opens its files in order on one index thread.
                     boolean opened =
                         !controller.documents().isEmpty()
-                            && !controller.documents().get(0).state().indexing();
+                            && !controller.documents().get(0).state().indexing()
+                            && !workers.liveThreadNames().contains(Workers.Kind.INDEX.prefix());
                     if (!opened && System.nanoTime() < deadline) {
                       display.timerExec(20, this);
                       return;
                     }
-                    display.timerExec(
-                        300,
+                    // Runs after the openings the ended thread posted.
+                    display.asyncExec(
                         new Runnable() {
                           @Override
                           public void run() {

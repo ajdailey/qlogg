@@ -42,6 +42,11 @@ import org.eclipse.swt.widgets.Display;
 final class SlotWindows implements AutoCloseable {
   static final Duration BOUND = Duration.ofSeconds(60);
 
+  /**
+   * The longest {@link #settle} dispatches, so a retry loop that settles stays under the watchdog.
+   */
+  static final Duration DRAIN_BOUND = Duration.ofSeconds(5);
+
   final Display display;
   final SwtThemeService system;
   final WindowViews views;
@@ -154,12 +159,12 @@ final class SlotWindows implements AutoCloseable {
     return EventLoop.runUntil(display, condition, BOUND);
   }
 
-  /** Runs every queued event, with at most 5 s spent. */
+  /**
+   * Runs every queued event ({@link EventLoop#drain}), for at most {@link #DRAIN_BOUND}, and
+   * paints.
+   */
   void settle() {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (System.nanoTime() < deadline && display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, DRAIN_BOUND);
     display.update();
   }
 

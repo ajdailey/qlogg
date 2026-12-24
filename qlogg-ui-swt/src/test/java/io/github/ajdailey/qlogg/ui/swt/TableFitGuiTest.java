@@ -247,28 +247,23 @@ class TableFitGuiTest {
   }
 
   /**
-   * Runs the event loop until the table's width holds and its columns and rows have bounds; GTK 4
+   * Runs the event loop until the shell shows and the table's columns and rows have bounds, then
+   * until the shell paints, so a layout pass the frame runs first has run, and checks again; GTK 4
    * reports row bounds only after a later layout pass.
    */
   private void settle(final Shell shell, final Table table) {
-    final int[] last = {-1};
-    final int[] same = {0};
-    assertTrue(
-        EventLoop.runUntil(
-            display,
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                int width = table.getClientArea().width;
-                same[0] = width > 0 && width == last[0] ? same[0] + 1 : 0;
-                last[0] = width;
-                return shell.isVisible()
-                    && same[0] >= 5
-                    && table.getColumn(0).getWidth() > 0
-                    && table.getItem(0).getBounds(0).width > 0;
-              }
-            },
-            BOUND),
-        "table never laid out");
+    BooleanSupplier laidOut =
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return shell.isVisible()
+                && table.getClientArea().width > 0
+                && table.getColumn(0).getWidth() > 0
+                && table.getItem(0).getBounds(0).width > 0;
+          }
+        };
+    assertTrue(EventLoop.runUntil(display, laidOut, BOUND), "table never laid out");
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "shell never painted");
+    assertTrue(EventLoop.runUntil(display, laidOut, BOUND), "table never laid out");
   }
 }

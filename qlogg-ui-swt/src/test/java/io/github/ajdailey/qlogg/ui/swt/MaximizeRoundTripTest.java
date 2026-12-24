@@ -121,15 +121,19 @@ class MaximizeRoundTripTest {
           }
         };
     assertTrue(EventLoop.runUntil(display, saved, BOUND), "saved " + window.windowBounds());
-    settle();
-    assertTrue(saved.getAsBoolean(), "saved after settling " + window.windowBounds());
-    for (int cycle = 1; cycle <= 2; cycle++) {
+    // Each maximize is the marker for the unmaximize before it: the window manager delivers a
+    // late configure from the unmaximize before the maximize fills the screen.
+    for (int cycle = 1; cycle <= 3; cycle++) {
       shell.setMaximized(true);
       assertTrue(filled(shell, WIDTH, HEIGHT), "maximized, cycle " + cycle);
-      shell.setMaximized(false);
-      assertTrue(maximized(shell, false), "unmaximized, cycle " + cycle);
-      settle();
       assertTrue(saved.getAsBoolean(), "saved, cycle " + cycle + ": " + window.windowBounds());
+      if (cycle < 3) {
+        shell.setMaximized(false);
+        assertTrue(maximized(shell, false), "unmaximized, cycle " + cycle);
+        assertTrue(
+            EventLoop.runUntil(display, saved, BOUND),
+            "saved, cycle " + cycle + ": " + window.windowBounds());
+      }
     }
   }
 
@@ -156,19 +160,6 @@ class MaximizeRoundTripTest {
             Preferences.DEFAULTS);
     window.attach(controller);
     return window;
-  }
-
-  /** Dispatches events for 1 s, so a later configure can move the saved size. */
-  private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return false;
-          }
-        },
-        Duration.ofSeconds(1));
   }
 
   /**

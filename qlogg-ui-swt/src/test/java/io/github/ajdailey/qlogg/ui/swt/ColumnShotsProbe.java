@@ -170,16 +170,7 @@ class ColumnShotsProbe {
   }
 
   private void save(MainWindow window, Path file) {
-    final long until = System.nanoTime() + 700_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    EventLoop.awaitPaint(display, window.shell(), BOUND);
     Rectangle area = window.shell().getClientArea();
     Image image = new Image(display, area.width, area.height);
     GC gc = new GC(image);

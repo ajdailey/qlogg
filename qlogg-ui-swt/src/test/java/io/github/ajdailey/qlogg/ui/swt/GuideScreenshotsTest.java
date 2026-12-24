@@ -53,6 +53,7 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -290,13 +291,26 @@ class GuideScreenshotsTest {
     window.shell().forceActive();
     settle();
     // Alt+F opens File; the mnemonic opens Recently Closed.
+    final Menu closed = window.menuBar().closedMenu();
     postKeys(SWT.ALT, 'f');
-    settle();
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return closed.getParentMenu().isVisible();
+          }
+        });
     postKeys(0, 't');
-    settle();
     assertTrue(
-        window.menuBar().closedMenu().isVisible(),
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return closed.isVisible();
+              }
+            }),
         "Alt+F opened no menu; it fires only with the ibus daemon reachable");
+    settle();
     saveScreen(window.shell(), "recently-closed.png");
   }
 
@@ -425,16 +439,13 @@ class GuideScreenshotsTest {
     save(window.shell(), name);
   }
 
-  /** Runs the event loop for about half a second, so queued view updates reach the widgets. */
+  /** Drains queued view updates and paints every visible shell ({@link EventLoop#awaitPaint}). */
   private void settle() {
-    final long until = System.nanoTime() + 500_000_000L;
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
+    for (Shell shell : display.getShells()) {
+      if (shell.isVisible()) {
+        EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
+      }
+    }
   }
 
   /** Saves the newest shell other than the main window, then closes it. */

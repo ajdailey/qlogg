@@ -44,7 +44,8 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class CocoaComboListTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
+  private static final int READ_INTERVAL_MILLIS = 100;
   private static final String COCOA = "org.eclipse.swt.internal.cocoa.";
 
   /** WCAG AA contrast for normal text. */
@@ -93,32 +94,45 @@ class CocoaComboListTest {
     combo.setBounds(40, 40, 220, combo.computeSize(SWT.DEFAULT, SWT.DEFAULT).y);
     shell.open();
     shell.forceActive();
-    settle();
+    EventLoop.awaitPaint(display, shell, BOUND);
     Point at = combo.toDisplay(0, 0);
     Point size = combo.getSize();
-    Rectangle field = new Rectangle(at.x, at.y, size.x, size.y);
-    ImageData closed = capture(field);
+    final Rectangle field = new Rectangle(at.x, at.y, size.x, size.y);
+    final Rectangle titleArea = new Rectangle(8, 2, field.width - 30, field.height - 4);
+    final ImageData[] closed = {null};
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            closed[0] = capture(field);
+            return reads(closed[0], titleArea, 1);
+          }
+        },
+        BOUND);
     report.append("closed\n");
-    double title = weakestBand(closed, new Rectangle(8, 2, field.width - 30, field.height - 4));
-    save(name + "-closed", closed);
+    double title = weakestBand(closed[0], titleArea, report);
+    save(name + "-closed", closed[0]);
     final Rectangle area =
         new Rectangle(field.x - 60, field.y - 40, field.width + 120, ROW * ITEMS.length + 80);
+    final Rectangle itemsArea =
+        new Rectangle(field.x - area.x + 14, 0, field.width - 40, area.height);
     final ImageData[] open = {null};
     final long view = viewId(combo);
+    final long deadline = System.nanoTime() + BOUND.toNanos();
+    // Reads the screen until every item reads or the bound passes; timers run while the menu
+    // tracks.
     display.timerExec(
-        900,
+        READ_INTERVAL_MILLIS,
         new Runnable() {
           @Override
           public void run() {
-            open[0] = capture(area);
-            send(send(view, "menu", 0), "cancelTracking", 0);
-          }
-        });
-    display.timerExec(
-        5000,
-        new Runnable() {
-          @Override
-          public void run() {
+            ImageData data = capture(area);
+            if (!reads(data, itemsArea, ITEMS.length) && System.nanoTime() < deadline) {
+              display.timerExec(READ_INTERVAL_MILLIS, this);
+              return;
+            }
+            open[0] = data;
             send(send(view, "menu", 0), "cancelTracking", 0);
           }
         });
@@ -131,13 +145,11 @@ class CocoaComboListTest {
             return open[0] != null;
           }
         },
-        BOUND);
+        BOUND.multipliedBy(2));
     assumeTrue(open[0] != null, "the menu did not open");
     report.append("open\n");
     int bands = report.length();
-    double items =
-        weakestBand(
-            open[0], new Rectangle(field.x - area.x + 14, 0, field.width - 40, open[0].height));
+    double items = weakestBand(open[0], itemsArea, report);
     save(name + "-open", open[0]);
     assumeTrue(
         report.substring(bands).split("\n").length >= ITEMS.length,
@@ -162,7 +174,7 @@ class CocoaComboListTest {
    * Returns the lowest contrast of any text band in an area: each run of at least five rows that
    * holds ink, read as its strongest pixel against the band's most common color.
    */
-  private double weakestBand(ImageData data, Rectangle area) {
+  private double weakestBand(ImageData data, Rectangle area, StringBuilder report) {
     double min = Double.MAX_VALUE;
     int start = -1;
     for (int y = area.y; y <= area.y + area.height; y++) {
@@ -233,17 +245,15 @@ class CocoaComboListTest {
     return best;
   }
 
-  private void settle() {
-    final long until = System.nanoTime() + Duration.ofSeconds(1).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+  /** Reports whether an area holds at least {@code bands} text bands, each at 4.5 contrast. */
+  private boolean reads(ImageData data, Rectangle area, int bands) {
+    StringBuilder scratch = new StringBuilder();
+    double weakest = weakestBand(data, area, scratch);
+    int found = 0;
+    for (int i = 0; i < scratch.length(); i++) {
+      found += scratch.charAt(i) == '\n' ? 1 : 0;
+    }
+    return found >= bands && weakest >= TEXT_CONTRAST;
   }
 
   private void save(String name, ImageData data) {

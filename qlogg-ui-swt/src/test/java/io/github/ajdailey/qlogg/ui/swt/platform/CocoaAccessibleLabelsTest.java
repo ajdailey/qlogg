@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
@@ -31,7 +32,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class CocoaAccessibleLabelsTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   private Display display;
   private Shell shell;
@@ -108,11 +109,21 @@ class CocoaAccessibleLabelsTest {
         });
     shell.open();
     canvas.setFocus();
-    settle(1000);
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return display.getFocusControl() == canvas;
+              }
+            },
+            BOUND),
+        "focus in the canvas");
     long view = CocoaObjc.view(canvas);
     report.append("SWT alone: actions ").append(CocoaObjc.actionNames(view)).append('\n');
     CocoaObjc.perform(view, CocoaAccessibleLabels.SHOW_MENU);
-    settle(2000);
+    EventLoop.drain(display, BOUND);
     report.append("SWT alone: shown ").append(shown[0]).append('\n');
     shown[0] = 0;
     new CocoaAccessibleLabels().openMenuOnAction(canvas);
@@ -130,18 +141,5 @@ class CocoaAccessibleLabelsTest {
     report.append("with the action: shown ").append(shown[0]);
     CocoaObjc.save("show-menu", report);
     assertEquals(1, shown[0], report.toString());
-  }
-
-  private void settle(long millis) {
-    final long until = System.nanoTime() + Duration.ofMillis(millis).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
   }
 }

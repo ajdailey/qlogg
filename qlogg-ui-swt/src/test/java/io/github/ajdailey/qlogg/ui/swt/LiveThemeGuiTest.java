@@ -704,7 +704,8 @@ class LiveThemeGuiTest {
             return slot.window() != old;
           }
         };
-    assertFalse(EventLoop.runUntil(display, rebuilt, Duration.ofMillis(800)), "waited");
+    windows.settle();
+    assertFalse(rebuilt.getAsBoolean(), "waited");
     assertFalse(dialog.isDisposed());
     dialog.dispose();
     assertTrue(windows.await(rebuilt), "rebuilt after the dialog closed");

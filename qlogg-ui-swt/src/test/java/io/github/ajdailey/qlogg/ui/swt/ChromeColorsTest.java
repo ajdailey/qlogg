@@ -182,19 +182,13 @@ class ChromeColorsTest {
     return chrome;
   }
 
-  /** Lets GTK draw the shell, so {@link PlatformTraits#shownBackground} reads drawn pixels. */
+  /**
+   * Waits for GTK to draw the shell, so {@link PlatformTraits#shownBackground} reads drawn pixels.
+   */
   private void show() {
     shell.pack();
     shell.open();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return false;
-          }
-        },
-        Duration.ofMillis(300));
+    assertTrue(EventLoop.awaitPaint(display, shell, EventLoop.BOUND), "shell painted");
   }
 
   @Test

@@ -63,17 +63,31 @@ class GtkX11RaiseTest {
   @EnabledOnOs(OS.LINUX)
   void aTitleRewriteGivesTheServerTimeAndKeepsTheTitle() throws Exception {
     assumeTrue(gtk3OnX11(), "GTK 3 on X11");
-    Shell shell = new Shell(display, SWT.SHELL_TRIM);
+    final Shell shell = new Shell(display, SWT.SHELL_TRIM);
     shell.setText("qlogg-raise-" + System.nanoTime());
     String title = shell.getText();
     shell.setSize(300, 200);
     shell.open();
-    GtkX11Raise raise = new GtkX11Raise();
-    long window = raise.gdkWindow(shell);
-    long first = Integer.toUnsignedLong(raise.serverTime(shell, window));
-    Thread.sleep(20);
-    long second = Integer.toUnsignedLong(raise.serverTime(shell, window));
-    assertTrue(first != 0 && second > first, first + " then " + second);
+    final GtkX11Raise raise = new GtkX11Raise();
+    final long window = raise.gdkWindow(shell);
+    final long first = Integer.toUnsignedLong(raise.serverTime(shell, window));
+    final long[] second = {first};
+    // Rereads until the server's millisecond clock moves on.
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            try {
+              second[0] = Integer.toUnsignedLong(raise.serverTime(shell, window));
+            } catch (ReflectiveOperationException e) {
+              throw new AssertionError(e);
+            }
+            return second[0] != first;
+          }
+        },
+        BOUND);
+    assertTrue(first != 0 && second[0] > first, first + " then " + second[0]);
     assertEquals(title, shell.getText());
     assertTrue(raise.supported());
   }

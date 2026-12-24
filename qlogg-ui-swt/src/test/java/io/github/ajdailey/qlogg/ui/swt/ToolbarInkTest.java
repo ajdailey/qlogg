@@ -164,15 +164,7 @@ class ToolbarInkTest {
     assertEquals(bar.getBackground().getRGB(), gtk.shownBackground(bar).getRGB(), "hidden");
     shell.setSize(80, 60);
     shell.open();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return false;
-          }
-        },
-        Duration.ofMillis(300));
+    assertTrue(EventLoop.awaitPaint(display, shell, EventLoop.BOUND), "shell painted");
     Color shown = gtk.shownBackground(bar);
     assertEquals(ToolIcons.dark(bar.getBackground()), ToolIcons.dark(shown));
     shell.dispose();

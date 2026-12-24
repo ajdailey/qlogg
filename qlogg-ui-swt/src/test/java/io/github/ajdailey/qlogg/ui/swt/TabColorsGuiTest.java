@@ -292,53 +292,107 @@ class TabColorsGuiTest {
     assertTrue(faults.isEmpty(), faults.toString());
   }
 
-  private void checkPanels(String id) throws Exception {
-    Palette palette = ColorSchemes.NONE.find(id).palette();
+  private void checkPanels(final String id) throws Exception {
+    final Palette palette = ColorSchemes.NONE.find(id).palette();
     window.shell().forceActive();
     settle();
     window.shell().forceFocus();
-    settle();
-    expectGround(id + " tool bar", window.toolBar(), PANEL);
-    expectGround(id + " status bar", window.statusBar(), PANEL);
-    expectGround(id + " path field", window.pathField(), FIELD);
-    CTabFolder tabs = window.tabStrip().tabs();
-    ImageData strip = read(tabs);
-    CTabItem selected = tabs.getSelection();
-    Rectangle end = tabs.getItem(tabs.getItemCount() - 1).getBounds();
-    expect(
-        id + " strip",
-        Pixels.mode(strip, new Rectangle(end.x + end.width + 8, end.y + 3, 24, end.height - 6)),
-        rgb(palette.gutter()));
-    for (CTabItem item : tabs.getItems()) {
-      if (item != selected) {
-        Rectangle tab = inset(item.getBounds());
-        expect(id + " unselected tab", Pixels.mode(strip, tab), rgb(palette.gutter()));
-        expectText(id + " unselected tab", strip, tab, rgb(palette.text()));
-      }
-    }
+    final CTabFolder tabs = window.tabStrip().tabs();
+    final CTabItem selected = tabs.getSelection();
+    poll(
+        new Check() {
+          @Override
+          public List<String> faults() {
+            List<String> found = new ArrayList<String>();
+            expectGround(found, id + " tool bar", window.toolBar(), PANEL);
+            expectGround(found, id + " status bar", window.statusBar(), PANEL);
+            expectGround(found, id + " path field", window.pathField(), FIELD);
+            ImageData strip = read(tabs);
+            Rectangle end = tabs.getItem(tabs.getItemCount() - 1).getBounds();
+            expect(
+                found,
+                id + " strip",
+                Pixels.mode(
+                    strip, new Rectangle(end.x + end.width + 8, end.y + 3, 24, end.height - 6)),
+                rgb(palette.gutter()));
+            for (CTabItem item : tabs.getItems()) {
+              if (item != selected) {
+                Rectangle tab = inset(item.getBounds());
+                expect(
+                    found, id + " unselected tab", Pixels.mode(strip, tab), rgb(palette.gutter()));
+                expectText(found, id + " unselected tab", strip, tab, rgb(palette.text()));
+              }
+            }
+            return found;
+          }
+        });
     tabs.forceFocus();
-    settle();
-    strip = read(tabs);
-    Rectangle tab = inset(selected.getBounds());
-    expect(id + " focused selected tab", Pixels.mode(strip, tab), rgb(palette.background()));
-    expectText(id + " focused selected tab", strip, tab, rgb(palette.text()));
+    poll(
+        new Check() {
+          @Override
+          public List<String> faults() {
+            List<String> found = new ArrayList<String>();
+            ImageData strip = read(tabs);
+            Rectangle tab = inset(selected.getBounds());
+            String step = id + " focused selected tab";
+            expect(found, step, Pixels.mode(strip, tab), rgb(palette.background()));
+            expectText(found, step, strip, tab, rgb(palette.text()));
+            return found;
+          }
+        });
   }
 
-  private void expectGround(String step, Control control, RGB expected) {
+  /** One screen read's faults. */
+  private interface Check {
+    List<String> faults();
+  }
+
+  /**
+   * Repeats a check every {@link #STRIP_READ_INTERVAL} until it passes or {@link #STRIP_BOUND}
+   * passes, then records the last read's faults: nothing signals that GTK finished restyling.
+   */
+  private void poll(final Check check) {
+    final List<List<String>> last = new ArrayList<List<String>>();
+    final long[] next = new long[1];
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            long now = System.nanoTime();
+            if (!last.isEmpty() && now < next[0]) {
+              return false;
+            }
+            next[0] = now + STRIP_READ_INTERVAL.toNanos();
+            last.clear();
+            last.add(check.faults());
+            return last.get(0).isEmpty();
+          }
+        },
+        STRIP_BOUND);
+    faults.addAll(last.get(0));
+  }
+
+  private void expectGround(List<String> found, String step, Control control, RGB expected) {
     ImageData data = read(control);
-    expect(step, Pixels.mode(data, inset(new Rectangle(0, 0, data.width, data.height))), expected);
+    expect(
+        found,
+        step,
+        Pixels.mode(data, inset(new Rectangle(0, 0, data.width, data.height))),
+        expected);
   }
 
-  private void expect(String step, RGB seen, RGB expected) {
+  private void expect(List<String> found, String step, RGB seen, RGB expected) {
     if (Math.abs(seen.red - expected.red) > 2
         || Math.abs(seen.green - expected.green) > 2
         || Math.abs(seen.blue - expected.blue) > 2) {
-      faults.add(step + ": " + seen + ", expected " + expected);
+      found.add(step + ": " + seen + ", expected " + expected);
     }
   }
 
   /** Records a fault unless a pixel of the area is within {@link #TEXT_TOLERANCE} of a color. */
-  private void expectText(String step, ImageData data, Rectangle area, RGB expected) {
+  private void expectText(
+      List<String> found, String step, ImageData data, Rectangle area, RGB expected) {
     for (int y = area.y; y < Math.min(data.height, area.y + area.height); y++) {
       for (int x = area.x; x < Math.min(data.width, area.x + area.width); x++) {
         RGB seen = data.palette.getRGB(data.getPixel(x, y));
@@ -349,7 +403,7 @@ class TabColorsGuiTest {
         }
       }
     }
-    faults.add(step + ": no text near " + expected);
+    found.add(step + ": no text near " + expected);
   }
 
   private static Rectangle inset(Rectangle area) {
@@ -388,31 +442,41 @@ class TabColorsGuiTest {
   }
 
   /** Reads the view's lower right corner, below the text, which shows the scheme background. */
-  private void inspectView(String step, Canvas view, Palette palette) throws Exception {
-    view.redraw();
-    view.update();
-    settle();
-    Rectangle size = view.getClientArea();
-    int x = size.width - 24;
-    int y = size.height - 8;
-    ImageData data;
-    if (screenShowsWindows) {
-      Point at = view.toDisplay(x, y);
-      data = capture(new Rectangle(at.x, at.y, 1, 1));
-      x = 0;
-      y = 0;
-    } else {
-      data = print(view);
-    }
-    RGB seen = data.palette.getRGB(data.getPixel(x, y));
-    RGB expected =
-        new RGB(
-            palette.background().red(), palette.background().green(), palette.background().blue());
-    if (Math.abs(seen.red - expected.red) > 2
-        || Math.abs(seen.green - expected.green) > 2
-        || Math.abs(seen.blue - expected.blue) > 2) {
-      faults.add(step + ": background " + seen + ", expected " + expected);
-    }
+  private void inspectView(final String step, final Canvas view, final Palette palette)
+      throws Exception {
+    poll(
+        new Check() {
+          @Override
+          public List<String> faults() {
+            view.redraw();
+            view.update();
+            Rectangle size = view.getClientArea();
+            int x = size.width - 24;
+            int y = size.height - 8;
+            ImageData data;
+            if (screenShowsWindows) {
+              Point at = view.toDisplay(x, y);
+              data = capture(new Rectangle(at.x, at.y, 1, 1));
+              x = 0;
+              y = 0;
+            } else {
+              data = print(view);
+            }
+            List<String> found = new ArrayList<String>();
+            RGB seen = data.palette.getRGB(data.getPixel(x, y));
+            RGB expected =
+                new RGB(
+                    palette.background().red(),
+                    palette.background().green(),
+                    palette.background().blue());
+            if (Math.abs(seen.red - expected.red) > 2
+                || Math.abs(seen.green - expected.green) > 2
+                || Math.abs(seen.blue - expected.blue) > 2) {
+              found.add(step + ": background " + seen + ", expected " + expected);
+            }
+            return found;
+          }
+        });
   }
 
   /** About opened after a live switch either way is as large as its content wants. */
@@ -460,16 +524,16 @@ class TabColorsGuiTest {
     return size.x >= wanted.x && size.y >= wanted.y;
   }
 
-  /** Runs the event loop for a fixed turn: nothing signals that GTK finished restyling. */
+  /**
+   * Drains pending events and paints every visible shell ({@link EventLoop#awaitPaint}); the pixel
+   * checks poll for GTK's restyle.
+   */
   private void settle() {
-    final long end = System.nanoTime() + Duration.ofMillis(500).toNanos();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() >= end;
-          }
-        });
+    for (Shell shell : display.getShells()) {
+      if (shell.isVisible()) {
+        EventLoop.awaitPaint(display, shell, BOUND);
+      }
+    }
   }
 
   private void check(String step, boolean dark) throws Exception {

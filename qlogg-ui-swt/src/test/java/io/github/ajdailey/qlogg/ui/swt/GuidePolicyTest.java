@@ -33,15 +33,13 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The built user guide in the guide window, with remote resources added after its {@code <body>}:
  * the guide without its content security policy reaches a server on an ephemeral loopback port, and
- * the guide as built makes no request to it. Skips without a browser widget and under GTK 4.
+ * the guide as built makes no request to it before a later page without the policy does. Skips
+ * without a browser widget and under GTK 4.
  */
 @Tag("swt")
 class GuidePolicyTest {
   /** Covers a page load, the first WebView2 start on a CI runner included. */
   private static final Duration BOUND = Duration.ofSeconds(90);
-
-  /** Time a load gets to reach the server after the page loaded. */
-  private static final long SETTLE_NANOS = 2_000_000_000L;
 
   @TempDir Path temp;
 
@@ -99,10 +97,27 @@ class GuidePolicyTest {
               },
               BOUND),
           "the control guide reached the server");
-      settle();
       int control = hits.size();
       show(withRemote(guide, origin + "/guide"), "guide.html");
-      settle();
+      // A later page without the policy is the marker: its request arrives after any of the
+      // guide's.
+      show(withRemote(guide.replace(policy, ""), origin + "/marker"), "marker.html");
+      assertTrue(
+          EventLoop.runUntil(
+              display,
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  for (String hit : hits) {
+                    if (hit.startsWith("/marker/")) {
+                      return true;
+                    }
+                  }
+                  return false;
+                }
+              },
+              BOUND),
+          "the marker page reached the server");
       List<String> fromGuide = new ArrayList<String>();
       for (String hit : hits) {
         if (hit.startsWith("/guide/")) {
@@ -153,19 +168,6 @@ class GuidePolicyTest {
             },
             BOUND),
         "location " + window.location());
-  }
-
-  private void settle() {
-    final long until = System.nanoTime() + SETTLE_NANOS;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
   }
 
   /**
