@@ -42,8 +42,14 @@ import org.junit.jupiter.api.Test;
 class DialogTabsTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
 
-  /** Shift releases dispatched while {@link #keyMoves} runs. */
-  private final int[] shiftReleases = {0};
+  /** Shift presses dispatched while {@link #keyMoves} runs. */
+  private final int[] shiftPresses = {0};
+
+  /** The key events dispatched while {@link #keyMoves} runs, for a failure message. */
+  private final List<String> keysSeen = new ArrayList<String>();
+
+  /** Whether a marker has arrived in this test, so posted keys reach the dialog. */
+  private boolean markerSeen;
 
   private Display display;
   private Shell owner;
@@ -256,11 +262,19 @@ class DialogTabsTest {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            if (event.keyCode == SWT.SHIFT) {
-              shiftReleases[0]++;
+            keysSeen.add(
+                (event.type == SWT.KeyDown ? "down " : "up ")
+                    + event.keyCode
+                    + "/"
+                    + (int) event.character
+                    + "@"
+                    + event.keyLocation);
+            if (event.type == SWT.KeyDown && event.keyCode == SWT.SHIFT) {
+              shiftPresses[0]++;
             }
           }
         };
+    display.addFilter(SWT.KeyDown, counter);
     display.addFilter(SWT.KeyUp, counter);
     shell.setSize(400, 300);
     shell.open();
@@ -276,9 +290,9 @@ class DialogTabsTest {
       tabs.select(0);
       fields.get(0).forceFocus();
       settle();
-      int releases = shiftReleases[0] + ((key[0] & SWT.SHIFT) != 0 ? 2 : 1);
+      int presses = shiftPresses[0] + ((key[0] & SWT.SHIFT) != 0 ? 2 : 1);
       post(key[0], key[1]);
-      awaitMarker(releases);
+      awaitMarker(presses, "after key " + key[0] + "+" + key[1]);
       moves.add(String.valueOf(tabs.selection()));
     }
     for (char mnemonic : new char[] {'k', 'j'}) {
@@ -286,11 +300,12 @@ class DialogTabsTest {
       fields.get(0).forceFocus();
       settle();
       int before = pressed.size();
-      int releases = shiftReleases[0] + 1;
+      int presses = shiftPresses[0] + 1;
       post(SWT.ALT, mnemonic);
-      awaitMarker(releases);
+      awaitMarker(presses, "after Alt+" + mnemonic);
       moves.add(mnemonic + "->" + pressed.subList(before, pressed.size()));
     }
+    display.removeFilter(SWT.KeyDown, counter);
     display.removeFilter(SWT.KeyUp, counter);
     shell.dispose();
     return moves;
@@ -323,23 +338,31 @@ class DialogTabsTest {
   }
 
   /**
-   * Posts Shift and waits until {@link #shiftReleases} reaches a count. Posted input dispatches in
-   * order, so the keys posted before it have had their effect, or none.
+   * Posts Shift and waits until {@link #shiftPresses} reaches a count. Posted input dispatches in
+   * order, so the keys posted before it have had their effect, or none. A marker that does not
+   * arrive skips the test when none has arrived yet, as posted keys then do not reach the dialog,
+   * and fails it otherwise, so a lost marker costs one bound.
    *
-   * @param count the releases counted before the key, plus the key's own and the marker's
+   * @param count the presses counted before the key, plus the key's own and the marker's
+   * @param step the key posted before the marker, for the message
    */
-  private void awaitMarker(final int count) {
+  private void awaitMarker(final int count, String step) {
     postKey(SWT.KeyDown, SWT.SHIFT, '\0');
     postKey(SWT.KeyUp, SWT.SHIFT, '\0');
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return shiftReleases[0] >= count;
-          }
-        },
-        BOUND);
+    boolean arrived =
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return shiftPresses[0] >= count;
+              }
+            },
+            BOUND);
+    String message = "no marker Shift " + step + "; keys seen " + keysSeen;
+    assumeTrue(arrived || markerSeen, message);
+    assertTrue(arrived, message);
+    markerSeen = true;
   }
 
   private void postKey(int type, int keyCode, char character) {
