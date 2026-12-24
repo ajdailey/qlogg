@@ -406,7 +406,7 @@ public final class WindowSet implements RememberedStateHost {
         saved.maximized());
   }
 
-  private ApplicationController openWindow(WindowGeometry.Request at, boolean maximized) {
+  ApplicationController openWindow(WindowGeometry.Request at, boolean maximized) {
     if (quitting || factory == null) {
       return null;
     }
@@ -424,9 +424,10 @@ public final class WindowSet implements RememberedStateHost {
   /**
    * Moves a tab to another window, or to a new one, with its live document: the index, marks,
    * follow state, position, selection, search results, kept sets, filter, folds, tab name and
-   * encoding override go with it, and nothing is read again. The source window shows its next tab,
-   * or stays open and empty. The target window shows the tab. The settings and session save once,
-   * without the debounce. Call on the UI thread.
+   * encoding override go with it, and nothing is read again. The source window shows its next tab;
+   * once the move returns, a source left without a tab follows the last-tab rule as closing that
+   * tab would. The target window shows the tab. The settings and session save once, without the
+   * debounce. Call on the UI thread.
    *
    * <p>Nothing moves while quitting, while the tab's reload or reopen runs, when the target window
    * shows the same file (a notice says so), or when no new window could be created.
@@ -434,7 +435,8 @@ public final class WindowSet implements RememberedStateHost {
    * @param source the window the tab is in
    * @param document the tab's controller
    * @param target the window it goes to, or null for a new window
-   * @param placement the tab position in {@code target}, or the new window's corner
+   * @param placement the tab position in {@code target}, or the new window's corner; with no
+   *     corner, a move that closes the source opens the new window at the source's bounds
    * @return the window it moved to, or null when it did not move
    */
   public ApplicationController moveDocument(
@@ -457,8 +459,7 @@ public final class WindowSet implements RememberedStateHost {
     }
     ApplicationController destination = target;
     if (destination == null) {
-      destination =
-          openWindow(new WindowGeometry.Request(placement.x(), placement.y(), null, null), false);
+      destination = EmptiedWindow.openFor(this, source, placement);
       if (destination == null) {
         return null;
       }
@@ -472,6 +473,7 @@ public final class WindowSet implements RememberedStateHost {
     // Drops the debounced save the activation scheduled; this save covers it.
     saveTimer.cancel();
     flushSettings();
+    EmptiedWindow.moved(this, ui, source);
     return destination;
   }
 

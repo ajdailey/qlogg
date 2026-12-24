@@ -1245,6 +1245,11 @@ public final class ApplicationController
 
   // Last tab.
 
+  /** Applies the last-tab rule to this window after a move took its last tab. */
+  void lastTabMovedOut() {
+    closeWindowAfterLastTab();
+  }
+
   /** Closes the window once its last tab closed, when the setting asks for it. */
   private void closeWindowAfterLastTab() {
     if (documents.isEmpty() && !shuttingDown && preferences().options().closeWindowWithLastTab()) {
@@ -2393,7 +2398,8 @@ public final class ApplicationController
     remembered.rememberWindow(windowState(), view.splitPercent());
   }
 
-  private WindowState windowState() {
+  /** Returns this window's bounds and maximized state. */
+  WindowState windowState() {
     WindowGeometry.Request bounds = view.windowBounds();
     return new WindowState(
         bounds.x(), bounds.y(), bounds.width(), bounds.height(), view.windowMaximized());

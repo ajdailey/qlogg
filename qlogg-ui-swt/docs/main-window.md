@@ -125,11 +125,9 @@ Disposing the selected item makes `CTabFolder` select a neighbor and send
 document stays shown, and during `removeTab`, so the controller picks the tab
 shown after a close.
 
-Closing the last tab leaves an empty window. With
-`tabs.closeWindowWithLastTab` on, `ApplicationController.closeDocument` and
-`closeAll` then close the window, and on the last window quit through
-`WindowSet.close`. Moving the last tab to another window leaves the source
-window empty either way.
+Closing the last tab, or moving it to another window, leaves an empty window.
+With `tabs.closeWindowWithLastTab` on, the controller then closes the window,
+and on the last window quits, through `WindowSet.close`.
 
 The tab menu is one menu refilled on each call: Close, Close Others, Close to
 the Left, Close to the Right, Close All; Copy Full Path, Copy File Name, Open

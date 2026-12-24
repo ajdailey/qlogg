@@ -1370,7 +1370,8 @@ shown since opening.
 
 Closing the last tab leaves an empty window, unless
 **Close the window with its last tab** is on in Preferences; in the last window
-that quits QLogg.
+that quits QLogg. Moving a window's last tab to another window acts the same
+way ([Move a tab to another window](#move-a-tab-to-another-window)).
 
 ### Open another window
 
@@ -1408,8 +1409,12 @@ the file is not read again.
   corner at the drop point, moved onto the screen where it does not fit there.
   Under Wayland or GTK 4 the window system places it.
 - **Window > Move to New Window** or **Move to New Window** in the tab's
-  context menu moves a tab to a new window. A window left without tabs stays
-  open.
+  context menu moves a tab to a new window.
+
+Moving a window's last tab out of it acts like closing that tab: the window
+stays open and empty, or, with **Close the window with its last tab** on, the
+window closes. When that window closes, **Move to New Window** opens the new
+window where the old one was.
 
 A tab does not move into a window that already shows the same file, or while
 its file is reloading.
@@ -1457,7 +1462,7 @@ table says otherwise.
 | General | Quick find uses regular expressions | Off | Quick find patterns are regular expressions, else plain text |
 | General | Follow files when they open | Off | **View > Follow New Files** |
 | General | Follow when scrolling down past the last line | On | **View > Follow on Overscroll** |
-| General | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QLogg quits |
+| General | Close the window with its last tab | Off | Closing the last tab, or moving it to another window, closes the window; in the last window, QLogg quits |
 | General | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab you used before it, not the next tab |
 | View | Font, Size | Platform monospace font and size | [Change the log view font](#change-the-log-view-font) |
 | View | Bold, Force anti-aliasing | Off | How text is drawn |

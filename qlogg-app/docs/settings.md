@@ -171,7 +171,7 @@ continuation patterns and at least one pattern in all are allowed.
 | `monitor.pollMillis`, `monitor.watchService` | 100 to 60000 ms between checks of a file; also check on directory change events | 1000; `false` on macOS, `true` elsewhere | Tools > Preferences, File |
 | `encoding.default` | The charset detection falls back to; one that can encode | `windows-1252` | Tools > Preferences, File |
 | `session.loadLast` | `true`, `false`: a start without files restores the session | `true` | Tools > Preferences, General |
-| `tabs.closeWindowWithLastTab` | `true`, `false`: closing the last tab, or Close All, closes the window; the last window quits | `false` | Tools > Preferences, General |
+| `tabs.closeWindowWithLastTab` | `true`, `false`: closing the last tab, Close All, or moving the last tab to another window closes the window; the last window quits | `false` | Tools > Preferences, General |
 | `tabs.closeShowsLastUsed` | `true`, `false`: closing the shown tab shows the most recently shown open tab, else the one after it | `false` | Tools > Preferences, General |
 | `shortcut.<COMMAND>.count`, `.N` | Key bindings that replace a command's defaults: `window` or `view`, then the keys | none | Tools > Preferences, Shortcuts |
 | `window.x`, `.y`, `.width`, `.height`, `.maximized`, `.split` | Normal bounds, maximized state and split of the window used last (see below) | none | Window close and quit |

@@ -42,6 +42,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Several main windows over one {@link WindowSet}, the handoff target and the Help items. */
 class WindowSetTest {
@@ -499,6 +501,24 @@ class WindowSetTest {
     openIn(first, log("e.log"));
     first.execute(CommandId.CLOSE_ALL);
     assertTrue(set.isQuitting(), "the last window quits");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aTabMovedOutOfItsWindowFollowsTheRuleAsAClose(boolean option) throws Exception {
+    first.setOptions(first.preferences().options().withCloseWindowWithLastTab(option));
+    first.execute(CommandId.NEW_WINDOW);
+    final ApplicationController second = set.windows().get(1);
+    openIn(second, log("a.log"));
+    DocumentController moved = second.activeDocument();
+    assertSame(
+        first, set.moveDocument(second, moved, first, new WindowSet.Placement(0, null, null)));
+    ui.runPending();
+    assertEquals(List.of(moved), first.documents());
+    assertFalse(set.isQuitting());
+    assertTrue(second.documents().isEmpty());
+    assertEquals(option ? List.of(first) : List.of(first, second), set.windows());
+    assertEquals(option, views.get(1).hidden);
   }
 
   @Test

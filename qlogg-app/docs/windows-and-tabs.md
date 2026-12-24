@@ -180,9 +180,10 @@ names. Listeners get `documentOpened` (with the tab's index), `documentClosed`,
 - `closeAll`, `closeOthers` and `closeSide` close the shown tab last, so no
   other tab is shown, and its views built, on the way. `closeOthers` and
   `closeSide` show their kept tab before that close, under either setting.
-- Closing the last tab, or Close All, leaves an empty window. With
-  `tabs.closeWindowWithLastTab` on, the window closes through `closeWindow`, so
-  the last window quits. Close All in an empty window does nothing.
+- Closing the last tab, Close All, or moving the last tab out leaves an empty
+  window. With `tabs.closeWindowWithLastTab` on, the window closes through
+  `closeWindow`, so the last window quits. Close All in an empty window does
+  nothing.
 - Closing a file tab closes its filter tabs; closing a filter tab moves its
   children under its parent
   ([Filter tabs](filter-tabs.md#chains-and-closing)).
@@ -249,8 +250,14 @@ move as they are; nothing is reopened.
   (`ApplicationListener.documentMovedOut`), cancels its quick find, dropping a
   result already posted, and drops it from the search across files. The target
   inserts it (`documentMovedIn`) with its Rename Tab name and shows it.
-- A window left with no tab stays open, even with
-  `tabs.closeWindowWithLastTab` on.
+- A source left with no tab follows the last-tab rule as a close of that tab
+  (`EmptiedWindow`): open and empty, or closed with
+  `tabs.closeWindowWithLastTab` on. The rule is posted to the UI thread, so it
+  runs after the move returns and the target shows the tab; it is skipped when
+  the source has left the set or a tab moved back first.
+- Move to New Window, which has no drop point, opens the new window at the
+  source's bounds and maximized state when the move closes the source; with
+  tabs left in the source, the window system places it.
 - The settings and session save once, without the debounce.
 - Nothing moves while quitting, during the tab's reload or reopen, or into a
   window that shows the same file (a notice says so).
