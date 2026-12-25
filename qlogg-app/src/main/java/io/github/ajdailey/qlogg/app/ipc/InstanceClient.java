@@ -20,6 +20,11 @@ import org.slf4j.LoggerFactory;
  * and sends the files. Blocking; the launcher calls it before the Display exists. A client that
  * receives anything but a valid proof sends nothing further, so no file reaches a process that does
  * not hold the token. An endpoint {@link EndpointFile} refuses is waited on as a missing one is.
+ *
+ * <p>An exchange that fails before the client has written {@code END}, other than by a wrong proof
+ * or the deadline, runs once more on a new connection to the same endpoint within the same
+ * deadline. The primary takes a request only at {@code END}, so the second attempt cannot open a
+ * file twice. A failure after {@code END} is not retried: the primary may have taken the files.
  */
 public final class InstanceClient {
   /**
@@ -92,18 +97,46 @@ public final class InstanceClient {
     } catch (IOException e) {
       throw new HandoffFailedException(e, null);
     }
+    Protocol.warm();
+    long deadline = System.nanoTime() + bound.toNanos();
     try {
-      exchange(endpoint, files, follow, bound);
+      exchange(endpoint, files, follow, deadline);
+    } catch (Unsent e) {
+      if (System.nanoTime() - deadline >= 0) {
+        throw new HandoffFailedException(e, id(endpoint));
+      }
+      LOG.info(
+          "Handoff failed before the request was complete; trying once more: {}",
+          LogText.oneLine(e.getMessage()));
+      try {
+        exchange(endpoint, files, follow, deadline);
+      } catch (IOException again) {
+        throw new HandoffFailedException(again, id(endpoint));
+      }
     } catch (IOException e) {
       throw new HandoffFailedException(e, id(endpoint));
     }
   }
 
-  /** Authenticates and sends the files over one connection. */
+  /** A failed exchange in which the primary read no {@code END}, so it took nothing. */
+  private static final class Unsent extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    private Unsent(IOException cause) {
+      super(cause.getMessage(), cause);
+    }
+  }
+
+  /**
+   * Authenticates and sends the files over one connection.
+   *
+   * @throws Unsent when the exchange failed before {@code END} was written, other than by a wrong
+   *     proof
+   */
   private static void exchange(
-      Endpoint endpoint, List<FileRequest> files, boolean follow, Duration bound)
+      Endpoint endpoint, List<FileRequest> files, boolean follow, long deadline)
       throws IOException {
-    long deadline = System.nanoTime() + bound.toNanos();
+    boolean retryable = true;
     try (LineChannel line = LineChannel.connect(endpoint.port(), CONNECT_BOUND, deadline)) {
       byte[] nonceC = Protocol.secret();
       line.writeLine(Protocol.HELLO + Protocol.encode(nonceC));
@@ -112,14 +145,12 @@ public final class InstanceClient {
           proof.startsWith(Protocol.PROOF)
               ? proof.substring(Protocol.PROOF.length()).split(" ", -1)
               : new String[0];
-      if (parts.length != 2) {
-        throw new IOException("The listener did not prove the token");
-      }
-      byte[] nonceS = Protocol.decode(parts[0]);
+      byte[] nonceS = parts.length == 2 ? Protocol.decode(parts[0]) : new byte[0];
       if (nonceS.length != Protocol.SECRET_BYTES
           || !Protocol.matches(
               Protocol.proof(endpoint.token(), "server", nonceC, nonceS),
               Protocol.decode(parts[1]))) {
+        retryable = false;
         throw new IOException("The listener did not prove the token");
       }
       line.writeLine(
@@ -137,10 +168,13 @@ public final class InstanceClient {
                 + file.line());
       }
       line.writeLine(Protocol.END);
+      retryable = false;
       String reply = line.readLine();
       if (!Protocol.OK.equals(reply)) {
         throw new IOException("The primary instance refused the files");
       }
+    } catch (IOException e) {
+      throw retryable ? new Unsent(e) : e;
     }
   }
 

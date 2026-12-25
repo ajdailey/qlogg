@@ -88,7 +88,11 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
 
 `start` accepts on a `qlogg-ipc-` thread and serves each connection on its own,
 at most 4 at once; a launch past that waits in the socket backlog of 128.
-Authentication and the request are read within 5 s.
+Authentication and the request are read within 20 s of the accept
+(`InstanceServer.EXCHANGE_BOUND`), long enough for a launch or primary stalled
+by paging. A request is taken only once its `END` is read. A launch queued
+behind 4 connections that stall waits up to 20 s for a slot; behind 8 or more,
+its 35 s deadline can end first.
 
 Until `deliverTo` names the `Receiver`, an authenticated request stays on its
 open connection, unanswered. `deliverTo` does not block. The held requests go
@@ -112,8 +116,11 @@ before `Workers.close`, which waits for the accept thread.
 ## Handing off
 
 `InstanceClient.handOff` reads the endpoint, waiting up to 2 s while it is
-missing or refused, connects within 1 s and runs the exchange within 35 s. The
-35 s bound outlasts the 30 s hold, so the client reads the `ERR`.
+missing or refused, runs `Protocol.warm` (the first `SecureRandom` and HMAC
+use measured up to 1.6 s on a loaded host), connects within 1 s and runs the
+exchange within 35 s (`InstanceClient.EXCHANGE_BOUND`). That bound outlasts
+the 30 s hold and the server's 20 s exchange bound, so the client reads the
+`ERR`.
 
 ```text
 C: QLOGG 1 HELLO nonceC
@@ -141,6 +148,11 @@ S: OK | ERR
   discards the `ERR` before the client reads it.
 - A launch naming more than 256 files is not handed off; it opens its own
   window.
+- An exchange that fails before the client has written `END` runs once more on
+  a new connection to the same endpoint, within the same deadline, with one
+  INFO line. A wrong proof or the deadline ends the handoff without a retry,
+  and so does a failure after `END`, since the primary may have taken the
+  files.
 - A failed step throws `HandoffFailedException`, whose `endpointId` names the
   endpoint the handoff read (null when it read none), or
   `HandoffConfigurationException`. The launcher then waits for a successor

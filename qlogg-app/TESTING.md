@@ -223,9 +223,9 @@ java -Duser.language=en -Duser.country=XA \
 
 | Class | Guards |
 |---|---|
-| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints (the 2 s wait) and the endpoint `HandoffFailedException` names, concurrent launches up to `MAX_CONNECTIONS`, held launches, close, the `rw-------` endpoint, a killed child JVM (`ClaimMain`) releasing the lock |
+| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints (the 2 s wait) and the endpoint `HandoffFailedException` names, concurrent launches up to `MAX_CONNECTIONS`, held launches, one retry of an exchange dropped before `END` taken once and none after `END`, close, the `rw-------` endpoint, a killed child JVM (`ClaimMain`) releasing the lock |
 | `EndpointFileTest` | Endpoint file checks: owner-only permissions, links, directories, other owners, a missing endpoint; Windows ACL entries (skipped where group names are localized) |
-| `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`, `MAX_CONNECTIONS`), then a launch served. The closed connection is the refusal, not the 5 s deadline |
+| `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`, `MAX_CONNECTIONS`), then a launch served; a request without `END` not taken. The closed connection is the refusal, not the 20 s deadline. A peer stalled 6 s after `PROOF` is still taken (regression: a paged-out launch broke the exchange at a 5 s bound) |
 | `InstanceServerInterruptTest` | An interrupt ending the accept loop and refusing a held handoff, with the flag still set |
 | `HeldLockTest` | Closing one of two `InstanceServer`s leaving the other's lock file rejected by `SafePaths.logPath` |
 | `SessionLockTest` | `SessionLock` held by a child JVM (`SessionLockMain`) refused here until the child ends, and refused to a child while held here; a second acquire in the JVM null until close, a second close harmless; the lock file rejected by `SafePaths.logPath`; a missing per-user directory created, a missing explicit one failing |

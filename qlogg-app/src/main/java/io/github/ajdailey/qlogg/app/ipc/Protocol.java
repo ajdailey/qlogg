@@ -5,6 +5,7 @@ import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -47,6 +48,8 @@ final class Protocol {
   static final String OK = "OK";
   static final String ERR = "ERR";
 
+  private static final String ALGORITHM = "HmacSHA256";
+
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private Protocol() {}
@@ -60,6 +63,23 @@ final class Protocol {
     byte[] bytes = new byte[SECRET_BYTES];
     RANDOM.nextBytes(bytes);
     return bytes;
+  }
+
+  /**
+   * Loads and seeds the classes behind {@link #secret} and {@link #proof}; their first use measured
+   * up to 1.6 s on a loaded host. The bytes and key it uses are cleared and discarded.
+   */
+  static void warm() {
+    byte[] key = secret();
+    try {
+      Mac mac = Mac.getInstance(ALGORITHM);
+      mac.init(new SecretKeySpec(key, ALGORITHM));
+      mac.doFinal();
+    } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+      throw new IllegalStateException("HmacSHA256 is unavailable", e);
+    } finally {
+      Arrays.fill(key, (byte) 0);
+    }
   }
 
   static String encode(byte[] bytes) {
@@ -90,8 +110,8 @@ final class Protocol {
    */
   static byte[] proof(byte[] token, String label, byte[] first, byte[] second) {
     try {
-      Mac mac = Mac.getInstance("HmacSHA256");
-      mac.init(new SecretKeySpec(token, "HmacSHA256"));
+      Mac mac = Mac.getInstance(ALGORITHM);
+      mac.init(new SecretKeySpec(token, ALGORITHM));
       mac.update(label.getBytes(StandardCharsets.US_ASCII));
       mac.update(first);
       mac.update(second);

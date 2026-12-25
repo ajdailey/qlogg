@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -494,6 +496,136 @@ class HandoffTest {
   @Test
   void theClientOutlastsTheHoldSoItReadsTheRefusal() {
     assertTrue(InstanceClient.EXCHANGE_BOUND.compareTo(InstanceServer.WINDOW_BOUND) > 0);
+    assertTrue(InstanceClient.EXCHANGE_BOUND.compareTo(InstanceServer.EXCHANGE_BOUND) > 0);
+  }
+
+  /** Copies {@code from} to {@code to} until either ends, then closes both. */
+  private static Runnable pump(final SocketChannel from, final SocketChannel to) {
+    return new Runnable() {
+      @Override
+      public void run() {
+        ByteBuffer buffer = ByteBuffer.allocate(4096);
+        try {
+          while (from.read(buffer) >= 0) {
+            buffer.flip();
+            while (buffer.hasRemaining()) {
+              to.write(buffer);
+            }
+            buffer.clear();
+          }
+        } catch (IOException e) {
+          // The other pump closed the channels.
+        } finally {
+          closeQuietly(from);
+          closeQuietly(to);
+        }
+      }
+    };
+  }
+
+  private static void closeQuietly(SocketChannel channel) {
+    try {
+      channel.close();
+    } catch (IOException e) {
+      // Closing a relay channel at the end of a test.
+    }
+  }
+
+  /**
+   * A first exchange the primary's side drops before END, here a relay that closes the connection
+   * after HELLO, is tried once more and the primary takes the launch once.
+   */
+  @Test
+  void anExchangeDroppedBeforeEndIsRetriedAndTakenOnce() throws Exception {
+    startPrimary();
+    final Endpoint real = Endpoint.read(temp);
+    final List<String> seen = new CopyOnWriteArrayList<String>();
+    try (ServerSocketChannel relay = ServerSocketChannel.open()) {
+      relay.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+      int port = ((InetSocketAddress) relay.getLocalAddress()).getPort();
+      new Endpoint(port, real.token()).write(temp);
+      workers.start(
+          Workers.Kind.IPC,
+          new Runnable() {
+            @Override
+            public void run() {
+              try {
+                try (LineChannel first =
+                    LineChannel.accepted(relay.accept(), System.nanoTime() + BOUND.toNanos())) {
+                  seen.add(first.readLine());
+                }
+                SocketChannel launch = relay.accept();
+                SocketChannel primary =
+                    SocketChannel.open(
+                        new InetSocketAddress(InetAddress.getLoopbackAddress(), real.port()));
+                seen.add("relayed");
+                workers.start(Workers.Kind.IPC, pump(primary, launch));
+                pump(launch, primary).run();
+              } catch (IOException e) {
+                seen.add("relay failed: " + e.getMessage());
+              }
+            }
+          });
+      List<FileRequest> sent = files("retried.log");
+      InstanceClient.handOff(temp, sent, false);
+      assertEquals(2, seen.size(), seen.toString());
+      assertTrue(seen.get(0).startsWith(Protocol.HELLO), seen.toString());
+      assertEquals("relayed", seen.get(1));
+      real.write(temp);
+      List<FileRequest> marker = files("marker.log");
+      InstanceClient.handOff(temp, marker, false);
+      assertEquals(List.of(sent, marker), received);
+    }
+  }
+
+  /** An exchange that fails after the client wrote END is not tried again. */
+  @Test
+  void anExchangeFailedAfterEndIsNotRetried() throws Exception {
+    final byte[] token = Protocol.secret();
+    final List<String> seen = new CopyOnWriteArrayList<String>();
+    try (ServerSocketChannel fake = ServerSocketChannel.open()) {
+      fake.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+      int port = ((InetSocketAddress) fake.getLocalAddress()).getPort();
+      new Endpoint(port, token).write(temp);
+      workers.start(
+          Workers.Kind.IPC,
+          new Runnable() {
+            @Override
+            public void run() {
+              try (LineChannel line =
+                  LineChannel.accepted(fake.accept(), System.nanoTime() + BOUND.toNanos())) {
+                String hello = line.readLine();
+                byte[] nonceC = Protocol.decode(hello.substring(Protocol.HELLO.length()));
+                byte[] nonceS = Protocol.secret();
+                line.writeLine(
+                    Protocol.PROOF
+                        + Protocol.encode(nonceS)
+                        + " "
+                        + Protocol.encode(Protocol.proof(token, "server", nonceC, nonceS)));
+                String next = line.readLine();
+                while (!Protocol.END.equals(next)) {
+                  next = line.readLine();
+                }
+                seen.add(next);
+              } catch (IOException e) {
+                seen.add("fake failed: " + e.getMessage());
+              }
+            }
+          });
+      assertThrows(
+          HandoffFailedException.class,
+          new Executable() {
+            @Override
+            public void execute() throws Throwable {
+              InstanceClient.handOff(temp, files("once.log"), false);
+            }
+          });
+      assertEquals(List.of(Protocol.END), seen);
+      // A retry connects before handOff returns, so its connection would wait in the backlog.
+      fake.configureBlocking(false);
+      assertNull(fake.accept());
+    }
+    assertTrue(received.isEmpty());
   }
 
   @Test

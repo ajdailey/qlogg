@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,6 +22,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,8 +36,13 @@ import org.junit.jupiter.api.io.TempDir;
  * read {@code OK} or {@code ERR}, so a closed connection is the server's refusal, not its deadline.
  */
 class HandoffLimitsTest {
-  /** Bounds every read of a {@link Peer}. */
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  /**
+   * Bounds every read of a {@link Peer}; outlasts the server's, so a dropped peer reads the close.
+   */
+  private static final Duration BOUND = InstanceServer.EXCHANGE_BOUND.plusSeconds(30);
+
+  /** A stall past the 5 s exchange bound that dropped a paged-out launch. */
+  private static final Duration STALL = Duration.ofSeconds(6);
 
   /** Path bytes whose {@code OPEN} line with a two-digit line number is exactly the line limit. */
   private static final int LONG_PATH_BYTES = (Protocol.MAX_LINE - 8) / 4 * 3;
@@ -273,6 +281,42 @@ class HandoffLimitsTest {
     assertTheNextLaunchIsServed();
   }
 
+  /** A launch stalled after PROOF past 5 s and within the exchange bound is still taken. */
+  @Test
+  void aPeerStalledAfterProofWithinTheExchangeBoundIsTaken() throws Exception {
+    assertTrue(STALL.compareTo(InstanceServer.EXCHANGE_BOUND) < 0);
+    CountDownLatch neverReleased = new CountDownLatch(1);
+    Endpoint endpoint = Endpoint.read(temp);
+    Path path = temp.resolve("stalled.log");
+    try (Peer peer = new Peer(endpoint.port())) {
+      byte[] nonceC = Protocol.secret();
+      peer.send(ascii(Protocol.HELLO + Protocol.encode(nonceC) + "\n"));
+      String proof = peer.readLine();
+      assertNotNull(proof);
+      assertFalse(neverReleased.await(STALL.toMillis(), TimeUnit.MILLISECONDS));
+      byte[] nonceS = Protocol.decode(proof.substring(Protocol.PROOF.length()).split(" ")[0]);
+      byte[] auth = Protocol.proof(endpoint.token(), "client", nonceS, nonceC);
+      peer.send(ascii(Protocol.AUTH + Protocol.encode(auth) + "\n"));
+      peer.send(followAndEnd(lines(List.of(openLine(path, 0)))));
+      assertEquals(Protocol.OK, peer.readLine());
+    }
+    assertEquals(List.of(List.of(new FileRequest(path, 0))), received);
+  }
+
+  /** A well-formed request whose connection ends before END is not taken. */
+  @Test
+  void aRequestWithoutEndIsNotTaken() throws Exception {
+    Endpoint endpoint = Endpoint.read(temp);
+    try (Peer peer = new Peer(endpoint.port())) {
+      peer.authenticate(endpoint.token());
+      peer.send(lines(List.of(Protocol.FOLLOW + "0", openLine(temp.resolve("unended.log"), 0))));
+      peer.socket.shutdownOutput();
+      assertNull(peer.readLine());
+    }
+    assertTrue(received.isEmpty(), received.toString());
+    assertTheNextLaunchIsServed();
+  }
+
   /** A malformed FOLLOW line is refused after the rest of the request is read. */
   @Test
   void aMalformedLineIsRefusedAfterTheRestOfTheRequest() throws Exception {
@@ -302,8 +346,8 @@ class HandoffLimitsTest {
 
   /**
    * Peers that connect and send nothing hold every slot, so a launch waits in the backlog and ends
-   * in its own 1 s bound, well inside the 5 s the server gives each peer. The server then closes
-   * each silent peer without a reply and serves the next launch.
+   * in its own 1 s bound, well inside the {@link InstanceServer#EXCHANGE_BOUND} the server gives
+   * each peer. The server then closes each silent peer without a reply and serves the next launch.
    */
   @Test
   void silentPeersHoldingEverySlotAreClosedAndTheNextLaunchIsServed() throws Exception {
