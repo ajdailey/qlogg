@@ -84,8 +84,9 @@ import org.slf4j.LoggerFactory;
  * UiFailures} too; when the quit it runs throws, the loop ends at once. After that quit, unless it
  * threw, the {@link ExitNotice} shows the error and the crash file. A primary with the debug log
  * file attached deletes other processes' old log files on a lifecycle worker ({@link
- * FileLog#prune}). The loop ends when every window is disposed, then the Display is disposed and
- * {@link #run} returns.
+ * FileLog#prune}). The loop ends when every window is disposed. Then {@link
+ * MainWindow#awaitClosedBrowsers} lets closed guide browsers finish their first page, the Display
+ * is disposed and {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -255,6 +256,7 @@ final class Gui {
       }
       workers.close();
       if (display != null) {
+        MainWindow.awaitClosedBrowsers(display);
         display.dispose();
       }
       releaseSession();

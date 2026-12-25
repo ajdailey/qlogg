@@ -56,6 +56,7 @@ class GuidePolicyTest {
 
   @AfterEach
   void close() {
+    MainWindow.awaitClosedBrowsers(display);
     display.dispose();
   }
 

@@ -2412,6 +2412,18 @@ public final class MainWindow implements MainView, ApplicationListener {
   }
 
   /**
+   * Dispatches events until every closed guide browser still loading its first page is disposed
+   * ({@link BrowserRetirement}): after its first {@code completed} event, or at most {@link
+   * BrowserRetirement#BOUND_MILLIS} after it closed. Call on the Display's thread before disposing
+   * the Display.
+   *
+   * @param display the Display
+   */
+  public static void awaitClosedBrowsers(Display display) {
+    BrowserRetirement.drain(display);
+  }
+
+  /**
    * Creates a hidden top-level shell with the application icons, which a message box shown when no
    * main window is open takes. Disposing the shell disposes the icons.
    *

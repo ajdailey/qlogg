@@ -28,7 +28,7 @@ classes never see them.
 | The string `os.name` only in `core.util.os` (`osNameOnlyInTheOsSeam`); no `OsTraits.current()` in `app.controller` | Operating system checks go through `OsTraits`, and tests choose the system; the check reads each class file's constant pool, since ArchUnit does not see call arguments |
 | `ui.swt.TextGrid` does not depend on SWT | Column geometry and hit testing test without a display |
 | A code unit that creates a `Shell` with an owning `Shell` calls `DialogColors.apply` (`ownedShellsTakeDialogColors`) | A dialog built without `Dialogs.shell` still takes the dark win32 dialog colors |
-| A code unit that creates a `Shell` other than `MainWindow`'s top-level shells (the main window's, and `iconShell`'s for the exit message box) calls `Dialogs.inheritIcons` (`ownedShellsInheritIcons`) | Every dialog and tool window carries the main window's icons |
+| A code unit that creates a `Shell` other than `MainWindow`'s top-level shells (the main window's, and `iconShell`'s for the exit message box and `BrowserRetirement`) calls `Dialogs.inheritIcons` (`ownedShellsInheritIcons`) | Every dialog and tool window carries the main window's icons |
 | No `setImage` on an `Item` or a `Button` outside `ToolIcons`, except `TabStrip`, `TabList` (tab dots) and `NativeCellImages` (`iconsOnlyThroughToolIcons`) | An icon takes the ink for the background it shows on |
 | A native `TabFolder` is created only in `ui.swt.platform` (`tabFoldersOnlyThroughDialogTabs`) | A dialog takes its folder from `PlatformTraits.dialogTabs`, dark after a dark win32 start |
 | A `List` is created only in `Dialogs.list` (`listsOnlyThroughDialogs`) | Every list takes its style and any per-platform handling there |

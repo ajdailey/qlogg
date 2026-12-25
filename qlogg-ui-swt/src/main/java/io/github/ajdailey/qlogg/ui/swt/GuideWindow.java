@@ -19,6 +19,8 @@ import org.eclipse.swt.browser.ProgressEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +39,10 @@ import org.slf4j.LoggerFactory;
  * <p>A bound that expires while this window's own browser or shell call is on the stack closes the
  * window after that call returns: on Cocoa an SWT timer runs inside any nested run loop a native
  * call spins, which would dispose the browser inside its own call.
+ *
+ * <p>Disposing the window, or its main window or Display, before the browser's first {@code
+ * completed} event hands the browser to {@link BrowserRetirement}, which disposes it after that
+ * event or its bound.
  */
 final class GuideWindow {
   private static final Logger LOG = LoggerFactory.getLogger(GuideWindow.class);
@@ -58,12 +64,14 @@ final class GuideWindow {
       };
 
   private final Shell shell;
+  private final UiDispatcher ui;
   private final Consumer<Path> fallback;
   private final LoadBound bound;
   private final Browser browser;
   private Path file;
   private String location;
   private boolean completed;
+  private boolean created;
   private boolean failed;
   private int calls;
   private String deferredFailure;
@@ -74,9 +82,10 @@ final class GuideWindow {
     this.browser = browser;
     this.file = file;
     this.fallback = fallback;
+    this.ui = new SwtUiDispatcher(shell.getDisplay());
     this.bound =
         new LoadBound(
-            new SwtUiDispatcher(shell.getDisplay()),
+            ui,
             boundMillis,
             new Runnable() {
               @Override
@@ -143,6 +152,7 @@ final class GuideWindow {
         browser.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
         browser.setJavascriptEnabled(false);
         window.listen();
+        window.retireOnDispose();
         Composite buttons = Dialogs.buttonRow(shell, 1);
         Button close = Dialogs.button(buttons, UiText.BUTTON_CLOSE.text(), Dialogs.closer(shell));
         shell.setDefaultButton(close);
@@ -186,7 +196,26 @@ final class GuideWindow {
           @Override
           public void completed(ProgressEvent event) {
             completed = true;
+            created = true;
             settle();
+          }
+        });
+  }
+
+  /**
+   * Hands a browser whose first page has not loaded to {@link BrowserRetirement} when the shell is
+   * disposed, by {@link #fail} or with its main window or Display. The shell's {@code Dispose}
+   * event runs before its children are released.
+   */
+  private void retireOnDispose() {
+    shell.addListener(
+        SWT.Dispose,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (!created && !browser.isDisposed()) {
+              BrowserRetirement.of(shell.getDisplay()).hold(browser, ui);
+            }
           }
         });
   }
@@ -333,6 +362,24 @@ final class GuideWindow {
    */
   boolean loaded() {
     return completed && location != null && location.startsWith("file:");
+  }
+
+  /**
+   * Reports whether the browser's first page loaded.
+   *
+   * @return true after the first {@code completed} event
+   */
+  boolean created() {
+    return created;
+  }
+
+  /**
+   * Returns the browser control.
+   *
+   * @return the browser
+   */
+  Browser browser() {
+    return browser;
   }
 
   /**

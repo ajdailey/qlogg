@@ -201,6 +201,32 @@ or shell calls closes the window after that call returns: on cocoa an SWT
 timer runs inside any nested run loop a native call spins. A second User Guide
 reloads the page, restarts the bound and activates the window.
 
+### Browser lifetime
+
+A closed guide window's `Browser` is disposed after its first `completed`
+event or a bound. When the `GuideWindow` shell is disposed before that event
+(Close, any fallback path above, its main window closing or rebuilding), the
+shell's `Dispose` listener, which runs before its children are released, hands
+the browser to `BrowserRetirement`:
+
+- The browser moves to a hidden shell from `MainWindow.iconShell`, one per
+  Display, that is never opened, so the window closes at once.
+- It is disposed after its first `completed` event, or 60 s after the move
+  without one (`BrowserRetirement.BOUND_MILLIS`). The hidden shell is disposed
+  with its last browser.
+- Quit calls `MainWindow.awaitClosedBrowsers` before disposing the Display: it
+  dispatches events until no browser is held, so quit waits at most the bound
+  after the last window closes.
+- A window closed by the Display's own dispose, as after a quit that threw,
+  disposes its browser at once.
+
+SWT's Edge creates the WebView2 controller after the `Browser` constructor
+returns and adds the listener that closes it once the controller exists. A
+dispose before then reaches `DestroyWindow` on the window WebView2 is still
+building on, which held the UI thread past 120 s on a Windows CI runner. The
+rule applies on every platform; elsewhere it costs a hidden browser until its
+first page loads.
+
 Under GTK 4 no `Browser` is created; see [../README.md](../README.md#gtk-4).
 
 ## Tool windows

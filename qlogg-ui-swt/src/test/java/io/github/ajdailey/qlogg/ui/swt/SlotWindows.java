@@ -181,5 +181,6 @@ final class SlotWindows implements AutoCloseable {
         },
         BOUND);
     workers.close();
+    MainWindow.awaitClosedBrowsers(display);
   }
 }

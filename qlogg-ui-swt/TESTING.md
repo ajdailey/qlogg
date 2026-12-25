@@ -32,6 +32,11 @@ a display; the untagged classes run without one. Module overview:
   without it `GuidePolicyTest` skips and `HelpItemsTest` and `LiveThemeGuiTest`
   pass without opening a guide window. The Linux `test` CI jobs and the build
   image install it.
+- A test that may close a guide window before its first page loads calls
+  `MainWindow.awaitClosedBrowsers` before disposing the Display, as quit does
+  (`HelpItemsTest`, `GuidePolicyTest`, `SlotWindows.close`). `LiveThemeGuiTest`
+  waits for the guide's first page before the rebuild, because a held browser's
+  hidden shell would change its shell count.
 - The root POM sets `XDG_CONFIG_DIRS` to the test classes' `gtk-config`, whose
   `settings.ini` names Adwaita for GTK 3 and GTK 4. Ubuntu's default names Yaru,
   which the CI runner lacks, and a missing theme keeps native controls light
@@ -177,6 +182,7 @@ does not show the window.
 | `TimestampsGuiTest` | The time and position fields, Go to Time, Time Offset, the format editor and Time Zone accepting and refusing input |
 | `TimeSpreadGuiTest` | Overview bar Time Spread pixels in both modes, the disorder color, the dark palette, Off; the cascade as a radio group |
 | `HelpItemsTest` | Debug Log File, the WARN marker and Show Log, Help > User Guide or its fallback, `GuideWindow`'s allowed locations, About and Preferences without an application menu, WebView2 startup failures, a browser failure while the guide window is open taking the fallback once, the guide fallback launching through the window's `RecordingPrograms` and naming the file in a notice. It reads the location from the `changed` event, never `Browser.getUrl`, which blocks on a WebView2 still starting |
+| `BrowserRetirementTest` | A guide window closed in the event that created its browser: Close, `GuideWindow.fail` and the main window's dispose each leave the browser in the hidden shell until its first `completed` event, and the hidden shell goes with it; a browser whose page never loads is disposed at the bound and `MainWindow.awaitClosedBrowsers` returns. Skips without a browser widget and under GTK 4. Regression: a dispose while WebView2 still built its controller held `DestroyWindow` past 120 s on a Windows CI runner |
 | `GuidePolicyTest` | The built guide making no remote request before a later page without the policy does, and reaching a loopback server with its policy meta removed. Skips without a browser widget and under GTK 4 |
 | `PreferencesAndMenusTest` | Apply keeping settings changed elsewhere and writing only the changed box, each tab's controls, zoom in place, the Encoding, Favorites and Recent Files menus, the shortcut editor updating the same menu item and an open Keyboard Shortcuts window, live theme choice, dialog modality and icons; the dialog under 1024 px wide, GTK 4 included (regression: wrapping notes measured on one line opened it 1030 px wide) |
 | `KeyCaptureSurfaceTest` | No menu bar item or macOS application menu item holding an accelerator while the Preferences key field has focus, a second `applicationMenuItems` call included, and each key back after focus leaves and after the dialog closes; on GTK and win32 a posted `Ctrl+S` shown in the field with Focus Search not run. Regression: on macOS the menu bar took `Cmd+S` and the command ran |

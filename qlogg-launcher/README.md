@@ -181,8 +181,11 @@ caller's batch line keeps the pipe open until QLogg exits
    (see [UI-thread failures](#ui-thread-failures)).
 10. Runs the event loop (`Gui.loop`) until every window is disposed, or until
     a quit `UiFailures` ran throws. After a `UiFailures` quit that did not
-    throw it shows the exit message box. Then it disposes the Display and
-    returns.
+    throw it shows the exit message box. Then
+    `MainWindow.awaitClosedBrowsers` waits for closed guide browsers to finish
+    their first page, at most 60 s
+    ([Browser lifetime](../qlogg-ui-swt/docs/dialogs.md#browser-lifetime)),
+    and it disposes the Display and returns.
 
 The instance saves the tab list only when it holds the session lock and
 restored the session; `-m` never takes the lock. New Window goes through the

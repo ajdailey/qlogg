@@ -189,6 +189,7 @@ class HelpItemsTest {
             return window.shell().isDisposed();
           }
         });
+    MainWindow.awaitClosedBrowsers(display);
     display.dispose();
     assertTrue(failures.isEmpty(), failures.toString());
   }

@@ -410,6 +410,19 @@ class LiveThemeGuiTest {
     slot.showFolderSearch();
     // WebKitGTK 6.0 aborts the JVM under GTK 4 (NoticeGuideDisplay).
     boolean guide = !Gtk4.active() && slot.window().showGuideAt(guideFile, null);
+    if (guide) {
+      // A browser closed before its first page stays in a hidden shell, which the count would see.
+      final GuideWindow shown = slot.window().guideWindow();
+      assertTrue(
+          windows.await(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return shown.created();
+                }
+              }),
+          "the guide's first page");
+    }
     windows.settle();
     Rectangle scratchBounds = slot.window().scratchpad().shell().getBounds();
     controller.quickFind().open(true);
