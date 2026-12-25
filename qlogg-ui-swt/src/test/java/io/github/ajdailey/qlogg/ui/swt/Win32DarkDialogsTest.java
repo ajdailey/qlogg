@@ -509,8 +509,7 @@ class Win32DarkDialogsTest {
       data =
           capture(
               new Rectangle(
-                  area.x + INSET, area.y + INSET, area.width - 2 * INSET, area.height - 2 * INSET),
-              button);
+                  area.x + INSET, area.y + INSET, area.width - 2 * INSET, area.height - 2 * INSET));
     } else {
       ImageData whole = print(button);
       data =
@@ -690,19 +689,8 @@ class Win32DarkDialogsTest {
   }
 
   private ImageData capture(Rectangle area) {
-    return capture(area, window.shell());
-  }
-
-  private ImageData capture(Rectangle area, Control on) {
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, on);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.screen(
+        display, new Rectangle(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height)));
   }
 
   private static void save(String file, String text) {

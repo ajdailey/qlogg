@@ -141,7 +141,7 @@ class ComboListGuiTest {
     assertNotNull(combo, "read-only combo");
     slot.window().shell().forceActive();
     windows.settle();
-    ImageData field = capture.capture(combo, capture.field(combo));
+    ImageData field = capture.capture(capture.field(combo));
     capture.save(name + "-closed", field);
     System.err.println("ComboListGuiTest " + name + ": field " + Pixels.mode(field));
     boolean dark = switchTo == null ? start == ThemeMode.DARK : switchTo;

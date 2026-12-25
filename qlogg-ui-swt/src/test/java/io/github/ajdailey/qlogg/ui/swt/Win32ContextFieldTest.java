@@ -12,9 +12,6 @@ import io.github.ajdailey.qlogg.ui.swt.platform.ThemeFollow;
 import io.github.ajdailey.qlogg.ui.swt.platform.WindowRebuild;
 import java.time.Duration;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
@@ -100,16 +97,10 @@ class Win32ContextFieldTest {
   private RGB ground(Text field) {
     Rectangle area = field.getClientArea();
     Point origin = field.toDisplay(area.x, area.y);
-    Image image = new Image(display, Math.max(2, area.width), Math.max(2, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, origin.x, origin.y);
-      ImageData data = Pixels.read(image, field);
-      return Pixels.mode(data);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.mode(
+        Pixels.screen(
+            display,
+            new Rectangle(origin.x, origin.y, Math.max(2, area.width), Math.max(2, area.height))));
   }
 
   /** Runs every queued event ({@link EventLoop#drain}) and paints. */

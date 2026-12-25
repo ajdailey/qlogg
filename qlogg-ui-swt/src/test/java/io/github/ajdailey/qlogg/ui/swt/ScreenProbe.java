@@ -4,8 +4,6 @@ import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -107,19 +105,10 @@ final class ScreenProbe {
     }
   }
 
-  /** Reads one screen pixel at the zoom of the shell's monitor. */
+  /** Reads one screen pixel at the zoom of its monitor. */
   static RGB pixel(Shell shell, int x, int y) {
-    Display display = shell.getDisplay();
-    Image image = new Image(display, 1, 1);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, x, y);
-      ImageData data = Pixels.read(image, shell);
-      return data.palette.getRGB(data.getPixel(0, 0));
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = Pixels.screen(shell.getDisplay(), new Rectangle(x, y, 1, 1));
+    return data.palette.getRGB(data.getPixel(0, 0));
   }
 
   private static boolean near(RGB a, RGB b, int tolerance) {

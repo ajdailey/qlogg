@@ -106,11 +106,18 @@ a display; the untagged classes run without one. Module overview:
   the test JVM.
 - Pixel assertions read the screen through `GC.copyArea` or a control through
   `Control.print`; on GTK, `Control.print` draws a tab strip the screen does
-  not show. Each read goes through `Pixels.read`, which takes the image at the
-  monitor's zoom (`getImageData(int)`) and samples one device pixel per
+  not show. A print goes through `Pixels.read`, which takes the image at the
+  control's monitor zoom (`getImageData(int)`) and samples one device pixel per
   logical pixel, so coordinates stay logical and colors exact at 200 %. On
   cocoa the no-argument `getImageData()` redraws the 200 % representation at
   100 % with interpolation, blending edges on a Retina display.
+- Every Display copy, screenshot PNGs included, goes through `Pixels.screen`,
+  which copies a screen area and reads it as `Pixels.read` does, at the zoom of
+  the monitor holding the area. On a 200 % cocoa display `GC.copyArea` draws
+  only into the image's 200 % representation, and `getImageData()` reads the
+  untouched 100 % one as white. At 100 % `Pixels.screen` returns what
+  `getImageData()` returns. `ScreenPixels` (platform tests) reads its copy in
+  device pixels instead, for drawing placed to the pixel.
 
 ## Screenshots
 
@@ -262,7 +269,7 @@ upgrade that removes one fails there.
 | `Gtk3NativeNamesTest` | `Gtk3NativeNames` resolving its four members on Linux, chosen only on GTK 3, and on GTK 3 a tool item's ATK name read back (`AtkNames`) |
 | `GtkX11RaiseTest` | The reflected SWT members on Linux, `WindowRaise.PLATFORM`, and on GTK 3 under X11 a later server time from each title rewrite, the title kept, and a raise activating a window behind another; under Xvfb, which has no window manager |
 | `CocoaChromeTest` | `CocoaChrome` recoloring to a pinned side that differs from the cached one, including fields created while a menu holds `SWT.Skin`, table and tree headers, combos |
-| `CocoaComboListTest` | cocoa only, from screen pixels: a pinned read-only `Combo`'s title and menu items at 4.5:1. Regression: items drawn `#656565` on `#323232` under a dark pin |
+| `CocoaComboListTest` | cocoa only, from screen pixels: a pinned read-only `Combo`'s title and menu items at 4.5:1, except the highlighted row, whose colors macOS draws. Regression: items drawn `#656565` on `#323232` under a dark pin |
 | `ContrastTest` | No display: `Contrast.readable` lightening, darkening and keeping link colors |
 | `DialogColorsTest` | `Win32DialogColors` on any platform: dark dialog colors per control kind, late fields at `SWT.Skin`, unfocused selection fill, empty-field hint painting at 4.5:1, `switched` and `replaceOnSwitch`; `NativeDialogColors` changing nothing |
 | `DialogGridLinesTest` | `DialogColors.gridLines` and the `#404040` win32 dark rules and header dividers read from the screen (fails if SWT stops honoring the header line key), `rules` and `rowRules` at 150 % |

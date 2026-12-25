@@ -8,8 +8,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.RGB;
@@ -61,10 +59,9 @@ final class ComboCapture {
    * @return the capture, or null if the list was not seen within 5 s
    */
   ImageData openList(final Combo combo, Rectangle area) {
-    ImageData closed = capture(combo, area);
+    ImageData closed = capture(area);
     combo.setListVisible(true);
     return drawn(
-        combo,
         area,
         closed,
         new BooleanSupplier() {
@@ -81,11 +78,7 @@ final class ComboCapture {
    *
    * @return the capture, or null if that does not happen within 5 s
    */
-  ImageData drawn(
-      final Combo combo,
-      final Rectangle area,
-      final ImageData before,
-      final BooleanSupplier ready) {
+  ImageData drawn(final Rectangle area, final ImageData before, final BooleanSupplier ready) {
     final ImageData[] last = {before};
     final int[] same = {0};
     boolean seen =
@@ -97,7 +90,7 @@ final class ComboCapture {
                 if (!ready.getAsBoolean()) {
                   return false;
                 }
-                ImageData now = capture(combo, area);
+                ImageData now = capture(area);
                 same[0] = equal(now, last[0]) ? same[0] + 1 : 0;
                 last[0] = now;
                 return same[0] >= STABLE && !equal(now, before);
@@ -114,12 +107,11 @@ final class ComboCapture {
   ImageData open(Shell shell, Combo combo) {
     shell.layout(true, true);
     Rectangle field = field(combo);
-    ImageData before = capture(combo, field);
+    ImageData before = capture(field);
     shell.open();
     shell.forceActive();
     combo.setFocus();
     return drawn(
-        combo,
         field,
         before,
         new BooleanSupplier() {
@@ -131,16 +123,9 @@ final class ComboCapture {
   }
 
   /** Captures a screen area, one pixel per logical pixel of the combo's monitor. */
-  ImageData capture(Combo combo, Rectangle area) {
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, combo);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+  ImageData capture(Rectangle area) {
+    return Pixels.screen(
+        display, new Rectangle(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height)));
   }
 
   /** Saves a capture as {@code <name>.png}. */

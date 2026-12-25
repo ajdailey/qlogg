@@ -633,15 +633,7 @@ class TabColorsGuiTest {
 
   /** Reads pixels from the screen: on GTK {@code Control.print} draws what the screen does not. */
   private ImageData capture(Rectangle area) {
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, window.shell());
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.screen(display, area);
   }
 
   private static void inspect(

@@ -27,8 +27,6 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.graphics.Cursor;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
@@ -302,19 +300,18 @@ class RebuildLayoutGuiTest {
     }
     windows.settle();
     Rectangle area = slot.window().shell().getBounds();
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
+    ImageLoader loader = new ImageLoader();
+    loader.data =
+        new ImageData[] {
+          Pixels.screen(
+              display,
+              new Rectangle(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height)))
+        };
     try {
-      gc.copyArea(image, area.x, area.y);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {Pixels.read(image, slot.window().shell())};
       Files.createDirectories(DIAGNOSTICS);
       loader.save(DIAGNOSTICS.resolve(name + ".png").toString(), SWT.IMAGE_PNG);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
-    } finally {
-      gc.dispose();
-      image.dispose();
     }
   }
 }

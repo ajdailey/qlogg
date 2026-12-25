@@ -20,8 +20,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -465,22 +463,15 @@ class LiveSwitchTest {
           public boolean getAsBoolean() {
             display.update();
             ImageData previous = shot[0];
-            shot[0] = capture(control, area);
+            shot[0] = capture(area);
             return previous != null && Arrays.equals(previous.data, shot[0].data);
           }
         });
     return shot[0];
   }
 
-  private ImageData capture(Control control, Rectangle area) {
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+  private ImageData capture(Rectangle area) {
+    return Pixels.screen(
+        display, new Rectangle(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height)));
   }
 }

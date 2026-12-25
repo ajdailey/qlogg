@@ -46,8 +46,6 @@ import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.DeviceData;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -814,15 +812,8 @@ class LiveThemeGuiTest {
   }
 
   private ImageData capture(Rectangle area) {
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return Pixels.read(image, slot.window().shell());
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.screen(
+        display, new Rectangle(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height)));
   }
 
   private static String hex(RGB rgb) {

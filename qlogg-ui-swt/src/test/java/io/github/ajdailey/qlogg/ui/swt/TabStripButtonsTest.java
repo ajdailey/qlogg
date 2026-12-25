@@ -754,14 +754,8 @@ class TabStripButtonsTest {
       assertEquals(0, process.waitFor());
       return;
     }
-    Rectangle area = display.getBounds();
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    gc.copyArea(image, area.x, area.y);
-    gc.dispose();
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.screen(display, display.getBounds())};
     loader.save(file.toString(), SWT.IMAGE_PNG);
-    image.dispose();
   }
 }

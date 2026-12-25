@@ -2,11 +2,14 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import java.util.HashMap;
 import java.util.Map;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Monitor;
 
 /**
  * Reads an image a test drew or captured into, in logical coordinates at any monitor zoom, and the
@@ -14,10 +17,31 @@ import org.eclipse.swt.widgets.Control;
  * zoom ({@code Image.getImageData(int)}), where the drawn pixels are exact, and samples each
  * logical pixel at the first device pixel of its block. On cocoa {@code Image.getImageData()}
  * redraws a 200 % image at 100 % with interpolation, which blends fills at their edges and glyphs
- * into colors no assertion expects.
+ * into colors no assertion expects. On a 200 % cocoa display {@code GC.copyArea} draws only into
+ * the image's 200 % representation, so {@code getImageData()} reads a capture as white.
  */
-final class Pixels {
+public final class Pixels {
   private Pixels() {}
+
+  /**
+   * Copies a screen area from the Display and reads it at the zoom of the monitor holding the
+   * area's center, or the primary monitor when none holds it.
+   *
+   * @param display the Display
+   * @param area the area in display coordinates
+   * @return the pixels, one per logical pixel; at 100 % what {@code getImageData()} returns
+   */
+  public static ImageData screen(Display display, Rectangle area) {
+    Image image = new Image(display, area.width, area.height);
+    GC gc = new GC(display);
+    try {
+      gc.copyArea(image, area.x, area.y);
+      return read(image, zoom(display, area));
+    } finally {
+      gc.dispose();
+      image.dispose();
+    }
+  }
 
   /**
    * Returns an image's pixels, one per logical pixel.
@@ -27,7 +51,10 @@ final class Pixels {
    * @return the pixels, as wide and high as {@link Image#getBounds}
    */
   static ImageData read(Image image, Control on) {
-    int zoom = on.getMonitor().getZoom();
+    return read(image, on.getMonitor().getZoom());
+  }
+
+  private static ImageData read(Image image, int zoom) {
     if (zoom == 100) {
       return image.getImageData();
     }
@@ -45,6 +72,17 @@ final class Pixels {
       }
     }
     return logical;
+  }
+
+  private static int zoom(Display display, Rectangle area) {
+    int x = area.x + area.width / 2;
+    int y = area.y + area.height / 2;
+    for (Monitor monitor : display.getMonitors()) {
+      if (monitor.getBounds().contains(x, y)) {
+        return monitor.getZoom();
+      }
+    }
+    return display.getPrimaryMonitor().getZoom();
   }
 
   /** Returns the most frequent color. */

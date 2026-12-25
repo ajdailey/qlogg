@@ -406,21 +406,12 @@ class GuideScreenshotsTest {
     while (display.readAndDispatch()) {
       // Flush pending paints.
     }
-    Rectangle area = drawn(shell);
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      write(image, name);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    write(Pixels.screen(display, drawn(shell)), name);
   }
 
-  private void write(Image image, String name) {
+  private void write(ImageData data, String name) {
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {data};
     loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
   }
 
@@ -475,7 +466,7 @@ class GuideScreenshotsTest {
     GC gc = new GC(image);
     try {
       shell.print(gc);
-      write(image, name);
+      write(image.getImageData(), name);
     } finally {
       gc.dispose();
       image.dispose();

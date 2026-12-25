@@ -16,8 +16,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -272,14 +270,12 @@ class Win32FindRowTest {
 
   private ImageData capture(Control control, Rectangle area) {
     Point origin = control.getParent().toDisplay(control.getLocation());
-    Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, origin.x + area.x, origin.y + area.y);
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.screen(
+        display,
+        new Rectangle(
+            origin.x + area.x,
+            origin.y + area.y,
+            Math.max(1, area.width),
+            Math.max(1, area.height)));
   }
 }

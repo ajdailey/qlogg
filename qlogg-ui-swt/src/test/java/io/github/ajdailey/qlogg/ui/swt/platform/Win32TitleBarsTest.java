@@ -3,11 +3,10 @@ package io.github.ajdailey.qlogg.ui.swt.platform;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.ui.swt.Pixels;
 import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -106,31 +105,23 @@ class Win32TitleBarsTest {
   }
 
   private static RGB mode(Display display, Rectangle area) {
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      ImageData data = image.getImageData();
-      Map<Integer, Integer> counts = new HashMap<Integer, Integer>();
-      int best = 0;
-      int bestCount = -1;
-      for (int y = 0; y < data.height; y++) {
-        for (int x = 0; x < data.width; x++) {
-          int pixel = data.getPixel(x, y);
-          Integer count = counts.get(pixel);
-          int next = count == null ? 1 : count + 1;
-          counts.put(pixel, next);
-          if (next > bestCount) {
-            best = pixel;
-            bestCount = next;
-          }
+    ImageData data = Pixels.screen(display, area);
+    Map<Integer, Integer> counts = new HashMap<Integer, Integer>();
+    int best = 0;
+    int bestCount = -1;
+    for (int y = 0; y < data.height; y++) {
+      for (int x = 0; x < data.width; x++) {
+        int pixel = data.getPixel(x, y);
+        Integer count = counts.get(pixel);
+        int next = count == null ? 1 : count + 1;
+        counts.put(pixel, next);
+        if (next > bestCount) {
+          best = pixel;
+          bestCount = next;
         }
       }
-      return data.palette.getRGB(best);
-    } finally {
-      gc.dispose();
-      image.dispose();
     }
+    return data.palette.getRGB(best);
   }
 
   private static void settle(Display display) {

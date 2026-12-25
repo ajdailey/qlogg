@@ -174,18 +174,9 @@ class HelpItemsTest {
     }
     shell.forceActive();
     EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
-    org.eclipse.swt.graphics.Rectangle bounds = shell.getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(Path.of(dir, name).toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.screen(display, shell.getBounds())};
+    loader.save(Path.of(dir, name).toString(), SWT.IMAGE_PNG);
   }
 
   @AfterEach
