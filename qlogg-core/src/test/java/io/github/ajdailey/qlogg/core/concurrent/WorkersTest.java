@@ -141,6 +141,41 @@ class WorkersTest {
     }
   }
 
+  /** A CPU task waiting for a busy pool counts as queued until a pool thread starts it. */
+  @Test
+  void queuedCpuTasksCountsTasksNotStarted() throws Exception {
+    final CountDownLatch started = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final CountDownLatch ran = new CountDownLatch(1);
+    try (Workers workers = new Workers(1, handler)) {
+      workers.executeCpu(
+          new Runnable() {
+            @Override
+            public void run() {
+              started.countDown();
+              try {
+                release.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            }
+          });
+      assertTrue(started.await(10, TimeUnit.SECONDS));
+      assertEquals(0, workers.queuedCpuTasks());
+      workers.executeCpu(
+          new Runnable() {
+            @Override
+            public void run() {
+              ran.countDown();
+            }
+          });
+      assertEquals(1, workers.queuedCpuTasks());
+      release.countDown();
+      assertTrue(ran.await(10, TimeUnit.SECONDS));
+      assertEquals(0, workers.queuedCpuTasks());
+    }
+  }
+
   /** A start racing close is either rejected or waited for, so no task runs after close returns. */
   @Test
   void noTaskRunsAfterCloseReturns() throws Exception {

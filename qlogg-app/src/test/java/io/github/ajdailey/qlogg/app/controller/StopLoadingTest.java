@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,17 +40,19 @@ class StopLoadingTest {
   }
 
   /**
-   * Opens a file, holds the CPU pool, appends to the file and stops loading while that growth's
-   * pass waits on the pool.
+   * Opens a file, holds the CPU pool, appends to the file and stops loading once that growth's pass
+   * has queued its block on the pool. A pass stopped earlier ends without the pool.
    */
   private DocumentController stopWhileIndexing() throws Exception {
     file = fixture.lines("stop.log", 40);
     final DocumentController document = fixture.open(file);
+    final CountDownLatch holding = new CountDownLatch(fixture.workers.cpuThreads());
     for (int i = 0; i < fixture.workers.cpuThreads(); i++) {
       fixture.workers.executeCpu(
           new Runnable() {
             @Override
             public void run() {
+              holding.countDown();
               try {
                 cpu.await();
               } catch (InterruptedException e) {
@@ -58,12 +61,13 @@ class StopLoadingTest {
             }
           });
     }
+    assertTrue(holding.await(ControllerFixture.BOUND.toMillis(), TimeUnit.MILLISECONDS));
     Files.writeString(file, "appended\n", StandardCharsets.US_ASCII, StandardOpenOption.APPEND);
     fixture.runUntil(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return document.state().indexing();
+            return fixture.workers.queuedCpuTasks() > 0 && document.state().indexing();
           }
         });
     fixture.application.setFocusedView(document);

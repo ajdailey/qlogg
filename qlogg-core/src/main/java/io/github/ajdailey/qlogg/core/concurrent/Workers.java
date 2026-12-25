@@ -193,6 +193,15 @@ public final class Workers implements AutoCloseable {
   }
 
   /**
+   * Counts the CPU tasks queued and not yet started.
+   *
+   * @return the queue length
+   */
+  public int queuedCpuTasks() {
+    return cpu.getQueue().size();
+  }
+
+  /**
    * Reports whether {@link #close} has begun.
    *
    * @return true once closing

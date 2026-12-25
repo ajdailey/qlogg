@@ -29,6 +29,8 @@ one instance and closes it at shutdown.
   after `close` returns.
 - `liveThreads()` counts the threads that have not ended and reads 0 once
   `close` returns true; `liveThreadNames()` names them for a log line.
+- `queuedCpuTasks()` counts the CPU tasks queued and not yet started; a test
+  reads it to see a task waiting on a held pool.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
   alive.
 - Code that catches `InterruptedException` restores the interrupt flag, then

@@ -218,7 +218,7 @@ from a parser.
 | `ReadBuffersTest` | Two direct buffers even with an empty `IO_BUFFERS` share; the share and cap; `trim`; a waiting `acquire` ending on cancel |
 | `FileByteSourceTest` | Positional reads, path, real path, size and head digest; a read after close; a directory and a missing file refused |
 | `UtilTest` | `Checks` messages; `Streams.readLimited` at and past the limit |
-| `WorkersTest` | Races of `tryStart` against `close` (below) |
+| `WorkersTest` | Races of `tryStart` against `close` (below); `queuedCpuTasks` |
 | `CpuStepsTest` | Where a step runs, exceptions reaching the caller, cancel, a call after `close`. `spinningStepsLeaveTheVirtualKindsRunnable` and `longWorkInStepsLeavesThePoolToShortTasks` fail when a long task runs as one step |
 | `OperationGateTest` | Admission, refusal after close, the idle wait |
 | `ChangeDetectorTest` | Growth, truncation, replacement, a rewritten head, a same-size edit past the head digest, a touch, a missing path or directory, a FIFO swapped in |
