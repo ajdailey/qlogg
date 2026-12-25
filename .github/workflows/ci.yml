@@ -28,19 +28,23 @@ jobs:
           - { target: linux-x86_64, runner: ubuntu-24.04 }
           - { target: linux-aarch64, runner: ubuntu-24.04-arm }
           - { target: windows-x86_64, runner: windows-2025 }
-          - { target: windows-aarch64, runner: windows-11-arm, jdk: "21.0.12.1+1" }
+          - { target: windows-aarch64, runner: windows-11-arm }
           - { target: macos-x86_64, runner: macos-15-intel }
           - { target: macos-aarch64, runner: macos-15 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the JDK
+        id: jdk
+        shell: bash
+        run: .github/scripts/fetch-jdk.sh ${{ matrix.target }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: java
         with:
-          distribution: temurin
-          java-version: ${{ matrix.jdk || '21.0.13.1+2' }}
-          show-download-progress: true
+          distribution: jdkfile
+          jdkFile: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Check the JDK (Linux, macOS)
         if: runner.os != 'Windows'
         env:
@@ -140,12 +144,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the JDK
+        id: jdk
+        shell: bash
+        run: .github/scripts/fetch-jdk.sh linux-x86_64
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: java
         with:
-          distribution: temurin
-          java-version: "21.0.13.1+2"
-          show-download-progress: true
+          distribution: jdkfile
+          jdkFile: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Check the JDK
         env:
           JDK_PATH: ${{ steps.java.outputs.path }}
@@ -194,12 +202,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the JDK
+        id: jdk
+        shell: bash
+        run: .github/scripts/fetch-jdk.sh linux-x86_64
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: java
         with:
-          distribution: temurin
-          java-version: "21.0.13.1+2"
-          show-download-progress: true
+          distribution: jdkfile
+          jdkFile: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Check the JDK
         env:
           JDK_PATH: ${{ steps.java.outputs.path }}
@@ -334,7 +346,7 @@ jobs:
           - { target: linux-x86_64, runner: ubuntu-24.04, arch: amd64 }
           - { target: linux-aarch64, runner: ubuntu-24.04-arm, arch: aarch64 }
           - { target: windows-x86_64, runner: windows-2025, arch: amd64, machine: x64 }
-          - { target: windows-aarch64, runner: windows-11-arm, arch: aarch64, machine: ARM64, jdk: "21.0.12.1+1" }
+          - { target: windows-aarch64, runner: windows-11-arm, arch: aarch64, machine: ARM64 }
           - { target: macos-x86_64, runner: macos-15-intel, arch: x86_64 }
           - { target: macos-aarch64, runner: macos-15, arch: aarch64 }
     env:
@@ -350,11 +362,16 @@ jobs:
         with:
           name: qlogg-archives
           path: dist
+      - name: Fetch the JDK
+        id: jdk
+        shell: bash
+        run: .github/scripts/fetch-jdk.sh ${{ matrix.target }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: java
         with:
-          distribution: temurin
-          java-version: ${{ matrix.jdk || '21.0.13.1+2' }}
+          distribution: jdkfile
+          jdkFile: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Check the JDK (Linux, macOS)
         if: runner.os != 'Windows'
         env:
@@ -425,12 +442,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the JDK
+        id: jdk
+        shell: bash
+        run: .github/scripts/fetch-jdk.sh linux-x86_64
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: java
         with:
-          distribution: temurin
-          java-version: "21.0.13.1+2"
-          show-download-progress: true
+          distribution: jdkfile
+          jdkFile: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Check the JDK
         env:
           JDK_PATH: ${{ steps.java.outputs.path }}

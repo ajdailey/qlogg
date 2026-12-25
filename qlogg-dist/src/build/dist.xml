@@ -14,7 +14,9 @@
   <property name="out" location="${qlogg.dist.dir}"/>
   <!-- Temurin JDK archives, from jdk.url unless jdk.<target>.url names
        another release. Adoptium publishes no windows-aarch64 build of
-       21.0.13.1+2, so that target takes 21.0.12.1+1. -->
+       21.0.13.1+2, so that target takes 21.0.12.1+1. CI installs the same
+       archives through .github/scripts/fetch-jdk.sh, which matches each pin
+       as name="..." followed by value="...". -->
   <property name="jdk.url"
       value="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2"/>
   <property name="jdk.linux-x86_64" value="OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"/>

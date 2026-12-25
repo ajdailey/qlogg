@@ -10,6 +10,12 @@ every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
   `persist-credentials: false`.
 - Linux jobs install Xvfb, GTK 3 and the X11 utilities from the Ubuntu
   archive when the runner image lacks them.
+- No job calls the Adoptium API. Before each `setup-java` step,
+  `.github/scripts/fetch-jdk.sh <target>` downloads the target's Temurin
+  archive from the `adoptium/temurin21-binaries` GitHub release named by the
+  `jdk.*` pins in `qlogg-dist/src/build/dist.xml` and fails the job unless
+  its SHA-256 matches the pin; `setup-java` installs that file
+  (`distribution: jdkfile`) under the version in the release tag.
 - Every `setup-java` step, here and in `dependency-check.yml`, is followed by
   `.github/scripts/check-jdk.sh` (`check-jdk.ps1` on Windows): the job fails
   with "setup-java ended without installing Java 21; rerun the job" unless
@@ -248,7 +254,10 @@ To release:
    the release, set `<revision>` to the next `-SNAPSHOT` version.
 2. Check the bundled Temurin build (`jdk.*` in `qlogg-dist/src/build/dist.xml`)
    against the latest Oracle Critical Patch Update and the OpenJDK advisories;
-   move the pins if a fixed build exists.
+   move the pins if a fixed build exists. The pins are CI's JDK too, version
+   included (`fetch-jdk.sh` reads it from the release tag); set the
+   `docker/Dockerfile` base image and the version at the top of this file to
+   match.
 3. Push an annotated tag. A release candidate adds `-rc<N>` to the tag
    (`v0.2.0-rc1`) on the same `-SNAPSHOT` commit; its archives carry the
    tag's version.
