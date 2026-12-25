@@ -74,8 +74,10 @@ final class ScreenProbe {
 
   /**
    * Moves the pointer to the top-right corner of the shell's monitor work area, or the top-left
-   * when the shell covers that, so no tool tip opens over a screen read. A test that posted input
-   * can leave the pointer where a later shell has a tool bar button.
+   * when the shell covers that, so no tool tip opens over a screen read or takes a posted key:
+   * {@link Display#post} on GTK 3 sends a key to the first top-level window in the focused state,
+   * which can be a tool tip window under the pointer. A test that posted input can leave the
+   * pointer where a later shell has a tool bar button.
    */
   static void parkPointer(Shell shell) {
     Rectangle window = shell.getBounds();

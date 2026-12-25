@@ -57,6 +57,8 @@ class KeyCaptureSurfaceTest {
     display = new Display();
     windows = new SlotWindows(display, temp.resolve("config"), ThemeMode.LIGHT, null);
     controller = windows.open(40, 40, 900, 600);
+    // A tool tip under the resting pointer can take a posted key.
+    ScreenProbe.parkPointer(windows.slots.get(0).window().shell());
     windows.settle();
   }
 

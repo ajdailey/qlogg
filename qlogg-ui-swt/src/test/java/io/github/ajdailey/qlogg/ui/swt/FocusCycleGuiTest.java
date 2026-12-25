@@ -350,6 +350,8 @@ class FocusCycleGuiTest {
     windows = new SlotWindows(display, temp.resolve("config"), ThemeMode.LIGHT, null);
     controller = windows.open(40, 40, 1000, 640);
     final MainWindowSlot slot = windows.slots.get(0);
+    // A tool tip under the resting pointer can take a posted key.
+    ScreenProbe.parkPointer(slot.window().shell());
     Path one = Files.writeString(temp.resolve("one.log"), "mock line a\nmock line b\n");
     Path two = Files.writeString(temp.resolve("two.log"), "mock line c\nmock line d\n");
     controller.open(List.of(new FileRequest(one, 0), new FileRequest(two, 0)));
