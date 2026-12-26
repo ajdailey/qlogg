@@ -85,7 +85,8 @@ final class WindowsFileConfinement implements FileConfinement {
           && entry.principal().equals(user)
           && (entry.permissions().contains(AclEntryPermission.WRITE_DATA)
               || entry.permissions().contains(AclEntryPermission.ADD_SUBDIRECTORY))) {
-        throw new IOException(folder + ": a DENY entry stops " + user.getName() + " writing it");
+        throw new IOException(
+            folder + ": a DENY entry stops " + AclTrust.accountName(user) + " writing it");
       }
     }
     boolean granted = false;

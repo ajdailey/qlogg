@@ -15,7 +15,9 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The child runs this JVM's own binary with a fixed argument list plus the original arguments as
  * separate elements; no shell is involved. The child carries {@code -Dqlogg.relaunched=true} and
- * never relaunches again. JVM options given to the first process are not carried over.
+ * never relaunches again, and {@code -Dqlogg.terminal} with this process's answer: the {@code
+ * qlogg.terminal} property when set, else whether {@link System#console()} is present. JVM options
+ * given to the first process are not carried over.
  *
  * <p>The child ends with the parent. SIGTERM or SIGINT to the parent runs its shutdown hook, which
  * sends the child SIGTERM and waits for it. The child's standard input is a pipe the parent holds
@@ -24,6 +26,12 @@ import java.util.concurrent.TimeUnit;
  */
 final class MacRelaunch {
   static final String RELAUNCHED = "qlogg.relaunched";
+
+  /**
+   * Whether the launch came from a terminal, which the child cannot tell from its piped standard
+   * input; the launcher reads it.
+   */
+  static final String TERMINAL = "qlogg.terminal";
 
   /** Exit status of a child whose parent has ended: the status SIGTERM gives. */
   static final int EXIT_PARENT_ENDED = 143;
@@ -64,15 +72,17 @@ final class MacRelaunch {
    *
    * @param java the JVM binary
    * @param jar the universal jar
+   * @param terminal this process's {@link #TERMINAL} answer, passed to the child
    * @param args the original arguments
    * @return the command, one element per argument
    */
-  static List<String> command(String java, Path jar, String[] args) {
+  static List<String> command(String java, Path jar, boolean terminal, String[] args) {
     List<String> command = new ArrayList<String>();
     command.add(java);
     command.add("-XstartOnFirstThread");
     command.add("--enable-native-access=ALL-UNNAMED");
     command.add("-D" + RELAUNCHED + "=true");
+    command.add("-D" + TERMINAL + "=" + terminal);
     command.add("-jar");
     command.add(jar.toString());
     for (String arg : args) {
@@ -96,7 +106,9 @@ final class MacRelaunch {
             .info()
             .command()
             .orElse(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-    return run(command(java, jar, args));
+    String given = System.getProperty(TERMINAL);
+    boolean terminal = given == null ? System.console() != null : Boolean.parseBoolean(given);
+    return run(command(java, jar, terminal, args));
   }
 
   /**

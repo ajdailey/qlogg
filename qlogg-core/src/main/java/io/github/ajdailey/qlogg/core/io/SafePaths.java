@@ -221,6 +221,9 @@ public final class SafePaths {
   static Path settingsDirectory(Path path, FolderTrust trust) throws IOException {
     checkForm(path.toString());
     Path absolute = path.toAbsolutePath().normalize();
+    if (Files.exists(absolute) && !Files.isDirectory(absolute)) {
+      throw new IOException(absolute.toRealPath() + " is not a folder");
+    }
     if (absolute.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.createDirectories(absolute, PosixFilePermissions.asFileAttribute(OWNER_DIR));
     } else {

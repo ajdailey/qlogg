@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.launcher;
 
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
+import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.core.io.ParentFolderException;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
@@ -15,7 +16,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Checks the settings folder at launch through {@link SafePaths#settingsDirectory}. A refused
- * per-user folder ends the launch with {@code qlogg: <reason>}. A refused portable or {@code
+ * per-user folder ends the launch with {@code qlogg: <reason>} and {@link
+ * UiText#SETTINGS_FOLDER_REFUSED} in a {@link StartNotice}. A refused portable or {@code
  * --settings} folder, and any folder whose parent folders or links are refused ({@link
  * ParentFolderException}), stays in use with one WARN through {@link SafePaths#acceptUntrusted},
  * which exempts it and every folder under it; links in it are still not followed. A parent's
@@ -70,9 +72,10 @@ final class SettingsFolderCheck {
    *
    * @param location the settings location
    * @param err receives {@code qlogg: <reason>} for a refused per-user folder
+   * @param notice shows {@link UiText#SETTINGS_FOLDER_REFUSED} for a refused per-user folder
    * @return false when the launch must exit 1
    */
-  static boolean check(SettingsLocation location, PrintStream err) {
+  static boolean check(SettingsLocation location, PrintStream err, StartNotice notice) {
     Path folder = location.directory();
     if (location.mode() == SettingsMode.EXPLICIT) {
       return true;
@@ -90,7 +93,9 @@ final class SettingsFolderCheck {
       return true;
     } catch (IOException e) {
       if (location.mode() != SettingsMode.PORTABLE && !(e instanceof ParentFolderException)) {
-        err.println("qlogg: " + LogText.oneLine(LogText.message(e)));
+        String reason = LogText.oneLine(LogText.message(e));
+        err.println("qlogg: " + reason);
+        notice.show(UiText.SETTINGS_FOLDER_REFUSED.format(reason));
         return false;
       }
       accept(folder, what, e);

@@ -87,7 +87,8 @@ message, pauses and exits 1.
   also hands Java the caller's pipe handles that cmd saved, which QLogg
   cannot close, so the pipe ends only when QLogg exits. A caller that needs
   the end while QLogg runs drops the redirect. A double-clicked `qlogg.cmd`
-  leaves no console open.
+  leaves no console open. The script passes `-Dqlogg.terminal=false`, so a
+  refused per-user settings folder also shows in a message box.
 
 ## JVM options file
 

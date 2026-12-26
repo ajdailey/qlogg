@@ -1652,7 +1652,9 @@ you create there are writable by it. QLogg trusts the group by its name and
 does not check who belongs to it. Otherwise:
 
 - The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
-  naming the account that owns the folder or who can write to it.
+  naming the account that owns the folder or who can write to it. Started
+  from a shortcut, the app menu or a file manager, QLogg also shows the
+  reason in a message.
 - A portable copy's folder or a `--settings` folder: QLogg starts and logs a
   warning with the same reason.
 

@@ -3,9 +3,15 @@ package io.github.ajdailey.qlogg.bootstrap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
@@ -13,6 +19,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 class BootTest {
@@ -37,6 +44,47 @@ class BootTest {
   void settingsDirectoryIsCreated() throws Exception {
     Path dir = Boot.settingsDirectory(temp.resolve("s").resolve("t").toString());
     assertTrue(Files.isDirectory(dir));
+  }
+
+  /** A --settings value that cannot be a folder prints the launcher's line, before any natives. */
+  @Test
+  void aSettingsValueThatCannotBeAFolderPrintsTheLaunchersLine() throws Exception {
+    final Path file = Files.writeString(temp.resolve("file.txt"), "mock");
+    IOException notFolder =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                Boot.settingsDirectory(file.toString());
+              }
+            });
+    assertEquals(
+        "qlogg: --settings: " + file.toRealPath() + " is not a folder" + System.lineSeparator(),
+        printed(notFolder));
+    InvalidPathException empty =
+        assertThrows(
+            InvalidPathException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                Boot.settingsDirectory("");
+              }
+            });
+    assertEquals(
+        "qlogg: --settings is not a valid path"
+            + System.lineSeparator()
+            + "Try 'qlogg --help'."
+            + System.lineSeparator(),
+        printed(empty));
+    assertEquals(
+        "qlogg: --settings: IOException" + System.lineSeparator(), printed(new IOException()));
+  }
+
+  private static String printed(Exception failure) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    Boot.reportSettings(failure, new PrintStream(out, true, StandardCharsets.UTF_8));
+    return out.toString(StandardCharsets.UTF_8);
   }
 
   @Test
@@ -144,11 +192,12 @@ class BootTest {
             "-XstartOnFirstThread",
             "--enable-native-access=ALL-UNNAMED",
             "-Dqlogg.relaunched=true",
+            "-Dqlogg.terminal=true",
             "-jar",
             Path.of("/q/lib/qlogg.jar").toString(),
             "a b",
             "; rm x"),
         MacRelaunch.command(
-            "/j/bin/java", Path.of("/q/lib/qlogg.jar"), new String[] {"a b", "; rm x"}));
+            "/j/bin/java", Path.of("/q/lib/qlogg.jar"), true, new String[] {"a b", "; rm x"}));
   }
 }

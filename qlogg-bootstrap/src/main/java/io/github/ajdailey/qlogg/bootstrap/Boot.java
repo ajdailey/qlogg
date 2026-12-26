@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.bootstrap;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
@@ -25,6 +26,9 @@ import java.util.Map;
  * when the jar sits in one, else the jar's own directory.
  */
 public final class Boot {
+  /** Exit status for a {@code --settings} value that cannot be a folder. */
+  public static final int EXIT_USAGE = 1;
+
   /** Exit status for an unsupported Java, platform or launch mode. */
   public static final int EXIT_UNSUPPORTED = 2;
 
@@ -35,6 +39,9 @@ public final class Boot {
   public static final int EXIT_SYSTEM_REQUIREMENTS = 5;
 
   private static final String LAUNCHER = "io.github.ajdailey.qlogg.launcher.Main";
+
+  /** The launcher's command-line error for a {@code --settings} value that is not a path. */
+  static final String INVALID_SETTINGS = "qlogg: --settings is not a valid path";
 
   private Boot() {}
 
@@ -90,9 +97,15 @@ public final class Boot {
     BootIndex index = BootIndex.read(outer);
     FileSystem fragment = FileSystems.newFileSystem(outer.getPath(BootIndex.fragment(target)));
     Path fragmentRoot = fragment.getPath("/");
+    Path settings;
+    try {
+      settings = settingsDirectory(settingsArgument(args));
+    } catch (InvalidPathException | IOException e) {
+      reportSettings(e, System.err);
+      return EXIT_USAGE;
+    }
     NativesLocation location;
     try {
-      Path settings = settingsDirectory(settingsArgument(args));
       location =
           NativesLocation.resolve(
               home, settings, target, index.swtVersion(), env, System.getProperty("user.home"));
@@ -163,6 +176,8 @@ public final class Boot {
    *
    * @param value the option value, or null
    * @return the directory, or null when value is null
+   * @throws InvalidPathException when the value is empty, holds a NUL or is not a path, which the
+   *     launcher's command line reports as {@code --settings is not a valid path}
    * @throws IOException when the directory cannot be created or is not a directory
    */
   static Path settingsDirectory(String value) throws IOException {
@@ -170,15 +185,51 @@ public final class Boot {
       return null;
     }
     if (value.isEmpty() || value.indexOf('\0') >= 0) {
-      throw new IOException("--settings needs a directory");
+      throw new InvalidPathException(value, "not a path");
     }
     Path dir = Path.of(value).toAbsolutePath().normalize();
-    Natives.createMissingOwnerOnly(dir);
+    if (!Files.exists(dir)) {
+      Natives.createMissingOwnerOnly(dir);
+    }
     Path real = dir.toRealPath();
     if (!Files.isDirectory(real)) {
       throw new IOException(real + " is not a folder");
     }
     return real;
+  }
+
+  /**
+   * Prints a {@link #settingsDirectory} failure as the launcher prints it: {@value
+   * #INVALID_SETTINGS} and the help hint for a value that is not a path, else {@code qlogg:
+   * --settings: <reason>}.
+   *
+   * @param failure an {@link InvalidPathException} or {@link IOException}
+   * @param err where the lines go
+   */
+  static void reportSettings(Exception failure, PrintStream err) {
+    if (failure instanceof IOException io) {
+      err.println("qlogg: --settings: " + reason(io));
+    } else {
+      err.println(INVALID_SETTINGS);
+      err.println("Try 'qlogg --help'.");
+    }
+  }
+
+  /**
+   * Returns a failure's message on one line, each control character replaced with a space, or its
+   * simple class name when it has no message.
+   */
+  static String reason(IOException error) {
+    String text = error.getMessage();
+    if (text == null || text.isBlank()) {
+      return error.getClass().getSimpleName();
+    }
+    StringBuilder line = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      line.append(Character.isISOControl(c) ? ' ' : c);
+    }
+    return line.toString();
   }
 
   /**

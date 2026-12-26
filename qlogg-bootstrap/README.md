@@ -111,6 +111,11 @@ itself (its own extraction runs `chmod` through `Runtime.exec`).
 marker rule is in [Settings
 directory](../qlogg-app/docs/settings.md#settings-directory).
 
+A `--settings` value that cannot be a folder exits 1 before any natives are
+prepared, with the launcher's line: `qlogg: --settings is not a valid path` and
+`Try 'qlogg --help'.` for an empty value or one that is not a path, else
+`qlogg: --settings: <reason>`, such as `<path> is not a folder`.
+
 Every start checks the SHA-256 of every library against the jar's digest.
 Extraction creates the directory owner-only (POSIX `rwx------`) or sets an
 existing one owner-only, writes to a temp file in it, checks the digest, then
@@ -126,7 +131,8 @@ SWT on macOS must create its Display on the process main thread, which needs
 `-XstartOnFirstThread`. The JDK launcher sets
 `JAVA_STARTED_ON_FIRST_THREAD_<pid>=1` with the flag. Without it, the
 bootstrap runs this JVM's own binary again with `-XstartOnFirstThread
---enable-native-access=ALL-UNNAMED -Dqlogg.relaunched=true -jar <qlogg.jar>`
+--enable-native-access=ALL-UNNAMED -Dqlogg.relaunched=true
+-Dqlogg.terminal=<true|false> -jar <qlogg.jar>`
 and the original arguments as separate list elements, without a shell, and
 exits with the child's status. A relaunched process that is still off the main thread prints
 `QLogg could not start on the macOS main thread.` and exits 2. JVM options of
@@ -139,8 +145,10 @@ The child ends with the parent:
 | SIGTERM or SIGINT | The parent's shutdown hook, registered before the child starts, sends the child SIGTERM and waits up to 5 s for it. A signal during the child's start stops the child once it has started; a signal before the start means no child starts |
 | SIGKILL or a crash | The child's standard input, a pipe the parent holds and never writes, reaches end of file; a daemon thread in the child then exits 143, running the shutdown hooks |
 
-The child's standard input is never the terminal. Standard output and error are
-inherited.
+The child's standard input is never the terminal, so the parent passes its own
+answer in `qlogg.terminal`: the property when set, else whether
+`System.console()` is present. The launcher reads it to decide whether a start
+failure also shows a message box. Standard output and error are inherited.
 
 ## Testing
 
@@ -149,7 +157,7 @@ inherited.
 | `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
-| `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, the natives location precedence with either portable marker, a relative `XDG_CACHE_HOME` ignored, the relaunch decision and each argument kept as one |
+| `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, a file or empty `--settings` value printing the launcher's line, the natives location precedence with either portable marker, a relative `XDG_CACHE_HOME` ignored, the relaunch decision, each argument kept as one and `qlogg.terminal` passed |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |
 | `RelaunchTest` | A relaunch parent killed with `Process.destroy` (SIGTERM; the child gone when the parent has exited) and `destroyForcibly` (SIGKILL; the child gone within a bound). On macOS the parent runs the real relaunch with `-XstartOnFirstThread` over a generated jar; elsewhere it runs the child through `MacRelaunch.run`. On Windows both kills end the parent without hooks, so both take the standard input path |
 | `ChildStopTest` | A stop during a child's start, held until the stop waits on it, stops the child; a start after a stop starts nothing |

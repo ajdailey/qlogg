@@ -124,7 +124,10 @@ final class WindowsFolderTrust implements FolderTrust {
             }
             return !resolved || trusted.contains(owner)
                 ? null
-                : "the link " + link + " belongs to another account, " + owner.getName();
+                : "the link "
+                    + link
+                    + " belongs to another account, "
+                    + AclTrust.accountName(owner);
           }
         });
   }
@@ -154,20 +157,25 @@ final class WindowsFolderTrust implements FolderTrust {
     if (!resolved) {
       renamers.add(owner);
     } else if (!trusted.contains(owner)) {
-      return "the parent folder " + parent + " belongs to another account, " + owner.getName();
+      return "the parent folder "
+          + parent
+          + " belongs to another account, "
+          + AclTrust.accountName(owner);
     }
     for (AclEntry entry : acl) {
       if (AclTrust.applies(entry)
           && !Collections.disjoint(entry.permissions(), RENAME)
           && !renamers.contains(entry.principal())) {
-        return entry.principal().getName() + " can rename entries in the parent folder " + parent;
+        return AclTrust.accountName(entry.principal())
+            + " can rename entries in the parent folder "
+            + parent;
       }
     }
     for (AclEntry entry : childAcl) {
       if (AclTrust.applies(entry)
           && entry.permissions().contains(AclEntryPermission.DELETE)
           && !renamers.contains(entry.principal())) {
-        return entry.principal().getName() + " can rename " + child;
+        return AclTrust.accountName(entry.principal()) + " can rename " + child;
       }
     }
     return null;
@@ -243,11 +251,11 @@ final class WindowsFolderTrust implements FolderTrust {
     if (!resolved) {
       writers.add(owner);
     } else if (!trusted.contains(owner)) {
-      return path + " belongs to another account, " + owner.getName();
+      return path + " belongs to another account, " + AclTrust.accountName(owner);
     }
     for (AclEntry entry : acl) {
       if (AclTrust.writes(entry) && !writers.contains(entry.principal())) {
-        return entry.principal().getName() + " can write " + path;
+        return AclTrust.accountName(entry.principal()) + " can write " + path;
       }
     }
     return null;

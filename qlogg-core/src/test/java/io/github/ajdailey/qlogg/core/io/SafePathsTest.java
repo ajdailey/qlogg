@@ -271,6 +271,21 @@ class SafePathsTest {
   }
 
   @Test
+  void aSettingsPathThatIsAFileIsNotAFolder() throws Exception {
+    final Path file = Files.writeString(temp.resolve("file.txt"), "mock");
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                SafePaths.settingsDirectory(file);
+              }
+            });
+    assertEquals(file.toRealPath() + " is not a folder", refused.getMessage());
+  }
+
+  @Test
   void anExistingSettingsFolderOthersCanWriteIsRefused() throws Exception {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
     for (String mode : List.of("rwxrwxr-x", "rwxr-xrwx")) {

@@ -31,8 +31,9 @@ import org.slf4j.LoggerFactory;
  * settings, configures the platform, runs the single-instance handoff, opens the debug log file
  * with {@code -l} or {@code log.file}, then hands over to {@link Gui}. All of it runs before the
  * Display exists, so the UI thread never waits on it. Exit statuses: 0 normal or files handed to
- * the running instance, 1 bad command line or settings directory, 3 SWT failed to load, 4 UI-thread
- * failures quit the application ({@link UiFailures}).
+ * the running instance, 1 bad command line or settings directory (a refused per-user folder also
+ * shows its reason in a {@link StartNotice}), 3 SWT failed to load, 4 UI-thread failures quit the
+ * application ({@link UiFailures}).
  *
  * <p>Without {@code -m}, a launch that takes the instance lock becomes the primary and {@link Gui}
  * accepts handoffs; otherwise it hands its files to the primary, waiting for a primary still
@@ -149,7 +150,8 @@ public final class Launcher {
       }
     }
     SettingsLocation location = SettingsLocation.fromSystem(settings);
-    if (!SettingsFolderCheck.check(location, err)) {
+    StartNotice notice = refusalNotice != null ? refusalNotice : new DesktopStartNotice();
+    if (!SettingsFolderCheck.check(location, err, notice)) {
       return EXIT_USAGE;
     }
     boolean browserData = PlatformSetup.apply(OsTraits.current(), location);
@@ -214,6 +216,9 @@ public final class Launcher {
 
   private LaunchDocuments documentEvents = HandoffDocuments.PLATFORM;
 
+  /** Null for a {@link DesktopStartNotice}, created only past the command line. */
+  private StartNotice refusalNotice;
+
   private Duration publishedWait = InstanceClient.ENDPOINT_WAIT;
 
   private Duration successorWait = InstanceClient.SUCCESSOR_WAIT;
@@ -252,6 +257,17 @@ public final class Launcher {
    */
   Launcher withDocumentEvents(LaunchDocuments events) {
     documentEvents = events;
+    return this;
+  }
+
+  /**
+   * Sets where a refused per-user settings folder is shown besides standard error.
+   *
+   * @param notice the notice; a {@link DesktopStartNotice} by default
+   * @return this launcher
+   */
+  Launcher withRefusalNotice(StartNotice notice) {
+    refusalNotice = notice;
     return this;
   }
 

@@ -59,6 +59,18 @@ public final class AclTrust {
   }
 
   /**
+   * Returns an account's name for a message. A well-known group with an empty domain, such as
+   * {@code \Everyone}, comes back without its leading backslash.
+   *
+   * @param account the account
+   * @return the name
+   */
+  public static String accountName(UserPrincipal account) {
+    String name = account.getName();
+    return name.startsWith("\\") ? name.substring(1) : name;
+  }
+
+  /**
    * Reports whether an entry is an allow entry that applies to the object itself; deny, audit and
    * alarm entries and inherit-only entries give no account a right on it.
    *

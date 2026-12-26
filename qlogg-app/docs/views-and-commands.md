@@ -37,6 +37,11 @@ given.
 which Maven writes from the project version. Outside a jar it returns
 `unknown`.
 
+`LaunchTerminal` reports whether a launch came from a terminal (the
+`qlogg.terminal` property when set, else `System.console()`) or runs under CI
+(a non-empty `CI` variable); the launcher shows a start failure in a message
+box only when neither holds.
+
 ## View contracts
 
 `UiDispatcher` is the only route onto the UI thread. An implementation drops a

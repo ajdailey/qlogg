@@ -39,6 +39,16 @@ class SettingsFolderCheckTest {
 
   private final List<String> records = new ArrayList<String>();
 
+  private final List<String> notices = new ArrayList<String>();
+
+  private final StartNotice notice =
+      new StartNotice() {
+        @Override
+        public void show(String text) {
+          notices.add(text);
+        }
+      };
+
   private final Handler capture =
       new Handler() {
         @Override
@@ -72,7 +82,7 @@ class SettingsFolderCheckTest {
   }
 
   private boolean check(SettingsMode mode, Path dir) {
-    return SettingsFolderCheck.check(new SettingsLocation(mode, dir), errStream);
+    return SettingsFolderCheck.check(new SettingsLocation(mode, dir), errStream, notice);
   }
 
   private Path shared(String name) throws IOException {
@@ -93,6 +103,7 @@ class SettingsFolderCheckTest {
         });
   }
 
+  /** The reason goes to standard error and, in the message box text, to the notice. */
   @Test
   void aPerUserFolderOthersCanWriteEndsTheLaunch() throws Exception {
     Path dir = shared("per-user");
@@ -100,6 +111,14 @@ class SettingsFolderCheckTest {
     assertEquals(
         "qlogg: every account can write " + dir.toRealPath() + System.lineSeparator(),
         err.toString(StandardCharsets.UTF_8));
+    assertEquals(
+        List.of(
+            "QLogg did not start because it cannot use its settings folder:\n"
+                + "every account can write "
+                + dir.toRealPath()
+                + "\n\nThe folder must belong to your account, and no other account may write to"
+                + " it."),
+        notices);
   }
 
   @Test
@@ -116,6 +135,7 @@ class SettingsFolderCheckTest {
     Path cache = shared("portable/cache");
     assertEquals(cache.toRealPath(), SafePaths.settingsDirectory(cache));
     assertRefused(shared("other"));
+    assertEquals(List.of(), notices);
   }
 
   /** A --settings folder others can write is accepted as a portable folder is. */
@@ -139,7 +159,9 @@ class SettingsFolderCheckTest {
   void aSettingsPathThatIsAFileEndsTheLaunch() throws IOException {
     Path file = Files.createFile(temp.resolve("file"));
     assertNull(SettingsFolderCheck.explicit(file, errStream));
-    assertTrue(err.toString(StandardCharsets.UTF_8).startsWith("qlogg: --settings: "));
+    assertEquals(
+        "qlogg: --settings: " + file.toRealPath() + " is not a folder" + System.lineSeparator(),
+        err.toString(StandardCharsets.UTF_8));
     assertEquals(List.of(), records);
   }
 
@@ -184,6 +206,7 @@ class SettingsFolderCheckTest {
     assertTrue(check(SettingsMode.PER_USER, temp));
     assertTrue(check(SettingsMode.PER_USER, temp.resolve("missing")));
     assertEquals(List.of(), records);
+    assertEquals(List.of(), notices);
   }
 
   @Test

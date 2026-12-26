@@ -121,6 +121,49 @@ class FolderTrustTest {
         "an inherit-only entry");
   }
 
+  /** Windows names a well-known group with an empty domain {@code \Everyone}. */
+  @Test
+  void windowsNamesAWellKnownGroupWithoutTheBackslash() {
+    UserPrincipal everyone = principal("\\Everyone");
+    assertEquals(
+        "Everyone can write mock-settings",
+        WindowsFolderTrust.refusal(
+            FOLDER,
+            USER,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.WRITE_DATA))),
+            Set.of(USER),
+            true));
+    assertEquals(
+        "mock-settings belongs to another account, Everyone",
+        WindowsFolderTrust.refusal(FOLDER, everyone, List.of(), Set.of(USER), true));
+    Path child = Path.of("mock-settings", "child");
+    assertEquals(
+        "Everyone can rename entries in the parent folder mock-settings",
+        WindowsFolderTrust.parentRefusal(
+            FOLDER,
+            USER,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.DELETE_CHILD))),
+            child,
+            List.of(),
+            Set.of(USER),
+            true));
+    assertEquals(
+        "Everyone can rename " + child,
+        WindowsFolderTrust.parentRefusal(
+            FOLDER,
+            USER,
+            List.of(),
+            child,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.DELETE))),
+            Set.of(USER),
+            true));
+    assertEquals(
+        "the parent folder mock-settings belongs to another account, Everyone",
+        WindowsFolderTrust.parentRefusal(
+            FOLDER, everyone, List.of(), child, List.of(), Set.of(USER), true));
+    assertEquals("MOCK\\mock-user", AclTrust.accountName(principal("MOCK\\mock-user")));
+  }
+
   /**
    * A user name that does not resolve skips the owner part; who else can write is still checked.
    */

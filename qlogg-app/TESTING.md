@@ -184,6 +184,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | Class | Guards |
 |---|---|
 | `CommandLineParserTest` | Every option and its conflicts, `+line:N`, `--rotated`, the usage text, unexpanded wildcards on Windows |
+| `LaunchTerminalTest` | The `qlogg.terminal` property deciding when set, else the console; a non-empty `CI` variable marking CI |
 | `WildcardExpansionTest` | Detecting arguments the Windows launcher expanded, against the measured `-jar` and log-monitor launch script command lines |
 | `KeymapTest` | Default keymaps on every platform: no collisions or prefix conflicts, every command labeled and bound, platform-specific keys, the `CONTROL` fold off macOS dropping every repeat, the shortcuts reference, `KeySequencer` |
 | `ShortcutOverridesTest` | Binding text round trips, window bindings, overrides and conflicts |
