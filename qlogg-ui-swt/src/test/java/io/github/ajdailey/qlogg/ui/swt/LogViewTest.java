@@ -49,8 +49,6 @@ import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.graphics.Cursor;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
@@ -245,37 +243,29 @@ class LogViewTest {
   void paintsTextAndLineNumbers() {
     int width = canvas().getClientArea().width;
     int height = window.canvas().lineHeight();
-    Image image = new Image(display, canvas().getSize().x, canvas().getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas().print(gc));
-      ImageData data = Pixels.read(image, canvas());
-      int gutter = window.canvas().gutterWidth();
-      assertTrue(gutter > 0, "gutter width " + gutter);
-      int gutterBackground = data.getPixel(1, 1);
-      int dark = 0;
-      int numberInk = 0;
-      for (int x = 0; x < width; x++) {
-        for (int y = 0; y < height; y++) {
-          int pixel = data.getPixel(x, y);
-          if (x < gutter) {
-            if (pixel != gutterBackground) {
-              numberInk++;
-            }
-          } else {
-            RGB rgb = data.palette.getRGB(pixel);
-            if (rgb.red + rgb.green + rgb.blue < 200) {
-              dark++;
-            }
+    ImageData data = capture();
+    int gutter = window.canvas().gutterWidth();
+    assertTrue(gutter > 0, "gutter width " + gutter);
+    int gutterBackground = data.getPixel(1, 1);
+    int dark = 0;
+    int numberInk = 0;
+    for (int x = 0; x < width; x++) {
+      for (int y = 0; y < height; y++) {
+        int pixel = data.getPixel(x, y);
+        if (x < gutter) {
+          if (pixel != gutterBackground) {
+            numberInk++;
+          }
+        } else {
+          RGB rgb = data.palette.getRGB(pixel);
+          if (rgb.red + rgb.green + rgb.blue < 200) {
+            dark++;
           }
         }
       }
-      assertTrue(dark > 20, "text pixels " + dark);
-      assertTrue(numberInk > 20, "line number pixels " + numberInk);
-    } finally {
-      gc.dispose();
-      image.dispose();
     }
+    assertTrue(dark > 20, "text pixels " + dark);
+    assertTrue(numberInk > 20, "line number pixels " + numberInk);
     assertTrue(window.infoText().contains("UTF-8"), window.infoText());
     assertTrue(window.positionText().contains("/200"), window.positionText());
     // The setup waits for the top line only; the rest of the block can arrive later.
@@ -1157,15 +1147,9 @@ class LogViewTest {
   }
 
   private ImageData capture() {
-    Image image = new Image(display, canvas().getSize().x, canvas().getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas().print(gc));
-      return Pixels.read(image, canvas());
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas());
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   private static RGB rgbAt(ImageData data, int x, int y) {

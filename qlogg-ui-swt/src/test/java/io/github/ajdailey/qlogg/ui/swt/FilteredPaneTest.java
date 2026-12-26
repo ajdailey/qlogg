@@ -55,7 +55,6 @@ import org.eclipse.swt.accessibility.ACC;
 import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
-import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
@@ -734,16 +733,9 @@ class FilteredPaneTest {
 
   /** Paints a canvas into an image and returns the pixel at a point. */
   private RGB pixel(Canvas canvas, int x, int y) {
-    Image image = new Image(display, canvas.getSize().x, canvas.getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas.print(gc));
-      ImageData data = Pixels.read(image, canvas);
-      return data.palette.getRGB(data.getPixel(x, y));
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas);
+    Gtk4.assertPrinted(data != null);
+    return data.palette.getRGB(data.getPixel(x, y));
   }
 
   private static RGB rgb(Rgb color) {

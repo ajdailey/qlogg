@@ -34,8 +34,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Canvas;
@@ -135,15 +133,9 @@ class SyntaxColorsGuiTest {
   }
 
   private ImageData capture() {
-    Image image = new Image(display, canvas().getSize().x, canvas().getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas().print(gc));
-      return Pixels.read(image, canvas());
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas());
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   /** Reports whether a pixel of the first five columns of a row is near a color. */

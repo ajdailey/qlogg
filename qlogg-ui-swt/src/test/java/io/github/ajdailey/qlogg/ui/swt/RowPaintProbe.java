@@ -37,10 +37,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
@@ -425,17 +421,7 @@ class RowPaintProbe {
             mean));
     String shots = System.getProperty("qlogg.shots");
     if (shots != null && !Gtk4.active()) {
-      Image image = new Image(display, window.shell().getSize().x, window.shell().getSize().y);
-      GC gc = new GC(image);
-      try {
-        Gtk4.assertPrinted(window.shell().print(gc));
-        ImageLoader loader = new ImageLoader();
-        loader.data = new ImageData[] {image.getImageData()};
-        loader.save(Path.of(shots, "rows-" + name + ".png").toString(), SWT.IMAGE_PNG);
-      } finally {
-        gc.dispose();
-        image.dispose();
-      }
+      ControlPrint.save(display, window.shell(), Path.of(shots, "rows-" + name + ".png"));
     }
     return mean;
   }

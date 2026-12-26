@@ -85,6 +85,24 @@ public final class Pixels {
     return display.getPrimaryMonitor().getZoom();
   }
 
+  /**
+   * Returns an image's top left corner.
+   *
+   * @param data the image
+   * @param width the corner's width, at most the image's
+   * @param height the corner's height, at most the image's
+   * @return a copy of the corner
+   */
+  static ImageData corner(ImageData data, int width, int height) {
+    ImageData corner = new ImageData(width, height, data.depth, data.palette);
+    int[] row = new int[width];
+    for (int y = 0; y < height; y++) {
+      data.getPixels(0, y, width, row, 0);
+      corner.setPixels(0, y, width, row, 0);
+    }
+    return corner;
+  }
+
   /** Returns the most frequent color. */
   static RGB mode(ImageData data) {
     return mode(data, new Rectangle(0, 0, data.width, data.height));

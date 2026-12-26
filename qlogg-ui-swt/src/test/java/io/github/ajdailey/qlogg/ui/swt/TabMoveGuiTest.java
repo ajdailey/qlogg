@@ -36,10 +36,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
@@ -345,17 +341,6 @@ class TabMoveGuiTest {
     while (display.readAndDispatch()) {
       // Flush pending paints.
     }
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(Path.of(dir, name).toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ControlPrint.save(display, shell, Path.of(dir, name));
   }
 }

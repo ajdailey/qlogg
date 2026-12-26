@@ -5,6 +5,7 @@ import static io.github.ajdailey.qlogg.ui.swt.Pixels.luminance;
 import static io.github.ajdailey.qlogg.ui.swt.Pixels.mode;
 import static io.github.ajdailey.qlogg.ui.swt.Pixels.strongest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -41,8 +42,6 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -728,16 +727,9 @@ class Win32DarkDialogsTest {
    * (measured in {@code TabColorsGuiTest}) where another window covers it.
    */
   private ImageData print(Control control) {
-    Rectangle size = control.getBounds();
-    Image image = new Image(display, size.width, size.height);
-    GC gc = new GC(image);
-    try {
-      assertTrue(control.print(gc), "print");
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, control);
+    assertNotNull(data, "print");
+    return data;
   }
 
   private static boolean near(RGB a, RGB b) {

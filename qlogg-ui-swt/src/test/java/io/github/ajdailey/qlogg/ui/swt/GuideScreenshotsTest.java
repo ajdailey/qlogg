@@ -1,6 +1,8 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.command.CommandId;
@@ -45,8 +47,6 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -68,12 +68,14 @@ import org.junit.jupiter.api.io.TempDir;
  * highlighters dialog, the Preferences Folding tab, Keyboard Shortcuts, both time-spread modes and
  * Search in Folder, painted through {@code Shell.print}; the tab list, the command palette, the
  * View colors list, the Nightwater scheme and File > Recently Closed, read from the screen, where
- * open menus show.
+ * open menus show. On cocoa the tab list, the View colors list and Recently Closed are not written
+ * and the test ends skipped.
  */
 @Tag("swt")
 @EnabledIfSystemProperty(named = "qlogg.guide.shots", matches = ".+")
 class GuideScreenshotsTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
+  private static final boolean COCOA = "cocoa".equals(SWT.getPlatform());
   private static final String[] COMPONENTS = {"gateway", "ingest", "scheduler", "store"};
 
   @TempDir Path temp;
@@ -134,6 +136,7 @@ class GuideScreenshotsTest {
       display.dispose();
     }
     assertTrue(failures.isEmpty(), failures.toString());
+    assumeFalse(COCOA, "AppKit tracks an open menu, which blocks the wait until the menu closes");
   }
 
   private void shoot() throws Exception {
@@ -226,7 +229,9 @@ class GuideScreenshotsTest {
     tabShots(dir);
     folderSearchShot(dir);
     viewColorsShots(document);
-    recentlyClosedShot();
+    if (!COCOA) {
+      recentlyClosedShot();
+    }
   }
 
   /** The tab list and the command palette, read from the screen. */
@@ -261,6 +266,21 @@ class GuideScreenshotsTest {
               }));
     }
     controller.activate(controller.documents().get(3));
+    if (!COCOA) {
+      tabListShot();
+    }
+
+    controller.execute(CommandId.COMMAND_PALETTE);
+    CommandPaletteWindow palette = window.commandPalette();
+    palette.filter().setText("gtl");
+    settle();
+    saveScreen(window.shell(), "palette.png");
+    palette.shell().dispose();
+    settle();
+  }
+
+  /** The tab list menu, open over the window. */
+  private void tabListShot() {
     // At the screen's right edge, so the list menu opens leftward inside the window.
     Rectangle screen = display.getBounds();
     window.shell().setLocation(screen.width - drawn(window.shell()).width, 0);
@@ -271,14 +291,6 @@ class GuideScreenshotsTest {
     saveScreen(window.shell(), "tab-list.png");
     buttons.tabList().menu().setVisible(false);
     window.shell().setLocation(0, 0);
-    settle();
-
-    controller.execute(CommandId.COMMAND_PALETTE);
-    CommandPaletteWindow palette = window.commandPalette();
-    palette.filter().setText("gtl");
-    settle();
-    saveScreen(window.shell(), "palette.png");
-    palette.shell().dispose();
     settle();
   }
 
@@ -350,14 +362,17 @@ class GuideScreenshotsTest {
     options.folder().select(1);
     options.viewColors().select(4);
     options.viewColors().setFocus();
-    // Taller, so the open list fits inside the dialog.
-    Point size = options.shell().getSize();
-    options.shell().setSize(size.x, size.y + 150);
-    settle();
-    options.viewColors().setListVisible(true);
-    settle();
-    saveScreen(options.shell(), "options-view-colors.png");
-    options.viewColors().setListVisible(false);
+    // Combo.setListVisible on cocoa does not open the list.
+    if (!COCOA) {
+      // Taller, so the open list fits inside the dialog.
+      Point size = options.shell().getSize();
+      options.shell().setSize(size.x, size.y + 150);
+      settle();
+      options.viewColors().setListVisible(true);
+      settle();
+      saveScreen(options.shell(), "options-view-colors.png");
+      options.viewColors().setListVisible(false);
+    }
     options.shell().dispose();
 
     controller.activate(document);
@@ -462,15 +477,9 @@ class GuideScreenshotsTest {
     shell.forceActive();
     settle();
     Rectangle area = drawn(shell);
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      write(image.getImageData(), name);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, shell);
+    assertNotNull(data, "printed " + name);
+    write(Pixels.corner(data, area.width, area.height), name);
   }
 
   /**

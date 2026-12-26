@@ -32,9 +32,6 @@ import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.FontData;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -439,17 +436,6 @@ class PseudoLocaleSurfaceTest {
     if (folder == null) {
       return;
     }
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new org.eclipse.swt.graphics.ImageData[] {image.getImageData()};
-      loader.save(Path.of(folder, name + ".png").toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ControlPrint.save(display, shell, Path.of(folder, name + ".png"));
   }
 }

@@ -36,8 +36,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -210,15 +208,9 @@ class ColumnViewGuiTest {
   }
 
   private ImageData capture(Control control) {
-    Image image = new Image(display, control.getSize().x, control.getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(control.print(gc));
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, control);
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   private static RGB rgbAt(ImageData data, int x, int y) {

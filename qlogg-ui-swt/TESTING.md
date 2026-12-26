@@ -68,8 +68,8 @@ a display; the untagged classes run without one. Module overview:
   `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables only on an
   empty message queue, and a print on every check keeps the queue from
   emptying, so the result never reaches the control. A retry loop that stops
-  at the first good print of a painted control (`Win32DarkDialogsTest`) needs
-  no pacing.
+  at the first good print of a painted control (`ControlPrint`,
+  `Win32DarkDialogsTest`) needs no pacing.
 - `PostedInput` drains pending events after each posted key and does not wait
   for the key's handling. A test that posts several keys waits for each key's
   effect before posting the next (`FocusCycleGuiTest` waits for each F6's
@@ -113,7 +113,16 @@ a display; the untagged classes run without one. Module overview:
   the test JVM.
 - Pixel assertions read the screen through `GC.copyArea` or a control through
   `Control.print`; on GTK, `Control.print` draws a tab strip the screen does
-  not show. A print goes through `Pixels.read`, which takes the image at the
+  not show. Every print, screenshot PNGs included, goes through
+  `ControlPrint.of`, which retries a failed print for up to 5 s while
+  dispatching events: GTK 4 prints the last drawn frame and fails while a
+  redraw is queued. It also retries an all-black print, which win32 can return
+  for a new shell's first print. A pixel check that needs the print fails, or
+  on GTK 4 skips (`Gtk4.assertPrinted`), when no print succeeds; a screenshot
+  fails. On cocoa `ControlPrint` prints a shell's children one at a time into
+  images filled with the shell background: cocoa `Shell.print` never undoes
+  the offset it applies for each child, so each later child draws shifted. A
+  print goes through `Pixels.read`, which takes the image at the
   control's monitor zoom (`getImageData(int)`) and samples one device pixel per
   logical pixel, so coordinates stay logical and colors exact at 200 %. On
   cocoa the no-argument `getImageData()` redraws the 200 % representation at
@@ -140,10 +149,21 @@ and `ColumnShotsProbe` run only with one; the others run either way.
 | `-Dqlogg.shots=<dir>` | `FolderSearchGuiTest` | `folder-search.png`, `folder-search-opened.png` at 1100x700 |
 | `-Dqlogg.shots=<dir>` | `MarkCommentsGuiTest` | `gutter.png`, `mark-comment.png`, `marks-list.png` |
 | `-Dqlogg.shots=<dir>` | `RowPixelsTest` | `rows-plain.png`, `rows-cjk.png`, `rows-wrapped.png`, `rows-wrapped-selection.png` at 1100x700 |
+| `-Dqlogg.shots=<dir>` | `TimeSyncGuiTest` | `time-sync.png`, the screen with the Time Sync cascade open |
 | `-Dqlogg.shots=<dir>` | `ControlBoxPixelsTest` | `controls-light.png`, `controls-dark.png` at 1100x700 |
 | `-Dqlogg.column.shots=<dir>` | `ColumnShotsProbe` (`tools/screenshots.sh`) | `columns-csv-light.png`, `-dark.png`, `columns-clef-light.png`, `-dark.png` at 1100x600; mock logs go to `-Dqlogg.screenshots.logs=<dir>` when given |
 | `-Dqlogg.qc.shots=<dir>` | `TabColorsGuiTest` | Each step of the theme sequence |
 | `-Dqlogg.tabstrip.shots=<dir>` | `TabStripButtonsTest` | `tab-list-gtk3-light.png`, `-dark.png` (or `gtk4`) with the tab list open; GTK 4 reads the X root window through `import` |
+
+On cocoa, shots that open a menu or a combo list are not taken. AppKit tracks
+an open menu inside `readAndDispatch`, so `EventLoop.runUntil` checks neither
+its condition nor its bound until the menu closes, and `HangWatchdog` halts the
+JVM; cocoa `Combo.setListVisible` does not open the list.
+
+- `GuideScreenshotsTest` writes no `tab-list.png`, `options-view-colors.png` or
+  `recently-closed.png`, and ends skipped.
+- `TabStripButtonsTest.screenshotsWithTheMenuOpen` skips.
+- `TimeSyncGuiTest` writes no `time-sync.png`; its assertions still run.
 
 Run one alone with `-am`, which builds the modules it needs; without it the
 module's dependencies do not resolve:

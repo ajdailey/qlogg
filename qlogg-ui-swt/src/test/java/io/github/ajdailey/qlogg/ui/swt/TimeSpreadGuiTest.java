@@ -40,8 +40,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Canvas;
@@ -194,16 +192,9 @@ class TimeSpreadGuiTest {
 
   private RGB pixel(int x, int y) {
     Canvas canvas = window.overviewBar().control();
-    Image image = new Image(display, canvas.getSize().x, canvas.getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas.print(gc));
-      ImageData data = Pixels.read(image, canvas);
-      return data.palette.getRGB(data.getPixel(x, y));
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas);
+    Gtk4.assertPrinted(data != null);
+    return data.palette.getRGB(data.getPixel(x, y));
   }
 
   private static RGB rgb(int packed) {

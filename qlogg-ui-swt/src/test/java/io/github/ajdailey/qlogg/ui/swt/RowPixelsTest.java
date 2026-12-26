@@ -36,10 +36,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Display;
@@ -186,15 +183,9 @@ class RowPixelsTest {
   }
 
   private ImageData capture() {
-    Image image = new Image(display, canvas().getSize().x, canvas().getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas().print(gc));
-      return Pixels.read(image, canvas());
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas());
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   private static RGB rgbAt(ImageData data, int x, int y) {
@@ -519,16 +510,6 @@ class RowPixelsTest {
               }
             }));
     canvas().removeListener(SWT.Paint, paint);
-    Image image = new Image(display, window.shell().getSize().x, window.shell().getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(window.shell().print(gc));
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(Path.of(dir, name).toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ControlPrint.save(display, window.shell(), Path.of(dir, name));
   }
 }

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -41,8 +42,6 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -619,16 +618,9 @@ class TabColorsGuiTest {
 
   /** Reads a covered control's pixels on win32, where they equal the screen's (measured). */
   private ImageData print(Control control) {
-    Rectangle size = control.getBounds();
-    Image image = new Image(display, size.width, size.height);
-    GC gc = new GC(image);
-    try {
-      assertTrue(control.print(gc), "print");
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, control);
+    assertNotNull(data, "print");
+    return data;
   }
 
   /** Reads pixels from the screen: on GTK {@code Control.print} draws what the screen does not. */

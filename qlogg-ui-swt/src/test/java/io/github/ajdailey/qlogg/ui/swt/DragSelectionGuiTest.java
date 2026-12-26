@@ -32,8 +32,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Display;
@@ -242,15 +240,9 @@ class DragSelectionGuiTest {
 
   private ImageData capture(LogCanvas view) {
     Canvas canvas = view.control();
-    Image image = new Image(display, canvas.getSize().x, canvas.getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas.print(gc));
-      return Pixels.read(image, canvas);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas);
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   /** The leftmost and rightmost x on a row's bottom pixel line where two captures differ. */

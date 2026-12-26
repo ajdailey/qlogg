@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
@@ -49,7 +50,6 @@ import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
@@ -643,15 +643,7 @@ class TabStripButtonsTest {
   private ImageData print(Control control) {
     control.redraw();
     control.update();
-    Point size = control.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      return control.print(gc) ? Pixels.read(image, control) : null;
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return ControlPrint.of(display, control);
   }
 
   /** Contrast between the corner pixel, the strip, and the pixel farthest from it. */
@@ -720,6 +712,9 @@ class TabStripButtonsTest {
   void screenshotsWithTheMenuOpen() throws Exception {
     String folder = System.getProperty("qlogg.tabstrip.shots");
     assumeTrue(folder != null, "qlogg.tabstrip.shots unset");
+    assumeFalse(
+        "cocoa".equals(SWT.getPlatform()),
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     window.shell().setSize(1100, 700);
     growFirstTab();
     select(15);

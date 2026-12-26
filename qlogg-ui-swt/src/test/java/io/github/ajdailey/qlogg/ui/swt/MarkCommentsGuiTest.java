@@ -36,10 +36,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
-import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -164,15 +161,9 @@ class MarkCommentsGuiTest {
   private ImageData pixels() {
     flush();
     Control canvas = window.canvas().control();
-    Image image = new Image(display, canvas.getSize().x, canvas.getSize().y);
-    GC gc = new GC(image);
-    try {
-      Gtk4.assertPrinted(canvas.print(gc));
-      return Pixels.read(image, canvas);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, canvas);
+    Gtk4.assertPrinted(data != null);
+    return data;
   }
 
   private void move(int x, int y) {
@@ -195,18 +186,7 @@ class MarkCommentsGuiTest {
       return;
     }
     EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(Path.of(dir, name).toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ControlPrint.save(display, shell, Path.of(dir, name));
   }
 
   @Test

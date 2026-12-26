@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.command.CommandId;
@@ -26,8 +27,6 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
@@ -172,16 +171,10 @@ class ColumnShotsProbe {
   private void save(MainWindow window, Path file) {
     EventLoop.awaitPaint(display, window.shell(), BOUND);
     Rectangle area = window.shell().getClientArea();
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(image);
-    try {
-      window.shell().print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(file.toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, window.shell());
+    assertNotNull(data, "printed " + file.getFileName());
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.corner(data, area.width, area.height)};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 }

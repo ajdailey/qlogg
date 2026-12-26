@@ -277,11 +277,12 @@ class TimeSyncGuiTest {
   }
 
   /**
-   * Writes a PNG of the screen with the cascade open when {@code qlogg.shots} names a directory.
+   * Writes a PNG of the screen with the cascade open when {@code qlogg.shots} names a directory,
+   * except on cocoa: AppKit tracks an open menu, which blocks the wait until the menu closes.
    */
   private void shoot() {
     String dir = System.getProperty("qlogg.shots");
-    if (dir == null) {
+    if (dir == null || "cocoa".equals(SWT.getPlatform())) {
       return;
     }
     Menu popup = new Menu(window.shell(), SWT.POP_UP);
