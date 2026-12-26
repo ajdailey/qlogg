@@ -99,7 +99,7 @@ after each one.
 
 - A probe still waiting after `boundMillis` reports a stall with the UI
   thread's stack (`StallListener.stalled`; `LOGGING` logs it at WARN, or at
-  INFO when its bound passed before `windowOpened`), then the whole delay once
+  INFO when its probe was posted before `windowOpened`), then the whole delay once
   it runs (`recovered`, INFO).
 - It never interrupts the UI thread.
 - It ends at `stop` or when the workers close.

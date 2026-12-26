@@ -222,7 +222,10 @@ Back on the cached side the colors return to null, except Table and Tree
 headers: they carry explicit list colors from creation, because null header
 colors draw blank labels in dark. A visible Table header is hidden and shown
 again when its side changes (`ThemeFollow.HEADER_DARK`), so it repaints right of
-the last column too; a Tree repaints at once.
+the last column too; a Tree repaints at once. SWT 3.136 cocoa leaves a table's
+first row under a header shown over more rows than fit, so the first hide and
+show scrolls to the first row (`setTopIndex(0)`) and a later one restores the
+top index read before it.
 
 A control type `CocoaChrome.style` does not list keeps SWT's cached colors
 behind text AppKit draws in the pinned appearance; a new type that SWT paints

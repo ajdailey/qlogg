@@ -479,7 +479,10 @@ class GuideScreenshotsTest {
     Rectangle area = drawn(shell);
     ImageData data = ControlPrint.of(display, shell);
     assertNotNull(data, "printed " + name);
-    write(Pixels.corner(data, area.width, area.height), name);
+    // A cocoa shell print is the client area, which holds no title bar.
+    write(
+        Pixels.corner(data, Math.min(area.width, data.width), Math.min(area.height, data.height)),
+        name);
   }
 
   /**
