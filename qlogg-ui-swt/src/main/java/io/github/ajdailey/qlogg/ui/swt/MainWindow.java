@@ -29,6 +29,7 @@ import io.github.ajdailey.qlogg.app.view.TimeText;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.model.MarkComments;
 import io.github.ajdailey.qlogg.core.model.Rgb;
+import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.time.TimeContext;
 import io.github.ajdailey.qlogg.core.time.UserFormat;
@@ -1401,7 +1402,7 @@ public final class MainWindow implements MainView, ApplicationListener {
       return;
     }
     ZoneId zone = ZoneId.systemDefault();
-    String path = state.path().isEmpty() ? state.title() : state.path();
+    String path = BidiControls.visible(state.path().isEmpty() ? state.title() : state.path());
     if (!path.equals(pathField.getText())) {
       pathField.setText(path);
       pathField.setToolTipText(path);
@@ -1583,7 +1584,7 @@ public final class MainWindow implements MainView, ApplicationListener {
   @Override
   public void setTitle(String title) {
     if (!shell.isDisposed()) {
-      shell.setText(title);
+      shell.setText(BidiControls.visible(title));
     }
   }
 

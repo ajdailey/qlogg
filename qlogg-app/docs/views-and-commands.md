@@ -314,8 +314,12 @@ A window or dialog title made from a label uses `title()` (`UiText.title`,
 trailing ellipsis. Text from data (a path, file name, user-chosen name or
 message) set on a menu item, label, button, tab or tab tooltip goes through
 `Mnemonics.literal`, which doubles each `&`; SWT otherwise drops a single `&`
-and takes the next character as the mnemonic. `Mnemonics.plain` is the
-inverse, for text read back from such a widget, such as an accessible name.
+and takes the next character as the mnemonic. It also writes each bidirectional
+control as `<U+XXXX>` (`BidiControls.visible`), so a name cannot reorder the
+text after it; a path set on any other widget (window title, table cell, text
+field) goes through `BidiControls.visible` directly. `Mnemonics.plain` reverses
+the doubling, for text read back from such a widget, such as an accessible
+name.
 
 Text composed from a value and keys or menu names goes through a pattern
 (`TOOL_TIP_KEYS`, `MENU_PATH`, `SHORTCUTS_KEYS_SCOPE`,

@@ -1,14 +1,17 @@
 package io.github.ajdailey.qlogg.core.util.os;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class RunnableTypesTest {
   @Test
   void everyWindowsExtensionRuns() {
+    assertEquals(66, RunnableTypes.WINDOWS.size());
     for (String extension : RunnableTypes.WINDOWS) {
       assertTrue(RunnableTypes.windows("file" + extension, null), extension);
       assertTrue(
@@ -16,6 +19,9 @@ class RunnableTypesTest {
     }
     assertFalse(RunnableTypes.windows("app.log", null));
     assertFalse(RunnableTypes.windows("app.wsx", null));
+    for (String name : List.of("disk.iso", "Setup.MSIX", "x.searchConnector-ms", "a.theme")) {
+      assertTrue(RunnableTypes.windows(name, null), name);
+    }
   }
 
   @Test

@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.controller.ApplicationController;
 import io.github.ajdailey.qlogg.app.controller.DocumentController;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.core.text.BidiControls;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -112,7 +113,7 @@ final class SwitchFileDialog {
       String text = label(document);
       if (text.toLowerCase(Locale.ROOT).contains(needle)) {
         shown.add(document);
-        new TableItem(table, SWT.NONE).setText(text);
+        new TableItem(table, SWT.NONE).setText(BidiControls.visible(text));
       }
     }
     if (!shown.isEmpty()) {

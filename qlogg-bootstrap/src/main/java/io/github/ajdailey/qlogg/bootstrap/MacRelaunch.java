@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Restarts the JVM with {@code -XstartOnFirstThread} on macOS, where SWT must create its Display on
@@ -103,48 +102,106 @@ final class MacRelaunch {
   /**
    * Runs a child with inherited standard output and error and a standard input pipe this process
    * holds open, and waits for it. Until the child ends, a shutdown hook sends it SIGTERM and waits
-   * up to five seconds for it.
+   * up to five seconds for it. Once shutdown has begun, no child starts.
    *
    * @param command the child command
-   * @return the child's exit status
+   * @return the child's exit status, or {@link #EXIT_PARENT_ENDED} when shutdown began first
    * @throws IOException when the child cannot start
    * @throws InterruptedException when interrupted while waiting
    */
   static int run(List<String> command) throws IOException, InterruptedException {
-    final AtomicReference<Process> started = new AtomicReference<Process>();
+    final ChildStop childStop = new ChildStop();
     Thread stop =
         new Thread(
             new Runnable() {
               @Override
               public void run() {
-                Process child = started.get();
-                if (child == null) {
-                  return;
-                }
-                child.destroy();
-                try {
-                  child.waitFor(STOP_SECONDS, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                  Thread.currentThread().interrupt();
-                }
+                childStop.stop();
               }
             },
             "qlogg-relaunch-stop");
     // Registered before the child starts, so no signal falls between the start and the hook.
     Runtime.getRuntime().addShutdownHook(stop);
+    final ProcessBuilder builder =
+        new ProcessBuilder(command)
+            .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+            .redirectError(ProcessBuilder.Redirect.INHERIT);
     try {
       Process child =
-          new ProcessBuilder(command)
-              .redirectOutput(ProcessBuilder.Redirect.INHERIT)
-              .redirectError(ProcessBuilder.Redirect.INHERIT)
-              .start();
-      started.set(child);
-      return child.waitFor();
+          childStop.start(
+              new Starter() {
+                @Override
+                public Process start() throws IOException {
+                  return builder.start();
+                }
+              });
+      return child == null ? EXIT_PARENT_ENDED : child.waitFor();
     } finally {
       try {
         Runtime.getRuntime().removeShutdownHook(stop);
       } catch (IllegalStateException e) {
         // Shutdown is running the hook.
+      }
+    }
+  }
+
+  /** Starts a child process. */
+  interface Starter {
+    /**
+     * Starts the child.
+     *
+     * @return the running child
+     * @throws IOException when the child cannot start
+     */
+    Process start() throws IOException;
+  }
+
+  /**
+   * Pairs a child's start with the shutdown hook's stop. {@link #start} and {@link #stop} hold one
+   * lock, so a stop during a start waits for the child and then stops it, and a start after a stop
+   * starts nothing. Without the lock, a SIGTERM between the child's start and its publication finds
+   * no child, and the child outlives the parent until its standard input closes.
+   */
+  static final class ChildStop {
+    private final Object lock = new Object();
+    private Process child;
+    private boolean stopping;
+
+    /**
+     * Starts the child unless {@link #stop} has run.
+     *
+     * @param starter starts the child
+     * @return the child, or null when {@link #stop} ran first
+     * @throws IOException when the child cannot start
+     */
+    Process start(Starter starter) throws IOException {
+      synchronized (lock) {
+        if (stopping) {
+          return null;
+        }
+        child = starter.start();
+        return child;
+      }
+    }
+
+    /**
+     * Waits for a {@link #start} in progress, then sends the child SIGTERM and waits up to five
+     * seconds for it. Later starts start nothing.
+     */
+    void stop() {
+      Process running;
+      synchronized (lock) {
+        stopping = true;
+        running = child;
+      }
+      if (running == null) {
+        return;
+      }
+      running.destroy();
+      try {
+        running.waitFor(STOP_SECONDS, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
       }
     }
   }

@@ -400,7 +400,8 @@ uses for plain text (`.txt` files). When no application is set for plain text,
 the file opens in the application set for its own type, unless the system would
 run it:
 
-- Windows: a program type such as `.exe`, `.jar` or `.py`, or an extension in
+- Windows: a type that Windows runs, installs, mounts or applies, such as
+  `.exe`, `.jar`, `.py`, `.msix`, `.iso` or `.theme`, or an extension in
   `PATHEXT`.
 - Linux: a file with the execute bit.
 - macOS: a type such as `.command`, `.terminal` or `.jar`, or a file with the
@@ -1256,6 +1257,12 @@ it, and a new search unwraps the filtered view's line.
 Both views show a control character (any below a space except tab, DEL, and
 0x80 to 0x9F) as its hex code in a small box, such as `1B` for escape, two
 columns wide. Copy, save and search keep the character itself.
+
+A file name with a bidirectional control character, which can reverse how the
+rest of the name reads, shows each one as its code, such as `<U+202E>`. Tab
+titles and their tool tips, the window title, the toolbar path, menus, and the
+**Switch to File**, **Search in Open Files** and **Search in Folder** windows
+show names this way.
 
 ## Scratchpad
 

@@ -6,6 +6,7 @@ import io.github.ajdailey.qlogg.app.controller.MultiSearchController;
 import io.github.ajdailey.qlogg.app.controller.MultiSearchText;
 import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.core.text.BidiControls;
 import java.util.List;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -103,7 +104,9 @@ final class MultiSearchWindow {
       MultiSearchController.FileResults group = results.get(i);
       TableItem item = groups.getItem(i);
       item.setData(group.document());
-      item.setText(MultiSearchText.text(group.document().state().title(), group.state()));
+      item.setText(
+          MultiSearchText.text(
+              BidiControls.visible(group.document().state().title()), group.state()));
     }
     groups.deselectAll();
     for (int i = 0; selected != null && i < results.size(); i++) {

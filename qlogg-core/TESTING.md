@@ -52,6 +52,7 @@ Regression cases:
 | `Windows1252Test` | All 256 bytes decoding to one char, the five undefined bytes as C1 code points, the encoder round trip; `TextEncoding` and `Charsets` substituting it for the JDK charset under every alias |
 | `PathAtCaretTest` | Run bounds at spaces and punctuation, quoted paths, `:line` and `:line:column` split off, drives and UNC paths, a Java frame's file and line, URLs |
 | `LogTextTest` | `oneLine` replacing every line break and control character, the `MAX_CHARS` cap, null; `message` falling back to the class name for a null or blank message |
+| `BidiControlsTest` | Each bidirectional control written out; other text, other format chars included, returned as is |
 | `ControlCharsTest` | Which chars `boxed` covers (C0 except tab, DEL, C1) and their labels; `LineReader` counting a boxed char once and giving it two columns |
 
 ## Formats

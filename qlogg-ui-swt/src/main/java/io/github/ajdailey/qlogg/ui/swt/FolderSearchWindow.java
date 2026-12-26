@@ -14,6 +14,7 @@ import io.github.ajdailey.qlogg.app.view.FolderSearchState;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.core.folder.FileHits;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
+import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.ControlChars;
 import java.util.List;
 import java.util.function.Supplier;
@@ -436,7 +437,7 @@ final class FolderSearchWindow {
     FileHits file = listed.get(i);
     item.setText(
         new String[] {
-          file.path().toString(),
+          BidiControls.visible(file.path().toString()),
           file.status() == FileHits.Status.SEARCHED ? String.valueOf(file.matches()) : "",
           FolderSearchText.status(file)
         });
