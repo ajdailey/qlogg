@@ -233,7 +233,7 @@ class LiveSwitchTest {
           }
         });
     windows.settle();
-    final double page = Pixels.luminance(page());
+    final double page = settledPage(dark);
     final String side = dark ? "dark" : "light";
     assertAll(
         new Executable() {
@@ -424,6 +424,27 @@ class LiveSwitchTest {
     int left = bounds.x + bounds.width * 3 / 10;
     int right = Math.min(bounds.x + bounds.width * 6 / 10, work.x + work.width);
     return modeAt(shell, new Rectangle(left, bounds.y + caption / 2, right - left, 1));
+  }
+
+  /**
+   * Reads the Preferences page's luminance until it reads on the theme's side or {@link
+   * SlotWindows#await}'s bound passes, and returns the last read. Windows 11 draws the replacement
+   * blended with the window under it while its opening animation runs ({@code windows-11-arm}:
+   * {@code #5c5c5c} then {@code #202020} under dark, {@code #f4f4f4} then {@code #f9f9f9} under
+   * light), and two matching reads inside one frame can still show the old side.
+   */
+  private double settledPage(final boolean dark) {
+    final double[] read = new double[1];
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            display.update();
+            read[0] = Pixels.luminance(page());
+            return dark ? read[0] < DARK : read[0] > LIGHT;
+          }
+        });
+    return read[0];
   }
 
   /** Returns the mode of the shown Preferences page inside its edges and the work area. */

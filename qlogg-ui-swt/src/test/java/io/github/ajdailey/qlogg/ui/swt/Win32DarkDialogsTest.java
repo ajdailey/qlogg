@@ -566,9 +566,9 @@ class Win32DarkDialogsTest {
     if (screen) {
       Rectangle client = dialog.getClientArea();
       Point origin = dialog.toDisplay(client.x + 2, client.y + client.height - 10);
-      body = mode(capture(new Rectangle(origin.x, origin.y, 6, 6)));
       RGB expected =
           dark ? DARK_WINDOW : display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
+      body = settledRead(new Rectangle(origin.x, origin.y, 6, 6), expected);
       if (!near(body, expected)) {
         wrong.add(name + " body");
       }
@@ -599,6 +599,28 @@ class Win32DarkDialogsTest {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * Reads the mode of a screen area until it shows the expected color or {@link EventLoop#BOUND}
+   * passes, and returns the last read. Windows 11 draws a new shell blended with the window under
+   * it while its opening animation runs ({@code windows-11-arm}: a dark body read {@code #13202f}
+   * over the log view, a light one {@code #d6d6d6}, then the body color from the next read on).
+   */
+  private RGB settledRead(final Rectangle area, final RGB expected) {
+    final RGB[] read = new RGB[1];
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            display.update();
+            read[0] = mode(capture(area));
+            return near(read[0], expected);
+          }
+        },
+        EventLoop.BOUND);
+    return read[0];
   }
 
   /** Returns whether a screen read shows the dialog, from a probe at its top-left corner. */

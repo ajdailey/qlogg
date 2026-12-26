@@ -79,6 +79,12 @@ jobs:
       - name: Xvfb, GTK 3 and X11 utilities
         if: runner.os == 'Linux'
         run: .github/scripts/linux-display-deps.sh
+      # The windows-11-arm image opens Windows' first-run privacy screen over
+      # the desktop at logon.
+      - name: Close the privacy screen
+        if: matrix.runner == 'windows-11-arm'
+        shell: powershell
+        run: .github/scripts/clear-privacy-screen.ps1
       # The WebKitGTK SWT's Browser loads on GTK 3, so the user guide tests run.
       - name: WebKitGTK
         if: runner.os == 'Linux'
@@ -386,6 +392,11 @@ jobs:
       - name: Xvfb, GTK 3 and X11 utilities
         if: runner.os == 'Linux'
         run: .github/scripts/linux-display-deps.sh
+      # As in test.
+      - name: Close the privacy screen
+        if: matrix.runner == 'windows-11-arm'
+        shell: powershell
+        run: .github/scripts/clear-privacy-screen.ps1
       - name: Run the bundle (Linux, macOS)
         if: runner.os != 'Windows'
         run: .github/scripts/check-bundle.sh

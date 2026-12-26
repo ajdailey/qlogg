@@ -44,6 +44,13 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 
 - `test`: Linux installs `libwebkit2gtk-4.1-0` for the user guide's
   `Browser` tests.
+- `test` and `bundle` on `windows-11-arm` run
+  `.github/scripts/clear-privacy-screen.ps1` first. The runner image opens
+  Windows' first-run privacy screen over the desktop at logon, and a covered
+  window can print an earlier frame. The script sets the
+  `DisablePrivacyExperience` policy, stops the `wwahost.exe` that draws the
+  screen and presses Esc on the Start menu that opens next; it fails when
+  either stays up. `windows-2025` shows no such screen.
 - `coverage-badge`: `coverage.svg` holds the line coverage of
   `coverage-report` rounded down to one decimal and is the only file on
   `badges`; the job creates the branch as an orphan when missing, and skips a

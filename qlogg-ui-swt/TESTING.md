@@ -91,7 +91,9 @@ a display; the untagged classes run without one. Module overview:
   new shell repeats until it shows the expected state: `DialogGridLinesTest`
   until every rule shows, `CellImagePlacementTest` until every box sits in
   place, `Win32TitleBarsTest` and `LiveThemeGuiTest` until the title bar
-  follows the side. An area read from the screen lies outside the active
+  follows the side, `Win32DarkDialogsTest` until a dialog body reads its
+  color, `LiveSwitchTest` until the replaced Preferences page reads on the
+  new side. An area read from the screen lies outside the active
   window's shadow: `LiveSwitchTest` opens Keyboard Shortcuts last, in the
   bottom row.
 - Tests post pointer events with `notifyListeners`. Xvfb's pointer sits over
