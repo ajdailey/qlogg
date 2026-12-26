@@ -98,8 +98,9 @@ after each one.
 `intervalMillis` from a `qlogg-watchdog-` thread.
 
 - A probe still waiting after `boundMillis` reports a stall with the UI
-  thread's stack (`StallListener.stalled`; `LOGGING` logs it at WARN), then the
-  whole delay once it runs (`recovered`, INFO).
+  thread's stack (`StallListener.stalled`; `LOGGING` logs it at WARN, or at
+  INFO when its bound passed before `windowOpened`), then the whole delay once
+  it runs (`recovered`, INFO).
 - It never interrupts the UI thread.
 - It ends at `stop` or when the workers close.
 - `enabled()` is true when its logger takes DEBUG: at `-d 2` and above, or

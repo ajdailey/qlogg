@@ -10,7 +10,10 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Widget;
 
-/** Drives an SWT event loop in tests until a condition holds, with no fixed sleep. */
+/**
+ * Drives an SWT event loop in tests until a condition holds, with no fixed sleep. Each entry to
+ * {@link #runUntil} or {@link #drain} restarts {@link HangWatchdog}'s bound.
+ */
 public final class EventLoop {
   /** The shared wait bound. A passing test never reaches it. */
   public static final Duration BOUND = Duration.ofSeconds(30);
@@ -30,6 +33,7 @@ public final class EventLoop {
    * @return true when the condition held
    */
   public static boolean runUntil(final Display display, BooleanSupplier condition, Duration bound) {
+    HangWatchdog.progress();
     long deadline = System.nanoTime() + bound.toNanos();
     final boolean[] stop = new boolean[1];
     Runnable wake =
@@ -67,6 +71,7 @@ public final class EventLoop {
    * @return true when nothing was pending at the end
    */
   public static boolean drain(Display display, Duration bound) {
+    HangWatchdog.progress();
     long deadline = System.nanoTime() + bound.toNanos();
     while (display.readAndDispatch()) {
       if (System.nanoTime() > deadline) {

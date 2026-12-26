@@ -11,8 +11,9 @@ import org.slf4j.LoggerFactory;
  * Detects UI-thread stalls. A {@code qlogg-watchdog-} thread posts a runnable through the {@link
  * UiDispatcher} every {@code intervalMillis}; when it has not run after {@code boundMillis}, the
  * watchdog takes the UI thread's stack and reports the stall, then reports the total delay once the
- * runnable runs. It never interrupts the UI thread. The thread ends at {@link #stop} or when the
- * workers close.
+ * runnable runs. A stall whose bound passes before {@link #windowOpened} is reported as a startup
+ * stall. It never interrupts the UI thread. The thread ends at {@link #stop} or when the workers
+ * close.
  */
 public final class EventLoopWatchdog {
   /** Interval between probes. */
@@ -30,8 +31,9 @@ public final class EventLoopWatchdog {
      *
      * @param millis the wait so far
      * @param uiStack the UI thread's stack when the bound passed
+     * @param startup true when the bound passed before {@link #windowOpened}
      */
-    void stalled(long millis, StackTraceElement[] uiStack);
+    void stalled(long millis, StackTraceElement[] uiStack, boolean startup);
 
     /**
      * The stalled probe ran.
@@ -41,14 +43,21 @@ public final class EventLoopWatchdog {
     void recovered(long millis);
   }
 
-  /** Logs a stall at WARN with the UI thread's stack, and the recovery at INFO. */
+  /**
+   * Logs a stall with the UI thread's stack, at WARN or, for a startup stall, at INFO; logs the
+   * recovery at INFO.
+   */
   public static final StallListener LOGGING =
       new StallListener() {
         @Override
-        public void stalled(long millis, StackTraceElement[] uiStack) {
+        public void stalled(long millis, StackTraceElement[] uiStack, boolean startup) {
           UiThreadStack stack = new UiThreadStack();
           stack.setStackTrace(uiStack);
-          LOG.warn("UI thread stalled for {} ms", millis, stack);
+          if (startup) {
+            LOG.info("UI thread stalled for {} ms before the main window opened", millis, stack);
+          } else {
+            LOG.warn("UI thread stalled for {} ms", millis, stack);
+          }
         }
 
         @Override
@@ -83,6 +92,7 @@ public final class EventLoopWatchdog {
   private final long boundMillis;
   private final StallListener listener;
   private final CountDownLatch stopped = new CountDownLatch(1);
+  private volatile boolean windowOpen;
 
   /**
    * Creates the watchdog.
@@ -125,6 +135,13 @@ public final class EventLoopWatchdog {
         });
   }
 
+  /**
+   * Ends startup: later stalls are reported with {@code startup} false. Callable from any thread.
+   */
+  public void windowOpened() {
+    windowOpen = true;
+  }
+
   /** Ends the watchdog thread within one interval. */
   public void stop() {
     stopped.countDown();
@@ -160,7 +177,7 @@ public final class EventLoopWatchdog {
     if (ran.await(boundMillis, TimeUnit.MILLISECONDS)) {
       return;
     }
-    listener.stalled(elapsed(posted), uiThread.getStackTrace());
+    listener.stalled(elapsed(posted), uiThread.getStackTrace(), !windowOpen);
     while (running()) {
       if (ran.await(intervalMillis, TimeUnit.MILLISECONDS)) {
         listener.recovered(elapsed(posted));

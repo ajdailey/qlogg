@@ -195,7 +195,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `AboutInfoTest` | The About OS line |
 | `UserGuidePageTest` | The rendered guide: in-page anchors, the policy meta, `data:` images, the embedded guide on Linux only in per-user mode, and on no system without the browser's data folder |
 | `RecentLogTest` | The recent-log buffer's capacity and line cut; `linesSince` after the buffer drops lines |
-| `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery |
+| `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery; a stall before `windowOpened` reported as a startup stall and one after it not; `LOGGING` writing a startup stall at INFO and a later one at WARN |
 | `BusyCounterTest` | Overlapping operations holding the indicator; calls from a worker applied on the UI thread |
 | `UiUpdateQueueTest` | Coalesced posts, the flush timer, `close` |
 | `NoticeQueueTest` | Order, 8 s each, repeats, the bound, `showNow` and the notice it puts back, `end`, `clear`, a move to another line |

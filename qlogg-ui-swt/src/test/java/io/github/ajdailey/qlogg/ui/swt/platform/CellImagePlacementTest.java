@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.ui.swt.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -34,6 +35,10 @@ import org.junit.jupiter.api.Test;
 @Tag("swt")
 class CellImagePlacementTest {
   private static final Duration BOUND = Duration.ofSeconds(5);
+
+  /** The longest wait on win32 for a screen read that shows every box in place. */
+  private static final Duration WAIT = Duration.ofSeconds(30);
+
   private static final RGB BOX = new RGB(0xd0, 0x20, 0x20);
   private static final int TOLERANCE = 24;
 
@@ -183,31 +188,27 @@ class CellImagePlacementTest {
       }
       shell.setSize(400, 300);
       shell.open();
+      // On win32, read until every box sits in place, or the bound passes: Windows 11 shows a new
+      // shell scaled and blended while it opens.
       ScreenPixels pixels = ScreenPixels.read(table, BOUND);
-      int slack = pixels.pixels(Math.max(ScaleSlack.of(table), Zoom.of(table) % 100 == 0 ? 0 : 1));
-      int inset = pixels.pixels(Win32CellImages.INSET);
-      int firstTop = -1;
-      for (int i = 0; i < table.getItemCount(); i++) {
-        Rectangle cell = table.getItem(i).getBounds(2);
-        int left = pixels.pixels(cell.x);
-        int top = pixels.pixels(cell.y);
-        int bottom = pixels.pixels(cell.y + cell.height) - (lines ? 0 : 1);
-        int[] drawn = boxBounds(pixels, left, top, pixels.pixels(cell.x + cell.width), bottom);
-        assumeTrue(drawn != null || i > 0, "a screen read shows the table");
-        String row = (lines ? "lines, " : "no lines, ") + points + " pt, row " + i;
-        assertTrue(drawn != null, row + " shows no box");
-        int x = drawn[0] - left;
-        assertTrue(Math.abs(x - inset) <= slack, row + ": box " + x + " px into the cell");
-        int above = drawn[1] - top;
-        int under = bottom - drawn[2] - 1;
-        assertTrue(
-            Math.abs(above - under) <= 1 + slack,
-            row + ": " + above + " px above the box, " + under + " below");
-        if (firstTop < 0) {
-          firstTop = above;
-        }
-        assertEquals(firstTop, above, row + " offset matches row 0");
+      long wait = "win32".equals(SWT.getPlatform()) ? WAIT.toNanos() : 0;
+      long deadline = System.nanoTime() + wait;
+      String misplaced = misplaced(pixels, table, lines, points);
+      while (misplaced != null && System.nanoTime() < deadline) {
+        pixels = ScreenPixels.read(table, BOUND);
+        misplaced = misplaced(pixels, table, lines, points);
       }
+      Rectangle first = table.getItem(0).getBounds(2);
+      assumeTrue(
+          boxBounds(
+                  pixels,
+                  pixels.pixels(first.x),
+                  pixels.pixels(first.y),
+                  pixels.pixels(first.x + first.width),
+                  pixels.pixels(first.y + first.height) - (lines ? 0 : 1))
+              != null,
+          "a screen read shows the table");
+      assertNull(misplaced);
     } finally {
       box.dispose();
       shell.dispose();
@@ -215,6 +216,40 @@ class CellImagePlacementTest {
         font.dispose();
       }
     }
+  }
+
+  /** Returns the first row whose box is missing or out of place, described, or null. */
+  private static String misplaced(ScreenPixels pixels, Table table, boolean lines, int points) {
+    int slack = pixels.pixels(Math.max(ScaleSlack.of(table), Zoom.of(table) % 100 == 0 ? 0 : 1));
+    int inset = pixels.pixels(Win32CellImages.INSET);
+    int firstTop = -1;
+    for (int i = 0; i < table.getItemCount(); i++) {
+      Rectangle cell = table.getItem(i).getBounds(2);
+      int left = pixels.pixels(cell.x);
+      int top = pixels.pixels(cell.y);
+      int bottom = pixels.pixels(cell.y + cell.height) - (lines ? 0 : 1);
+      int[] drawn = boxBounds(pixels, left, top, pixels.pixels(cell.x + cell.width), bottom);
+      String row = (lines ? "lines, " : "no lines, ") + points + " pt, row " + i;
+      if (drawn == null) {
+        return row + " shows no box";
+      }
+      int x = drawn[0] - left;
+      if (Math.abs(x - inset) > slack) {
+        return row + ": box " + x + " px into the cell";
+      }
+      int above = drawn[1] - top;
+      int under = bottom - drawn[2] - 1;
+      if (Math.abs(above - under) > 1 + slack) {
+        return row + ": " + above + " px above the box, " + under + " below";
+      }
+      if (firstTop < 0) {
+        firstTop = above;
+      }
+      if (above != firstTop) {
+        return row + " offset " + above + " px, row 0 " + firstTop + " px";
+      }
+    }
+    return null;
   }
 
   /** Returns the left column, top row and bottom row of the box in a cell, or null. */

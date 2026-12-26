@@ -85,6 +85,15 @@ a display; the untagged classes run without one. Module overview:
   moves the pointer off the window so no tool tip covers a read or takes a
   posted key: GTK 3 `Display.post` sends a key to the first focused top-level
   window, which can be a tool tip under the pointer.
+- Windows 11 (`windows-11-arm`; `windows-2025` draws neither) shows a new
+  shell scaled and blended while its opening animation runs, and draws the
+  active window's shadow down to about 80 px below it. A screen read of a
+  new shell repeats until it shows the expected state: `DialogGridLinesTest`
+  until every rule shows, `CellImagePlacementTest` until every box sits in
+  place, `Win32TitleBarsTest` and `LiveThemeGuiTest` until the title bar
+  follows the side. An area read from the screen lies outside the active
+  window's shadow: `LiveSwitchTest` opens Keyboard Shortcuts last, in the
+  bottom row.
 - Tests post pointer events with `notifyListeners`. Xvfb's pointer sits over
   the test window, and a real motion between a posted press and release moves
   a `LogCanvas` drag to it. A test that dispatches during a posted drag posts
@@ -98,11 +107,14 @@ a display; the untagged classes run without one. Module overview:
   one that narrows a view resizes relative to the shell's size
   (`TextGridCasesTest`).
 - `HangWatchdog` prints every thread's stack to stderr when a test, its
-  `@BeforeEach` and `@AfterEach` included, runs past
-  `-Dqlogg.test.hangSeconds` (120 by default), and halts the test JVM 5 s
-  later, so a test blocked in a native call ends the build with its stack in
-  the log. It and `TrimCacheRestore` register for every test through
-  `META-INF/services` and `junit-platform.properties`.
+  `@BeforeEach` and `@AfterEach` included, goes `-Dqlogg.test.hangSeconds`
+  (120 by default) without entering `EventLoop.runUntil` or `drain`, and halts
+  the test JVM 5 s later, so a test blocked in a native call ends the build
+  with its stack in the log. The bound restarts at each entry, so a long test
+  is not halted for its total time (regression: a long test halted at 120 s
+  while still progressing on a loaded host). It and `TrimCacheRestore`
+  register for every test through `META-INF/services` and
+  `junit-platform.properties`.
 - `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
   filter to the Display current on the test thread after `@BeforeEach` and
   fails the test when a shell shows while a visible modal shell does not own
@@ -117,7 +129,12 @@ a display; the untagged classes run without one. Module overview:
   `ControlPrint.of`, which retries a failed print for up to 5 s while
   dispatching events: GTK 4 prints the last drawn frame and fails while a
   redraw is queued. It also retries an all-black print, which win32 can return
-  for a new shell's first print. A pixel check that needs the print fails, or
+  for a new shell's first print. Under a covering window (the
+  `windows-11-arm` runner's first-run screen) a win32 print can return an
+  earlier frame of the window, with no recent change painted. A check that
+  needs a new state, such as a selection just set in `LogViewTest`,
+  `RowPixelsTest` or `DragSelectionGuiTest`, prints again until it shows
+  (`ControlPrint.until`). A pixel check that needs the print fails, or
   on GTK 4 skips (`Gtk4.assertPrinted`), when no print succeeds; a screenshot
   fails. On cocoa `ControlPrint` prints a shell's children one at a time into
   images filled with the shell background: cocoa `Shell.print` never undoes

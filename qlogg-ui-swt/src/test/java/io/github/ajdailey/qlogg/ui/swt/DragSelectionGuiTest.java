@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Canvas;
@@ -216,9 +217,22 @@ class DragSelectionGuiTest {
    */
   private void assertPainted(LogCanvas view, LineViewController lines) {
     Selection selection = lines.selection();
-    ImageData selected = capture(view);
+    final ImageData selected = capture(view);
     lines.select(Selection.caretAt(selection.caret()));
-    ImageData plain = capture(view);
+    final LogCanvas painted = view;
+    final int first = (int) selection.start().line();
+    // A covered win32 window can print an earlier frame: print until the selection is gone.
+    ImageData plain =
+        ControlPrint.until(
+            display,
+            view.control(),
+            new Predicate<ImageData>() {
+              @Override
+              public boolean test(ImageData data) {
+                return changed(painted, data, selected, first)[0] >= 0;
+              }
+            });
+    Gtk4.assertPrinted(plain != null);
     lines.select(selection);
     int gutter = view.gutterWidth();
     TextPosition start = selection.start();

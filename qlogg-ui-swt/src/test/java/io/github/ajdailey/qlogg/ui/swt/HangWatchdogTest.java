@@ -14,7 +14,7 @@ class HangWatchdogTest {
     PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
     HangWatchdog.dump(out, "[method:mock()]", 7);
     String text = bytes.toString(StandardCharsets.UTF_8);
-    assertTrue(text.startsWith("HANG: [method:mock()] still running after 7 s"), text);
+    assertTrue(text.startsWith("HANG: [method:mock()] went 7 s without entering EventLoop"), text);
     assertTrue(text.contains('"' + Thread.currentThread().getName() + '"'), text);
     assertTrue(text.contains("theDumpNamesTheTestAndShowsTheCallingThreadsStack"), text);
   }

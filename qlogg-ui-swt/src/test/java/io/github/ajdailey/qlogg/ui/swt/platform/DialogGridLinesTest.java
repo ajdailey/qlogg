@@ -109,38 +109,43 @@ class DialogGridLinesTest {
     table.deselectAll();
     Rectangle cell = table.getItem(1).getBounds(1);
     RGB field = Win32DialogColors.FIELD.getRGB();
-    // Read until the table shows: this check skipped once on windows-x86_64 with a read at open.
     ScreenPixels pixels = ScreenPixels.read(table, BOUND);
     int middleX = pixels.pixels(cell.x + cell.width / 2);
     int middleY = pixels.pixels(cell.y + cell.height / 2);
+    int slack = pixels.pixels(ScaleSlack.of(table)) + 1;
+    // From item tops, not the item height: at 150% the height is a rounded fraction of a row.
+    int next = table.getItem(2).getBounds().y;
+    int rowEdge = pixels.pixels(next) - 1;
+    int columnEdge = pixels.pixels(cell.x + cell.width) - 1;
+    int below = pixels.pixels(next + (next - cell.y)) - 1;
+    int divider = pixels.pixels(cell.x) - 1;
+    int header = pixels.pixels(table.getHeaderHeight() / 2);
+    // Read until the table shows with every rule, or the bound passes: this check skipped once on
+    // windows-x86_64 with a read at open, and Windows 11 shows the dialog scaled and blended while
+    // its opening animation runs, which moves and blurs every rule.
     long deadline = System.nanoTime() + BOUND.toNanos();
-    while (!ScreenPixels.near(pixels.at(middleX, middleY), field, TOLERANCE)
+    while (!(ScreenPixels.near(pixels.at(middleX, middleY), field, TOLERANCE)
+            && found(pixels, middleX, rowEdge, 0, slack)
+            && found(pixels, columnEdge, middleY, slack, 0)
+            && found(pixels, middleX, below, 0, slack)
+            && found(pixels, divider, header, slack, 0))
         && System.nanoTime() < deadline) {
       pixels = ScreenPixels.read(table, SETTLE);
     }
     assumeTrue(
         ScreenPixels.near(pixels.at(middleX, middleY), field, TOLERANCE),
         "a screen read shows the table; read " + pixels.at(middleX, middleY));
-    int slack = pixels.pixels(ScaleSlack.of(table)) + 1;
-    RGB grid = Win32DialogColors.GRID.getRGB();
-    // From item tops, not the item height: at 150% the height is a rounded fraction of a row.
-    int next = table.getItem(2).getBounds().y;
-    int rowEdge = pixels.pixels(next) - 1;
     assertTrue(
-        found(pixels, middleX, rowEdge, 0, slack, grid),
+        found(pixels, middleX, rowEdge, 0, slack),
         "row rule near y " + rowEdge + ": " + pixels.at(middleX, rowEdge));
-    int columnEdge = pixels.pixels(cell.x + cell.width) - 1;
     assertTrue(
-        found(pixels, columnEdge, middleY, slack, 0, grid),
+        found(pixels, columnEdge, middleY, slack, 0),
         "column rule near x " + columnEdge + ": " + pixels.at(columnEdge, middleY));
-    int below = pixels.pixels(next + (next - cell.y)) - 1;
     assertTrue(
-        found(pixels, middleX, below, 0, slack, grid),
+        found(pixels, middleX, below, 0, slack),
         "rule under the last row near y " + below + ": " + pixels.at(middleX, below));
-    int divider = pixels.pixels(cell.x) - 1;
-    int header = pixels.pixels(table.getHeaderHeight() / 2);
     assertTrue(
-        found(pixels, divider, header, slack, 0, grid),
+        found(pixels, divider, header, slack, 0),
         "header divider near x " + divider + ": " + pixels.at(divider, header));
   }
 
@@ -236,7 +241,9 @@ class DialogGridLinesTest {
     assertNull(Win32HeaderLines.get(display));
   }
 
-  private static boolean found(ScreenPixels pixels, int x, int y, int slackX, int slackY, RGB rgb) {
+  /** Reports whether a {@link Win32DialogColors#GRID} pixel lies within the slack of a point. */
+  private static boolean found(ScreenPixels pixels, int x, int y, int slackX, int slackY) {
+    RGB rgb = Win32DialogColors.GRID.getRGB();
     for (int dx = -slackX; dx <= slackX; dx++) {
       for (int dy = -slackY; dy <= slackY; dy++) {
         int px = x + dx;

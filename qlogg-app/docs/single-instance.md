@@ -161,7 +161,10 @@ S: OK | ERR
   `HandoffConfigurationException`
   ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
   `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
-  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is.
+  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is. The wait
+  ends only at a poll that reads the same endpoint and file presence as the
+  poll before, since a successor can replace the endpoint between the two
+  reads of one poll.
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one
 deadline, because `ArchitectureTest` bans `java.net.Socket`, whose timeouts a

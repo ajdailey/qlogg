@@ -35,6 +35,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
@@ -188,6 +189,41 @@ class RowPixelsTest {
     return data;
   }
 
+  /**
+   * Captures until row {@code row} shows a span, or shows none when {@code span} is false: a
+   * covered win32 window can print an earlier frame.
+   */
+  private ImageData captureSpan(final int row, final boolean span) {
+    ImageData data =
+        ControlPrint.until(
+            display,
+            canvas(),
+            new Predicate<ImageData>() {
+              @Override
+              public boolean test(ImageData printed) {
+                return extent(printed, row, SPAN_RGB)[0] >= 0 == span;
+              }
+            });
+    Gtk4.assertPrinted(data != null);
+    return data;
+  }
+
+  /** Captures until row {@code row} differs from {@code before}, as {@link #captureSpan} does. */
+  private ImageData captureChanged(final ImageData before, final int row) {
+    ImageData data =
+        ControlPrint.until(
+            display,
+            canvas(),
+            new Predicate<ImageData>() {
+              @Override
+              public boolean test(ImageData printed) {
+                return changed(before, printed, row)[0] >= 0;
+              }
+            });
+    Gtk4.assertPrinted(data != null);
+    return data;
+  }
+
   private static RGB rgbAt(ImageData data, int x, int y) {
     return data.palette.getRGB(data.getPixel(x, y));
   }
@@ -295,13 +331,13 @@ class RowPixelsTest {
     int[] glyphs =
         ink(capture(), 1, gutter + view.columnOffset(at - 1), gutter + view.columnOffset(at + 5));
     highlight(TOKEN);
-    ImageData colored = capture();
+    ImageData colored = captureSpan(1, true);
     assertCovers(extentNear(colored, 1, gutter + view.columnOffset(at)), glyphs, slack, "span");
     highlight(null);
-    ImageData plain = capture();
+    ImageData plain = captureSpan(1, false);
     document()
         .select(new Selection(new TextPosition(0, token - 2), new TextPosition(0, token + 6)));
-    ImageData selected = capture();
+    ImageData selected = captureChanged(plain, 1);
     assertEquals(columns, document().viewport().columns(), "columns changed during the test");
     int[] band = changed(plain, selected, 1);
     assertEquals(gutter + view.columnOffset(at - 2), band[0], "selection left");
@@ -332,13 +368,13 @@ class RowPixelsTest {
             view.gutterWidth(),
             canvas().getClientArea().width - view.markerMargin() - 2);
     highlight(WIDE);
-    assertCovers(extent(capture(), 1, SPAN_RGB), glyphs, slack, "wrapped CJK span");
+    assertCovers(extent(captureSpan(1, true), 1, SPAN_RGB), glyphs, slack, "wrapped CJK span");
     highlight(null);
-    ImageData plain = capture();
+    ImageData plain = captureSpan(1, false);
     document()
         .select(
             new Selection(new TextPosition(0, token), new TextPosition(0, token + WIDE.length())));
-    ImageData selected = capture();
+    ImageData selected = captureChanged(plain, 1);
     assertEquals(columns, document().viewport().columns(), "columns changed during the test");
     assertCovers(changed(plain, selected, 1), glyphs, slack, "wrapped CJK selection");
     assertEquals(-1, changed(plain, selected, 0)[0], "selection on the first row");
@@ -416,7 +452,7 @@ class RowPixelsTest {
     int[] glyphs =
         ink(capture(), 0, gutter, canvas().getClientArea().width - view.markerMargin() - 2);
     highlight(WIDE);
-    int[] span = extent(capture(), 0, SPAN_RGB);
+    int[] span = extent(captureSpan(0, true), 0, SPAN_RGB);
     assertCovers(span, glyphs, (int) Math.ceil(view.advance()), "CJK span");
   }
 
@@ -436,7 +472,7 @@ class RowPixelsTest {
             view.gutterWidth(),
             canvas().getClientArea().width - view.markerMargin() - 2);
     highlight(WIDE);
-    int[] span = extent(capture(), 0, SPAN_RGB);
+    int[] span = extent(captureSpan(0, true), 0, SPAN_RGB);
     assertCovers(span, glyphs, (int) Math.ceil(view.advance()), "CJK span after spaces");
   }
 

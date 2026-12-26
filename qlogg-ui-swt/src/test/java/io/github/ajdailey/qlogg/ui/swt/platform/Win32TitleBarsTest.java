@@ -60,7 +60,8 @@ class Win32TitleBarsTest {
       assumeTrue(
           PROBE.equals(mode(display, new Rectangle(origin.x, origin.y, 1, 1))),
           "the screen shows the shell");
-      assertTrue(luminance(caption(display, shell)) > 0.8, "light title bar at creation");
+      // Read until light: Windows 11 shows a new shell scaled and blended while it opens.
+      assertTrue(waitFor(display, shell, false), "light title bar at creation");
       set(shell, true, product);
       assertTrue(waitFor(display, shell, true), "dark title bar after the switch");
       set(shell, false, product);

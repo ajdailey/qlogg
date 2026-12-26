@@ -759,10 +759,20 @@ class LiveThemeGuiTest {
     Rectangle outer = shell.getBounds();
     Rectangle client = shell.getClientArea();
     Point origin = shell.toDisplay(client.x, client.y);
-    RGB title =
-        Pixels.mode(capture(new Rectangle(origin.x + client.width / 2, outer.y + 10, 40, 6)));
-    RGB menu =
-        Pixels.mode(capture(new Rectangle(origin.x + client.width - 120, origin.y - 12, 80, 6)));
+    Rectangle titleArea = new Rectangle(origin.x + client.width / 2, outer.y + 10, 40, 6);
+    Rectangle menuArea = new Rectangle(origin.x + client.width - 120, origin.y - 12, 80, 6);
+    RGB title = Pixels.mode(capture(titleArea));
+    RGB menu = Pixels.mode(capture(menuArea));
+    // On win32, read until both follow the side: Windows 11 shows the rebuilt shell scaled and
+    // blended while it opens.
+    long deadline = System.nanoTime() + EventLoop.BOUND.toNanos();
+    while (WIN32
+        && (luminance(menu) < 0.2 != dark || luminance(title) < 0.2 != dark)
+        && System.nanoTime() < deadline) {
+      windows.settle();
+      title = Pixels.mode(capture(titleArea));
+      menu = Pixels.mode(capture(menuArea));
+    }
     line(
         "after rebuild to %s: title %s, menu bar %s",
         dark ? "dark" : "light", hex(title), hex(menu));

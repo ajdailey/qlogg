@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.TextTransfer;
@@ -1085,9 +1086,20 @@ class LogViewTest {
               }
             }),
         "no text painted");
-    ImageData plain = painted[0];
+    final ImageData plain = painted[0];
     document().select(new Selection(new TextPosition(0, 150), new TextPosition(0, 160)));
-    ImageData selected = capture();
+    final int band = height - 1;
+    ImageData selected =
+        ControlPrint.until(
+            display,
+            canvas(),
+            new Predicate<ImageData>() {
+              @Override
+              public boolean test(ImageData data) {
+                return changes(plain, data, band, inkFrom, inkTo);
+              }
+            });
+    Gtk4.assertPrinted(selected != null);
     assertTrue(
         plain.width >= width && selected.width >= width,
         "captured " + plain.width + " and " + selected.width + " px of a " + width + " px canvas");
@@ -1103,7 +1115,6 @@ class LogViewTest {
         }
       }
     }
-    int band = height - 1;
     int selectedLeft = -1;
     int selectedRight = -1;
     for (int x = gutter; x < width; x++) {
@@ -1127,6 +1138,17 @@ class LogViewTest {
     assertTrue(inkLeft >= 0 && selectedLeft >= 0, found);
     assertTrue(inkLeft >= selectedLeft - 1 && inkLeft - selectedLeft <= slack, found);
     assertTrue(inkRight < selectedRight + 1 && selectedRight - 1 - inkRight <= slack, found);
+  }
+
+  /** True when a pixel of row {@code y} in {@code [from, to)} differs between two captures. */
+  private static boolean changes(ImageData before, ImageData after, int y, int from, int to) {
+    int end = Math.min(to, Math.min(before.width, after.width));
+    for (int x = from; x < end; x++) {
+      if (!rgbAt(before, x, y).equals(rgbAt(after, x, y))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** True when a pixel of the first row in {@code [from, to)} differs from the row background. */

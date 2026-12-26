@@ -20,6 +20,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -28,7 +30,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.ThrowingSupplier;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The wait for a successor after a failed handoff: its bounds and a claim that throws. */
+/**
+ * The wait for a successor after a failed handoff: its bounds, a claim that throws, and an endpoint
+ * replaced inside a poll.
+ */
 class SuccessorWaitTest {
   private static final long WAIT_SECONDS = 30;
 
@@ -135,13 +140,23 @@ class SuccessorWaitTest {
 
   /**
    * A refusing primary whose endpoint stays published sends the launch alone at the published
-   * bound, without the longest wait.
+   * bound, without the longest wait, once two polls read the same.
    */
   @Test
   void aStillPublishedEndpointRunsAloneAtThePublishedBound() throws Exception {
+    final AtomicInteger polls = new AtomicInteger();
     try (Workers workers = new Workers(1, new Launcher.FailureLogger());
         InstanceServer ending = refusing(workers, false)) {
-      final Launcher launcher = launcher().withSuccessorWait(Duration.ZERO, Duration.ofHours(1));
+      final Launcher launcher =
+          launcher()
+              .withSuccessorWait(Duration.ZERO, Duration.ofHours(1))
+              .withBetweenEndpointReads(
+                  new Runnable() {
+                    @Override
+                    public void run() {
+                      polls.incrementAndGet();
+                    }
+                  });
       Launcher.Handoff outcome =
           assertTimeoutPreemptively(
               Duration.ofSeconds(30),
@@ -152,6 +167,65 @@ class SuccessorWaitTest {
                 }
               });
       assertEquals(Launcher.Handoff.ALONE, outcome);
+      assertEquals(2, polls.get());
+    }
+  }
+
+  /**
+   * A successor that replaces the failed endpoint between the two reads of a poll gets the launch:
+   * that poll reads the failed endpoint, then a file present, and the next poll reads the new
+   * endpoint. The published bound is zero, so a poll that ended the wait would send it alone.
+   */
+  @Test
+  void anEndpointReplacedInsideAPollIsHandedTo() throws Exception {
+    final CountDownLatch delivered = new CountDownLatch(1);
+    final AtomicReference<InstanceServer> successor = new AtomicReference<InstanceServer>();
+    try (final Workers workers = new Workers(1, new Launcher.FailureLogger())) {
+      final InstanceServer ending = refusing(workers, false);
+      try {
+        Launcher launcher =
+            launcher()
+                .withSuccessorWait(Duration.ZERO, Duration.ofHours(1))
+                .withBetweenEndpointReads(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        if (successor.get() == null) {
+                          successor.set(succeed(ending, workers, delivered));
+                        }
+                      }
+                    });
+        assertEquals(
+            Launcher.Handoff.HANDED, launcher.handOff(temp, handoff(temp.resolve("a.log"))));
+        await(delivered);
+      } finally {
+        ending.close();
+        if (successor.get() != null) {
+          successor.get().close();
+        }
+      }
+    }
+  }
+
+  /** Closes a primary and claims its successor, which takes every handoff. */
+  private InstanceServer succeed(
+      InstanceServer ending, Workers workers, final CountDownLatch delivered) {
+    ending.close();
+    try {
+      InstanceServer next = InstanceServer.claim(temp);
+      assertNotNull(next);
+      assertTrue(next.start(workers));
+      next.deliverTo(
+          new InstanceServer.Receiver() {
+            @Override
+            public boolean deliver(List<FileRequest> files, boolean follow) {
+              delivered.countDown();
+              return true;
+            }
+          });
+      return next;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
   }
 
