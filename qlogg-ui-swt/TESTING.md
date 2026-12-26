@@ -138,8 +138,11 @@ a display; the untagged classes run without one. Module overview:
   on GTK 4 skips (`Gtk4.assertPrinted`), when no print succeeds; a screenshot
   fails. On cocoa `ControlPrint` prints a shell's children one at a time into
   images filled with the shell background: cocoa `Shell.print` never undoes
-  the offset it applies for each child, so each later child draws shifted. A
-  print goes through `Pixels.read`, which takes the image at the
+  the offset it applies for each child, so each later child draws shifted.
+  The image is the shell's client area, as the print holds no title bar. A
+  child table or tree with a visible header prints its scroll view through
+  `CocoaObjc.printFrame`: cocoa `Control.print` draws only the rows, from the
+  first, with no header. A print goes through `Pixels.read`, which takes the image at the
   control's monitor zoom (`getImageData(int)`) and samples one device pixel per
   logical pixel, so coordinates stay logical and colors exact at 200 %. On
   cocoa the no-argument `getImageData()` redraws the 200 % representation at
@@ -313,7 +316,7 @@ upgrade that removes one fails there.
 | `CocoaTabElementsTest` | The per-tab elements through the listeners on any host: `AXChildren` and the hit test answer them, `AXTabs` keeps the child ids, a tab's name and help read `&` as written, and a tab's action selects it before the keyboard `MenuDetect`, leaving the focus on the folder. Regression: an unselected tab's action opened the selected tab's menu, and it moved the focus to the view; VoiceOver read a tab's help with each `&` doubled |
 | `Gtk3NativeNamesTest` | `Gtk3NativeNames` resolving its four members on Linux, chosen only on GTK 3, and on GTK 3 a tool item's ATK name read back (`AtkNames`) |
 | `GtkX11RaiseTest` | The reflected SWT members on Linux, `WindowRaise.PLATFORM`, and on GTK 3 under X11 a later server time from each title rewrite, the title kept, and a raise activating a window behind another; under Xvfb, which has no window manager |
-| `CocoaChromeTest` | `CocoaChrome` recoloring to a pinned side that differs from the cached one, including fields created while a menu holds `SWT.Skin`, table and tree headers, combos |
+| `CocoaChromeTest` | `CocoaChrome` recoloring to a pinned side that differs from the cached one, including fields created while a menu holds `SWT.Skin`, table and tree headers, combos, on cocoa a table's first row below its header and its top index kept through a side change. Regression: the header covered the first row |
 | `CocoaComboListTest` | cocoa only, from screen pixels: a pinned read-only `Combo`'s title and menu items at 4.5:1, except the highlighted row, whose colors macOS draws. Regression: items drawn `#656565` on `#323232` under a dark pin |
 | `ContrastTest` | No display: `Contrast.readable` lightening, darkening and keeping link colors |
 | `DialogColorsTest` | `Win32DialogColors` on any platform: dark dialog colors per control kind, late fields at `SWT.Skin`, unfocused selection fill, empty-field hint painting at 4.5:1, `switched` and `replaceOnSwitch`; `NativeDialogColors` changing nothing |

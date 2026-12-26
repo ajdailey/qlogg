@@ -11,9 +11,9 @@ import org.slf4j.LoggerFactory;
  * Detects UI-thread stalls. A {@code qlogg-watchdog-} thread posts a runnable through the {@link
  * UiDispatcher} every {@code intervalMillis}; when it has not run after {@code boundMillis}, the
  * watchdog takes the UI thread's stack and reports the stall, then reports the total delay once the
- * runnable runs. A stall whose bound passes before {@link #windowOpened} is reported as a startup
- * stall. It never interrupts the UI thread. The thread ends at {@link #stop} or when the workers
- * close.
+ * runnable runs. A stall whose runnable was posted before {@link #windowOpened} is reported as a
+ * startup stall, though the bound passes after it. It never interrupts the UI thread. The thread
+ * ends at {@link #stop} or when the workers close.
  */
 public final class EventLoopWatchdog {
   /** Interval between probes. */
@@ -31,7 +31,7 @@ public final class EventLoopWatchdog {
      *
      * @param millis the wait so far
      * @param uiStack the UI thread's stack when the bound passed
-     * @param startup true when the bound passed before {@link #windowOpened}
+     * @param startup true when the probe was posted before {@link #windowOpened}
      */
     void stalled(long millis, StackTraceElement[] uiStack, boolean startup);
 
@@ -136,7 +136,8 @@ public final class EventLoopWatchdog {
   }
 
   /**
-   * Ends startup: later stalls are reported with {@code startup} false. Callable from any thread.
+   * Ends startup: stalls of probes posted later are reported with {@code startup} false. Callable
+   * from any thread.
    */
   public void windowOpened() {
     windowOpen = true;
@@ -166,6 +167,7 @@ public final class EventLoopWatchdog {
 
   private void probe() throws InterruptedException {
     final CountDownLatch ran = new CountDownLatch(1);
+    boolean startup = !windowOpen;
     long posted = System.nanoTime();
     ui.asyncExec(
         new Runnable() {
@@ -177,7 +179,7 @@ public final class EventLoopWatchdog {
     if (ran.await(boundMillis, TimeUnit.MILLISECONDS)) {
       return;
     }
-    listener.stalled(elapsed(posted), uiThread.getStackTrace(), !windowOpen);
+    listener.stalled(elapsed(posted), uiThread.getStackTrace(), startup);
     while (running()) {
       if (ran.await(intervalMillis, TimeUnit.MILLISECONDS)) {
         listener.recovered(elapsed(posted));

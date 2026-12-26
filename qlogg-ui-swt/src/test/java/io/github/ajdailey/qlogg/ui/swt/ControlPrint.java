@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.github.ajdailey.qlogg.ui.swt.platform.CocoaObjc;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
@@ -17,6 +18,8 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
 
 /**
  * Paints a control into an image through {@code Control.print}. GTK 4 prints the render node of the
@@ -27,7 +30,10 @@ import org.eclipse.swt.widgets.Shell;
  * <p>On cocoa a shell prints each visible child into its own image filled with the shell's
  * background, drawn at the child's bounds: SWT cocoa {@code Shell.print} never undoes the offset it
  * applies to the GC for each child, so each later child draws shifted by the earlier offsets, and
- * it paints no shell background.
+ * it paints no shell background. The image is the shell's client area, as the print holds no title
+ * bar; elsewhere it is the control's size. Cocoa {@code Control.print} draws only a table's or
+ * tree's {@code NSTableView}, rows from the first at the top and no header, so a child table or
+ * tree with a visible header prints its scroll view instead ({@link CocoaObjc#printFrame}).
  */
 final class ControlPrint {
   private static final Duration BOUND = Duration.ofSeconds(5);
@@ -123,7 +129,8 @@ final class ControlPrint {
   }
 
   private static ImageData once(Display display, Control control, boolean device) {
-    Image image = new Image(display, control.getSize().x, control.getSize().y);
+    Point size = size(control);
+    Image image = new Image(display, size.x, size.y);
     try {
       GC gc = new GC(image);
       try {
@@ -141,11 +148,19 @@ final class ControlPrint {
     }
   }
 
+  private static Point size(Control control) {
+    if (COCOA && control instanceof Shell shell) {
+      Rectangle client = shell.getClientArea();
+      return new Point(client.width, client.height);
+    }
+    return control.getSize();
+  }
+
   private static boolean print(Display display, Control control, GC gc) {
     if (!COCOA || !(control instanceof Shell shell)) {
       return control.print(gc);
     }
-    Point size = shell.getSize();
+    Point size = size(shell);
     gc.setBackground(shell.getBackground());
     gc.fillRectangle(0, 0, size.x, size.y);
     for (Control child : shell.getChildren()) {
@@ -159,7 +174,7 @@ final class ControlPrint {
         try {
           partGc.setBackground(shell.getBackground());
           partGc.fillRectangle(0, 0, bounds.width, bounds.height);
-          child.print(partGc);
+          printChild(child, partGc);
         } finally {
           partGc.dispose();
         }
@@ -169,6 +184,16 @@ final class ControlPrint {
       }
     }
     return true;
+  }
+
+  private static void printChild(Control child, GC gc) {
+    if (child instanceof Table table && table.getHeaderVisible()) {
+      CocoaObjc.printFrame(table, gc);
+    } else if (child instanceof Tree tree && tree.getHeaderVisible()) {
+      CocoaObjc.printFrame(tree, gc);
+    } else {
+      child.print(gc);
+    }
   }
 
   /** Reports whether every pixel is black. */

@@ -40,8 +40,12 @@ import org.eclipse.swt.widgets.Tree;
  * <p>Table and tree headers always carry explicit list colors of the pinned appearance, from
  * creation on: a null header draws blank labels in dark. In the appearance SWT read they are the
  * Display's list colors, the header's own default. A visible {@link Table} header repaints new
- * colors only when shown again, so a change of side hides and shows it; a {@link Tree} repaints at
- * once.
+ * colors only when shown again, so a change of side hides and shows it, then calls {@code
+ * setTopIndex}. SWT 3.136 cocoa leaves the first row under a header shown on a table with more rows
+ * than fit, and {@code getTopIndex} then reads 1; {@code setTopIndex(0)} moves the row below the
+ * header, and refills and resizes keep it there (measured on macOS 15 and 27). So the first cover
+ * scrolls to the first row and a later change restores the top index read before. A {@link Tree}
+ * repaints at once.
  *
  * <p>A control created while the two differ, a new scratchpad tab's field for one, takes its colors
  * from {@link SWT#Skin}. SWT sends Skin from {@code readAndDispatch} and layout, neither of which
@@ -255,8 +259,10 @@ final class CocoaChrome {
       Object before = table.getData(ThemeFollow.HEADER_DARK);
       table.setData(ThemeFollow.HEADER_DARK, dark);
       if (table.getHeaderVisible() && !Boolean.valueOf(dark).equals(before)) {
+        int top = before == null ? 0 : table.getTopIndex();
         table.setHeaderVisible(false);
         table.setHeaderVisible(true);
+        table.setTopIndex(top);
       }
     } else if (control instanceof Tree tree) {
       tree.setHeaderBackground(background);

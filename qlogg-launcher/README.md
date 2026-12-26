@@ -304,8 +304,9 @@ later does not start it. It posts a probe through the dispatcher every 250 ms.
 
 - A probe waiting over 100 ms logs a WARN with the UI thread's stack, then an
   INFO with the whole delay.
-- Before the "Main window open" line, the stall logs at INFO ("before the main
-  window opened"): the first paint passes 100 ms on slow machines. `Gui` calls
+- A stall whose probe was posted before the "Main window open" line logs at
+  INFO ("before the main window opened"), even when its 100 ms end after the
+  line: the first paint passes 100 ms on slow machines. `Gui` calls
   `EventLoopWatchdog.windowOpened` from the task that logs that line, which
   runs after the loop's first dispatch.
 - It never interrupts the UI thread.

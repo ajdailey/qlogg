@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
+import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -71,6 +72,9 @@ class EventLoopWatchdogTest {
         inTest |= frame.getClassName().equals(EventLoopWatchdogTest.class.getName());
       }
       assertTrue(inTest, "the stack is the UI thread's");
+      assertEquals(Boolean.TRUE, startups.poll(), "a stall before windowOpened is a startup stall");
+      // The watchdog posts no probe while the stalled one waits, so every later probe follows this.
+      watchdog.windowOpened();
       assertTrue(
           ui.runUntil(
               new BooleanSupplier() {
@@ -80,14 +84,96 @@ class EventLoopWatchdogTest {
                 }
               },
               BOUND));
-      assertEquals(Boolean.TRUE, startups.poll(), "a stall before windowOpened is a startup stall");
-      watchdog.windowOpened();
-      // A probe posted while the test thread drained may report one more startup stall.
-      Boolean startup = startups.poll(BOUND.toMillis(), TimeUnit.MILLISECONDS);
-      while (Boolean.TRUE.equals(startup)) {
-        startup = startups.poll(BOUND.toMillis(), TimeUnit.MILLISECONDS);
-      }
-      assertEquals(Boolean.FALSE, startup, "a stall after windowOpened is not a startup stall");
+      assertEquals(
+          Boolean.FALSE,
+          startups.poll(BOUND.toMillis(), TimeUnit.MILLISECONDS),
+          "a stall after windowOpened is not a startup stall");
+      watchdog.stop();
+    }
+  }
+
+  /**
+   * The window opens right after the first probe is posted, so that probe's stall passes its bound
+   * after {@code windowOpened}; the stall began before the opening and is a startup stall.
+   */
+  @Test
+  void aStallPostedBeforeTheOpeningIsAStartupStall() throws Exception {
+    final BlockingQueue<Boolean> startups = new LinkedBlockingQueue<Boolean>();
+    final AtomicLong recovered = new AtomicLong(-1);
+    final AtomicReference<EventLoopWatchdog> opens = new AtomicReference<EventLoopWatchdog>();
+    final ManualUiDispatcher manual = new ManualUiDispatcher();
+    UiDispatcher ui =
+        new UiDispatcher() {
+          @Override
+          public void asyncExec(Runnable task) {
+            manual.asyncExec(task);
+            EventLoopWatchdog watchdog = opens.getAndSet(null);
+            if (watchdog != null) {
+              watchdog.windowOpened();
+            }
+          }
+
+          @Override
+          public void timerExec(int delayMillis, Runnable task) {
+            manual.timerExec(delayMillis, task);
+          }
+
+          @Override
+          public void cancelTimer(Runnable task) {
+            manual.cancelTimer(task);
+          }
+
+          @Override
+          public boolean isUiThread() {
+            return manual.isUiThread();
+          }
+        };
+    try (Workers workers =
+        new Workers(
+            1,
+            new Thread.UncaughtExceptionHandler() {
+              @Override
+              public void uncaughtException(Thread thread, Throwable error) {
+                throw new AssertionError("worker failed", error);
+              }
+            })) {
+      EventLoopWatchdog watchdog =
+          new EventLoopWatchdog(
+              workers,
+              ui,
+              Thread.currentThread(),
+              20,
+              50,
+              new EventLoopWatchdog.StallListener() {
+                @Override
+                public void stalled(long millis, StackTraceElement[] uiStack, boolean startup) {
+                  startups.add(startup);
+                }
+
+                @Override
+                public void recovered(long millis) {
+                  recovered.compareAndSet(-1, millis);
+                }
+              });
+      opens.set(watchdog);
+      assertTrue(watchdog.start());
+      assertEquals(
+          Boolean.TRUE,
+          startups.poll(BOUND.toMillis(), TimeUnit.MILLISECONDS),
+          "the stall that crosses the opening is a startup stall");
+      assertTrue(
+          manual.runUntil(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return recovered.get() >= 50;
+                }
+              },
+              BOUND));
+      assertEquals(
+          Boolean.FALSE,
+          startups.poll(BOUND.toMillis(), TimeUnit.MILLISECONDS),
+          "a probe posted after the opening is not a startup stall");
       watchdog.stop();
     }
   }
