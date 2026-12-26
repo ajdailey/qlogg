@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.launcher;
 
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
+import io.github.ajdailey.qlogg.core.io.ParentFolderException;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.FolderTrust;
@@ -15,8 +16,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Checks the settings folder at launch through {@link SafePaths#settingsDirectory}. A refused
  * per-user folder ends the launch with {@code qlogg: <reason>}. A refused portable or {@code
- * --settings} folder stays in use with one WARN through {@link SafePaths#acceptUntrusted}, which
- * exempts it and every folder under it; links in it are still not followed.
+ * --settings} folder, and any folder whose parent folders or links are refused ({@link
+ * ParentFolderException}), stays in use with one WARN through {@link SafePaths#acceptUntrusted},
+ * which exempts it and every folder under it; links in it are still not followed. A parent's
+ * permissions are often outside the user's control, so a refused parent never ends the launch.
  */
 final class SettingsFolderCheck {
   private static final Logger LOG = LoggerFactory.getLogger(SettingsFolderCheck.class);
@@ -62,7 +65,8 @@ final class SettingsFolderCheck {
   }
 
   /**
-   * Checks an existing portable or per-user settings folder, not from {@code --settings}.
+   * Checks a portable or per-user settings folder, not from {@code --settings}. A missing per-user
+   * folder has only its parents checked; when they are refused, it is created and accepted.
    *
    * @param location the settings location
    * @param err receives {@code qlogg: <reason>} for a refused per-user folder
@@ -70,18 +74,26 @@ final class SettingsFolderCheck {
    */
   static boolean check(SettingsLocation location, PrintStream err) {
     Path folder = location.directory();
-    if (location.mode() == SettingsMode.EXPLICIT || !Files.isDirectory(folder)) {
+    if (location.mode() == SettingsMode.EXPLICIT) {
       return true;
     }
+    String what = location.mode() == SettingsMode.PORTABLE ? "Portable folder" : "Settings folder";
     try {
+      if (!Files.isDirectory(folder)) {
+        String parents = SafePaths.parentRefusal(folder);
+        if (parents != null) {
+          accept(folder, what, new ParentFolderException(parents));
+        }
+        return true;
+      }
       SafePaths.settingsDirectory(folder);
       return true;
     } catch (IOException e) {
-      if (location.mode() != SettingsMode.PORTABLE) {
+      if (location.mode() != SettingsMode.PORTABLE && !(e instanceof ParentFolderException)) {
         err.println("qlogg: " + LogText.oneLine(LogText.message(e)));
         return false;
       }
-      accept(folder, "Portable folder", e);
+      accept(folder, what, e);
       return true;
     }
   }

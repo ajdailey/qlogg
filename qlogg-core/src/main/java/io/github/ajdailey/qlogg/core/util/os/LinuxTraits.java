@@ -8,6 +8,9 @@ import java.util.Map;
 final class LinuxTraits implements OsTraits {
   static final LinuxTraits INSTANCE = new LinuxTraits();
 
+  /** True on arm64, whose {@code open(2)} flag values differ from x86_64's. */
+  static final boolean ARM64 = arm64(System.getProperty("os.arch"));
+
   private LinuxTraits() {}
 
   @Override
@@ -76,7 +79,17 @@ final class LinuxTraits implements OsTraits {
 
   @Override
   public LockKind fileLock() {
-    return LockKind.FLOCK_LINUX;
+    return ARM64 ? LockKind.FLOCK_LINUX_ARM64 : LockKind.FLOCK_LINUX;
+  }
+
+  /**
+   * Reports whether an {@code os.arch} value names arm64.
+   *
+   * @param arch the value, or null
+   * @return true for {@code aarch64} or {@code arm64}
+   */
+  static boolean arm64(String arch) {
+    return "aarch64".equals(arch) || "arm64".equals(arch);
   }
 
   @Override

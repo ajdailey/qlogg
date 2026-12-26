@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
+import io.github.ajdailey.qlogg.core.util.os.ForeignGroup;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.File;
 import java.io.IOException;
@@ -276,6 +277,7 @@ class SafePathsTest {
       final Path dir = Files.createDirectory(temp.resolve(mode));
       String who = mode.equals("rwxrwxr-x") ? "other accounts in its group" : "every account";
       Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(mode));
+      ForeignGroup.apply(dir);
       IOException refused =
           assertThrows(
               IOException.class,
@@ -290,6 +292,32 @@ class SafePathsTest {
     Path shared = Files.createDirectory(temp.resolve("readable"));
     Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxr-xr-x"));
     assertEquals(shared.toRealPath(), SafePaths.settingsDirectory(shared));
+  }
+
+  @Test
+  void aSettingsFolderUnderAParentOthersCanWriteFailsUntilAccepted() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path parent = Files.createDirectory(temp.resolve("parent"));
+    Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("rwxrwxrwx"));
+    final Path dir = parent.resolve("settings");
+    ParentFolderException refused =
+        assertThrows(
+            ParentFolderException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                SafePaths.settingsDirectory(dir);
+              }
+            });
+    assertEquals(
+        "every account can rename entries in the parent folder " + parent.toRealPath(),
+        refused.getMessage());
+    assertEquals(
+        "every account can rename entries in the parent folder " + parent.toRealPath(),
+        SafePaths.parentRefusal(dir));
+    SafePaths.acceptUntrusted(dir);
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir));
+    assertNull(SafePaths.parentRefusal(dir));
   }
 
   @Test

@@ -35,12 +35,13 @@ final class Flock {
   /**
    * One system's constants.
    *
-   * @param open {@code O_RDWR | O_CREAT | O_CLOEXEC}
+   * @param open {@code O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW}
    * @param wouldBlock {@code EWOULDBLOCK}
    */
   record Constants(int open, int wouldBlock) {
-    static final Constants LINUX = new Constants(2 | 0x40 | 0x80000, 11);
-    static final Constants MACOS = new Constants(2 | 0x200 | 0x1000000, 35);
+    static final Constants LINUX = new Constants(2 | 0x40 | 0x80000 | 0x20000, 11);
+    static final Constants LINUX_ARM64 = new Constants(2 | 0x40 | 0x80000 | 0x8000, 11);
+    static final Constants MACOS = new Constants(2 | 0x200 | 0x1000000 | 0x100, 35);
 
     /**
      * Returns the constants of a {@code flock} lock kind.
@@ -52,6 +53,7 @@ final class Flock {
     static Constants of(OsTraits.LockKind kind) throws IOException {
       return switch (kind) {
         case FLOCK_LINUX -> LINUX;
+        case FLOCK_LINUX_ARM64 -> LINUX_ARM64;
         case FLOCK_MACOS -> MACOS;
         case CHANNEL -> throw new IOException("No flock constants for a channel lock");
       };
@@ -159,11 +161,12 @@ final class Flock {
 
   /**
    * Opens a file, creating it owner-only, and takes an exclusive {@code flock} without waiting. The
-   * descriptor is close-on-exec, so no child process keeps the lock after this one dies.
+   * descriptor is close-on-exec, so no child process keeps the lock after this one dies. A symbolic
+   * link at the path is not followed: the open fails with {@code ELOOP}.
    *
    * @param file the file
    * @return the descriptor, holding the lock, or {@link #HELD}
-   * @throws IOException when a call fails
+   * @throws IOException when a call fails, or the path is a symbolic link
    */
   int acquire(Path file) throws IOException {
     byte[] name = file.toString().getBytes(pathCharset);

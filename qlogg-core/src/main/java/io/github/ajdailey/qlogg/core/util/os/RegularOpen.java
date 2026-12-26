@@ -22,4 +22,15 @@ public interface RegularOpen {
    *     file, without blocking; or another failure to open
    */
   FileChannel open(Path file) throws IOException;
+
+  /**
+   * Opens a file for reading as {@link #open}, except that a symbolic link at the path is refused,
+   * not followed. Links before the last name are followed.
+   *
+   * @param file the file
+   * @return the channel, positioned at 0; the caller closes it
+   * @throws java.nio.file.NoSuchFileException when the file is missing
+   * @throws IOException as {@link #open}, and {@code <file> is a symbolic link} for a link
+   */
+  FileChannel openNoFollow(Path file) throws IOException;
 }

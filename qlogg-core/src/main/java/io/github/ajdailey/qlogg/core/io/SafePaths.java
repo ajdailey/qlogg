@@ -27,6 +27,9 @@ public final class SafePaths {
   /** Real paths {@link #settingsDirectory} accepts, with every folder under them, unchecked. */
   private static final Set<Path> ACCEPTED = new CopyOnWriteArraySet<Path>();
 
+  /** Paths whose parent folders and links passed {@link FolderTrust#ancestorRefusal}. */
+  private static final Set<Path> PARENTS_TRUSTED = new CopyOnWriteArraySet<Path>();
+
   private SafePaths() {}
 
   /**
@@ -192,10 +195,14 @@ public final class SafePaths {
    * Validates a settings directory, or a folder inside one that QLogg writes into: made absolute
    * and normalized, created with owner-only permissions where the file system supports POSIX
    * permissions, then resolved to its real path, which must be a folder no other account can change
-   * ({@link FolderTrust}) unless it lies under a folder named to {@link #acceptUntrusted}.
+   * ({@link FolderTrust#refusal}), under parent folders and links no other account can rename or
+   * replace ({@link FolderTrust#ancestorRefusal}, on the path as given and on the real path),
+   * unless it lies under a folder named to {@link #acceptUntrusted}. A path whose parents passed is
+   * not walked again.
    *
    * @param path the directory as given
    * @return the real path of the directory
+   * @throws ParentFolderException when only a parent folder or link is refused
    * @throws IOException when it cannot be created, is not a directory, or another account owns it
    *     or can write it; the message names the reason
    */
@@ -223,24 +230,78 @@ public final class SafePaths {
     if (!Files.isDirectory(real)) {
       throw new IOException(real + " is not a folder");
     }
-    String refusal = accepted(real) ? null : trust.refusal(real);
+    if (accepted(real)) {
+      return real;
+    }
+    String refusal = trust.refusal(real);
     if (refusal != null) {
       throw new IOException(refusal);
+    }
+    refusal = parentRefusal(absolute, trust);
+    if (refusal == null && !real.equals(absolute)) {
+      refusal = parentRefusal(real, trust);
+    }
+    if (refusal != null) {
+      throw new ParentFolderException(refusal);
     }
     return real;
   }
 
   /**
-   * Makes {@link #settingsDirectory} skip the folder check for an existing folder and every folder
-   * under it: a portable or {@code --settings} folder runs with a WARN where other accounts can
-   * write it, and the subfolders it creates inherit that access on Windows. {@link SettingsLinks}
-   * still checks each folder a link passes through.
+   * Checks the parent folders and links of a settings directory that need not exist yet, as {@link
+   * #settingsDirectory} does.
+   *
+   * @param folder the directory as given
+   * @return null when they pass or the directory is under one named to {@link #acceptUntrusted},
+   *     else the reason
+   * @throws IOException when the path text is rejected
+   */
+  public static String parentRefusal(Path folder) throws IOException {
+    checkForm(folder.toString());
+    Path absolute = folder.toAbsolutePath().normalize();
+    if (accepted(namedPath(absolute))) {
+      return null;
+    }
+    return parentRefusal(absolute, OsTraits.current().folderTrust());
+  }
+
+  private static String parentRefusal(Path path, FolderTrust trust) {
+    if (PARENTS_TRUSTED.contains(path)) {
+      return null;
+    }
+    String refusal = trust.ancestorRefusal(path);
+    if (refusal == null) {
+      PARENTS_TRUSTED.add(path);
+    }
+    return refusal;
+  }
+
+  /**
+   * Returns a path with its existing part resolved to a real path and its missing names appended.
+   */
+  private static Path namedPath(Path absolute) throws IOException {
+    Path existing = absolute;
+    while (existing != null && !Files.exists(existing)) {
+      existing = existing.getParent();
+    }
+    if (existing == null) {
+      throw new IOException("No part of " + absolute + " exists");
+    }
+    return existing.toRealPath().resolve(existing.relativize(absolute));
+  }
+
+  /**
+   * Makes {@link #settingsDirectory} skip the folder and parent checks for a folder and every
+   * folder under it: a refused portable or {@code --settings} folder, or a folder with a refused
+   * parent, runs with a WARN, and the subfolders it creates inherit the folder's access on Windows.
+   * {@link SettingsLinks} still checks each folder a link passes through. A missing folder is named
+   * by the real path of its nearest existing parent and the names below it.
    *
    * @param folder the folder
-   * @throws IOException when it does not resolve to a real path
+   * @throws IOException when no part of it exists
    */
   public static void acceptUntrusted(Path folder) throws IOException {
-    ACCEPTED.add(folder.toRealPath());
+    ACCEPTED.add(namedPath(folder.toAbsolutePath().normalize()));
   }
 
   private static boolean accepted(Path real) {

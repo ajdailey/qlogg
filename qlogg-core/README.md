@@ -72,8 +72,10 @@ Every operation on a document's file holds a `LogDocument` entry
 - `AtomicFiles` replaces a file through a temporary file in the target's
   directory; nothing goes to `java.io.tmpdir`. `writeUserFile` follows a
   symbolic link and keeps a user file's group and mode; `writeReplacingLink`
-  and `writeOwnerOnly` replace the link. Settings reads and writes resolve
-  links through `SettingsLinks`.
+  and `writeOwnerOnly` replace the link. Settings reads open through
+  `SettingsLinks.open` and writes resolve through `SettingsLinks.resolve`, then
+  `writeReplacingLink`, so a link swapped in after the check is refused on read
+  and replaced on write.
 - Reads of a log or settings file open through `OsTraits.regularOpen()`, so a
   FIFO swapped in after a type check is refused without blocking. `AtomicFiles.deleteIfExists` deletes a file another
   process may hold open on Windows.
@@ -136,8 +138,8 @@ system's answers from `OsTraits.of(name)`.
 | `deviceNames` | `WindowsDeviceNames` | `FileNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere |
 | `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see the next table |
 | `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
-| `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no group or other write | as macOS | `SafePaths.settingsDirectory`, `SettingsLinks` |
-| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace) | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`, `ErrorExitMarker` |
+| `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no other write, no group write unless the group has the user's name | as macOS | `SafePaths.settingsDirectory` (with the [parent walk](docs/files-and-text.md#settings-parent-folders)), `SettingsLinks` |
+| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open` |
 | `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg`, else `~/.config/qlogg` | `SettingsLocation` per-user mode |
 | `launcherDirectory` | null | null | `<home>/bin` | `SettingsLocation` ([portable mode](../qlogg-app/docs/settings.md#settings-directory)) |
 | `macKeymap` | false | true | false | `Keymap.defaults()` |
@@ -145,7 +147,7 @@ system's answers from `OsTraits.of(name)`.
 | `keepFileClosedByDefault` | true | false | false | `FollowSettings.defaults`: the `follow.keepClosed` default |
 | `watchServiceByDefault` | true | false | true | `MonitorSettings.defaults`: the `monitor.watchService` default |
 | `fileNamesIgnoreCase` | true | true | false | `PathCase.of`; `DocumentOpener` passes its `ignoreCase` to the rotated-set calls |
-| `fileLock` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX` | `ProcessLock`, `Flock.Constants` ([process lock](docs/files-and-text.md#process-lock)) |
+| `fileLock` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX`; `FLOCK_LINUX_ARM64` where `os.arch` is `aarch64` or `arm64` | `ProcessLock`, `Flock.Constants` ([process lock](docs/files-and-text.md#process-lock)) |
 | `runsInsteadOfOpening` | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit | `PathCommands.openInEditor` fallback |
 
 `WindowsForegroundRights` calls user32 `AllowSetForegroundWindow(ASFW_ANY)`

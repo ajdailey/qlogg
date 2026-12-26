@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -57,12 +58,13 @@ public final class ProcessLock implements AutoCloseable {
   }
 
   /**
-   * Takes the lock without waiting, creating the file when it is missing.
+   * Takes the lock without waiting, creating the file when it is missing. A symbolic link at the
+   * path is not followed, so the lock never creates or locks the file a planted link names.
    *
    * @param file the lock file
    * @return the lock, or null when it is held
-   * @throws IOException when the file cannot be opened or locked, or {@code flock} is unavailable
-   *     on this JDK
+   * @throws IOException when the file cannot be opened or locked, is a symbolic link, or {@code
+   *     flock} is unavailable on this JDK
    */
   public static ProcessLock tryAcquire(Path file) throws IOException {
     if (KIND == OsTraits.LockKind.CHANNEL) {
@@ -83,7 +85,8 @@ public final class ProcessLock implements AutoCloseable {
   /** Takes the lock through {@link FileChannel#tryLock}. */
   static ProcessLock onChannel(Path file) throws IOException {
     FileChannel opened =
-        FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        FileChannel.open(
+            file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
     FileLock taken = null;
     try {
       taken = opened.tryLock();

@@ -2,11 +2,10 @@ package io.github.ajdailey.qlogg.app.config;
 
 import io.github.ajdailey.qlogg.core.io.AtomicFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.text.LogText;
-import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -90,7 +89,7 @@ public final class ErrorExitMarker {
       if (location.mode() == SettingsMode.PER_USER && !Files.isDirectory(dir)) {
         SafePaths.settingsDirectory(dir);
       }
-      AtomicFiles.writeReplacingLink(SafePaths.child(dir, FILE), content);
+      AtomicFiles.writeReplacingLink(SettingsLinks.resolve(SafePaths.child(dir, FILE)), content);
       return true;
     } catch (IOException e) {
       LOG.warn(
@@ -127,11 +126,8 @@ public final class ErrorExitMarker {
 
   /** Returns the file's first {@link #MAX_BYTES} bytes, stripped, or null when it is absent. */
   private String content() {
-    try (FileChannel channel =
-        OsTraits.current().regularOpen().open(SafePaths.child(location.directory(), FILE))) {
-      return new String(
-              Channels.newInputStream(channel).readNBytes(MAX_BYTES), StandardCharsets.UTF_8)
-          .strip();
+    try (InputStream in = SettingsLinks.open(SafePaths.child(location.directory(), FILE))) {
+      return new String(in.readNBytes(MAX_BYTES), StandardCharsets.UTF_8).strip();
     } catch (NoSuchFileException e) {
       return null;
     } catch (IOException e) {

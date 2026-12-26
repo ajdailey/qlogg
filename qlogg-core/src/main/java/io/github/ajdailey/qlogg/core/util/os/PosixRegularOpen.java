@@ -9,6 +9,7 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessMode;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -36,16 +37,19 @@ final class PosixRegularOpen implements RegularOpen {
    * One system's constants.
    *
    * @param flags {@code O_RDONLY | O_NONBLOCK | O_CLOEXEC}
+   * @param noFollow {@code O_NOFOLLOW}
    * @param descriptors the folder naming each open descriptor of this process
    */
-  record Constants(int flags, String descriptors) {
-    static final Constants LINUX = new Constants(0x800 | 0x80000, "/proc/self/fd");
-    static final Constants MACOS = new Constants(0x4 | 0x1000000, "/dev/fd");
+  record Constants(int flags, int noFollow, String descriptors) {
+    static final Constants LINUX = new Constants(0x800 | 0x80000, 0x20000, "/proc/self/fd");
+    static final Constants LINUX_ARM64 = new Constants(0x800 | 0x80000, 0x8000, "/proc/self/fd");
+    static final Constants MACOS = new Constants(0x4 | 0x1000000, 0x100, "/dev/fd");
   }
 
   /** Linux, linked at first use. */
   static final class Linux {
-    static final PosixRegularOpen INSTANCE = new PosixRegularOpen(Constants.LINUX, FOREIGN);
+    static final PosixRegularOpen INSTANCE =
+        new PosixRegularOpen(LinuxTraits.ARM64 ? Constants.LINUX_ARM64 : Constants.LINUX, FOREIGN);
 
     private Linux() {}
   }
@@ -97,11 +101,23 @@ final class PosixRegularOpen implements RegularOpen {
 
   @Override
   public FileChannel open(Path file) throws IOException {
+    return open(file, false);
+  }
+
+  @Override
+  public FileChannel openNoFollow(Path file) throws IOException {
+    return open(file, true);
+  }
+
+  private FileChannel open(Path file, boolean noFollow) throws IOException {
     if (calls == null || !(utf8Paths || ascii(file.toString()))) {
-      return checkedOpen(file);
+      return checkedOpen(file, noFollow);
     }
-    int descriptor = calls.open(file);
+    int descriptor = calls.open(file, noFollow ? constants.noFollow() : 0);
     if (descriptor < 0) {
+      if (noFollow && Files.isSymbolicLink(file)) {
+        throw new IOException(file + " is a symbolic link");
+      }
       // checkAccess names a missing or unreadable file; a file readable now was replaced.
       file.getFileSystem().provider().checkAccess(file, AccessMode.READ);
       throw new IOException(file + " cannot be opened");
@@ -126,15 +142,27 @@ final class PosixRegularOpen implements RegularOpen {
     return true;
   }
 
-  /** Checks the type before a plain open, which can then block on a FIFO swapped in, and after. */
-  private static FileChannel checkedOpen(Path file) throws IOException {
-    if (!Files.readAttributes(file, BasicFileAttributes.class).isRegularFile()) {
+  /**
+   * Checks the type before a plain open, which can then block on a FIFO swapped in, and after.
+   * {@code NOFOLLOW_LINKS} makes the JDK pass {@code O_NOFOLLOW}.
+   */
+  private static FileChannel checkedOpen(Path file, boolean noFollow) throws IOException {
+    LinkOption[] links =
+        noFollow ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS} : new LinkOption[0];
+    BasicFileAttributes before = Files.readAttributes(file, BasicFileAttributes.class, links);
+    if (before.isSymbolicLink()) {
+      throw new IOException(file + " is a symbolic link");
+    }
+    if (!before.isRegularFile()) {
       throw new IOException(file + " is not a regular file");
     }
-    FileChannel channel = FileChannel.open(file, StandardOpenOption.READ);
+    FileChannel channel =
+        noFollow
+            ? FileChannel.open(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
+            : FileChannel.open(file, StandardOpenOption.READ);
     boolean regular = false;
     try {
-      regular = Files.isRegularFile(file);
+      regular = Files.isRegularFile(file, links);
       if (!regular) {
         throw new IOException(file + " is not a regular file");
       }
@@ -194,15 +222,15 @@ final class PosixRegularOpen implements RegularOpen {
       asByteBuffer = segment.getMethod("asByteBuffer");
     }
 
-    /** Opens a file read-only and non-blocking; returns the descriptor, or -1. */
-    int open(Path file) throws IOException {
+    /** Opens a file read-only and non-blocking with extra flags; returns the descriptor, or -1. */
+    int open(Path file, int extra) throws IOException {
       byte[] name = file.toString().getBytes(StandardCharsets.UTF_8);
       try {
         Object arena = ofConfined.invoke(null);
         try {
           Object path = allocateBytes.invoke(arena, name.length + 1L, 1L);
           ((ByteBuffer) asByteBuffer.invoke(path)).put(name).put((byte) 0);
-          return call(open, path, constants.flags());
+          return call(open, path, constants.flags() | extra);
         } finally {
           closeArena.invoke(arena);
         }

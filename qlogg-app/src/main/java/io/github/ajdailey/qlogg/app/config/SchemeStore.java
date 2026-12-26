@@ -7,10 +7,12 @@ import io.github.ajdailey.qlogg.app.theme.Palette;
 import io.github.ajdailey.qlogg.app.theme.TokenColors;
 import io.github.ajdailey.qlogg.core.io.PropertiesFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.model.Rgb;
 import io.github.ajdailey.qlogg.core.model.TokenKind;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -143,7 +145,10 @@ public final class SchemeStore {
         skip(fileName, "not a regular file");
         return null;
       }
-      Properties properties = PropertiesFiles.read(file, MAX_BYTES);
+      Properties properties;
+      try (InputStream in = SettingsLinks.open(file)) {
+        properties = PropertiesFiles.read(in, MAX_BYTES);
+      }
       String problem = problem(properties);
       if (problem != null) {
         skip(fileName, problem);

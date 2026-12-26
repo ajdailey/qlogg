@@ -1646,12 +1646,26 @@ Outside it, QLogg then writes only an empty `~/.config/ibus/bus`.
 ### Fix a settings folder that QLogg refuses
 
 QLogg expects a settings folder that your account owns and no other account
-can write to. Otherwise:
+can write to. On Linux and macOS, a group named like your account counts as
+yours: Ubuntu and other systems give each account such a group, and folders
+you create there are writable by it. QLogg trusts the group by its name and
+does not check who belongs to it. Otherwise:
 
 - The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
   naming the account that owns the folder or who can write to it.
 - A portable copy's folder or a `--settings` folder: QLogg starts and logs a
   warning with the same reason.
+
+QLogg also checks the folders above the settings folder. When another account
+can rename or replace one of them, QLogg starts with any kind of settings
+folder and logs a warning naming that folder and the account. Folders and links
+that your account or the administrator (root on Linux and macOS; `SYSTEM`,
+`Administrators` or `TrustedInstaller` on Windows) owns pass, as does a shared
+folder such as `/tmp` with the sticky bit set. The warning names only the
+first folder that fails, counting from the top, so fixing it can bring up a
+warning for the next one. To clear the warning, have the folder's owner remove
+write permission for other accounts, or move the settings folder to a folder of
+your own.
 
 In the per-user folder, a folder inside it, such as `cache` or `logs`, that
 another account owns or can write to is not used, and QLogg logs a warning or

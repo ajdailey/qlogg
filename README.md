@@ -226,7 +226,8 @@ QLogg keeps its settings, session, logs and cache in one folder:
 
 QLogg does not start when another account owns the per-user folder or can
 write to it; a portable or `--settings` folder in that state starts with a
-warning.
+warning. When another account can rename or replace a folder above the
+settings folder, QLogg starts with a warning for every kind of folder.
 
 **Help > Open Settings Folder** opens it. The user guide's
 [Settings folder](docs/user-guide.md#settings-folder) has the rules and the

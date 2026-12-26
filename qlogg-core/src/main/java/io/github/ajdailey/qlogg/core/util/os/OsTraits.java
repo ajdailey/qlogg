@@ -14,8 +14,10 @@ public interface OsTraits {
   enum LockKind {
     /** {@code FileChannel.tryLock}. */
     CHANNEL,
-    /** {@code flock(2)} with the Linux constants. */
+    /** {@code flock(2)} with the Linux constants of x86_64 and most other architectures. */
     FLOCK_LINUX,
+    /** {@code flock(2)} with the Linux constants of arm64, whose {@code O_NOFOLLOW} differs. */
+    FLOCK_LINUX_ARM64,
     /** {@code flock(2)} with the macOS constants. */
     FLOCK_MACOS
   }

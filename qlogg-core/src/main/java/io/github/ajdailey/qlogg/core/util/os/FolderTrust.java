@@ -10,12 +10,18 @@ import java.nio.file.Path;
  *
  * <table>
  *   <caption>Implementation per system</caption>
- *   <tr><th>System</th><th>Class</th><th>Trusted folder</th></tr>
+ *   <tr><th>System</th><th>Class</th><th>Trusted folder</th><th>Trusted parent folder</th></tr>
  *   <tr><td>Linux, macOS</td><td>{@link PosixFolderTrust}</td>
- *       <td>Owned by the user, no group or other write permission</td></tr>
+ *       <td>Owned by the user, no other write permission, no group write permission unless the
+ *       group has the user's name</td>
+ *       <td>Owned by the user or root; group write where the group has the user's name; otherwise
+ *       group or other write only with the sticky bit and the next entry owned by the user or
+ *       root</td></tr>
  *   <tr><td>Windows</td><td>{@link WindowsFolderTrust}</td>
  *       <td>Owner and every allow entry with a write right are trusted accounts ({@link
- *       AclTrust})</td></tr>
+ *       AclTrust})</td>
+ *       <td>Owner and every allow entry with a rename right are trusted accounts or
+ *       {@code TrustedInstaller}</td></tr>
  * </table>
  */
 public interface FolderTrust {
@@ -27,6 +33,19 @@ public interface FolderTrust {
    *     the owner or the account that can write it
    */
   String refusal(Path folder);
+
+  /**
+   * Checks the folders above a path, and each symbolic link on the way, against another account
+   * renaming or replacing an entry on it: such an account can swap the settings folder for one of
+   * its own after {@link #refusal} accepted it. The user and the system's administrator accounts
+   * are trusted, so an installation folder the administrator owns, and a link the administrator
+   * made, pass.
+   *
+   * @param path an absolute path, which need not exist; its own folder is not checked
+   * @return null when only trusted accounts can change the path, else the reason, naming the folder
+   *     or link and the account
+   */
+  String ancestorRefusal(Path path);
 
   /**
    * Checks a symbolic link's own owner; the permissions of a link are not checked.

@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.core.util.os.FolderTrust;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,11 @@ class SettingsLinksTest {
       new FolderTrust() {
         @Override
         public String refusal(Path folder) {
+          return null;
+        }
+
+        @Override
+        public String ancestorRefusal(Path path) {
           return null;
         }
 
@@ -64,6 +71,27 @@ class SettingsLinksTest {
     assertEquals(file, SettingsLinks.resolve(file));
     Files.writeString(file, "version=1\n", StandardCharsets.US_ASCII);
     assertEquals(file, SettingsLinks.resolve(file));
+  }
+
+  @Test
+  void openReadsTheFileAnOwnLinkNamesAndThrowsNoSuchFileWhenMissing() throws IOException {
+    Path settings = folder("settings", "rwx------");
+    Path target = folder("dotfiles", "rwx------").resolve("qlogg.conf");
+    Files.writeString(target, "version=1\n", StandardCharsets.US_ASCII);
+    Path file = settings.resolve("qlogg.conf");
+    link(file, target);
+    try (InputStream in = SettingsLinks.open(file)) {
+      assertEquals("version=1\n", new String(in.readAllBytes(), StandardCharsets.US_ASCII));
+    }
+    final Path missing = settings.resolve("missing.conf");
+    assertThrows(
+        NoSuchFileException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SettingsLinks.open(missing).close();
+          }
+        });
   }
 
   @Test
@@ -107,6 +135,11 @@ class SettingsLinksTest {
         new FolderTrust() {
           @Override
           public String refusal(Path folder) {
+            return null;
+          }
+
+          @Override
+          public String ancestorRefusal(Path path) {
             return null;
           }
 

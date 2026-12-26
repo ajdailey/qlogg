@@ -16,6 +16,7 @@ import io.github.ajdailey.qlogg.app.ipc.InstanceClient;
 import io.github.ajdailey.qlogg.app.ipc.InstanceServer;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.util.os.FileConfinement;
+import io.github.ajdailey.qlogg.core.util.os.ForeignGroup;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import java.io.ByteArrayOutputStream;
@@ -199,6 +200,7 @@ class LauncherTest {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
     Path dir = Files.createDirectory(temp.resolve("shared"));
     Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxrwxr-x"));
+    ForeignGroup.apply(dir);
     assertEquals(Launcher.Handoff.ALONE, launcher().handOff(dir, handoff(dir.resolve("a.log"))));
     assertFalse(Files.exists(dir.resolve("instance.lock")));
   }

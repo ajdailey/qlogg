@@ -13,12 +13,11 @@ import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -299,7 +298,9 @@ public final class ConfigStore {
       }
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
-        Files.copy(file, invalid, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
+        try (InputStream in = SettingsLinks.open(file)) {
+          AtomicFiles.writeReplacingLink(invalid, in);
+        }
       }
       keepInvalid = false;
       AtomicFiles.writeReplacingLink(file, content);
@@ -372,8 +373,8 @@ public final class ConfigStore {
   /** Returns the properties, or null when the file does not parse or names another version. */
   private static Properties parse(Path file) throws IOException {
     Properties properties;
-    try {
-      properties = PropertiesFiles.read(SettingsLinks.resolve(file), MAX_BYTES);
+    try (InputStream in = SettingsLinks.open(file)) {
+      properties = PropertiesFiles.read(in, MAX_BYTES);
     } catch (IllegalArgumentException e) {
       return null;
     }

@@ -14,7 +14,8 @@ and type-checked, not contained to a directory.
 |---|---|
 | `logPath`, `logFile` | A log file; rules below |
 | `logDirectory` | A folder to search: the form checks, made absolute and normalized, must be an existing directory, resolved to its real path |
-| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory, then refused when another account owns or can write it (`OsTraits.folderTrust()`: POSIX owner not the user, or a group or other write bit; Windows owner or a write-right allow entry outside the user and `AclTrust.profileAccounts`, on a default profile `SYSTEM` and `Administrators`), unless it lies under a folder named to `acceptUntrusted` (the launcher's portable or `--settings` folder) |
+| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory, then refused when another account owns or can write it (`FolderTrust.refusal`: POSIX owner not the user, an other write bit, or a group write bit unless the group is named `user.name`; Windows owner or a write-right allow entry outside the user and `AclTrust.profileAccounts`, on a default profile `SYSTEM` and `Administrators`), then refused with `ParentFolderException` when another account can rename or replace a folder or link above it ([parent folders](#settings-parent-folders)); skipped under a folder named to `acceptUntrusted` (the launcher's portable or `--settings` folder, or a folder with a refused parent) |
+| `parentRefusal` | The parent check alone, for a settings folder that need not exist yet |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
 
 `logPath` and `logFile`:
@@ -48,6 +49,26 @@ exact match first; a name with no entry keeps its spelling, and symbolic links
 stay as given. It lists each directory of the path, so it runs on a worker.
 `same` compares two path texts apart from case there. Elsewhere both are exact.
 
+### Settings parent folders
+
+`FolderTrust.ancestorRefusal` walks a settings folder's parents on the path as
+given and on its real path: one name at a time from the root, reading
+each entry's own attributes (`NOFOLLOW_LINKS`) and following each link (40 at
+most), each folder checked as the parent of the next entry and each link by
+its owner. It returns
+the first refusal from the root. `SafePaths` does not walk a path again once
+its parents passed. Link targets in `SettingsLinks.resolve` get no parent walk.
+
+| System | Parent folder accepted | Link accepted |
+|---|---|---|
+| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name` or uid 0, with no group or other write; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 | Owner is `user.name` or uid 0 |
+| Windows (`WindowsFolderTrust`) | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name the user, an `AclTrust.profileAccounts` account or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders. Not yet run on a Windows host | Owner as for a parent folder |
+
+A group named like the user is the per-user private group that Ubuntu and
+other Linux systems create under a default umask of 002. `PosixFolderTrust`
+trusts it by name, in `refusal` and in the walk, and does not check its
+members; when `user.name` does not resolve, no group is trusted.
+
 ## Process lock
 
 `ProcessLock.tryAcquire` takes an exclusive lock on a file, which the OS
@@ -57,8 +78,11 @@ the lock held.
 
 | System | Call | Detail |
 |---|---|---|
-| Linux, macOS | `flock(2)` through `Flock` | `open` with `O_RDWR`, `O_CREAT`, `O_CLOEXEC`, mode 0600. `java.lang.foreign` by reflection, linked once per process; the API is a preview in Java 21 |
-| Windows | `FileChannel.tryLock` | A lock belongs to its handle; no `java.lang.foreign` class loads |
+| Linux, macOS | `flock(2)` through `Flock` | `open` with `O_RDWR`, `O_CREAT`, `O_CLOEXEC`, `O_NOFOLLOW`, mode 0600; Linux arm64 has its own `O_NOFOLLOW` value (`FLOCK_LINUX_ARM64`). `java.lang.foreign` by reflection, linked once per process; the API is a preview in Java 21 |
+| Windows | `FileChannel.tryLock` | Opened with `NOFOLLOW_LINKS`, which the JDK refuses for a link. A lock belongs to its handle; no `java.lang.foreign` class loads |
+
+A symbolic link at the lock path throws `IOException` on every system, so a
+planted link never makes the lock create or lock the file it names.
 
 A JDK that lacks a name, has a different signature or denies native access
 fails the link, and `tryAcquire` throws `IOException`. Do not fall back to

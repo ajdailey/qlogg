@@ -29,7 +29,7 @@ bootstrap's statuses, is [Exit status](../docs/command-line.md#exit-status).
 | Status | Cause |
 |---|---|
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
-| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings folder another account owns or can write (`SettingsFolderCheck`; a portable or `--settings` folder logs one WARN and starts), or an `IOException` out of the log or GUI setup |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings folder another account owns or can write (`SettingsFolderCheck`; a portable or `--settings` folder, or a folder of any kind under a refused parent folder or link, logs one WARN and starts), or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 

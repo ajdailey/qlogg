@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.core.util.Streams;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.core.util.os.RegularOpen;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
@@ -35,10 +36,22 @@ public final class PropertiesFiles {
    * @throws IllegalArgumentException when the text holds a malformed Unicode escape
    */
   public static Properties read(Path file, int maxBytes) throws IOException {
-    byte[] bytes;
     try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
-      bytes = Streams.readLimited(Channels.newInputStream(channel), maxBytes);
+      return read(Channels.newInputStream(channel), maxBytes);
     }
+  }
+
+  /**
+   * Reads properties from a stream, such as {@link SettingsLinks#open} returns. Blocking.
+   *
+   * @param in the stream; the caller closes it
+   * @param maxBytes the largest content accepted
+   * @return the properties
+   * @throws IOException when the stream cannot be read or holds more than {@code maxBytes} bytes
+   * @throws IllegalArgumentException when the text holds a malformed Unicode escape
+   */
+  public static Properties read(InputStream in, int maxBytes) throws IOException {
+    byte[] bytes = Streams.readLimited(in, maxBytes);
     int start = bomLength(bytes);
     String text;
     try {

@@ -16,6 +16,7 @@ import io.github.ajdailey.qlogg.core.time.SpreadMode;
 import io.github.ajdailey.qlogg.core.time.UserFormat;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileSystemException;
@@ -27,6 +28,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -322,6 +329,51 @@ class ConfigStoreTest {
     assertEquals(text, Files.readString(target));
     assertTrue(Files.isSymbolicLink(conf));
     assertFalse(Files.exists(settings.resolve("qlogg.conf.invalid")));
+  }
+
+  /**
+   * A FIFO named {@code qlogg.conf} is refused without blocking the load or the save's {@code
+   * .invalid} copy, either of which would otherwise wait for a writer forever; the save leaves it
+   * in place.
+   */
+  @Test
+  void aFifoAsTheSettingsFileBlocksNeitherTheLoadNorTheSave() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Process mkfifo;
+    try {
+      mkfifo = new ProcessBuilder("mkfifo", conf().toString()).inheritIO().start();
+    } catch (IOException e) {
+      assumeTrue(false, "no mkfifo: " + e);
+      return;
+    }
+    assumeTrue(mkfifo.waitFor() == 0 && Files.exists(conf()), "mkfifo failed");
+    final ConfigStore store = store(temp);
+    ExecutorService worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<Boolean> loadAndSave =
+          worker.submit(
+              new Callable<Boolean>() {
+                @Override
+                public Boolean call() {
+                  Preferences loaded = store.load();
+                  return store.save(loaded, loaded.withTheme(ThemeMode.DARK));
+                }
+              });
+      boolean saved;
+      try {
+        saved = loadAndSave.get(30, TimeUnit.SECONDS);
+      } catch (TimeoutException e) {
+        try (OutputStream release = Files.newOutputStream(conf())) {
+          release.flush();
+        }
+        throw new AssertionError("the load or save blocked on the FIFO", e);
+      }
+      assertFalse(saved);
+      assertFalse(Files.isRegularFile(conf()));
+      assertFalse(Files.exists(invalid()));
+    } finally {
+      worker.shutdownNow();
+    }
   }
 
   /** Windows refuses a move over a directory with access denied; the next save still runs. */

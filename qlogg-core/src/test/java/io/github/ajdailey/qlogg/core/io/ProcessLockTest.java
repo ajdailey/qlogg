@@ -230,6 +230,43 @@ class ProcessLockTest {
     }
   }
 
+  /**
+   * A planted link at the lock path, dangling or to a file, is refused on both lock paths: the lock
+   * never creates or locks the file it names. On Linux this also checks the arm64 or x86_64 {@code
+   * O_NOFOLLOW} value of the running system.
+   */
+  @Test
+  void aLinkAtTheLockPathIsNotFollowed() throws IOException {
+    final Path dangling = temp.resolve("dangling.lock");
+    final Path toFile = temp.resolve("to-file.lock");
+    Path existing = Files.writeString(temp.resolve("existing.txt"), "mock");
+    try {
+      Files.createSymbolicLink(dangling, temp.resolve("created.txt"));
+      Files.createSymbolicLink(toFile, existing);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "symbolic links need a privilege on this system: " + e);
+    }
+    for (final Path link : List.of(dangling, toFile)) {
+      for (final boolean channel : new boolean[] {false, true}) {
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws IOException {
+                ProcessLock lock =
+                    channel ? ProcessLock.onChannel(link) : ProcessLock.tryAcquire(link);
+                if (lock != null) {
+                  lock.close();
+                }
+              }
+            },
+            link + (channel ? " channel" : " default"));
+      }
+    }
+    assertFalse(Files.exists(temp.resolve("created.txt")));
+    assertEquals("mock", Files.readString(existing));
+  }
+
   /** A JDK that lacks the API. */
   @Test
   void aMissingApiFailsTheBinding() {
@@ -264,10 +301,14 @@ class ProcessLockTest {
 
   @Test
   void theConstantsFollowTheSystem() throws IOException {
-    assertEquals(Flock.Constants.LINUX, Flock.Constants.of(OsTraits.of("Linux").fileLock()));
+    Flock.Constants linux = Flock.Constants.of(OsTraits.of("Linux").fileLock());
+    assertTrue(
+        linux.equals(Flock.Constants.LINUX) || linux.equals(Flock.Constants.LINUX_ARM64),
+        linux.toString());
     assertEquals(Flock.Constants.MACOS, Flock.Constants.of(OsTraits.of("Mac OS X").fileLock()));
-    assertEquals(0x1000202, Flock.Constants.MACOS.open());
-    assertEquals(0x80042, Flock.Constants.LINUX.open());
+    assertEquals(0x1000302, Flock.Constants.MACOS.open());
+    assertEquals(0xA0042, Flock.Constants.LINUX.open());
+    assertEquals(0x88042, Flock.Constants.LINUX_ARM64.open());
     assertFalse(Flock.Constants.LINUX.wouldBlock() == Flock.Constants.MACOS.wouldBlock());
     assertThrows(
         IOException.class,

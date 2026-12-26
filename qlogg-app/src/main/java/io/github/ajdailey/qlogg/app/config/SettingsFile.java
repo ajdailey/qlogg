@@ -7,12 +7,11 @@ import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
@@ -64,8 +63,8 @@ final class SettingsFile {
     try {
       Path file = SafePaths.child(location.directory(), name);
       Properties properties;
-      try {
-        properties = PropertiesFiles.read(SettingsLinks.resolve(file), maxBytes);
+      try (InputStream in = SettingsLinks.open(file)) {
+        properties = PropertiesFiles.read(in, maxBytes);
       } catch (NoSuchFileException e) {
         return new Properties();
       } catch (IllegalArgumentException e) {
@@ -130,11 +129,10 @@ final class SettingsFile {
       }
       Path file = SettingsLinks.resolve(SafePaths.child(dir, name));
       if (keepInvalid && Files.exists(file)) {
-        Files.copy(
-            file,
-            SafePaths.child(dir, name + ConfigStore.INVALID_SUFFIX),
-            StandardCopyOption.REPLACE_EXISTING,
-            LinkOption.NOFOLLOW_LINKS);
+        try (InputStream in = SettingsLinks.open(file)) {
+          AtomicFiles.writeReplacingLink(
+              SafePaths.child(dir, name + ConfigStore.INVALID_SUFFIX), in);
+        }
       }
       keepInvalid = false;
       AtomicFiles.writeReplacingLink(file, content);

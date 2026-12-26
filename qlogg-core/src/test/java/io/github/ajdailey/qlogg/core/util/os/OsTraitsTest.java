@@ -114,6 +114,21 @@ class OsTraitsTest {
   }
 
   @Test
+  void linuxLockKindFollowsTheArchitecture() {
+    assertEquals(
+        LinuxTraits.ARM64 ? OsTraits.LockKind.FLOCK_LINUX_ARM64 : OsTraits.LockKind.FLOCK_LINUX,
+        OsTraits.of("Linux").fileLock());
+  }
+
+  @Test
+  void arm64IsNamedByEitherJdkSpelling() {
+    assertTrue(LinuxTraits.arm64("aarch64"));
+    assertTrue(LinuxTraits.arm64("arm64"));
+    assertFalse(LinuxTraits.arm64("amd64"));
+    assertFalse(LinuxTraits.arm64(null));
+  }
+
+  @Test
   void runnableFilesFollowTheSystem() throws IOException {
     Path log = Files.writeString(temp.resolve("app.log"), "x\n");
     Path jar = Files.writeString(temp.resolve("tool.jar"), "x\n");

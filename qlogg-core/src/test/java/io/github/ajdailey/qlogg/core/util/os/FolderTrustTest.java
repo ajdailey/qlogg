@@ -12,6 +12,7 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
@@ -29,6 +30,8 @@ class FolderTrustTest {
   private static final Path FOLDER = Path.of("mock-settings");
   private static final UserPrincipal USER = principal("mock-user");
   private static final UserPrincipal OTHER = principal("mock-other");
+  private static final UserPrincipal STAFF = principal("mock-staff");
+  private static final UserPrincipal OWN_GROUP = principal("mock-user");
 
   @TempDir Path temp;
 
@@ -61,16 +64,18 @@ class FolderTrustTest {
   @Test
   void posixRefusesAnotherOwnerAndGroupOrOtherWrite() {
     Set<PosixFilePermission> owner = PosixFilePermissions.fromString("rwxr-xr-x");
-    assertNull(PosixFolderTrust.refusal(FOLDER, USER, owner, USER));
+    assertNull(PosixFolderTrust.refusal(FOLDER, USER, STAFF, owner, USER));
     assertEquals(
         "mock-settings belongs to another account, mock-other",
-        PosixFolderTrust.refusal(FOLDER, OTHER, owner, USER));
+        PosixFolderTrust.refusal(FOLDER, OTHER, STAFF, owner, USER));
     assertEquals(
         "other accounts in its group can write mock-settings",
-        PosixFolderTrust.refusal(FOLDER, USER, PosixFilePermissions.fromString("rwxrwx---"), USER));
+        PosixFolderTrust.refusal(
+            FOLDER, USER, STAFF, PosixFilePermissions.fromString("rwxrwx---"), USER));
     assertEquals(
         "every account can write mock-settings",
-        PosixFolderTrust.refusal(FOLDER, USER, PosixFilePermissions.fromString("rwx----w-"), USER));
+        PosixFolderTrust.refusal(
+            FOLDER, USER, STAFF, PosixFilePermissions.fromString("rwx----w-"), USER));
   }
 
   @Test
@@ -80,6 +85,7 @@ class FolderTrustTest {
     Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
     assertNull(PosixFolderTrust.INSTANCE.refusal(folder));
     Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxrwxr-x"));
+    ForeignGroup.apply(folder);
     assertEquals(
         "other accounts in its group can write " + folder,
         PosixFolderTrust.INSTANCE.refusal(folder));
@@ -122,11 +128,11 @@ class FolderTrustTest {
   void aLookupFailureChecksOnlyWhoElseCanWrite() {
     assertNull(
         PosixFolderTrust.refusal(
-            FOLDER, OTHER, PosixFilePermissions.fromString("rwxr-xr-x"), null));
+            FOLDER, OTHER, STAFF, PosixFilePermissions.fromString("rwxr-xr-x"), null));
     assertEquals(
         "other accounts in its group can write mock-settings",
         PosixFolderTrust.refusal(
-            FOLDER, OTHER, PosixFilePermissions.fromString("rwxrwx---"), null));
+            FOLDER, OTHER, STAFF, PosixFilePermissions.fromString("rwxrwx---"), null));
     assertNull(PosixFolderTrust.linkRefusal(FOLDER, OTHER, null));
     assertEquals(
         "mock-settings belongs to another account, mock-other",
@@ -181,5 +187,161 @@ class FolderTrustTest {
     assumeTrue(!Files.getFileStore(temp).supportsFileAttributeView("acl"));
     assertNull(WindowsFolderTrust.INSTANCE.linkRefusal(link));
     assertNull(PosixFolderTrust.INSTANCE.linkRefusal(link));
+  }
+
+  @Test
+  void posixParentRefusesAnotherOwnerAndRenameByOthersUnlessSticky() {
+    PosixFolderTrust.Owner user = new PosixFolderTrust.Owner(USER, 1000);
+    PosixFolderTrust.Owner root = new PosixFolderTrust.Owner(principal("root"), 0);
+    PosixFolderTrust.Owner other = new PosixFolderTrust.Owner(OTHER, 1001);
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 0755, user, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, user, STAFF, 0700, null, USER));
+    assertEquals(
+        "the parent folder mock-settings belongs to another account, mock-other",
+        PosixFolderTrust.parentRefusal(FOLDER, other, STAFF, 0755, user, USER));
+    assertEquals(
+        "every account can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 0777, user, USER));
+    assertEquals(
+        "other accounts in its group can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, user, STAFF, 0770, null, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 01777, user, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 01777, root, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 01777, null, USER));
+    assertEquals(
+        "every account can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, root, STAFF, 01777, other, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, other, STAFF, 0755, other, null));
+  }
+
+  @Test
+  void windowsParentRefusesOnlyRenameRightsAndAnUntrustedOwner() {
+    UserPrincipal everyone = principal("mock-authenticated");
+    Path child = Path.of("mock-settings", "child");
+    Set<UserPrincipal> trusted = Set.of(USER);
+    // A drive root: others may create folders, which replaces no entry.
+    List<AclEntry> root =
+        List.of(
+            entry(everyone, EnumSet.of(AclEntryPermission.APPEND_DATA)),
+            entry(everyone, EnumSet.allOf(AclEntryPermission.class), AclEntryFlag.INHERIT_ONLY));
+    assertNull(
+        WindowsFolderTrust.parentRefusal(FOLDER, USER, root, child, List.of(), trusted, true));
+    for (AclEntryPermission right : WindowsFolderTrust.RENAME) {
+      assertEquals(
+          "mock-authenticated can rename entries in the parent folder mock-settings",
+          WindowsFolderTrust.parentRefusal(
+              FOLDER,
+              USER,
+              List.of(entry(everyone, EnumSet.of(right))),
+              child,
+              List.of(),
+              trusted,
+              true));
+    }
+    assertEquals(
+        "mock-authenticated can rename " + child,
+        WindowsFolderTrust.parentRefusal(
+            FOLDER,
+            USER,
+            List.of(),
+            child,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.DELETE))),
+            trusted,
+            true));
+    assertEquals(
+        "the parent folder mock-settings belongs to another account, mock-other",
+        WindowsFolderTrust.parentRefusal(
+            FOLDER, OTHER, List.of(), child, List.of(), trusted, true));
+    assertNull(
+        WindowsFolderTrust.parentRefusal(
+            FOLDER, OTHER, List.of(), child, List.of(), trusted, false));
+  }
+
+  /** Runs chmod, which sets the sticky bit that {@code setPosixFilePermissions} cannot. */
+  private static void chmod(String mode, Path path) throws Exception {
+    Process chmod = new ProcessBuilder("chmod", mode, path.toString()).inheritIO().start();
+    assumeTrue(chmod.waitFor() == 0, "chmod failed");
+  }
+
+  @Test
+  void posixWalksTheRealParentsAndLinksOfAPath() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    FolderTrust trust = OsTraits.current().folderTrust();
+    Path own = Files.createDirectory(temp.resolve("own"));
+    Files.setPosixFilePermissions(own, PosixFilePermissions.fromString("rwx------"));
+    assertNull(trust.ancestorRefusal(own.resolve("settings")));
+    assertNull(trust.ancestorRefusal(own.resolve("missing").resolve("settings")));
+
+    Path shared = Files.createDirectory(temp.resolve("shared"));
+    chmod("777", shared);
+    Path settings = Files.createDirectory(shared.resolve("settings"));
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(settings));
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(shared.resolve("missing")));
+
+    chmod("1777", shared);
+    assertNull(trust.ancestorRefusal(settings));
+
+    chmod("777", shared);
+    Path link = own.resolve("link");
+    try {
+      Files.createSymbolicLink(link, settings);
+    } catch (UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(link.resolve("child")));
+  }
+
+  /**
+   * Group write is trusted where the group has the user's name, as a per-user private group, and
+   * only then: another group name, other write, or an unresolved user still refuses.
+   */
+  @Test
+  void groupWriteIsTrustedForAGroupNamedLikeTheUser() {
+    Set<PosixFilePermission> group = PosixFilePermissions.fromString("rwxrwxr-x");
+    assertNull(PosixFolderTrust.refusal(FOLDER, USER, OWN_GROUP, group, USER));
+    assertEquals(
+        "other accounts in its group can write mock-settings",
+        PosixFolderTrust.refusal(FOLDER, USER, STAFF, group, USER));
+    assertEquals(
+        "every account can write mock-settings",
+        PosixFolderTrust.refusal(
+            FOLDER, USER, OWN_GROUP, PosixFilePermissions.fromString("rwxrwxrwx"), USER));
+    assertEquals(
+        "other accounts in its group can write mock-settings",
+        PosixFolderTrust.refusal(FOLDER, USER, OWN_GROUP, group, null));
+
+    PosixFolderTrust.Owner user = new PosixFolderTrust.Owner(USER, 1000);
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, user, OWN_GROUP, 0775, user, USER));
+    assertEquals(
+        "other accounts in its group can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, user, STAFF, 0775, user, USER));
+    assertEquals(
+        "every account can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, user, OWN_GROUP, 0777, user, USER));
+    assertEquals(
+        "other accounts in its group can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, user, OWN_GROUP, 0775, user, null));
+  }
+
+  /** A real 775 folder whose group has the user's name passes, where the system makes one. */
+  @Test
+  void aRealFolderInTheUsersOwnGroupPasses() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path folder = Files.createDirectory(temp.resolve("own-group"));
+    assumeTrue(
+        Files.readAttributes(folder, PosixFileAttributes.class)
+            .group()
+            .getName()
+            .equals(System.getProperty("user.name")),
+        "no private group named like the user on this system");
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxrwxr-x"));
+    assertNull(PosixFolderTrust.INSTANCE.refusal(folder));
+    assertNull(PosixFolderTrust.INSTANCE.ancestorRefusal(folder.resolve("settings")));
   }
 }
