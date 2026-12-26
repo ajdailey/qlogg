@@ -197,8 +197,11 @@ A portable copy keeps its settings, logs and cache in its own folder and
 registers nothing with the system.
 
 1. Extract `qlogg-<version>-windows-<arch>-portable.zip` or
-   `qlogg-<version>-linux-<arch>-portable.tar.gz` into a folder you can
-   write to. On Windows, **Portable** in setup gives the same result.
+   `qlogg-<version>-linux-<arch>-portable.tar.gz` into a folder that only
+   your account can write to, such as one in your home or user folder. On
+   Windows, **Portable** in setup gives the same result. In a folder other
+   accounts can write to, such as one on a shared drive, QLogg logs a
+   warning at each start ([Fix a settings folder that QLogg refuses](#fix-a-settings-folder-that-qlogg-refuses)).
 2. Run `qlogg.exe` in the `qlogg` folder on Windows, or `qlogg/bin/qlogg` on
    Linux.
 
@@ -1633,6 +1636,35 @@ In a portable copy or with `--settings` on Linux, QLogg also writes the
 system's toolkit and graphics driver cache files into the settings folder.
 Outside it, QLogg then writes only an empty `~/.config/ibus/bus`.
 
+### Fix a settings folder that QLogg refuses
+
+QLogg expects a settings folder that your account owns and no other account
+can write to. Otherwise:
+
+- The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
+  naming the account that owns the folder or who can write to it.
+- A portable copy's folder or a `--settings` folder: QLogg starts and logs a
+  warning with the same reason.
+
+In the per-user folder, a folder inside it, such as `cache` or `logs`, that
+another account owns or can write to is not used, and QLogg logs a warning or
+shows a message naming the reason. A portable copy or `--settings` folder uses
+its folders either way.
+
+To fix the folder:
+
+- Linux and macOS: run `chmod go-w <folder>`. If another account owns the
+  folder, use a folder of your own instead.
+- Windows: open the folder's **Properties > Security** and remove write
+  permission for every account other than yours, `SYSTEM` and
+  `Administrators`.
+
+A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
+kept in a dotfiles folder. QLogg reads and saves through the link only when
+your account owns the link and no other account can write to the folder it
+points into. Otherwise QLogg logs a warning and does not read or save that
+file. The debug log and this guide's copy never follow a link.
+
 ### Move a portable installation
 
 Close QLogg, then move or copy the QLogg folder. A portable copy, and a QLogg
@@ -1677,7 +1709,7 @@ QLogg source repository.
 | `--rotated` | Open each file with its rotated files (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first ([Open a log with its rotated files](#open-a-log-with-its-rotated-files)); without it a file opens alone |
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, each on its own, not saved; without them, the size at the last exit, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4 |
-| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing |
+| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QLogg starts and logs a warning |
 | `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
 | `--gtk4` | Linux, `bin/qlogg` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QLogg starts on GTK 3 and logs a warning. `java -jar`, `qlogg.exe` and `qlogg.cmd` reject it; after `--` it is a file name |
 | `--` | End of options; the remaining arguments are files |
@@ -1758,6 +1790,7 @@ into the report, and attach the debug log or crash file if there is one.
 | Another program cannot rename or delete a log open in QLogg on Windows | Turn on [Keep file closed](#keep-file-closed), then reload the file |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | **Help > User Guide** shows only a notice naming a file | Open that file in a web browser |
+| QLogg exits with `qlogg: <who> can write <folder>` or `qlogg: <folder> belongs to another account, <account>` | See [Fix a settings folder that QLogg refuses](#fix-a-settings-folder-that-qlogg-refuses) |
 | A second launch opens its own window instead of a tab in the running QLogg | See the Caution in [Launch QLogg again while it runs](#launch-qlogg-again-while-it-runs). **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
 | QLogg closed after an internal error | Restart it. Report the crash file named in the message ([After an internal error](#after-an-internal-error)) |
 | Linux: `QLogg needs glibc 2.34 or later` | The system is older than Ubuntu 22.04, Debian 12 or RHEL 9. Upgrade the system, or run QLogg on a newer one |

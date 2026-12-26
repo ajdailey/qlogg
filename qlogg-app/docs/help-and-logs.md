@@ -61,7 +61,8 @@ script cannot load the app's classes.
 ### Showing the guide
 
 `writeCopy` streams the page to `<settings>/cache/guide.html` (owner-only
-folder, `AtomicFiles`) on a `qlogg-lifecycle-` worker. The controller then
+folder, `AtomicFiles.writeReplacingLink`, so a symbolic link at the name is
+replaced) on a `qlogg-lifecycle-` worker. The controller then
 calls `MainView.showGuide`, else `showGuideElsewhere`: `launch` on the copy,
 else a notice naming it. The launcher's `Gui` passes `UserGuide.embedded` to
 `WindowSet.setEmbeddedGuide`, and while it is false the controller skips

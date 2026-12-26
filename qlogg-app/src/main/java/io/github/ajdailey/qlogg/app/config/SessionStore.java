@@ -1,7 +1,9 @@
 package io.github.ajdailey.qlogg.app.config;
 
+import io.github.ajdailey.qlogg.core.model.LogDocument;
 import io.github.ajdailey.qlogg.core.model.MarkComments;
 import io.github.ajdailey.qlogg.core.search.MutableLineSet;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -314,17 +316,40 @@ public final class SessionStore {
   }
 
   /**
-   * Adds marked ranges to a set.
+   * Returns a bound on a document's line count: its size in bytes plus one, since every line but
+   * the last ends in at least one byte. Blocking: reads the size.
+   *
+   * @param document the document
+   * @return the bound; 0 when the size cannot be read
+   */
+  public static long lineLimit(LogDocument document) {
+    try {
+      long size = document.bytes().size();
+      return size == Long.MAX_VALUE ? size : size + 1;
+    } catch (IOException e) {
+      return 0;
+    }
+  }
+
+  /**
+   * Adds marked ranges to a set, leaving out lines at or past {@code lineLimit}.
    *
    * @param ranges pairs of first and last line, ascending
+   * @param lineLimit the first line left out: at most the document's line count, or a bound on it
    * @param into the set
-   * @return false when the set's budget refused part of them
+   * @return false when lines were left out or the set's budget refused part of them
    */
-  public static boolean addRanges(long[] ranges, MutableLineSet into) {
+  public static boolean addRanges(long[] ranges, long lineLimit, MutableLineSet into) {
     long[] batch = new long[BATCH];
     int count = 0;
+    boolean complete = true;
     for (int i = 0; i + 1 < ranges.length; i += 2) {
-      for (long line = ranges[i]; line <= ranges[i + 1]; line++) {
+      long last = ranges[i + 1];
+      if (last >= lineLimit) {
+        complete = false;
+        last = lineLimit - 1;
+      }
+      for (long line = ranges[i]; line <= last; line++) {
         batch[count++] = line;
         if (count == batch.length) {
           if (!into.addSorted(batch, count)) {
@@ -334,7 +359,7 @@ public final class SessionStore {
         }
       }
     }
-    return count == 0 || into.addSorted(batch, count);
+    return (count == 0 || into.addSorted(batch, count)) && complete;
   }
 
   /**

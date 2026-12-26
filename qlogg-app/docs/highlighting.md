@@ -72,7 +72,7 @@ that document shows drops its automatic set.
 
 | Selector | Evaluated |
 |---|---|
-| File-name glob | On the UI thread |
+| File-name glob | On the UI thread, through the core `GlobMatcher`: the platform's glob syntax and case rule, in time linear in the name, so no pattern backtracks |
 | First-line regex | On a `qlogg-read-` worker over the first 4 KiB, decoded, through the core `BoundedChars` (at most `8 * length + 65,536` chars, the highlighter's bound); past the bound it counts as no match |
 
 ## Keyword triggers

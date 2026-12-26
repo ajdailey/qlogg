@@ -115,6 +115,7 @@ with all whitespace removed.
 | `HighlighterTest` | Spans per rule: overlap order, whole-line rules, capture groups, folding, literal mode, disabled rules, tab columns and clipping, the 256-span cap, a backtracking pattern abandoned within the bound |
 | `LogTokensTest` | Each rule matching its text and not its look-around; rule order; quoted strings; the 256-token cap and block budget; a stack overflow abandoning the rule; the first-char tables against every rule over 20,000 random lines; CLEF `"@l"` levels |
 | `BoundedCharsTest` | The limit and `reset`; `find` treating the limit and a stack overflow as no match; a canceled token |
+| `GlobMatcherTest` | Results equal to the platform's `PathMatcher` over a table of globs and names, skipping a name the platform splits into folders; case as asked; malformed globs refused; a backtracking glob on a 20,000-char name within 30 s |
 | `OverviewBinsTest` | `lineAt` against `BigInteger` up to `Long.MAX_VALUE` lines, `rowOf` past 2^31, bins for dense, sparse and short documents |
 | `MarkToggleTest` | Ranges marked and unmarked, the results share stop over 2^32 lines; on a worker, batches run on `qlogg-cpu-` and cancel stops after the batch |
 | `LineFinderTest` | Quick find columns after tab expansion, both directions, the CR excluded, a cursor limit, cancel; on a worker, steps run on `qlogg-cpu-` |
@@ -243,7 +244,7 @@ from a parser.
 
 | Class | Covers |
 |---|---|
-| `AtomicFilesTest` | No temporary file left; a failed move or read keeping the target; the Windows move retry, run on every host through `AtomicFiles.tryMove` with a throwing `Move`; `deleteIfExists`, and on Windows its retry past a handle opened without delete sharing; on Windows, the secret's and `privateDirectory`'s single ACL entry; a secret replacing a symbolic link and leaving the file it named; `writeUserFile` keeping mode and links, writing in place for a hard link or a read-only folder, refusing a read-only file |
+| `AtomicFilesTest` | No temporary file left; a failed move or read keeping the target; the Windows move retry, run on every host through `AtomicFiles.tryMove` with a throwing `Move`; `deleteIfExists`, and on Windows its retry past a handle opened without delete sharing; on Windows, the secret's and `privateDirectory`'s single ACL entry; a secret and an own file (bytes and stream) replacing a symbolic link and leaving the file it named; `writeUserFile` keeping mode and links, writing in place for a hard link or a read-only folder, refusing a read-only file |
 
 ## Operating system seam
 
@@ -252,8 +253,12 @@ from a parser.
 | `OsTraitsTest` | `os.name` selecting one class, every value of each class, `current()`, each class declaring every method itself, `EnvPaths.absolute`, `runsInsteadOfOpening` by name and execute bit |
 | `FileConfinementTest` | Linux and macOS `placeBrowserData` returning true without touching `BrowserData`; on Windows, a folder without inherited entries and the user at read and execute getting one full-access entry and becoming writable with no `cleared` call, since nothing was deleted, and a second call leaving the ACL unchanged; existing unwritable WebView2 files deleted before the entry is added, and nothing deleted on a second call; a directory inside a granted folder without a user write entry deleted, with no second entry; one `cleared` call for each delete and none otherwise; a DENY write entry for the user returning false with one `failed` call and nothing deleted |
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking through `java.lang.foreign`, so a JDK or Windows change that removes a member fails |
+| `FolderTrustTest` | Each system's `FolderTrust` class; `PosixFolderTrust` and `WindowsFolderTrust` on injected owners, permissions and ACL entries (another owner, group or other write, a write entry for another account refused; read and inherit-only entries accepted); `PosixFolderTrust` on a real folder and link; a user name that does not resolve skipping only the owner part, injected and with `user.name` set to a mock name; a dangling link checked without its target |
+| `RegularOpenTest` | A regular file opening and reading, a missing file as `NoSuchFileException`, a folder refused; a FIFO refused within 30 s (a blocked open fails the test and a writer releases it); on Linux the calls linking, and an unlinked `PosixRegularOpen` still refusing the FIFO |
 | `RunnableTypesTest` | Every `WINDOWS` and `MAC` extension in either case, Windows trailing dots and spaces, `PATHEXT` entries |
-| `SafePathsTest` | Device names refused on Windows only, checked for each system through `OsTraits.of`; the `PathFormException` reason of each rejected form; held lock files, joined by `HeldLock.both`, rejected with their own refusals |
+| `SafePathsTest` | Device names refused on Windows only, checked for each system through `OsTraits.of`; the `PathFormException` reason of each rejected form; held lock files, joined by `HeldLock.both`, rejected with their own refusals; an existing settings folder at `rwxrwxr-x` or `rwxr-xrwx` refused and one at `rwxr-xr-x` accepted; a folder `acceptUntrusted` named and a folder under it passing, a folder outside refused, and a link in the tree still refused by `SettingsLinks` |
+| `SettingsLinksTest` | A settings file's link chain followed when the user owns it into the user's folders; refused into a folder others can write, and for another owner through an injected `FolderTrust` |
+| `PropertiesFilesTest` | A BOM-prefixed file; a FIFO refused within 30 s. Regression: a FIFO named `qlogg.conf` blocked the launch in the open |
 | `ProcessLockTest` | A second acquire in the JVM and in a child JVM (`LockMain`), a killed holder, reading and closing the file keeping the lock, 16 racing threads, a link that fails, the constants per system |
 | `PathCaseTest` | `onDisk` and `same` under the Mac and Linux rules on any file system |
 
@@ -261,7 +266,9 @@ from a parser.
 
 | Case | Skips |
 |---|---|
-| `SafePathsTest`, `ChangeDetectorTest` FIFO (`mkfifo`) | Without POSIX attributes or `mkfifo` |
+| `SafePathsTest`, `ChangeDetectorTest`, `RegularOpenTest`, `PropertiesFilesTest` FIFO (`mkfifo`) | Without POSIX attributes or `mkfifo` |
+| `SafePathsTest` settings folder modes, `FolderTrustTest` real folder | Without the `posix` view |
+| `SettingsLinksTest` | Where symbolic links cannot be created |
 | `AtomicFilesTest` ACL cases, `FileConfinementTest` grant, `ForegroundRightsTest` link | Outside Windows |
 | `AtomicFilesTest` mode and read-only cases | Without the `posix` (or `unix`) view, or when the user can write anyway (root) |
 | `SafePathsTest` `/dev/null` | Where the device is absent |

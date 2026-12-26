@@ -1,0 +1,103 @@
+package io.github.ajdailey.qlogg.launcher;
+
+import io.github.ajdailey.qlogg.app.config.SettingsLocation;
+import io.github.ajdailey.qlogg.app.config.SettingsMode;
+import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.text.LogText;
+import io.github.ajdailey.qlogg.core.util.os.FolderTrust;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Checks the settings folder at launch through {@link SafePaths#settingsDirectory}. A refused
+ * per-user folder ends the launch with {@code qlogg: <reason>}. A refused portable or {@code
+ * --settings} folder stays in use with one WARN through {@link SafePaths#acceptUntrusted}, which
+ * exempts it and every folder under it; links in it are still not followed.
+ */
+final class SettingsFolderCheck {
+  private static final Logger LOG = LoggerFactory.getLogger(SettingsFolderCheck.class);
+
+  private SettingsFolderCheck() {}
+
+  /**
+   * Logs one WARN when the accounts the folder checks trust do not resolve.
+   *
+   * @param trust the system's checks
+   */
+  static void warnOnLookupFailure(FolderTrust trust) {
+    String lookup = trust.userLookupFailure();
+    if (lookup != null) {
+      LOG.warn(
+          "Settings folder owners not checked: {}; only other accounts' write access is",
+          LogText.oneLine(lookup));
+    }
+  }
+
+  /**
+   * Validates a {@code --settings} folder, creating it owner-only when missing.
+   *
+   * @param requested the folder as given
+   * @param err receives {@code qlogg: --settings: <reason>} when it cannot be a folder or cannot be
+   *     accepted
+   * @return the folder's real path, or null when the launch must exit 1
+   */
+  static Path explicit(Path requested, PrintStream err) {
+    try {
+      return SafePaths.settingsDirectory(requested);
+    } catch (IOException e) {
+      if (!Files.isDirectory(requested)) {
+        err.println("qlogg: --settings: " + LogText.oneLine(LogText.message(e)));
+        return null;
+      }
+      Path accepted = accept(requested, "--settings folder", e);
+      if (accepted == null) {
+        err.println("qlogg: --settings: " + LogText.oneLine(LogText.message(e)));
+      }
+      return accepted;
+    }
+  }
+
+  /**
+   * Checks an existing portable or per-user settings folder, not from {@code --settings}.
+   *
+   * @param location the settings location
+   * @param err receives {@code qlogg: <reason>} for a refused per-user folder
+   * @return false when the launch must exit 1
+   */
+  static boolean check(SettingsLocation location, PrintStream err) {
+    Path folder = location.directory();
+    if (location.mode() == SettingsMode.EXPLICIT || !Files.isDirectory(folder)) {
+      return true;
+    }
+    try {
+      SafePaths.settingsDirectory(folder);
+      return true;
+    } catch (IOException e) {
+      if (location.mode() != SettingsMode.PORTABLE) {
+        err.println("qlogg: " + LogText.oneLine(LogText.message(e)));
+        return false;
+      }
+      accept(folder, "Portable folder", e);
+      return true;
+    }
+  }
+
+  /** Accepts a refused folder with one WARN; returns its real path, or null when it vanished. */
+  private static Path accept(Path folder, String what, IOException refusal) {
+    LOG.warn(
+        "{} in use although {}; symbolic links in it are not followed",
+        LogText.oneLine(what),
+        LogText.oneLine(LogText.message(refusal)));
+    try {
+      SafePaths.acceptUntrusted(folder);
+      return SafePaths.settingsDirectory(folder);
+    } catch (IOException e) {
+      LOG.warn("{} not accepted: {}", LogText.oneLine(what), LogText.oneLine(LogText.message(e)));
+      return null;
+    }
+  }
+}

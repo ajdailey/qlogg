@@ -327,14 +327,14 @@ class LauncherProcessTest {
     assertRouteKeepsTheLock("export");
   }
 
-  /** The endpoint, not the directory, decides the handoff. */
+  /** In a group-writable portable folder, accepted with a warning, the endpoint decides. */
   @Test
-  void aSecondLaunchHandsOffInAGroupWritableSettingsDirectory() throws Exception {
+  void aSecondLaunchHandsOffInAnAcceptedGroupWritableSettingsDirectory() throws Exception {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"));
     Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rwxrwxr-x"));
     try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
-      Child primary = new Child(temp, workers);
-      Child second = new Child(temp, workers);
+      Child primary = new Child(temp, workers, LaunchMain.ACCEPT);
+      Child second = new Child(temp, workers, LaunchMain.ACCEPT);
       try {
         assertEquals("", primary.await(LaunchMain.READY));
         primary.send("");

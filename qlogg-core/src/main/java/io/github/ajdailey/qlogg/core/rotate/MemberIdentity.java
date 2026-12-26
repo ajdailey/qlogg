@@ -1,12 +1,12 @@
 package io.github.ajdailey.qlogg.core.rotate;
 
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,7 +59,7 @@ public record MemberIdentity(
    */
   public static MemberIdentity read(Path file, long indexedBytes) throws IOException {
     BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
-    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
       if (channel.size() < indexedBytes) {
         throw new IOException(file + " holds fewer than " + indexedBytes + " bytes");
       }
@@ -131,7 +131,7 @@ public record MemberIdentity(
   }
 
   private boolean sameContent(Path candidate) throws IOException {
-    try (FileChannel channel = FileChannel.open(candidate, StandardOpenOption.READ)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(candidate)) {
       if (channel.size() < indexedBytes) {
         return false;
       }

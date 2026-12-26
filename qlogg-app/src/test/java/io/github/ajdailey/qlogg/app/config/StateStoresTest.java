@@ -516,8 +516,18 @@ class StateStoresTest {
     assertArrayEquals(new long[] {1, 3}, SessionStore.ranges(marks, 1));
     assertArrayEquals(new long[] {1, 3}, SessionStore.parseMarks("1-3,2,9", 100));
     MutableLineSet back = new MutableLineSet();
-    assertTrue(SessionStore.addRanges(ranges, back));
+    assertTrue(SessionStore.addRanges(ranges, 70002, back));
     assertEquals(6, back.size());
+  }
+
+  /** Regression: a session range to the last long walked every line until the budget refused. */
+  @Test
+  void markRangesStopAtTheLineLimit() {
+    MutableLineSet marks = new MutableLineSet();
+    assertFalse(SessionStore.addRanges(new long[] {0, 3, 8, Long.MAX_VALUE - 1}, 10, marks));
+    assertEquals(6, marks.size());
+    assertEquals(9, marks.select(5));
+    assertTrue(SessionStore.addRanges(new long[] {0, 9}, 10, new MutableLineSet()));
   }
 
   @Test

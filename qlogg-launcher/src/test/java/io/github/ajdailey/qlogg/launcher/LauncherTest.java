@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.app.cli.SessionMode;
@@ -22,6 +23,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -190,6 +192,15 @@ class LauncherTest {
   void settingsThatIsAFileExits1() throws Exception {
     Path file = Files.createFile(temp.resolve("file"));
     assertEquals(1, run("--settings", file.toString()));
+  }
+
+  @Test
+  void aSettingsFolderOthersCanWriteTurnsTheHandoffOff() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path dir = Files.createDirectory(temp.resolve("shared"));
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxrwxr-x"));
+    assertEquals(Launcher.Handoff.ALONE, launcher().handOff(dir, handoff(dir.resolve("a.log"))));
+    assertFalse(Files.exists(dir.resolve("instance.lock")));
   }
 
   @Test

@@ -134,16 +134,18 @@ public final class Launcher {
         LOG.debug("Command-line file: {}", LogText.oneLine(file.path()));
       }
     }
+    SettingsFolderCheck.warnOnLookupFailure(OsTraits.current().folderTrust());
     Path settings = null;
     if (request.settingsDirectory() != null) {
-      try {
-        settings = SafePaths.settingsDirectory(request.settingsDirectory());
-      } catch (IOException e) {
-        err.println("qlogg: --settings: " + LogText.message(e));
+      settings = SettingsFolderCheck.explicit(request.settingsDirectory(), err);
+      if (settings == null) {
         return EXIT_USAGE;
       }
     }
     SettingsLocation location = SettingsLocation.fromSystem(settings);
+    if (!SettingsFolderCheck.check(location, err)) {
+      return EXIT_USAGE;
+    }
     boolean browserData = PlatformSetup.apply(OsTraits.current(), location);
     if (LOG.isInfoEnabled()) {
       LOG.info(

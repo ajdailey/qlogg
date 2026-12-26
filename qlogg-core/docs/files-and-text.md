@@ -14,7 +14,7 @@ and type-checked, not contained to a directory.
 |---|---|
 | `logPath`, `logFile` | A log file; rules below |
 | `logDirectory` | A folder to search: the form checks, made absolute and normalized, must be an existing directory, resolved to its real path |
-| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory |
+| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory, then refused when another account owns or can write it (`OsTraits.folderTrust()`: POSIX owner not the user, or a group or other write bit; Windows owner or a write-right allow entry outside the user and `AclTrust.profileAccounts`, on a default profile `SYSTEM` and `Administrators`), unless it lies under a folder named to `acceptUntrusted` (the launcher's portable or `--settings` folder) |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
 
 `logPath` and `logFile`:

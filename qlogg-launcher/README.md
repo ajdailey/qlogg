@@ -29,7 +29,7 @@ bootstrap's statuses, is [Exit status](../docs/command-line.md#exit-status).
 | Status | Cause |
 |---|---|
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
-| 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings folder another account owns or can write (`SettingsFolderCheck`; a portable or `--settings` folder logs one WARN and starts), or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
@@ -337,7 +337,8 @@ call sites.
 
 `LogFileHandler` writes each line with one unbuffered write, so a crash loses
 no line and a slow disk holds the thread that logs. It writes no lock file. The
-`logs` folder is created owner-only, and on POSIX the file `rw-------`.
+`logs` folder is created owner-only, and on POSIX the file `rw-------`. The
+file opens with `NOFOLLOW_LINKS`, so a symbolic link at its name fails the open.
 
 From the command-line parse until the attach, `Launcher` holds the file's
 records (`LogConfigurator.holdForFile`): `FileRelayHandler` keeps each one,

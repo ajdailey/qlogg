@@ -82,6 +82,21 @@ public interface OsTraits {
   ForegroundRights foregroundRights();
 
   /**
+   * Returns the check that no other account can change a settings folder or a link a settings file
+   * follows.
+   *
+   * @return {@link WindowsFolderTrust} on Windows, else {@link PosixFolderTrust}
+   */
+  FolderTrust folderTrust();
+
+  /**
+   * Returns how a regular file is opened for reading without blocking on a FIFO.
+   *
+   * @return {@link WindowsRegularOpen} on Windows, else {@link PosixRegularOpen}
+   */
+  RegularOpen regularOpen();
+
+  /**
    * Returns the per-user settings directory: {@code %APPDATA%\QLogg} on Windows, {@code
    * ~/Library/Application Support/QLogg} on macOS, {@code $XDG_CONFIG_HOME/qlogg} on Linux. A
    * variable that is unset, empty or not an absolute path takes its default under the home

@@ -28,7 +28,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>With a second argument {@link #HOLD} it claims the lock, starts the listener, prints {@link
  * #HOLDING}, prints {@link #HELD} at the first request and answers none, so every handoff stays
- * open until the test kills it.
+ * open until the test kills it. With {@link #ACCEPT} it exempts the directory from the folder check
+ * first, as a portable launch does.
  */
 public final class LaunchMain {
   static final String READY = "ready";
@@ -37,6 +38,7 @@ public final class LaunchMain {
   static final String ROUTE = "route ";
   static final String DONE = "done ";
   static final String HOLD = "hold";
+  static final String ACCEPT = "accept";
   static final String HOLDING = "holding";
   static final String HELD = "held";
   static final String HANDING = "handing";
@@ -46,12 +48,14 @@ public final class LaunchMain {
   /**
    * Runs one launch.
    *
-   * @param args the settings directory, then optionally {@link #HOLD}
+   * @param args the settings directory, then optionally {@link #HOLD} or {@link #ACCEPT}
    * @throws IOException when standard input fails
    */
   public static void main(String[] args) throws IOException {
     Path directory = Path.of(args[0]);
-    if (args.length > 1) {
+    if (args.length > 1 && args[1].equals(ACCEPT)) {
+      SafePaths.acceptUntrusted(directory);
+    } else if (args.length > 1) {
       hold(directory);
       return;
     }

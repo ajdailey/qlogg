@@ -36,7 +36,7 @@ account:
 | ACLs without POSIX (Windows) | `AclCheck`: another account owns it, or an allow entry that applies to it is for an untrusted account |
 | Neither | Never; only the file type is checked |
 
-`AclCheck` trusts the user, and the owner of the profile directory
+`AclCheck` trusts the user and the accounts core `AclTrust` trusts: the owner of the profile directory
 (`USERPROFILE`) and the accounts its allow entries give write, append, delete,
 delete child, write ACL or write owner: `SYSTEM` and `Administrators` on a
 default profile. Windows localizes their names, so they are not looked up by

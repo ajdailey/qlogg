@@ -123,6 +123,7 @@ final class SetSessions {
     for (int i = files.members().size() - 1; i >= 0; i--) {
       byDigest.put(files.members().get(i).headDigest(), i);
     }
+    long lineLimit = SessionStore.lineLimit(document);
     boolean complete = true;
     long dropped = 0;
     List<MarkComments.Comment> comments = new ArrayList<MarkComments.Comment>();
@@ -133,10 +134,11 @@ final class SetSessions {
         continue;
       }
       long base = bases[found];
-      long limit = found + 1 < bases.length ? bases[found + 1] - base : Long.MAX_VALUE;
+      long limit =
+          found + 1 < bases.length ? bases[found + 1] - base : Math.max(0, lineLimit - base);
       long[] shifted = shift(member.marks(), base, limit);
       dropped += lines(member.marks()) - lines(shifted);
-      complete &= SessionStore.addRanges(shifted, document.marks());
+      complete &= SessionStore.addRanges(shifted, lineLimit, document.marks());
       for (MarkComments.Comment comment : member.comments()) {
         if (comment.line() < limit) {
           comments.add(new MarkComments.Comment(comment.line() + base, comment.text()));
@@ -162,6 +164,9 @@ final class SetSessions {
     long count = 0;
     for (int i = 0; i + 1 < ranges.length; i += 2) {
       count += ranges[i + 1] - ranges[i] + 1;
+      if (count < 0) {
+        return Long.MAX_VALUE;
+      }
     }
     return count;
   }

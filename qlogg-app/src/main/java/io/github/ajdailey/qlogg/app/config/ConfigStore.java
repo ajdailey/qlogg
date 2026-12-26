@@ -8,12 +8,14 @@ import io.github.ajdailey.qlogg.core.io.AtomicFiles;
 import io.github.ajdailey.qlogg.core.io.PathCase;
 import io.github.ajdailey.qlogg.core.io.PropertiesFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -267,7 +269,7 @@ public final class ConfigStore {
       if (location.mode() == SettingsMode.PER_USER && !Files.isDirectory(dir)) {
         SafePaths.settingsDirectory(dir);
       }
-      Path file = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE);
+      Path file = SettingsLinks.resolve(SafePaths.child(dir, SettingsLocation.SETTINGS_FILE));
       Map<String, String> changed = changes(before, after);
       Properties properties = reread(file);
       if (properties == null) {
@@ -297,10 +299,10 @@ public final class ConfigStore {
       }
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
-        Files.copy(file, invalid, StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(file, invalid, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
       }
       keepInvalid = false;
-      AtomicFiles.write(file, content);
+      AtomicFiles.writeReplacingLink(file, content);
       pathsStale = false;
       failures.written();
       return SaveResult.WRITTEN;
@@ -371,7 +373,7 @@ public final class ConfigStore {
   private static Properties parse(Path file) throws IOException {
     Properties properties;
     try {
-      properties = PropertiesFiles.read(file, MAX_BYTES);
+      properties = PropertiesFiles.read(SettingsLinks.resolve(file), MAX_BYTES);
     } catch (IllegalArgumentException e) {
       return null;
     }

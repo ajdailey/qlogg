@@ -538,7 +538,8 @@ final class DocumentOpener {
       long leftOut = 0;
       if (tab != null && tab.marks().length > 0) {
         copied = true;
-        marksComplete = SessionStore.addRanges(tab.marks(), document.marks());
+        marksComplete =
+            SessionStore.addRanges(tab.marks(), SessionStore.lineLimit(document), document.marks());
         marksComplete &= document.markComments().addAll(tab.comments(), document.marks());
       }
       if (tab != null && !tab.members().isEmpty()) {

@@ -1,11 +1,11 @@
 package io.github.ajdailey.qlogg.core.io;
 
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.zip.CRC32C;
 
@@ -29,8 +29,10 @@ public final class FileByteSource implements ByteSource {
   }
 
   /**
-   * Validates the path through {@link SafePaths#logPath} and opens its real path for reading.
-   * {@link #path} is the path as given, so a symbolic link stays a link.
+   * Validates the path through {@link SafePaths#logPath} and opens its real path for reading
+   * through {@link io.github.ajdailey.qlogg.core.util.os.RegularOpen}, so a FIFO swapped in after
+   * the check is refused without blocking. {@link #path} is the path as given, so a symbolic link
+   * stays a link.
    *
    * @param path the file
    * @param held the lock file the process holds, or null when it holds none
@@ -40,7 +42,7 @@ public final class FileByteSource implements ByteSource {
   public static FileByteSource open(Path path, SafePaths.HeldLock held) throws IOException {
     SafePaths.LogPath checked = SafePaths.logPath(path, held);
     Path real = checked.real();
-    FileChannel channel = FileChannel.open(real, StandardOpenOption.READ);
+    FileChannel channel = OsTraits.current().regularOpen().open(real);
     try {
       return new FileByteSource(checked.given(), channel, identify(real, channel), held);
     } catch (IOException e) {

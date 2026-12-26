@@ -26,6 +26,16 @@ final class MacTraits implements OsTraits {
   }
 
   @Override
+  public FolderTrust folderTrust() {
+    return PosixFolderTrust.INSTANCE;
+  }
+
+  @Override
+  public RegularOpen regularOpen() {
+    return PosixRegularOpen.Mac.INSTANCE;
+  }
+
+  @Override
   public Path userSettings(Map<String, String> env, Path userHome) {
     return userHome.resolve("Library").resolve("Application Support").resolve("QLogg");
   }

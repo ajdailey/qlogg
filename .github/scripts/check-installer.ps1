@@ -217,6 +217,31 @@ function Assert-CmdRuns([string] $What) {
   if (-not (Test-Path $out)) { throw "$What`: ShellExecute did not run ran.cmd" }
 }
 
+# Waits up to 120 s for "Main window open" in $Dir\logs\qlogg.log from $Process; on a timeout
+# throws $What with the process's exit code, every file under logs with its content, and the
+# folder's ACL.
+function Wait-MainWindow($Process, [string] $Dir, [string] $What) {
+  $log = Join-Path $Dir 'logs\qlogg.log'
+  try {
+    Wait-Until { (Test-Path $log) -and (Get-Content -LiteralPath $log -Raw).Contains('Main window open') } "$What wrote no 'Main window open' to $log"
+  } catch {
+    $lines = @($_.Exception.Message)
+    if ($Process.HasExited) { $lines += "qlogg.exe exited $($Process.ExitCode)" } else { $lines += 'qlogg.exe is still running' }
+    $logs = Join-Path $Dir 'logs'
+    if (Test-Path $logs) {
+      foreach ($file in @(Get-ChildItem -LiteralPath $logs -File -Force)) {
+        $lines += "--- $($file.FullName)"
+        $lines += Get-Content -LiteralPath $file.FullName -Raw
+      }
+    } else {
+      $lines += "no folder $logs"
+    }
+    $lines += "--- icacls $Dir"
+    $lines += (& icacls $Dir | Out-String)
+    throw ($lines -join "`n")
+  }
+}
+
 # Waits up to 120 s for $Condition to hold; throws $Message otherwise.
 function Wait-Until([scriptblock] $Condition, [string] $Message) {
   $deadline = (Get-Date).AddSeconds(120)
@@ -650,10 +675,12 @@ foreach ($shortcut in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Men
   if (Test-Path $shortcut) { throw "portable install wrote $shortcut" }
 }
 
-Start-Process -FilePath (Join-Path $portable 'qlogg.exe') -ArgumentList '-l' | Out-Null
 $log = Join-Path $portable 'logs\qlogg.log'
+$process = Start-Process -FilePath (Join-Path $portable 'qlogg.exe') -ArgumentList '-l' -PassThru
+# Reading Handle keeps the exit code available after the process exits.
+$null = $process.Handle
 try {
-  Wait-Until { (Test-Path $log) -and (Get-Content -LiteralPath $log -Raw).Contains('Main window open') } "portable QLogg wrote no 'Main window open' to $log"
+  Wait-MainWindow $process $portable 'portable QLogg'
 } finally {
   # The setup over this folder exits 7 while qlogg.exe or jvm.dll is still loaded.
   Stop-QLogg $portable
@@ -820,9 +847,10 @@ foreach ($name in @('first one.log', 'second & (two).log')) {
   Set-Content -LiteralPath (Join-Path $logs $name) -Value '2026-01-01 00:00:00 INFO mock line'
 }
 $log = Join-Path $tree 'logs\qlogg.log'
-Start-Process -FilePath $exe -ArgumentList '-l' | Out-Null
+$process = Start-Process -FilePath $exe -ArgumentList '-l' -PassThru
+$null = $process.Handle
 try {
-  Wait-Until { (Test-Path $log) -and (Get-Content -LiteralPath $log -Raw).Contains('Main window open') } "the zip's QLogg wrote no 'Main window open' to $log"
+  Wait-MainWindow $process $tree "the zip's QLogg"
   $folder = (New-Object -ComObject Shell.Application).Namespace($logs)
   $names = @($folder.ParseName('first one.log').Verbs() | ForEach-Object { $_.Name -replace '&', '' })
   if ($names -notcontains 'Open in QLogg') { throw "the context menu of a .log lacks Open in QLogg: $($names -join ', ')" }

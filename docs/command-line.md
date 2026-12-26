@@ -14,7 +14,7 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | Exit status | Meaning |
 |---|---|
 | `0` | Normal exit, `-h` or `-v`, or the files went to the running QLogg |
-| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a folder; or the window or log could not be set up, with `qlogg: <reason>` on standard error |
+| `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a folder, a per-user settings folder that another account owns or can write to; or the window or log could not be set up, with `qlogg: <reason>` on standard error |
 | `2` | Java older than 21, an unsupported platform, not started from `qlogg.jar`, or the macOS main-thread restart failed |
 | `3` | The display could not start, for example without the GTK libraries, or QLogg's native libraries could not be prepared |
 | `4` | QLogg closed after an internal error. The session is saved unless saving it failed too, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |

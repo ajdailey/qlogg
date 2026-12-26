@@ -206,8 +206,8 @@ class AtomicFilesTest {
   @Test
   void writesAndReplacesLeavingNoTemporaryFile() throws IOException {
     Path file = temp.resolve("qlogg.conf");
-    AtomicFiles.write(file, "first".getBytes(StandardCharsets.US_ASCII));
-    AtomicFiles.write(file, "second".getBytes(StandardCharsets.US_ASCII));
+    AtomicFiles.writeReplacingLink(file, "first".getBytes(StandardCharsets.US_ASCII));
+    AtomicFiles.writeReplacingLink(file, "second".getBytes(StandardCharsets.US_ASCII));
     assertArrayEquals("second".getBytes(StandardCharsets.US_ASCII), Files.readAllBytes(file));
     assertEquals(List.of("qlogg.conf"), names());
     if (temp.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -224,7 +224,7 @@ class AtomicFilesTest {
         new Executable() {
           @Override
           public void execute() throws IOException {
-            AtomicFiles.write(dir, new byte[] {1});
+            AtomicFiles.writeReplacingLink(dir, new byte[] {1});
           }
         });
     assertEquals(List.of("target-is-a-directory"), names());
@@ -233,14 +233,15 @@ class AtomicFilesTest {
   @Test
   void writesAStreamAndAFailedReadKeepsTheTarget() throws IOException {
     final Path file = temp.resolve("guide.html");
-    AtomicFiles.write(file, new ByteArrayInputStream("page".getBytes(StandardCharsets.US_ASCII)));
+    AtomicFiles.writeReplacingLink(
+        file, new ByteArrayInputStream("page".getBytes(StandardCharsets.US_ASCII)));
     assertEquals("page", Files.readString(file, StandardCharsets.US_ASCII));
     assertThrows(
         IOException.class,
         new Executable() {
           @Override
           public void execute() throws IOException {
-            AtomicFiles.write(
+            AtomicFiles.writeReplacingLink(
                 file,
                 new InputStream() {
                   @Override
@@ -329,13 +330,25 @@ class AtomicFilesTest {
     AtomicFiles.writeUserFile(link, ascii("user"));
     assertTrue(Files.isSymbolicLink(link));
     assertEquals("user", read(target));
-    AtomicFiles.write(link, ascii("own"));
-    assertTrue(Files.isSymbolicLink(link));
-    assertEquals("own", read(target));
     Path dangling = symbolicLink(temp.resolve("dangling.conf"), Path.of("made.conf"));
     AtomicFiles.writeUserFile(dangling, ascii("new"));
     assertTrue(Files.isSymbolicLink(dangling));
     assertEquals("new", read(temp.resolve("made.conf")));
+  }
+
+  @Test
+  void anOwnFileReplacesTheLinkAndLeavesTheFileItNamed() throws IOException {
+    Path target = Files.writeString(temp.resolve("elsewhere"), "old");
+    Path link = symbolicLink(temp.resolve("guide.html"), target);
+    AtomicFiles.writeReplacingLink(link, ascii("page"));
+    assertFalse(Files.isSymbolicLink(link));
+    assertEquals("page", read(link));
+    assertEquals("old", read(target));
+    Path streamed = symbolicLink(temp.resolve("qlogg.conf"), target);
+    AtomicFiles.writeReplacingLink(streamed, new ByteArrayInputStream(ascii("conf")));
+    assertFalse(Files.isSymbolicLink(streamed));
+    assertEquals("conf", read(streamed));
+    assertEquals("old", read(target));
   }
 
   @Test

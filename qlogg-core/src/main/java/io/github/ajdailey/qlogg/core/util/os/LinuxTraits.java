@@ -26,6 +26,16 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
+  public FolderTrust folderTrust() {
+    return PosixFolderTrust.INSTANCE;
+  }
+
+  @Override
+  public RegularOpen regularOpen() {
+    return PosixRegularOpen.Linux.INSTANCE;
+  }
+
+  @Override
   public Path userSettings(Map<String, String> env, Path userHome) {
     Path xdg = EnvPaths.absolute(env.get("XDG_CONFIG_HOME"));
     if (xdg == null) {

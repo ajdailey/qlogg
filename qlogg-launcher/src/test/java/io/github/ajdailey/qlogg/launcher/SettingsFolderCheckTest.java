@@ -1,0 +1,179 @@
+package io.github.ajdailey.qlogg.launcher;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import io.github.ajdailey.qlogg.app.config.SettingsLocation;
+import io.github.ajdailey.qlogg.app.config.SettingsMode;
+import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.util.os.FolderTrust;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+
+class SettingsFolderCheckTest {
+  @TempDir Path temp;
+
+  private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+  private final PrintStream errStream = new PrintStream(err, true, StandardCharsets.UTF_8);
+
+  private final List<String> records = new ArrayList<String>();
+
+  private final Handler capture =
+      new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+          records.add(record.getLevel().getName() + " " + record.getMessage());
+        }
+
+        @Override
+        public void flush() {}
+
+        @Override
+        public void close() {}
+      };
+
+  private final Logger logger = Logger.getLogger(SettingsFolderCheck.class.getName());
+
+  private Level level;
+
+  @BeforeEach
+  void listen() {
+    // The test logging configuration sets the root level to SEVERE.
+    level = logger.getLevel();
+    logger.setLevel(Level.INFO);
+    logger.addHandler(capture);
+  }
+
+  @AfterEach
+  void stopListening() {
+    logger.removeHandler(capture);
+    logger.setLevel(level);
+  }
+
+  private boolean check(SettingsMode mode, Path dir) {
+    return SettingsFolderCheck.check(new SettingsLocation(mode, dir), errStream);
+  }
+
+  private Path shared(String name) throws IOException {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path dir = Files.createDirectory(temp.resolve(name));
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxrwxrwx"));
+    return dir;
+  }
+
+  private static void assertRefused(final Path dir) {
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafePaths.settingsDirectory(dir);
+          }
+        });
+  }
+
+  @Test
+  void aPerUserFolderOthersCanWriteEndsTheLaunch() throws IOException {
+    Path dir = shared("per-user");
+    assertFalse(check(SettingsMode.PER_USER, dir));
+    assertEquals(
+        "qlogg: every account can write " + dir.toRealPath() + System.lineSeparator(),
+        err.toString(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void aPortableFolderOthersCanWriteStartsWithOneWarnAndItsTreeIsAccepted() throws IOException {
+    Path dir = shared("portable");
+    assertTrue(check(SettingsMode.PORTABLE, dir));
+    assertEquals(
+        List.of(
+            "WARNING Portable folder in use although every account can write "
+                + dir.toRealPath()
+                + "; symbolic links in it are not followed"),
+        records);
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir));
+    Path cache = shared("portable/cache");
+    assertEquals(cache.toRealPath(), SafePaths.settingsDirectory(cache));
+    assertRefused(shared("other"));
+  }
+
+  /** A --settings folder others can write is accepted as a portable folder is. */
+  @Test
+  void aSettingsFolderOthersCanWriteStartsWithOneWarn() throws IOException {
+    Path dir = shared("explicit");
+    assertEquals(dir.toRealPath(), SettingsFolderCheck.explicit(dir, errStream));
+    assertEquals("", err.toString(StandardCharsets.UTF_8));
+    assertEquals(
+        List.of(
+            "WARNING --settings folder in use although every account can write "
+                + dir.toRealPath()
+                + "; symbolic links in it are not followed"),
+        records);
+    Path logs = shared("explicit/logs");
+    assertEquals(logs.toRealPath(), SafePaths.settingsDirectory(logs));
+    assertRefused(shared("elsewhere"));
+  }
+
+  @Test
+  void aSettingsPathThatIsAFileEndsTheLaunch() throws IOException {
+    Path file = Files.createFile(temp.resolve("file"));
+    assertNull(SettingsFolderCheck.explicit(file, errStream));
+    assertTrue(err.toString(StandardCharsets.UTF_8).startsWith("qlogg: --settings: "));
+    assertEquals(List.of(), records);
+  }
+
+  @Test
+  void aTrustedOrMissingFolderPasses() {
+    assertTrue(check(SettingsMode.PER_USER, temp));
+    assertTrue(check(SettingsMode.PER_USER, temp.resolve("missing")));
+    assertEquals(List.of(), records);
+  }
+
+  @Test
+  void aUserLookupFailureLogsOneWarn() {
+    FolderTrust failing =
+        new FolderTrust() {
+          @Override
+          public String refusal(Path folder) {
+            return null;
+          }
+
+          @Override
+          public String linkRefusal(Path link) {
+            return null;
+          }
+
+          @Override
+          public String userLookupFailure() {
+            return "the user name mock does not resolve";
+          }
+        };
+    SettingsFolderCheck.warnOnLookupFailure(failing);
+    assertEquals(
+        List.of(
+            "WARNING Settings folder owners not checked: the user name mock does not resolve;"
+                + " only other accounts' write access is"),
+        records);
+  }
+}

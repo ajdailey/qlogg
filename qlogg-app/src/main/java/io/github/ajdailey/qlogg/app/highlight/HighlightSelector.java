@@ -1,9 +1,9 @@
 package io.github.ajdailey.qlogg.app.highlight;
 
 import io.github.ajdailey.qlogg.core.text.BoundedChars;
+import io.github.ajdailey.qlogg.core.text.GlobMatcher;
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
-import java.nio.file.PathMatcher;
 import java.util.regex.Pattern;
 
 /**
@@ -20,6 +20,10 @@ public record HighlightSelector(String fileNameGlob, String firstLinePattern, St
 
   /** Most selectors kept. */
   public static final int MAX_SELECTORS = 256;
+
+  /** Whether the platform's path matcher compares a glob without regard to case (Windows). */
+  private static final boolean GLOB_IGNORES_CASE =
+      FileSystems.getDefault().getPathMatcher("glob:a").matches(Path.of("A"));
 
   /** Checks the components: exactly one pattern, each within {@link #MAX_PATTERN_CHARS}. */
   public HighlightSelector {
@@ -45,7 +49,8 @@ public record HighlightSelector(String fileNameGlob, String firstLinePattern, St
   }
 
   /**
-   * Matches the glob against a file name.
+   * Matches the glob against a file name through {@link GlobMatcher}, in time linear in the name,
+   * so it runs on the UI thread. Case is compared as the platform's path matcher compares it.
    *
    * @param fileName the name without directories
    * @return false for a first-line selector, or a glob that does not parse
@@ -55,9 +60,8 @@ public record HighlightSelector(String fileNameGlob, String firstLinePattern, St
       return false;
     }
     try {
-      PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + fileNameGlob);
-      return matcher.matches(Path.of(fileName));
-    } catch (IllegalArgumentException | UnsupportedOperationException e) {
+      return GlobMatcher.compile(fileNameGlob, GLOB_IGNORES_CASE).matches(fileName);
+    } catch (IllegalArgumentException e) {
       return false;
     }
   }

@@ -64,13 +64,15 @@ the UI thread; the launcher loads before the Display exists.
 |---|---|
 | File missing, or empty | Defaults, no warning |
 | No `version` key | Read as version 1 |
-| Unreadable, over 1 MiB, unparsable, or another `version` | Malformed: defaults, one WARN; the first save copies the file to `qlogg.conf.invalid`, then replaces it |
+| Unreadable, not a regular file (a FIFO is refused without blocking), over 1 MiB, unparsable, or another `version` | Malformed: defaults, one WARN; the first save copies the file to `qlogg.conf.invalid` (a link is copied as a link), then replaces it |
 | Encoding | Read through `PropertiesFiles`: a leading UTF-8 BOM dropped, UTF-8 unless a sequence is malformed, then ISO-8859-1 |
 | A value that does not parse (`ui.theme=purple`) | That setting's default, one WARN; the file is not malformed |
 | Directory read-only at load or at a failed save | Saving disabled, one WARN |
 | A save whose content is over 1 MiB | Refused: `write` returns `REFUSED`, one WARN; the file stays |
 | A save fails in a writable directory | `write` returns `FAILED`; one WARN per run of failures, then DEBUG. `WindowSet` retries `qlogg.conf` and `qlogg_session.conf` ([settings saves](windows-and-tabs.md#settings-saves)) |
-| `qlogg.conf` is a symbolic link | The file it names is replaced; the link stays. A secret (`instance.endpoint`) replaces the link instead, so a link planted by another account that can write the directory does not redirect it |
+| `qlogg.conf` is a symbolic link | `SettingsLinks.resolve` follows it when the user owns each link and no other account owns or can write the folder holding each link or the final file (`FolderTrust`); the file it names is then read and replaced, and the link stays. Otherwise the read is malformed and the save returns `FAILED`, with nothing written. A secret (`instance.endpoint`) replaces the link instead |
+| Settings folder another account owns or can write | Per-user: exit 1 with `qlogg: <reason>` (launcher `SettingsFolderCheck`). Portable and `--settings`: one WARN, then `SafePaths.acceptUntrusted` exempts that folder and every folder under it, which inherit its access (a Windows ACL in particular). Outside that tree, every subfolder QLogg writes into (`cache/`, `logs/`) is checked as `settingsDirectory` creates or opens it. `SettingsLinks` does not consult the exemption, so a link in the tree is still refused |
+| User name or, on Windows, `USERPROFILE` does not resolve | One WARN at launch (`FolderTrust.userLookupFailure`); the checks then skip the owner and keep the write check |
 | `PER_USER` directory missing at save | Created owner-only through `SafePaths.settingsDirectory` |
 
 A failed save in a writable directory is typically Windows refusing a move over

@@ -3,11 +3,13 @@ package io.github.ajdailey.qlogg.app.config;
 import io.github.ajdailey.qlogg.core.io.AtomicFiles;
 import io.github.ajdailey.qlogg.core.io.PropertiesFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -63,7 +65,7 @@ final class SettingsFile {
       Path file = SafePaths.child(location.directory(), name);
       Properties properties;
       try {
-        properties = PropertiesFiles.read(file, maxBytes);
+        properties = PropertiesFiles.read(SettingsLinks.resolve(file), maxBytes);
       } catch (NoSuchFileException e) {
         return new Properties();
       } catch (IllegalArgumentException e) {
@@ -126,15 +128,16 @@ final class SettingsFile {
             maxBytes);
         return SaveResult.REFUSED;
       }
-      Path file = SafePaths.child(dir, name);
+      Path file = SettingsLinks.resolve(SafePaths.child(dir, name));
       if (keepInvalid && Files.exists(file)) {
         Files.copy(
             file,
             SafePaths.child(dir, name + ConfigStore.INVALID_SUFFIX),
-            StandardCopyOption.REPLACE_EXISTING);
+            StandardCopyOption.REPLACE_EXISTING,
+            LinkOption.NOFOLLOW_LINKS);
       }
       keepInvalid = false;
-      AtomicFiles.write(file, content);
+      AtomicFiles.writeReplacingLink(file, content);
       failures.written();
       return SaveResult.WRITTEN;
     } catch (IOException e) {

@@ -1,14 +1,16 @@
 package io.github.ajdailey.qlogg.core.io;
 
 import io.github.ajdailey.qlogg.core.util.Streams;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
+import io.github.ajdailey.qlogg.core.util.os.RegularOpen;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
@@ -23,18 +25,19 @@ public final class PropertiesFiles {
   private PropertiesFiles() {}
 
   /**
-   * Reads a properties file. Blocking.
+   * Reads a properties file, opened through {@link RegularOpen}. Blocking.
    *
    * @param file the file
    * @param maxBytes the largest file accepted
    * @return the properties
-   * @throws IOException when the file cannot be read or holds more than {@code maxBytes} bytes
+   * @throws IOException when the file is not a regular file, cannot be read or holds more than
+   *     {@code maxBytes} bytes
    * @throws IllegalArgumentException when the text holds a malformed Unicode escape
    */
   public static Properties read(Path file, int maxBytes) throws IOException {
     byte[] bytes;
-    try (InputStream in = Files.newInputStream(file)) {
-      bytes = Streams.readLimited(in, maxBytes);
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
+      bytes = Streams.readLimited(Channels.newInputStream(channel), maxBytes);
     }
     int start = bomLength(bytes);
     String text;

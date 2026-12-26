@@ -18,6 +18,7 @@ import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -277,6 +278,50 @@ class ConfigStoreTest {
     } finally {
       Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
     }
+  }
+
+  private static Path link(Path link, Path target) throws IOException {
+    try {
+      return Files.createSymbolicLink(link, target);
+    } catch (UnsupportedOperationException | FileSystemException e) {
+      assumeTrue(false, "no symbolic links here: " + e);
+      return link;
+    }
+  }
+
+  /** The documented case: a user's own link to a file in a folder only the user can write. */
+  @Test
+  void aSaveFollowsTheUsersOwnLinkAndKeepsIt() throws IOException {
+    Path dir = Files.createDirectory(temp.resolve("own"));
+    Path target = Files.writeString(dir.resolve("qlogg.conf"), "ui.theme=dark\n");
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path conf = link(settings.resolve("qlogg.conf"), target);
+    ConfigStore store = store(settings);
+    assertEquals(DARK, store.load());
+    assertTrue(store.save(DARK, Preferences.DEFAULTS));
+    assertTrue(Files.isSymbolicLink(conf));
+    assertEquals(Preferences.DEFAULTS, store(dir).load());
+  }
+
+  /**
+   * Regression: a link planted in a shared settings folder sent the save over the file it named,
+   * and the malformed-file copy took a private file into the folder.
+   */
+  @Test
+  void aLinkIntoAFolderOthersCanWriteIsNeitherReadNorSavedThrough() throws IOException {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path shared = Files.createDirectory(temp.resolve("shared"));
+    String text = "ui.theme=dark\n#" + "x".repeat(ConfigStore.MAX_BYTES);
+    Path target = Files.writeString(shared.resolve("private.db"), text);
+    Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxrwx"));
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path conf = link(settings.resolve("qlogg.conf"), target);
+    ConfigStore store = store(settings);
+    assertEquals(Preferences.DEFAULTS, store.load());
+    assertEquals(SaveResult.FAILED, store.write(Preferences.DEFAULTS, DARK));
+    assertEquals(text, Files.readString(target));
+    assertTrue(Files.isSymbolicLink(conf));
+    assertFalse(Files.exists(settings.resolve("qlogg.conf.invalid")));
   }
 
   /** Windows refuses a move over a directory with access denied; the next save still runs. */

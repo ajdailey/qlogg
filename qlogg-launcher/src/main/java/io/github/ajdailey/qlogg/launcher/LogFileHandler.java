@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -15,7 +16,8 @@ import java.util.logging.LogRecord;
  * Appends each formatted record to a file in UTF-8 with one unbuffered write, on the logging
  * thread. Before a write would take the file past {@code rollBytes}, it moves the file to {@code
  * <name>.1}, replacing it, and starts a new one. A file it creates is {@code rw-------} on POSIX.
- * It writes nothing beside the file and its {@code .1}.
+ * It writes nothing beside the file and its {@code .1}. A file that is a symbolic link fails the
+ * open instead of being followed.
  *
  * <p>A failed move reopens the file and keeps appending past {@code rollBytes}; the move is tried
  * again only when the file has grown another {@code rollBytes}, so a target held open (Windows)
@@ -73,14 +75,18 @@ final class LogFileHandler extends Handler {
   }
 
   private void open() throws IOException {
-    if (!Files.exists(file)
+    if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)
         && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.createFile(
           file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
     }
     out =
         Files.newOutputStream(
-            file, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE);
+            file,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND,
+            StandardOpenOption.WRITE,
+            LinkOption.NOFOLLOW_LINKS);
     size = Files.size(file);
   }
 

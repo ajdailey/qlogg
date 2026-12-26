@@ -4,6 +4,7 @@ import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.EncodingDetection;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
 import io.github.ajdailey.qlogg.core.text.TextEncoding;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -11,7 +12,6 @@ import java.nio.charset.Charset;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -263,7 +263,7 @@ public record RotatedSet(
   /** Reads a file's head into the buffer, flipped; false when the file cannot be read. */
   private static boolean readHead(Path file, ByteBuffer head) {
     head.clear();
-    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
       while (head.hasRemaining()) {
         if (channel.read(head, head.position()) < 0) {
           break;

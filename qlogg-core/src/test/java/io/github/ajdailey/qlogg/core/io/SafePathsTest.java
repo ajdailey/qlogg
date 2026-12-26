@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -266,6 +267,72 @@ class SafePathsTest {
     assertTrue(Files.isDirectory(dir));
     assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
     assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)));
+  }
+
+  @Test
+  void anExistingSettingsFolderOthersCanWriteIsRefused() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    for (String mode : List.of("rwxrwxr-x", "rwxr-xrwx")) {
+      final Path dir = Files.createDirectory(temp.resolve(mode));
+      String who = mode.equals("rwxrwxr-x") ? "other accounts in its group" : "every account";
+      Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(mode));
+      IOException refused =
+          assertThrows(
+              IOException.class,
+              new Executable() {
+                @Override
+                public void execute() throws IOException {
+                  SafePaths.settingsDirectory(dir);
+                }
+              });
+      assertEquals(who + " can write " + dir.toRealPath(), refused.getMessage());
+    }
+    Path shared = Files.createDirectory(temp.resolve("readable"));
+    Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxr-xr-x"));
+    assertEquals(shared.toRealPath(), SafePaths.settingsDirectory(shared));
+  }
+
+  @Test
+  void anAcceptedFolderAndItsTreeAreExemptAndALinkInItIsStillRefused() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path portable = Files.createDirectory(temp.resolve("portable"));
+    Files.setPosixFilePermissions(portable, PosixFilePermissions.fromString("rwxrwxrwx"));
+    SafePaths.acceptUntrusted(portable);
+    assertEquals(portable.toRealPath(), SafePaths.settingsDirectory(portable));
+    Path cache = Files.createDirectory(portable.resolve("cache"));
+    Files.setPosixFilePermissions(cache, PosixFilePermissions.fromString("rwxrwxrwx"));
+    assertEquals(cache.toRealPath(), SafePaths.settingsDirectory(cache));
+    final Path outside = Files.createDirectory(temp.resolve("outside"));
+    Files.setPosixFilePermissions(outside, PosixFilePermissions.fromString("rwxrwxrwx"));
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafePaths.settingsDirectory(outside);
+          }
+        });
+    Path target =
+        Files.writeString(Files.createDirectory(temp.resolve("own")).resolve("real"), "x");
+    final Path link;
+    try {
+      link = Files.createSymbolicLink(cache.resolve("qlogg.conf"), target);
+    } catch (UnsupportedOperationException | FileSystemException e) {
+      assumeTrue(false, "no symbolic links here: " + e);
+      return;
+    }
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws IOException {
+                SettingsLinks.resolve(link);
+              }
+            });
+    assertEquals(
+        "Symbolic link not followed: every account can write " + cache.toRealPath(),
+        refused.getMessage());
   }
 
   @Test

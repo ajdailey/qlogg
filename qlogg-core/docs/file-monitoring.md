@@ -41,8 +41,9 @@ When the source is a `FileByteSource` whose file key equals the path's, the
 digests read through it and the path is never opened: a FIFO renamed in after
 the attribute read would block that open, and the follow thread with it, until
 a writer appears. Without a file key (Windows) or with a `ReopeningByteSource`
-(Keep file closed), each digest opens the path and closes it at once, and a
-FIFO renamed in before that open still blocks it.
+(Keep file closed), each digest opens the path through `RegularOpen` and
+closes it at once; a FIFO renamed in before that open is refused without
+blocking.
 
 The rows apply in order; the first match decides:
 

@@ -1,12 +1,12 @@
 package io.github.ajdailey.qlogg.core.io;
 
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.zip.CRC32C;
 
@@ -129,7 +129,7 @@ public final class ReopeningByteSource implements ByteSource {
     if (!real.equals(SafePaths.logFile(real, held))) {
       throw changedFile();
     }
-    FileChannel channel = FileChannel.open(real, StandardOpenOption.READ);
+    FileChannel channel = OsTraits.current().regularOpen().open(real);
     boolean verified = false;
     try {
       if (!sameFile() || !sameBytes(channel)) {

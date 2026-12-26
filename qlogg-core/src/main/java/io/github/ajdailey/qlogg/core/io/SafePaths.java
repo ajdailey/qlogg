@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.core.io;
 
+import io.github.ajdailey.qlogg.core.util.os.FolderTrust;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,6 +11,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.regex.Pattern;
 
 /**
@@ -21,6 +23,9 @@ public final class SafePaths {
   private static final Pattern CHILD_NAME = Pattern.compile("[A-Za-z0-9._-]+");
   private static final Set<PosixFilePermission> OWNER_DIR =
       PosixFilePermissions.fromString("rwx------");
+
+  /** Real paths {@link #settingsDirectory} accepts, with every folder under them, unchecked. */
+  private static final Set<Path> ACCEPTED = new CopyOnWriteArraySet<Path>();
 
   private SafePaths() {}
 
@@ -184,14 +189,29 @@ public final class SafePaths {
   }
 
   /**
-   * Validates a settings directory: made absolute and normalized, created with owner-only
-   * permissions where the file system supports POSIX permissions, then resolved to its real path.
+   * Validates a settings directory, or a folder inside one that QLogg writes into: made absolute
+   * and normalized, created with owner-only permissions where the file system supports POSIX
+   * permissions, then resolved to its real path, which must be a folder no other account can change
+   * ({@link FolderTrust}) unless it lies under a folder named to {@link #acceptUntrusted}.
    *
    * @param path the directory as given
    * @return the real path of the directory
-   * @throws IOException when it cannot be created or is not a directory
+   * @throws IOException when it cannot be created, is not a directory, or another account owns it
+   *     or can write it; the message names the reason
    */
   public static Path settingsDirectory(Path path) throws IOException {
+    return settingsDirectory(path, OsTraits.current().folderTrust());
+  }
+
+  /**
+   * Validates a settings directory as {@link #settingsDirectory(Path)}, with a given check.
+   *
+   * @param path the directory as given
+   * @param trust the folder check
+   * @return the real path of the directory
+   * @throws IOException as {@link #settingsDirectory(Path)}
+   */
+  static Path settingsDirectory(Path path, FolderTrust trust) throws IOException {
     checkForm(path.toString());
     Path absolute = path.toAbsolutePath().normalize();
     if (absolute.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -203,7 +223,33 @@ public final class SafePaths {
     if (!Files.isDirectory(real)) {
       throw new IOException(real + " is not a folder");
     }
+    String refusal = accepted(real) ? null : trust.refusal(real);
+    if (refusal != null) {
+      throw new IOException(refusal);
+    }
     return real;
+  }
+
+  /**
+   * Makes {@link #settingsDirectory} skip the folder check for an existing folder and every folder
+   * under it: a portable or {@code --settings} folder runs with a WARN where other accounts can
+   * write it, and the subfolders it creates inherit that access on Windows. {@link SettingsLinks}
+   * still checks each folder a link passes through.
+   *
+   * @param folder the folder
+   * @throws IOException when it does not resolve to a real path
+   */
+  public static void acceptUntrusted(Path folder) throws IOException {
+    ACCEPTED.add(folder.toRealPath());
+  }
+
+  private static boolean accepted(Path real) {
+    for (Path folder : ACCEPTED) {
+      if (real.startsWith(folder)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
