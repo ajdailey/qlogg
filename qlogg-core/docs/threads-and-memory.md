@@ -28,7 +28,9 @@ one instance and closes it at shutdown.
   read lock and `close` sets `closed` under the write lock, so no task starts
   after `close` returns.
 - `liveThreads()` counts the threads that have not ended and reads 0 once
-  `close` returns true; `liveThreadNames()` names them for a log line.
+  `close` returns true on a thread `Workers` did not start. A worker that
+  calls `close` is excluded from it and leaves the count only as it ends.
+  `liveThreadNames()` names them for a log line.
 - `queuedCpuTasks()` counts the CPU tasks queued and not yet started; a test
   reads it to see a task waiting on a held pool.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
