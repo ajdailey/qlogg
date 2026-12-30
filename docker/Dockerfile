@@ -7,8 +7,6 @@
 FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
 
 # git: Spotless reads .gitattributes for line endings.
-# unzip: without it ./mvnw fetches the .tar.gz Maven distribution, which fails
-# the wrapper's SHA-256 pinned for the .zip.
 # xvfb, xauth: xvfb-run for `check`. libgtk-3-0t64, fonts: SWT on GTK 3.
 # libwebkit2gtk-4.1-0: SWT's Browser, so the user guide tests run.
 # libgtk-4-1: the experimental GTK 4 run. jq: sbom-components.sh.
@@ -19,7 +17,7 @@ FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd
 # host.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      git unzip jq xvfb xauth x11-utils xz-utils gcc libc6-dev libgtk-3-0t64 libgtk-4-1 \
+      git jq xvfb xauth x11-utils xz-utils gcc libc6-dev libgtk-3-0t64 libgtk-4-1 \
       python3 libwebkit2gtk-4.1-0 fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
