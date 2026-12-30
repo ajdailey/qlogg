@@ -392,9 +392,12 @@ class MemberLinksFollowTest {
     return names;
   }
 
-  /** Writes a file of the series, modified hours ago. */
+  /**
+   * Writes a file of the series, modified hours ago. Its lines name its count: without file keys
+   * (Windows) a new file that starts with all of the old one's lines counts as the old one grown.
+   */
   private Path member(String name, int count, int hoursAgo) throws IOException {
-    Path file = Files.writeString(logs.resolve(name), lines(name, count));
+    Path file = Files.writeString(logs.resolve(name), lines(name + " of " + count, count));
     age(file, hoursAgo);
     return file;
   }
