@@ -32,6 +32,14 @@ and type-checked, not contained to a directory.
 - `logPath` returns the path as given (absolute, normalized, symbolic links
   kept) and the real path; `logFile` returns the real path.
 
+`FolderLinks.reach` finds where a symbolic link in a listed folder leads,
+through `LinkHops.follow`, which reads link entries only and stops at the first
+name on another computer (`DeviceNames.onNetwork`) or naming a device. Call it
+before reading a link's target: on Windows a read of a UNC path sends the
+user's credentials to its host. `FolderSearch` lists such a link
+`NETWORK_LINK`; `RotatedSet` leaves it out unless it is the file the user
+opened. In a folder that is itself on the network every link is `LOCAL`.
+
 `HeldLock.of` names a lock file the process holds (the instance or session
 lock), compared by real path and file key, so a hard link matches;
 `HeldLock.both` joins two. A replace of the name leaves the lock on the old

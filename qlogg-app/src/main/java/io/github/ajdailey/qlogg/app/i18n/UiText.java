@@ -1565,6 +1565,8 @@ public enum UiText {
   // Access denied in Search in Folder.
   /** File status: permissions refuse listing the folder or reading the file. */
   FOLDER_STATUS_ACCESS_DENIED,
+  /** Status of a symbolic link to another computer. */
+  FOLDER_STATUS_NETWORK_LINK,
   // Last used tab.
   /** Preferences box making a close of the shown tab show the most recently used tab. */
   PREFERENCES_CLOSE_SHOWS_LAST_USED,

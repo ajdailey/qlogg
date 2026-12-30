@@ -108,6 +108,7 @@ public final class FolderSearchText {
           UiText.FOLDER_STATUS_FAILED.format(
               detail == null ? UiText.SEARCH_WORKER_FAILED.text() : detail);
       case ACCESS_DENIED -> UiText.FOLDER_STATUS_ACCESS_DENIED.text();
+      case NETWORK_LINK -> UiText.FOLDER_STATUS_NETWORK_LINK.text();
     };
   }
 

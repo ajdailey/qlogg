@@ -1,10 +1,13 @@
 package io.github.ajdailey.qlogg.core.rotate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.core.text.DetectionReason;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -229,6 +232,25 @@ class RotatedSetTest {
         List.of("APP.LOG.1", "app.log"),
         names(RotatedSet.discover(base, null, StandardCharsets.UTF_8, null, true).members()));
     assertEquals(List.of("app.log"), names(discover("app.log").members()));
+  }
+
+  /** The link is a member by name; its target is never read. */
+  @Test
+  void aLinkToAnotherComputerIsLeftOut() throws IOException {
+    write("app.log", "a\n", 2);
+    write("app.log.1", "b\n", 1);
+    boolean windows = File.separatorChar == '\\';
+    try {
+      Files.createSymbolicLink(
+          dir.resolve("app.log.2"),
+          Path.of(windows ? "\\\\mockhost.invalid\\share\\x" : "/net/mockhost.invalid/x"));
+      Files.createSymbolicLink(dir.resolve("app.log.3"), Path.of("app.log.1"));
+    } catch (IOException e) {
+      assumeTrue(false, "symbolic links need a privilege on this system: " + e);
+    }
+    List<String> members = names(discover("app.log").members());
+    assertEquals(3, members.size(), members.toString());
+    assertFalse(members.contains("app.log.2"), members.toString());
   }
 
   private RotatedSet discover(String name) throws IOException {

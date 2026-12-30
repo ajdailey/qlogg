@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -331,6 +332,33 @@ class FolderSearchTest {
     assertEquals(0, results.fileCount(), results.files().toString());
     assertReleased();
     results.close();
+  }
+
+  /** {@code .invalid} never resolves, so a read of the target would list the link UNREADABLE. */
+  @Test
+  void aLinkToAnotherComputerIsListedUnread() throws Exception {
+    boolean windows = File.separatorChar == '\\';
+    start(MemoryBudget.of(1L << 30));
+    write("a.log", "flagword\n");
+    Path target =
+        Path.of(windows ? "\\\\mockhost.invalid\\share\\x.log" : "/net/mockhost.invalid/x.log");
+    try {
+      Files.createSymbolicLink(dir.resolve("chained.log"), Path.of("remote.log"));
+      Files.createSymbolicLink(dir.resolve("remote.log"), target);
+    } catch (IOException e) {
+      assumeTrue(false, "symbolic links need a privilege on this system: " + e);
+    }
+    FolderResults results = new FolderResults(budget);
+    run(NamePattern.DEFAULT, true, literal("flagword"), results);
+    List<String> rows = new ArrayList<String>();
+    for (FileHits file : results.files()) {
+      rows.add(file.path().getFileName() + "=" + file.status());
+    }
+    Collections.sort(rows);
+    assertEquals(
+        List.of("a.log=SEARCHED", "chained.log=NETWORK_LINK", "remote.log=NETWORK_LINK"), rows);
+    results.close();
+    assertReleased();
   }
 
   @Test

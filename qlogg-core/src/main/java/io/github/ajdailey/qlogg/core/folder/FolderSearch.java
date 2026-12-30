@@ -12,6 +12,8 @@ import io.github.ajdailey.qlogg.core.index.IndexSettings;
 import io.github.ajdailey.qlogg.core.index.Indexer;
 import io.github.ajdailey.qlogg.core.index.LineIndex;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
+import io.github.ajdailey.qlogg.core.io.FolderLinks;
+import io.github.ajdailey.qlogg.core.io.LinkHops;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.model.DocumentListener;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
@@ -23,6 +25,7 @@ import io.github.ajdailey.qlogg.core.search.SearchLimit;
 import io.github.ajdailey.qlogg.core.search.SearchListener;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
 import io.github.ajdailey.qlogg.core.text.LogText;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -61,7 +64,9 @@ import java.util.regex.PatternSyntaxException;
  * {@code exclude} ({@link NamePattern#excludes}). A symbolic link to a file is searched, as an open
  * follows it; a link to a folder is not entered. A folder whose real path the walk has entered is
  * skipped: Windows reports a directory junction as a folder, and one naming an ancestor would recur
- * until the path is too long. A file or folder the walk cannot read is listed {@code UNREADABLE}.
+ * until the path is too long. A file or folder the walk cannot read is listed {@code UNREADABLE}. A
+ * symbolic link that leads to another computer ({@link FolderLinks}) is listed {@code
+ * NETWORK_LINK}, its target never touched.
  *
  * <p>A file that does not open or index is listed {@code UNREADABLE}; one with a one-byte code unit
  * and a NUL byte in its first {@link EncodingDetector#SAMPLE_BYTES} is listed {@code NOT_TEXT}
@@ -303,6 +308,13 @@ public final class FolderSearch {
                 size = attrs.size();
               } else if (attrs.isSymbolicLink()) {
                 try {
+                  LinkHops.Kind reach = FolderLinks.reach(file, OsTraits.current().deviceNames());
+                  if (reach == LinkHops.Kind.NETWORK) {
+                    return listed(file, FileHits.Status.NETWORK_LINK);
+                  }
+                  if (reach == LinkHops.Kind.DEVICE) {
+                    return FileVisitResult.CONTINUE;
+                  }
                   BasicFileAttributes target =
                       Files.readAttributes(file, BasicFileAttributes.class);
                   if (!target.isRegularFile()) {
@@ -369,6 +381,17 @@ public final class FolderSearch {
         }
       }
       return true;
+    }
+
+    /** Lists a file the walk leaves unread; stops the walk when the share refuses. */
+    private FileVisitResult listed(Path path, FileHits.Status status) {
+      long cost = entryBytes(path);
+      if (!reserve(cost)) {
+        results.setLimited();
+        return FileVisitResult.TERMINATE;
+      }
+      results.add(FileHits.skipped(path, status, null, cost));
+      return FileVisitResult.CONTINUE;
     }
 
     /** Lists a file or folder the walk could not read; stops the walk when the share refuses. */

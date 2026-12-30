@@ -1,5 +1,7 @@
 package io.github.ajdailey.qlogg.core.rotate;
 
+import io.github.ajdailey.qlogg.core.io.FolderLinks;
+import io.github.ajdailey.qlogg.core.io.LinkHops;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.EncodingDetection;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
@@ -131,7 +133,7 @@ public record RotatedSet(
       throw new IOException(absolute + " names no file in a folder");
     }
     MemberNames names = MemberNames.of(name.toString(), ignoreCase);
-    List<Candidate> found = list(directory, names, held);
+    List<Candidate> found = list(directory, name, names, held);
     found.sort(ORDER);
     List<LeftOut> leftOut = new ArrayList<LeftOut>();
     List<Candidate> loadable = new ArrayList<Candidate>();
@@ -230,8 +232,12 @@ public record RotatedSet(
     return digits.substring(at);
   }
 
-  private static List<Candidate> list(Path directory, MemberNames names, SafePaths.HeldLock held)
-      throws IOException {
+  /**
+   * Lists the members' files. A link to another computer is left out unread, unless it is the file
+   * given, which the user opened.
+   */
+  private static List<Candidate> list(
+      Path directory, Path given, MemberNames names, SafePaths.HeldLock held) throws IOException {
     List<Candidate> found = new ArrayList<Candidate>();
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
       for (Path entry : entries) {
@@ -241,6 +247,11 @@ public record RotatedSet(
           continue;
         }
         try {
+          if (!name.equals(given)
+              && FolderLinks.reach(entry, OsTraits.current().deviceNames())
+                  != LinkHops.Kind.LOCAL) {
+            continue;
+          }
           Path real = SafePaths.logPath(entry, held).real();
           BasicFileAttributes attributes = Files.readAttributes(real, BasicFileAttributes.class);
           if (attributes.isRegularFile()) {

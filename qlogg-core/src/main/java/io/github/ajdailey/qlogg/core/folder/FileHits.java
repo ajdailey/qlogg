@@ -19,7 +19,9 @@ public final class FileHits {
     /** The search of this file failed, for example a regex that overflows on a line. */
     FAILED,
     /** Permissions refuse listing the folder or reading the file; {@link #detail} is null. */
-    ACCESS_DENIED
+    ACCESS_DENIED,
+    /** A symbolic link to another computer, left unread; {@link #detail} is null. */
+    NETWORK_LINK
   }
 
   private final Path path;

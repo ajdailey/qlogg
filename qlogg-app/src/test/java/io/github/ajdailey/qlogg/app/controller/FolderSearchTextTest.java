@@ -74,6 +74,9 @@ class FolderSearchTextTest {
     assertEquals(
         "Access denied", FolderSearchText.status(FileHits.Status.ACCESS_DENIED, true, 0, null));
     assertEquals(
+        "Not read: link to another computer",
+        FolderSearchText.status(FileHits.Status.NETWORK_LINK, true, 0, null));
+    assertEquals(
         "Failed: an internal error; the log has the details",
         FolderSearchText.status(FileHits.Status.FAILED, false, 0, null));
   }
