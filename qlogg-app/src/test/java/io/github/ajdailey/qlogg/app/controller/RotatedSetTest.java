@@ -169,6 +169,7 @@ class RotatedSetTest {
     fixture.application.execute(CommandId.INCLUDE_ROTATED);
     final DocumentController set = replacement(plain);
     assertEquals("app.log +2", set.state().title());
+    assertEquals("app.log +2 - QLogg", fixture.view.title);
     fixture.runUntil(
         new BooleanSupplier() {
           @Override
@@ -182,6 +183,7 @@ class RotatedSetTest {
     fixture.application.execute(CommandId.INCLUDE_ROTATED);
     final DocumentController alone = replacement(set);
     assertEquals("app.log", alone.state().title());
+    assertEquals("app.log - QLogg", fixture.view.title);
     fixture.runUntil(
         new BooleanSupplier() {
           @Override
@@ -208,6 +210,7 @@ class RotatedSetTest {
     assertEquals(opened, LineCarry.reopenPath(again.document(), false));
   }
 
+  /** Regression: the window title kept the old count of files until another tab was shown. */
   @Test
   void aRollOverRenumbersLinesAndCarriesMarks() throws Exception {
     Path base = series();
@@ -217,6 +220,7 @@ class RotatedSetTest {
     Files.delete(base.resolveSibling("app.log.2"));
     final DocumentController rolled = replacement(set);
     assertEquals("app.log +1", rolled.state().title());
+    assertEquals("app.log +1 - QLogg", fixture.view.title);
     fixture.runUntil(
         new BooleanSupplier() {
           @Override

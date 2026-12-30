@@ -1499,6 +1499,7 @@ public final class ApplicationController
     if (active == old) {
       active = replacement;
       focused = replacement;
+      title.show(replacement);
     }
     for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
       listener.documentReplaced(old, replacement);

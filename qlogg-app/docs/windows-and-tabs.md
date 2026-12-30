@@ -131,6 +131,10 @@ reload adds them; a comment on an unmarked line is dropped. Only the owner
 writes the tab list. The launcher makes an instance the owner when it restored
 the session and has no `-m`.
 
+The window title names the shown tab. `WindowTitle.show` writes it when a tab is
+shown and when a reopen replaces the shown tab, whose name can change with a
+set's file count.
+
 From the hold until the launch open ends, `WindowTitle` skips title writes, so
 the title names no tab before the launch's final one. The open ends at:
 
