@@ -41,14 +41,14 @@ import org.slf4j.LoggerFactory;
  * <p>{@link #start} accepts on a {@code qlogg-ipc-} thread and serves each connection on its own. A
  * connection takes one of {@link #MAX_CONNECTIONS} slots once it authenticates; at most {@link
  * #MAX_UNPROVEN} more authenticate or wait for a slot. When those places are full, a new connection
- * takes the place of the oldest one that has not proved the token ({@link ConnectionLimits}). A
- * failed accept is tried again after a pause ({@link AcceptRetry}); launches not yet accepted wait
- * in the socket backlog of {@link #BACKLOG}. Authentication and the request run within {@link
- * #EXCHANGE_BOUND}, the wait for a slot not counted. A peer that fails authentication gets no reply
- * and no file is opened. Each path must be absolute; the {@link Receiver} opens it like a
- * command-line path; {@code ROTATED 1} before the first {@code OPEN} marks every file {@link
- * FileRequest#rotated}. A malformed request gets {@code ERR} once the rest of it is read, up to
- * {@code END}. A request is taken only once its {@code END} is read.
+ * waits for one, or takes the place of the oldest one that has not proved the token within {@link
+ * ConnectionLimits#GRACE}. A failed accept is tried again after a pause ({@link AcceptRetry});
+ * launches not yet accepted wait in the socket backlog of {@link #BACKLOG}. Authentication and the
+ * request run within {@link #EXCHANGE_BOUND}, the wait for a slot not counted. A peer that fails
+ * authentication gets no reply and no file is opened. Each path must be absolute; the {@link
+ * Receiver} opens it like a command-line path; {@code ROTATED 1} before the first {@code OPEN}
+ * marks every file {@link FileRequest#rotated}. A malformed request gets {@code ERR} once the rest
+ * of it is read, up to {@code END}. A request is taken only once its {@code END} is read.
  *
  * <p>Until {@link #deliverTo} names the {@link Receiver}, each authenticated request stays on its
  * open connection, so at most {@link #MAX_CONNECTIONS} requests of {@link Protocol#MAX_OPEN} files

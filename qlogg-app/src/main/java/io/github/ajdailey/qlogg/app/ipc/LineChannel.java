@@ -165,6 +165,10 @@ final class LineChannel implements Closeable, ConnectionLimits.Connection {
         if (aborted) {
           throw new IOException("Aborted");
         }
+        // With the interrupt flag set, select returns at once and the loop would spin.
+        if (Thread.currentThread().isInterrupted()) {
+          throw new IOException("Interrupted");
+        }
         long left = by - System.nanoTime();
         if (left <= 0) {
           throw new IOException("Timed out");

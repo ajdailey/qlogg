@@ -96,7 +96,7 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
 | Connection | Limit | When full |
 |---|---|---|
 | Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
-| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection takes the place of the oldest one that has not proved the token, which is closed. When every one has proved it, the new one waits for a place |
+| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection waits for a place, or takes the place of the oldest one that has not proved the token within 2 s (`ConnectionLimits.GRACE`) of its admission, which is closed |
 | Not accepted | `BACKLOG` (128) | A connect fails; with no new primary the launch opens its own window |
 
 - A connection that does not prove the token never takes a slot.

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.Semaphore;
@@ -14,7 +15,8 @@ import java.util.concurrent.locks.ReentrantLock;
  * connections in arrival order.
  *
  * <p>When every unproven place is taken, a new connection takes the place of the oldest one that
- * has not proved the token, which is aborted. One that has proved it keeps its place.
+ * has not proved the token within {@link #GRACE}, which is aborted. One that has proved it keeps
+ * its place.
  */
 final class ConnectionLimits {
   /** A connection the limits can end. */
@@ -23,6 +25,13 @@ final class ConnectionLimits {
     void abort();
   }
 
+  /**
+   * How long a connection keeps its place without proving the token, from its admission. Many
+   * launches at once are all taken: each proves the token well within it.
+   */
+  static final Duration GRACE = Duration.ofSeconds(2);
+
+  private final long grace;
   private final Semaphore slots = new Semaphore(InstanceServer.MAX_CONNECTIONS, true);
   private final ReentrantLock lock = new ReentrantLock();
 
@@ -37,9 +46,27 @@ final class ConnectionLimits {
 
   private boolean stopped;
 
+  /** Creates the limits with {@link #GRACE}. */
+  ConnectionLimits() {
+    this(GRACE);
+  }
+
+  /**
+   * Creates the limits.
+   *
+   * @param grace how long a connection keeps its place without proving the token
+   */
+  ConnectionLimits(Duration grace) {
+    this.grace = grace.toNanos();
+  }
+
   /** One connection's place; used by one thread at a time. */
   final class Place implements AutoCloseable {
     private final Connection connection;
+
+    /** {@link System#nanoTime} at the admission; guarded by {@link #lock}. */
+    private long admitted;
+
     private volatile boolean slot;
 
     /** True once a newer connection has the place; guarded by {@link #lock}. */
@@ -120,9 +147,10 @@ final class ConnectionLimits {
   }
 
   /**
-   * Gives a new connection an unproven place. When all are taken it aborts the oldest connection
-   * that has not proved the token and takes its place, without waiting for that connection's
-   * thread; when every one has proved it, waits for a place.
+   * Gives a new connection an unproven place. When all are taken it waits for one, or until the
+   * oldest connection that has not proved the token passes its grace. It then aborts that one and
+   * takes its place, without waiting for that connection's thread. {@link #stop} and an interrupt
+   * end the wait.
    *
    * @param connection the new connection
    * @return the place, which the caller closes
@@ -133,15 +161,21 @@ final class ConnectionLimits {
     Place oldest = null;
     lock.lockInterruptibly();
     try {
-      while (!stopped && taken >= InstanceServer.MAX_UNPROVEN && authenticating.isEmpty()) {
-        freed.await();
+      while (oldest == null && !stopped && taken >= InstanceServer.MAX_UNPROVEN) {
+        Place first = authenticating.peekFirst();
+        if (first == null) {
+          freed.await();
+        } else if (freed.awaitNanos(first.admitted + grace - System.nanoTime()) <= 0
+            && first == authenticating.peekFirst()
+            && taken >= InstanceServer.MAX_UNPROVEN) {
+          oldest = authenticating.removeFirst();
+          oldest.displaced = true;
+        }
       }
-      if (!stopped && taken >= InstanceServer.MAX_UNPROVEN) {
-        oldest = authenticating.removeFirst();
-        oldest.displaced = true;
-      } else {
+      if (oldest == null) {
         taken++;
       }
+      place.admitted = System.nanoTime();
       authenticating.addLast(place);
     } finally {
       lock.unlock();

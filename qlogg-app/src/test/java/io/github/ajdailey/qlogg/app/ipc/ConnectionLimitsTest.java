@@ -2,21 +2,28 @@ package io.github.ajdailey.qlogg.app.ipc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** Which connection {@link ConnectionLimits} ends for a new one, and which it keeps. */
 class ConnectionLimitsTest {
   private static final long BOUND_SECONDS = 30;
 
-  private final ConnectionLimits limits = new ConnectionLimits();
+  /** No grace, so a full set displaces at once. */
+  private final ConnectionLimits limits = new ConnectionLimits(Duration.ZERO);
+
   private final List<Mock> aborted = new ArrayList<Mock>();
 
   /** Records its abort. */
@@ -84,6 +91,63 @@ class ConnectionLimitsTest {
       limits.stop();
       accept.join();
     }
+  }
+
+  /** The first connection's grace has passed only when it is displaced. */
+  @Test
+  void aConnectionKeepsItsPlaceForTheGrace() throws Exception {
+    Duration grace = Duration.ofMillis(300);
+    ConnectionLimits patient = new ConnectionLimits(grace);
+    long start = System.nanoTime();
+    for (int i = 0; i < InstanceServer.MAX_UNPROVEN; i++) {
+      patient.admit(new Mock());
+    }
+    patient.admit(new Mock());
+    assertEquals(1, aborted.size());
+    assertTrue(System.nanoTime() - start >= grace.toNanos());
+  }
+
+  /** A grace no test outlasts: only the freed place, the stop or the interrupt ends the wait. */
+  @Test
+  void aFreedPlaceAStopOrAnInterruptEndsTheWaitForTheGrace() throws Exception {
+    for (int end = 0; end < 3; end++) {
+      final ConnectionLimits patient = new ConnectionLimits(Duration.ofDays(1));
+      ConnectionLimits.Place first = patient.admit(new Mock());
+      for (int i = 1; i < InstanceServer.MAX_UNPROVEN; i++) {
+        patient.admit(new Mock());
+      }
+      FutureTask<ConnectionLimits.Place> admit =
+          new FutureTask<ConnectionLimits.Place>(
+              new Callable<ConnectionLimits.Place>() {
+                @Override
+                public ConnectionLimits.Place call() throws InterruptedException {
+                  return patient.admit(new Mock());
+                }
+              });
+      Thread accept = new Thread(admit, "mock-accept");
+      accept.start();
+      switch (end) {
+        case 0 -> first.close();
+        case 1 -> patient.stop();
+        default -> accept.interrupt();
+      }
+      if (end < 2) {
+        assertTrue(admit.get(BOUND_SECONDS, TimeUnit.SECONDS).prove());
+      } else {
+        ExecutionException e =
+            assertThrows(
+                ExecutionException.class,
+                new Executable() {
+                  @Override
+                  public void execute() throws Throwable {
+                    admit.get(BOUND_SECONDS, TimeUnit.SECONDS);
+                  }
+                });
+        assertInstanceOf(InterruptedException.class, e.getCause());
+      }
+      accept.join();
+    }
+    assertTrue(aborted.isEmpty());
   }
 
   @Test
