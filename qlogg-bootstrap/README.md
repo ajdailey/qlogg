@@ -14,7 +14,6 @@ loads every other QLogg class, and SWT, through its own class loader.
 | `Target` | `os.name` and `os.arch` to a target; the only bootstrap reader of `os.name` |
 | `BootIndex` | `META-INF/qlogg/index.properties` |
 | `Natives`, `NativesLocation` | Native library verification and extraction |
-| `FolderCheck` | Whether the natives may go under a `--settings` or portable folder |
 | `NestedJarClassLoader` | Classes and resources from nested jars |
 | `MacRelaunch` | Relaunch with `-XstartOnFirstThread` |
 | `SystemRequirements` | Platform checks before SWT loads: `LinuxSystemRequirements`, `WindowsSystemRequirements`, `MacSystemRequirements` |
@@ -47,12 +46,11 @@ then:
      without waiting for the dialog.
    - No command runs through a shell.
 3. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
-4. Reads `META-INF/qlogg/index.properties` and builds a `NestedJarClassLoader`
-   over the target's SWT fragment and the application jars.
-5. Prepares the natives (`Natives`), checking a `--settings` or portable folder
-   through the loader (`FolderCheck`).
-6. Sets `swt.library.path` and `qlogg.home`, makes the loader the context class
-   loader, and runs `io.github.ajdailey.qlogg.launcher.Main`.
+4. Reads `META-INF/qlogg/index.properties` and prepares the natives
+   (`Natives`).
+5. Sets `swt.library.path` and `qlogg.home`, builds a `NestedJarClassLoader`
+   over the target's SWT fragment and the application jars, makes it the
+   context class loader, and runs `io.github.ajdailey.qlogg.launcher.Main`.
 
 `Boot` locates `qlogg.jar` through its own code source and never reads
 `java.class.path`, so it runs under any class loader over the jar: the
@@ -101,23 +99,17 @@ itself (its own extraction runs `chmod` through `Runtime.exec`).
 
 | Case | Directory | Action |
 |---|---|---|
-| Linux or Windows bundle: `<qlogg.home>/lib/swt/` exists | `<qlogg.home>/lib/swt/` | Verify; never write |
-| `--settings <dir>` | `<dir>/cache/swt/<swt version>-<target>/` | Verify; extract when missing or mismatched |
-| Portable, settings in `<qlogg.home>` | `<qlogg.home>/cache/swt/<swt version>-<target>/` | Verify; extract |
-| Portable, settings in `<qlogg.home>/bin` (Linux) | `<qlogg.home>/bin/cache/swt/<swt version>-<target>/` | Verify; extract |
-| Linux | `${XDG_CACHE_HOME:-~/.cache}/qlogg/swt/<swt version>-<target>/` | Verify; extract |
+| Universal zip: `<qlogg.home>/lib/swt/<target>/` exists | `<qlogg.home>/lib/swt/<target>/` | Verify; never write |
+| Linux or Windows bundle: `<qlogg.home>/lib/swt/` exists and holds no target's folder | `<qlogg.home>/lib/swt/` | Verify; never write |
+| Linux | `${XDG_CACHE_HOME:-~/.cache}/qlogg/swt/<swt version>-<target>/` | Verify; extract when missing or mismatched |
 | Windows | `%LOCALAPPDATA%\QLogg\cache\swt\<swt version>-<target>\` | Verify; extract |
 | macOS | `~/Library/Caches/io.github.ajdailey.qlogg/swt/<swt version>-<target>/` | Verify; extract |
 
-A `--settings` or portable folder that `SafePaths.settingsDirectory` in
-`qlogg-core` refuses is passed over for the per-user cache in the last three
-rows: an account that can change the folder could replace a library between its
-check and its load. `FolderCheck.Core` calls that method by reflection, so the
-launcher and the bootstrap run one check.
-
-`NativesLocation` treats `portable.txt` and `qlogg.conf` alike; the portable
-marker rule is in [Settings
-directory](../qlogg-app/docs/settings.md#settings-directory).
+The per-user cache serves the jar without its `lib/swt` and the macOS app. It
+must allow executing files: on a file system mounted `noexec` the system refuses
+to load a library. `XDG_CACHE_HOME` moves it on Linux. Natives never go into the
+settings folder: another account may be able to write a `--settings` or portable
+folder, and could then replace a library between its check and its load.
 
 A `--settings` value that cannot be a folder exits 1 before any natives are
 prepared, with the launcher's line: `qlogg: --settings is not a valid path` and
@@ -165,7 +157,7 @@ failure also shows a message box. Standard output and error are inherited.
 | `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
-| `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, a file or empty `--settings` value printing the launcher's line, the natives location precedence with either portable marker, a relative `XDG_CACHE_HOME` ignored, a refused `--settings` or portable folder passed over for the per-user cache, the relaunch decision, each argument kept as one and `qlogg.terminal` passed |
+| `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, a file or empty `--settings` value printing the launcher's line, the natives location precedence (`lib/swt/<target>`, a flat `lib/swt`, the per-user cache), no natives in a portable folder, a relative `XDG_CACHE_HOME` ignored, the relaunch decision, each argument kept as one and `qlogg.terminal` passed |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |
 | `RelaunchTest` | A relaunch parent killed with `Process.destroy` (SIGTERM; the child gone when the parent has exited) and `destroyForcibly` (SIGKILL; the child gone within a bound). On macOS the parent runs the real relaunch with `-XstartOnFirstThread` over a generated jar; elsewhere it runs the child through `MacRelaunch.run`. On Windows both kills end the parent without hooks, so both take the standard input path |
 | `ChildStopTest` | A stop during a child's start, held until the stop waits on it, stops the child; a start after a stop starts nothing |

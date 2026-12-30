@@ -260,11 +260,22 @@ natives.macos-aarch64=${natives.macos-aarch64}
     </sequential>
   </macrodef>
 
+  <!-- The jar with the natives of all six targets in lib/swt/<target>, so the
+       bootstrap unpacks nothing: a per-user cache can be missing, read-only or
+       on a file system that does not allow executing files. -->
   <target name="universal-zip" depends="archives" if="archives">
     <mkdir dir="${out}"/>
+    <delete dir="${build}/universal"/>
+    <swt-dir target="linux-x86_64" dest="${build}/universal/swt/linux-x86_64"/>
+    <swt-dir target="linux-aarch64" dest="${build}/universal/swt/linux-aarch64"/>
+    <swt-dir target="windows-x86_64" dest="${build}/universal/swt/windows-x86_64"/>
+    <swt-dir target="windows-aarch64" dest="${build}/universal/swt/windows-aarch64"/>
+    <swt-dir target="macos-x86_64" dest="${build}/universal/swt/macos-x86_64"/>
+    <swt-dir target="macos-aarch64" dest="${build}/universal/swt/macos-aarch64"/>
     <zip destfile="${out}/qlogg-${project.version}.zip" modificationtime="${archive.time}">
       <zipfileset file="${basedir}/src/bin/qlogg" fullpath="qlogg/bin/qlogg" filemode="755"/>
       <zipfileset file="${universal.jar}" fullpath="qlogg/lib/qlogg.jar"/>
+      <zipfileset dir="${build}/universal/swt" prefix="qlogg/lib/swt"/>
       <zipfileset file="${basedir}/src/windows/qlogg.cmd" fullpath="qlogg/qlogg.cmd"/>
       <zipfileset refid="notices" prefix="qlogg"/>
       <zipfileset file="${basedir}/src/dist/THIRD-PARTY.txt" fullpath="qlogg/THIRD-PARTY.txt"/>

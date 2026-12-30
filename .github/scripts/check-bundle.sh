@@ -166,5 +166,15 @@ echo "PASS: $TARGET launcher ran $runtime (os.arch $arch), opened the main windo
 universal="$(ls dist/qlogg-*.zip | grep -Ev -- '-(linux|macos|windows)-')"
 unzip -q "$universal" -d "$work/universal"
 jdk="$(cd "$JAVA_HOME" && pwd -P)"
+# The zip carries every target's SWT libraries, so its start unpacks none into
+# the per-user cache, moved here to an empty folder.
+mkdir "$work/no-cache"
+if [ "$(uname -s)" = Darwin ]; then
+  export JAVA_TOOL_OPTIONS="-Duser.home=$work/no-cache"
+else
+  export XDG_CACHE_HOME="$work/no-cache"
+fi
 check_launcher "$work/universal/qlogg/bin/qlogg" "$jdk" universal
+[ -z "$(find "$work/no-cache" -name 'libswt*')" ] \
+  || { echo "FAIL: the universal zip unpacked SWT libraries" >&2; exit 1; }
 echo "PASS: $universal bin/qlogg ran $jdk, opened the main window and took a handoff"

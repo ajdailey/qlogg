@@ -19,7 +19,8 @@ reads its merged output on a thread:
 |---|---|
 | `java -jar qlogg.jar -v` | Prints the manifest version as its first line |
 | `-v` through `ExeLoaderProbe` | Started as `qlogg.exe` starts it, through a `URLClassLoader` over a copy of the jar in a folder with a CJK name, prints the same line; skipped where file names cannot hold CJK |
-| `java -jar qlogg.jar --settings <dir> -v`, every account able to write `<dir>` | Leaves no `cache` in `<dir>`; on Linux the natives are under `XDG_CACHE_HOME`. Covers `FolderCheck.Core` against the real `qlogg-core`; skipped without POSIX permissions |
+| The jar alone in a folder, `--settings <dir> -v` | Leaves no `cache` in `<dir>`; on Linux the natives are under `XDG_CACHE_HOME` |
+| Universal zip, `--settings <dir> -v` with a file in place of the per-user cache | Holds `lib/swt/<target>` for all six targets and starts, so it unpacks nothing; on a linux-x86_64 host, which builds the archives |
 | Jar content | Digests hold no CR and each `natives.` list is in name order, so a Windows build writes the same jar |
 | Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
 | `java -jar qlogg.jar` | Opens a 900 x 600 window at 50,40 (the location not checked under GTK 4, which cannot move a window) and writes no `logs` folder |
@@ -53,7 +54,7 @@ The CI `bundle` job runs each archive on its own runner through
 (Windows). A Linux or Windows archive must hold `portable.txt` and no
 `qlogg.conf`. For the target's bundle and then the universal zip, which runs
 on setup-java's JDK (on Windows through `qlogg.cmd`, whose `javaw.exe` child
-must be that JDK's):
+must be that JDK's) and must unpack no SWT library into an empty per-user cache:
 
 | Check | Linux, macOS | Windows |
 |---|---|---|

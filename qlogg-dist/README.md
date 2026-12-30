@@ -20,6 +20,7 @@ jars under `META-INF/qlogg/lib/`, the six SWT fragments unmodified under
 plugin cannot merge the fragments, which share class names.
 
 `qlogg-<version>.zip`, for an installed Java 21, holds `qlogg/lib/qlogg.jar`,
+the natives and notices of all six targets in `qlogg/lib/swt/<target>/`,
 `qlogg/bin/qlogg`, `qlogg/qlogg.cmd`, `LICENSE`, `NOTICE` and
 `THIRD-PARTY.txt` (every bundled third-party component and its license text).
 It carries no `qlogg.exe` and no `register-associations.cmd`: on Windows the
@@ -36,7 +37,7 @@ every target runs the jar that was tested.
 | Windows | `-portable.zip` | `qlogg/qlogg.exe`, `qlogg/qlogg.cmd`, `qlogg/register-associations.cmd`, `qlogg/lib/qlogg.jar`, `qlogg/lib/swt/`, `qlogg/runtime/`, `qlogg/portable.txt` |
 | macOS | `.zip` | `QLogg.app/Contents/{Info.plist, MacOS/QLogg, app/QLogg.cfg, app/lib/qlogg.jar, runtime/, Resources/QLogg.icns, Resources/bin/qlogg, Resources/swt/}` |
 
-`lib/swt/` holds the target's natives, `about.html` and `about_files/`,
+A bundle's `lib/swt/` holds the target's natives, `about.html` and `about_files/`,
 unzipped from the same fragment the jar carries, so the bootstrap verifies
 them against the jar's digests and never writes there. The macOS bundle has no
 `lib/swt/`: rcodesign re-signs every Mach-O file in the bundle, which changes

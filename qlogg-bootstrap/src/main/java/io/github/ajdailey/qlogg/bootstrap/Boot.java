@@ -17,9 +17,9 @@ import java.util.Map;
 
 /**
  * Startup on Java 21 and later: maps the platform to a target, checks its {@link
- * SystemRequirements}, relaunches on macOS when needed, builds a {@link NestedJarClassLoader} over
- * the target's fragment and the application jars, prepares the SWT natives, and runs {@code
- * io.github.ajdailey.qlogg.launcher.Main} through the loader.
+ * SystemRequirements}, relaunches on macOS when needed, prepares the SWT natives, and runs {@code
+ * io.github.ajdailey.qlogg.launcher.Main} through a {@link NestedJarClassLoader} over the target's
+ * fragment and the application jars.
  *
  * <p>Sets {@code swt.library.path} to the natives directory, so SWT never extracts a library
  * itself, and {@code qlogg.home} to the jar's installation directory: the parent of {@code lib/}
@@ -97,31 +97,18 @@ public final class Boot {
     BootIndex index = BootIndex.read(outer);
     FileSystem fragment = FileSystems.newFileSystem(outer.getPath(BootIndex.fragment(target)));
     Path fragmentRoot = fragment.getPath("/");
-    Path settings;
     try {
-      settings = settingsDirectory(settingsArgument(args));
+      // A value that cannot be a folder ends the start before the natives are prepared.
+      settingsDirectory(settingsArgument(args));
     } catch (InvalidPathException | IOException e) {
       reportSettings(e, System.err);
       return EXIT_USAGE;
     }
-    List<NestedJarClassLoader.Root> roots = new ArrayList<NestedJarClassLoader.Root>();
-    roots.add(new NestedJarClassLoader.Root("swt-" + target.id() + ".jar", fragmentRoot));
-    for (String lib : index.libs()) {
-      FileSystem fs = FileSystems.newFileSystem(outer.getPath(BootIndex.LIB + lib));
-      roots.add(new NestedJarClassLoader.Root(lib, fs.getPath("/")));
-    }
-    NestedJarClassLoader loader = new NestedJarClassLoader(roots);
     NativesLocation location;
     try {
       location =
           NativesLocation.resolve(
-              home,
-              settings,
-              target,
-              index.swtVersion(),
-              env,
-              System.getProperty("user.home"),
-              new FolderCheck.Core(loader));
+              home, target, index.swtVersion(), env, System.getProperty("user.home"));
       Natives.prepare(
           location.dir(), location.writable(), outer, fragmentRoot, target, index.natives(target));
     } catch (Natives.MismatchException e) {
@@ -133,6 +120,14 @@ public final class Boot {
     }
     System.setProperty("swt.library.path", location.dir().toString());
     System.setProperty("qlogg.home", home.toString());
+
+    List<NestedJarClassLoader.Root> roots = new ArrayList<NestedJarClassLoader.Root>();
+    roots.add(new NestedJarClassLoader.Root("swt-" + target.id() + ".jar", fragmentRoot));
+    for (String lib : index.libs()) {
+      FileSystem fs = FileSystems.newFileSystem(outer.getPath(BootIndex.LIB + lib));
+      roots.add(new NestedJarClassLoader.Root(lib, fs.getPath("/")));
+    }
+    NestedJarClassLoader loader = new NestedJarClassLoader(roots);
     Thread.currentThread().setContextClassLoader(loader);
     Method main = Class.forName(LAUNCHER, true, loader).getMethod("main", String[].class);
     try {

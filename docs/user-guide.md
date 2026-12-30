@@ -213,6 +213,12 @@ The universal `qlogg-<version>.zip` runs on every platform with Java 21
 installed: run `qlogg/bin/qlogg`, or `qlogg\qlogg.cmd` on Windows. It holds no
 `portable.txt`, so it keeps its settings per user.
 
+Keep the `lib` folder together: `lib/swt` holds the system libraries of each
+platform. `qlogg.jar` without it, and the macOS app, unpack their libraries to
+your account's cache folder at the first start. That folder must allow running
+files: if it is on a file system mounted with `noexec`, QLogg does not start.
+On Linux, `XDG_CACHE_HOME` sets another folder.
+
 ### Upgrade QLogg
 
 | Install | Upgrade |
@@ -1681,11 +1687,6 @@ first folder that fails, counting from the top, so fixing it can bring up a
 warning for the next one. To clear the warning, have the folder's owner remove
 write permission for other accounts, or move the settings folder to a folder of
 your own.
-
-QLogg started from the universal zip or the macOS app unpacks system libraries
-at the first start. When the check refuses a portable or `--settings` folder, or
-a folder above it, they go to your account's cache folder instead of `cache` in
-the settings folder.
 
 In the per-user folder, a folder inside it, such as `cache` or `logs`, that
 another account owns or can write to is not used, and QLogg logs a warning or

@@ -18,8 +18,8 @@ settings saves are in [Windows and tabs](windows-and-tabs.md#settings-saves).
 | `PER_USER` | Otherwise | `OsTraits.userSettings` |
 
 A `qlogg.home`, `XDG_CONFIG_HOME` or `APPDATA` value that is not an absolute
-path is ignored (`EnvPaths.absolute`). The bootstrap applies the same order to
-the SWT native cache (`NativesLocation`).
+path is ignored (`EnvPaths.absolute`). The SWT natives are never in the settings
+directory ([Natives](../../qlogg-bootstrap/README.md#natives)).
 
 ## Saved paths
 

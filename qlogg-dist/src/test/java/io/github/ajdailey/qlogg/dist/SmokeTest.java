@@ -180,13 +180,19 @@ class SmokeTest {
     command.add("-jar");
     command.add(jar().toString());
     command.addAll(windowArgs(temp.resolve("settings"), log));
-    try (ChildRun run = new ChildRun(command, Map.of(), false)) {
+    Path cache = temp.resolve("cache");
+    Map<String, String> env =
+        Map.of("XDG_CACHE_HOME", cache.toString(), "LOCALAPPDATA", cache.toString());
+    try (ChildRun run = new ChildRun(command, env, false)) {
       assertOpened(run);
     }
     Path settings = temp.resolve("settings");
-    assertTrue(Files.isDirectory(settings.resolve("cache").resolve("swt")));
+    assertFalse(Files.exists(settings.resolve("cache").resolve("swt")), "natives in the settings");
     assertFalse(Files.exists(settings.resolve("logs")), "a run without -l wrote a logs folder");
     TempTrees.delete(settings, Duration.ofSeconds(BOUND_SECONDS));
+    if (Files.exists(cache)) {
+      TempTrees.delete(cache, Duration.ofSeconds(BOUND_SECONDS));
+    }
   }
 
   /** Unpacks the linux-x86_64 bundle and returns its {@code qlogg} directory. */
@@ -209,26 +215,77 @@ class SmokeTest {
     return unpacked.resolve("qlogg");
   }
 
+  /** The jar alone unpacks its natives to the per-user cache, never into the settings folder. */
+  @Test
+  void theJarAloneUnpacksToThePerUserCache() throws Exception {
+    Path alone = Files.copy(jar(), Files.createDirectory(temp.resolve("alone")).resolve("q.jar"));
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path cache = temp.resolve("xdg");
+    assertPrintsTheVersion(alone, settings, cache);
+    assertFalse(Files.exists(settings.resolve("cache")), "natives in the settings folder");
+    if (System.getProperty("qlogg.target.name").startsWith("linux")) {
+      assertTrue(Files.isDirectory(cache.resolve("qlogg").resolve("swt")));
+    }
+  }
+
   /**
-   * The natives go to the per-user cache when the settings folder check refuses the {@code
-   * --settings} folder, here one every account can write.
+   * The universal zip runs from its own natives. The per-user cache is a file here, so a start that
+   * unpacks fails. Only a linux-x86_64 host builds the archives; CI's bundle check runs the zip on
+   * each target.
    */
   @Test
-  void aSharedSettingsFolderGetsNoNatives() throws Exception {
-    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
-    Path shared = Files.createDirectory(temp.resolve("shared"));
-    Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxrwx"));
-    Path cache = temp.resolve("xdg");
+  void theUniversalZipUnpacksNothing() throws Exception {
+    String host = System.getProperty("qlogg.target.name");
+    assumeTrue("linux-x86_64".equals(host), "no archives on " + host);
+    assumeFalse(Boolean.getBoolean("qlogg.archives.skip"), "-Dqlogg.archives.skip=true");
+    Path archive =
+        Path.of(System.getProperty("qlogg.dist.dir"))
+            .resolve("qlogg-" + System.getProperty("qlogg.version") + ".zip");
+    assertTrue(Files.isRegularFile(archive), archive.toString());
+    Path unpacked = Files.createDirectory(temp.resolve("universal"));
+    try (ZipFile zip = new ZipFile(archive.toFile())) {
+      Enumeration<? extends ZipEntry> entries = zip.entries();
+      while (entries.hasMoreElements()) {
+        ZipEntry entry = entries.nextElement();
+        Path file = unpacked.resolve(entry.getName()).normalize();
+        assertTrue(file.startsWith(unpacked), entry.getName());
+        if (entry.isDirectory()) {
+          Files.createDirectories(file);
+        } else {
+          Files.createDirectories(file.getParent());
+          try (InputStream in = zip.getInputStream(entry)) {
+            Files.copy(in, file);
+          }
+        }
+      }
+    }
+    Path lib = unpacked.resolve("qlogg").resolve("lib");
+    for (String target :
+        List.of(
+            "linux-x86_64",
+            "linux-aarch64",
+            "windows-x86_64",
+            "windows-aarch64",
+            "macos-x86_64",
+            "macos-aarch64")) {
+      assertTrue(Files.isRegularFile(lib.resolve("swt").resolve(target).resolve("about.html")));
+    }
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path blocked = Files.createFile(temp.resolve("blocked"));
+    assertPrintsTheVersion(lib.resolve("qlogg.jar"), settings, blocked);
+    assertFalse(Files.exists(settings.resolve("cache")), "natives in the settings folder");
+  }
+
+  /** Runs {@code -v}, which prepares the natives first, with a settings folder and a cache. */
+  private static void assertPrintsTheVersion(Path jar, Path settings, Path cache) throws Exception {
     List<String> command =
-        List.of(java(), "-jar", jar().toString(), "--settings", shared.toString(), "-v");
-    try (ChildRun run = new ChildRun(command, Map.of("XDG_CACHE_HOME", cache.toString()), false)) {
+        List.of(java(), "-jar", jar.toString(), "--settings", settings.toString(), "-v");
+    Map<String, String> env =
+        Map.of("XDG_CACHE_HOME", cache.toString(), "LOCALAPPDATA", cache.toString());
+    try (ChildRun run = new ChildRun(command, env, false)) {
       assertNotNull(run.await(Pattern.compile("^qlogg ")), run.describe());
       assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
       assertEquals(0, run.process.exitValue(), run.describe());
-    }
-    assertFalse(Files.exists(shared.resolve("cache")), "natives under the shared folder");
-    if (System.getProperty("qlogg.target.name").startsWith("linux")) {
-      assertTrue(Files.isDirectory(cache.resolve("qlogg").resolve("swt")));
     }
   }
 

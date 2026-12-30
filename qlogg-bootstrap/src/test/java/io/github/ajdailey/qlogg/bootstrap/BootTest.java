@@ -1,7 +1,6 @@
 package io.github.ajdailey.qlogg.bootstrap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,18 +22,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 class BootTest {
-  private static final FolderCheck ACCEPT = answering(true);
-
   @TempDir Path temp;
-
-  private static FolderCheck answering(final boolean accepted) {
-    return new FolderCheck() {
-      @Override
-      public boolean accepts(Path folder) {
-        return accepted;
-      }
-    };
-  }
 
   @Test
   void findsSettingsBeforeDoubleDash() {
@@ -129,80 +117,50 @@ class BootTest {
     return PosixFilePermissions.toString(Files.getPosixFilePermissions(dir));
   }
 
-  @Test
-  void nativesLocationPrecedence() throws Exception {
-    Path home = Files.createDirectory(temp.resolve("home"));
+  private NativesLocation located(Path home, Target target) {
     Map<String, String> env = Map.of("XDG_CACHE_HOME", temp.resolve("xdg").toString());
-    NativesLocation user =
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT);
+    return NativesLocation.resolve(home, target, "3.135.0", env, "/u");
+  }
+
+  @Test
+  void theInstallationsNativesComeBeforeThePerUserCache() throws Exception {
+    Path home = Files.createDirectory(temp.resolve("home"));
+    NativesLocation user = located(home, Target.LINUX_X86_64);
     assertEquals(
         temp.resolve("xdg").resolve("qlogg").resolve("swt").resolve("3.135.0-linux-x86_64"),
         user.dir());
     assertTrue(user.writable());
-
-    Path settings = temp.resolve("settings");
-    assertEquals(
-        settings.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
-            .dir());
-
-    // On Linux, a marker beside bin/qlogg; the installation directory's wins.
-    Path bin = Files.createDirectory(home.resolve("bin"));
-    Files.createFile(bin.resolve("qlogg.conf"));
-    assertEquals(
-        bin.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
-            .dir());
     assertEquals(
         Path.of(
             "/u", "Library", "Caches", "io.github.ajdailey.qlogg", "swt", "3.135.0-macos-aarch64"),
-        NativesLocation.resolve(home, null, Target.MACOS_AARCH64, "3.135.0", env, "/u", ACCEPT)
-            .dir());
-
-    Files.createFile(home.resolve("portable.txt"));
-    assertEquals(
-        home.resolve("cache").resolve("swt").resolve("3.135.0-windows-x86_64"),
-        NativesLocation.resolve(home, null, Target.WINDOWS_X86_64, "3.135.0", env, "/u", ACCEPT)
-            .dir());
-    Files.delete(home.resolve("portable.txt"));
-    Files.createFile(home.resolve("qlogg.conf"));
-    assertEquals(
-        home.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
-            .dir());
+        located(home, Target.MACOS_AARCH64).dir());
 
     Path bundled = Files.createDirectories(home.resolve("lib").resolve("swt"));
-    NativesLocation bundle =
-        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT);
-    assertEquals(bundled, bundle.dir());
-    assertFalse(bundle.writable());
+    Files.createDirectory(bundled.resolve("about_files"));
+    assertEquals(new NativesLocation(bundled, false), located(home, Target.LINUX_X86_64));
+
+    Path windows = Files.createDirectory(bundled.resolve("windows-x86_64"));
+    assertEquals(new NativesLocation(windows, false), located(home, Target.WINDOWS_X86_64));
+    assertEquals(user, located(home, Target.LINUX_X86_64), "another target's folder is not used");
   }
 
-  /** Another account could replace a library under a folder the check refuses. */
+  /** Another account may be able to write a portable folder, so its natives go elsewhere. */
   @Test
-  void aRefusedSettingsOrPortableFolderTakesThePerUserCache() throws Exception {
+  void aPortableFolderHoldsNoNatives() throws Exception {
     Path home = Files.createDirectory(temp.resolve("home"));
-    Map<String, String> env = Map.of("XDG_CACHE_HOME", temp.resolve("xdg").toString());
-    Path cache =
-        temp.resolve("xdg").resolve("qlogg").resolve("swt").resolve("3.135.0-linux-x86_64");
-    FolderCheck refuse = answering(false);
-    Path settings = temp.resolve("settings");
-    assertEquals(
-        cache,
-        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", refuse)
-            .dir());
+    NativesLocation user = located(home, Target.LINUX_X86_64);
     Files.createFile(home.resolve("portable.txt"));
-    assertEquals(
-        cache,
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", refuse)
-            .dir());
+    Files.createFile(home.resolve("qlogg.conf"));
+    Path old = home.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64");
+    Files.createDirectories(old);
+    assertEquals(user, located(home, Target.LINUX_X86_64));
   }
 
   @Test
-  void relativeXdgCacheHomeIsIgnored() throws Exception {
+  void relativeXdgCacheHomeIsIgnored() {
     Path dir =
         NativesLocation.resolve(
-                temp, null, Target.LINUX_X86_64, "3", Map.of("XDG_CACHE_HOME", "rel"), "/u", ACCEPT)
+                temp, Target.LINUX_X86_64, "3", Map.of("XDG_CACHE_HOME", "rel"), "/u")
             .dir();
     assertEquals(Path.of("/u", ".cache", "qlogg", "swt", "3-linux-x86_64"), dir);
   }
