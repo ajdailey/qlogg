@@ -25,9 +25,10 @@ import java.util.Optional;
  * resolved by reflection. Where linking fails (a JDK without the names, native access denied) or
  * the descriptor folder is missing, the type is checked before a plain open and on the open file:
  * the race this class closes is then open again, and nothing else changes. The same applies to a
- * path with a non-ASCII char where {@code sun.jnu.encoding} is not UTF-8, which the C call cannot
- * name. A C {@code open} that fails on a file Java can then read means the file was replaced, and
- * the open throws.
+ * path the C call cannot name: one with a non-ASCII char where {@code sun.jnu.encoding} is not
+ * UTF-8, or one whose bytes are not valid UTF-8, since its text names another file. Such a name
+ * loses {@code O_NONBLOCK}. A C {@code open} that fails on a file Java can then read means the file
+ * was replaced, and the open throws.
  */
 final class PosixRegularOpen implements RegularOpen {
   /** The package of the API on every JDK since 21. */
@@ -110,7 +111,7 @@ final class PosixRegularOpen implements RegularOpen {
   }
 
   private FileChannel open(Path file, boolean noFollow) throws IOException {
-    if (calls == null || !(utf8Paths || ascii(file.toString()))) {
+    if (calls == null || !named(file)) {
       return checkedOpen(file, noFollow);
     }
     int descriptor = calls.open(file, noFollow ? constants.noFollow() : 0);
@@ -131,6 +132,12 @@ final class PosixRegularOpen implements RegularOpen {
     } finally {
       calls.close(descriptor);
     }
+  }
+
+  /** Reports whether the path's text in UTF-8, which the C call passes, is the path's own bytes. */
+  private boolean named(Path file) {
+    String text = file.toString();
+    return ascii(text) || (utf8Paths && file.getFileSystem().getPath(text).equals(file));
   }
 
   private static boolean ascii(String text) {

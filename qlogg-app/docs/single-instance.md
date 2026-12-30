@@ -57,9 +57,12 @@ so neither the client nor the launcher waits on it. That failure, or a refusal
 that outlasts the wait, fails the handoff, and the launcher's WARN names the
 step and the exception.
 
-The settings directory is not checked. Another account that can write it can
-delete or rename the endpoint but cannot create a file the user owns. Deleting
-the endpoint, or holding `instance.lock`, makes a launch open its own window.
+`Launcher.handOff` checks the settings directory through
+`SafePaths.settingsDirectory`; a refused one turns the handoff off with a WARN.
+A portable or `--settings` folder accepted although another account can write
+it (`SafePaths.acceptUntrusted`) passes. That account can delete or rename the
+endpoint but cannot create a file the user owns. Deleting the endpoint, or
+holding `instance.lock`, makes a launch open its own window.
 
 ### Lock file guard
 

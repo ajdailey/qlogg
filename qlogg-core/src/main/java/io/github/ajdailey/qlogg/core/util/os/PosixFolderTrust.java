@@ -23,6 +23,10 @@ import java.util.Set;
  * Ubuntu and other Linux systems give each user, whose default umask 002 makes the user's folders
  * group-writable. The group is trusted by name; its members are not checked. The user is {@code
  * user.name}; when it does not resolve, the owner is not checked and group write is never trusted.
+ *
+ * <p>ACLs are not read. On Linux the mode shows an ACL's mask as the group permissions, so write
+ * access an ACL grants is refused as group write, except in a folder whose group has the user's
+ * name. On macOS the mode does not show it.
  */
 final class PosixFolderTrust implements FolderTrust {
   static final PosixFolderTrust INSTANCE = new PosixFolderTrust();

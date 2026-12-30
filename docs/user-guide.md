@@ -1649,7 +1649,12 @@ QLogg expects a settings folder that your account owns and no other account
 can write to. On Linux and macOS, a group named like your account counts as
 yours: Ubuntu and other systems give each account such a group, and folders
 you create there are writable by it. QLogg trusts the group by its name and
-does not check who belongs to it. Otherwise:
+does not check who belongs to it. On Linux and macOS, the check reads the
+folder's owner and permission bits, not its access control lists (ACLs), so it
+can miss an account that an ACL lets write to the folder. To see them, run
+`getfacl <folder>` on Linux or `ls -led <folder>` on macOS.
+
+When the check refuses the folder:
 
 - The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
   naming the account that owns the folder or who can write to it. Started
