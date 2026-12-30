@@ -181,11 +181,11 @@ final class GtkX11Raise implements WindowRaise {
           synchronize.invoke(null, display, false);
         }
       }
-      if (!(Boolean) checkIfEvent.invoke(null, display, event, matcher, id)) {
-        return 0;
-      }
+      // Takes every queued title event, so none gives a later call its time; the last is newest.
       long[] words = new long[WORDS];
-      read.invoke(null, words, event, (long) WORDS * Long.BYTES);
+      while ((Boolean) checkIfEvent.invoke(null, display, event, matcher, id)) {
+        read.invoke(null, words, event, (long) WORDS * Long.BYTES);
+      }
       return (int) words[TIME_WORD];
     } finally {
       free.invoke(null, event);

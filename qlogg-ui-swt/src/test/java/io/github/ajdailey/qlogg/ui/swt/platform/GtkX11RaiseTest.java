@@ -92,6 +92,24 @@ class GtkX11RaiseTest {
     assertTrue(raise.supported());
   }
 
+  /** A call that leaves one of its title events queued gives the next call the earlier time. */
+  @Test
+  @EnabledOnOs(OS.LINUX)
+  void eachCallGivesItsOwnServerTime() throws Exception {
+    assumeTrue(gtk3OnX11(), "GTK 3 on X11");
+    Shell shell = new Shell(display, SWT.SHELL_TRIM);
+    shell.setText("mock title");
+    shell.setSize(300, 200);
+    shell.open();
+    GtkX11Raise raise = new GtkX11Raise();
+    long window = raise.gdkWindow(shell);
+    long first = Integer.toUnsignedLong(raise.serverTime(shell, window));
+    // The elapsed time is the contract: no event loop turn, so nothing else reads the queue.
+    Thread.sleep(200);
+    long second = Integer.toUnsignedLong(raise.serverTime(shell, window));
+    assertTrue(first != 0 && second - first >= 150, first + " then " + second);
+  }
+
   @Test
   @EnabledOnOs(OS.LINUX)
   void aRaiseActivatesTheShell() {
