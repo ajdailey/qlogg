@@ -1,12 +1,10 @@
 package io.github.ajdailey.qlogg.core.rotate;
 
-import io.github.ajdailey.qlogg.core.io.FolderLinks;
-import io.github.ajdailey.qlogg.core.io.LinkHops;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.EncodingDetection;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
 import io.github.ajdailey.qlogg.core.text.TextEncoding;
-import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -92,58 +90,67 @@ public record RotatedSet(
   public static RotatedSet discover(
       Path given, SafePaths.HeldLock held, Charset fallback, Charset forced, boolean ignoreCase)
       throws IOException {
-    return assemble(
-        given, held, fallback, forced, ignoreCase, null, OsTraits.current().deviceNames());
+    return discover(MemberLinks.of(given, held), held, fallback, forced, ignoreCase);
+  }
+
+  /**
+   * Lists the series as {@link #discover(Path, SafePaths.HeldLock, Charset, Charset, boolean)}
+   * does, for the file the link check was made for.
+   *
+   * @param links the set's link check, called before each read of a member
+   * @param held the lock file the process holds, or null
+   * @param fallback the charset detection falls back to
+   * @param forced the charset the user chose, or null to detect
+   * @param ignoreCase true where the file system compares names without regard to case
+   * @return the set
+   * @throws IOException when the directory cannot be listed
+   */
+  public static RotatedSet discover(
+      MemberLinks links,
+      SafePaths.HeldLock held,
+      Charset fallback,
+      Charset forced,
+      boolean ignoreCase)
+      throws IOException {
+    return assemble(links, held, fallback, forced, ignoreCase, null);
   }
 
   /**
    * Lists the series again as {@link #discover} does, keeping an existing set's encoding: a member
    * whose line feed differs from it is left out, whichever member is newest.
    *
-   * @param given any member's path, or the base path
+   * @param links the set's link check, called before each read of a member
    * @param held the lock file the process holds, or null
    * @param fallback the charset detection falls back to
    * @param forced the charset the user chose, or null
    * @param ignoreCase true where the file system compares names without regard to case
    * @param keep the set's detection, byte order mark length 0
    * @return the set, with {@code keep} as its detection
-   * @throws IOException when the path is rejected or the directory cannot be listed
+   * @throws IOException when the directory cannot be listed
    */
   public static RotatedSet rescan(
-      Path given,
+      MemberLinks links,
       SafePaths.HeldLock held,
       Charset fallback,
       Charset forced,
       boolean ignoreCase,
       EncodingDetection keep)
       throws IOException {
-    return assemble(
-        given, held, fallback, forced, ignoreCase, keep, OsTraits.current().deviceNames());
+    return assemble(links, held, fallback, forced, ignoreCase, keep);
   }
 
-  /**
-   * Lists the series as {@link #discover} does, or as {@link #rescan} does when {@code keep} is not
-   * null.
-   *
-   * @param devices the device names links are checked with
-   */
-  static RotatedSet assemble(
-      Path given,
+  /** Lists the series; {@code keep} is an open set's detection, or null to detect. */
+  private static RotatedSet assemble(
+      MemberLinks links,
       SafePaths.HeldLock held,
       Charset fallback,
       Charset forced,
       boolean ignoreCase,
-      EncodingDetection keep,
-      DeviceNames devices)
+      EncodingDetection keep)
       throws IOException {
-    Path absolute = SafePaths.logPath(given, held).given();
-    Path directory = absolute.getParent();
-    Path name = absolute.getFileName();
-    if (directory == null || name == null) {
-      throw new IOException(absolute + " names no file in a folder");
-    }
-    MemberNames names = MemberNames.of(name.toString(), ignoreCase);
-    List<Candidate> found = list(directory, absolute, names, held, devices);
+    Path directory = links.folder();
+    MemberNames names = MemberNames.of(links.name(), ignoreCase);
+    List<Candidate> found = list(directory, names, held, links);
     found.sort(ORDER);
     List<LeftOut> leftOut = new ArrayList<LeftOut>();
     List<Candidate> loadable = new ArrayList<Candidate>();
@@ -162,7 +169,7 @@ public record RotatedSet(
     ByteBuffer head = ByteBuffer.allocate(EncodingDetector.SAMPLE_BYTES);
     EncodingDetection detected = keep;
     for (int i = loadable.size() - 1; i >= 0 && detected == null; i--) {
-      if (loadable.get(i).size() > 0 && readHead(loadable.get(i).path(), absolute, devices, head)) {
+      if (loadable.get(i).size() > 0 && readHead(loadable.get(i).path(), links, head)) {
         detected = detect(head, fallback, forced);
       }
     }
@@ -176,7 +183,7 @@ public record RotatedSet(
     for (Candidate candidate : loadable) {
       int bom = 0;
       if (candidate.size() > 0) {
-        if (!readHead(candidate.path(), absolute, devices, head)) {
+        if (!readHead(candidate.path(), links, head)) {
           continue;
         }
         TextEncoding own = detect(head, fallback, forced).encoding();
@@ -242,12 +249,9 @@ public record RotatedSet(
     return digits.substring(at);
   }
 
-  /**
-   * Lists the members' files. A link to another computer is left out unread, unless it is the file
-   * given, which the user opened.
-   */
+  /** Lists the members' files. One that {@link MemberLinks#local} refuses is left out unread. */
   private static List<Candidate> list(
-      Path directory, Path given, MemberNames names, SafePaths.HeldLock held, DeviceNames devices)
+      Path directory, MemberNames names, SafePaths.HeldLock held, MemberLinks links)
       throws IOException {
     List<Candidate> found = new ArrayList<Candidate>();
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
@@ -258,11 +262,7 @@ public record RotatedSet(
           continue;
         }
         try {
-          Path local = local(entry, given, devices);
-          if (local == null) {
-            continue;
-          }
-          Path real = SafePaths.logPath(local, held).real();
+          Path real = SafePaths.logPath(links.local(entry), held).real();
           BasicFileAttributes attributes = Files.readAttributes(real, BasicFileAttributes.class);
           if (attributes.isRegularFile()) {
             found.add(
@@ -281,37 +281,13 @@ public record RotatedSet(
     return found;
   }
 
-  /**
-   * Checks an entry's link; call it directly before each read of the entry and read the path
-   * returned.
-   *
-   * @return the entry itself when it is the file given or no link, else where its link leads; null
-   *     when that is another computer or a device
-   */
-  private static Path local(Path entry, Path given, DeviceNames devices) throws IOException {
-    if (entry.equals(given)) {
-      return entry;
-    }
-    LinkHops.Reach reach = FolderLinks.reach(entry, devices);
-    return reach.kind() == LinkHops.Kind.LOCAL ? reach.path() : null;
-  }
-
-  /**
-   * Reads a member's head into the buffer, flipped; false when it cannot be read or its link leaves
-   * this computer.
-   */
-  private static boolean readHead(Path file, Path given, DeviceNames devices, ByteBuffer head) {
+  /** Reads a member's head into the buffer, flipped; false when it cannot be read. */
+  private static boolean readHead(Path file, MemberLinks links, ByteBuffer head) {
     head.clear();
-    try {
-      Path local = local(file, given, devices);
-      if (local == null) {
-        return false;
-      }
-      try (FileChannel channel = OsTraits.current().regularOpen().open(local)) {
-        while (head.hasRemaining()) {
-          if (channel.read(head, head.position()) < 0) {
-            break;
-          }
+    try (FileChannel channel = OsTraits.current().regularOpen().open(links.local(file))) {
+      while (head.hasRemaining()) {
+        if (channel.read(head, head.position()) < 0) {
+          break;
         }
       }
     } catch (IOException e) {

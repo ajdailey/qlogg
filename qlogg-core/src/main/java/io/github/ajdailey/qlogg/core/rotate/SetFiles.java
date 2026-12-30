@@ -6,11 +6,12 @@ import java.util.List;
 /**
  * The files of an open rotated set.
  *
+ * @param given the path the set was opened by, which a reopen of the set opens again
  * @param members the loaded members, oldest first, numbered as {@link RotatedIndex#memberOf}
  *     numbers them
  * @param leftOut the files of the series the set does not load, as the last listing found them
  */
-public record SetFiles(List<Loaded> members, List<LeftOut> leftOut) {
+public record SetFiles(Path given, List<Loaded> members, List<LeftOut> leftOut) {
   /**
    * One loaded member.
    *

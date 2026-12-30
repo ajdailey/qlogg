@@ -8,9 +8,10 @@ line index. Module overview: [qlogg-core](../README.md).
 `RotatedSet.discover(given, held, fallback, forced, ignoreCase)` lists the
 directory of `given` once, not recursively, stats each matching file and reads
 the first 64 KiB of each member. It blocks; call it on a worker.
-`RotatedSet.rescan(..., keep)` lists the series the same way but keeps an open
-set's encoding, so a newer file in another line feed width is left out rather
-than changing the set.
+`RotatedSet.rescan(links, ..., keep)` lists an open set's series again,
+keeping its `MemberLinks` ([Member links](#member-links)) and its encoding, so
+a newer file in another line feed width is left out rather than changing the
+set.
 
 `MemberNames` matches names. The base is `given` with its compression
 extension and rotation token removed; a token is `\d+([._-]\d+)*`.
@@ -28,9 +29,8 @@ is removed before one in front of the extension, so `my-app-1.0.log` opened
 alone has the base `my-app.log`.
 
 Members are regular files that pass `SafePaths.logPath`; a file that vanishes
-during the listing is skipped. A link to another computer is left out, checked
-at the listing and again before its head is read, unless it is `given`
-([File access](files-and-text.md#path-validation)). The base file need not exist: with only dated
+during the listing is skipped. A link to another computer is left out
+([Member links](#member-links)). The base file need not exist: with only dated
 files, the newest is last.
 
 - Order: the base file last; the others by modification time, oldest first;
@@ -46,10 +46,29 @@ files, the newest is last.
 | `OVER_CAP` | Members older than the newest `MAX_MEMBERS` (100) |
 | `ENCODING` | A member with bytes whose line feed differs in width or byte order from the set's (UTF-16 against a one-byte charset, UTF-16LE against BE). An empty member is kept |
 
+## Member links
+
+`MemberLinks` checks a member's link before each access by name, for the life
+of the set. One instance, made from the path the user opened, serves the set.
+
+- `local(file)` returns the path to use: the file itself, or where its link
+  leads. It throws for a link to another computer or a device
+  ([Path validation](files-and-text.md#path-validation)). It reads one
+  directory entry for a file in the set's folder that is no link.
+- Call `local` directly before the access and use the path it returns. `open`
+  and `openReopening` do both; a source from `openReopening` checks again
+  before each read.
+- The file the user opened (`given`) may lead anywhere, as a log opened alone.
+  This goes by name: a member renamed from it is checked under its new name.
+  `SetFiles.given` hands the path to a reopen of the set.
+- A refused member counts as one that cannot be read: a check reports
+  `MISSING`, a read throws `FileChangedException`, and the next listing leaves
+  it out ([Follow and roll-over](#follow-and-roll-over)).
+
 ## Member identity
 
 `MemberIdentity.read(file, indexedBytes)` records a member;
-`find(candidates)` returns `FOUND` with the one file that matches, `NONE`, or
+`find(candidates, links)` returns `FOUND` with the one file that matches, `NONE`, or
 `AMBIGUOUS`.
 
 - With a file key (Linux, macOS), a candidate with the same key matches.
@@ -127,9 +146,10 @@ need not exist.
   growing prefix of the current one. `stopIndexing` leaves later members
   unindexed.
 - The timestamp format is detected from the newest member with bytes.
-- `files()` returns a `SetFiles`: the loaded members in stream order, each with
-  its current name, size and modification time from the last listing, and its
-  head digest at open, then the left-out files. It reads no file.
+- `files()` returns a `SetFiles`: the path the set was opened by, the loaded
+  members in stream order, each with its current name, size and modification
+  time from the last listing, and its head digest at open, then the left-out
+  files. It reads no file.
 - `memberBases(closing)` counts the lines of every member but the last as the
   index will, an added LF included, and returns each member's first line. It
   reads those members, so an owner can place line-numbered state before
@@ -170,9 +190,9 @@ match several files.
 - Copy in progress: an unmatched file listed before the last member whose
   bytes are the start of the last member's, while the last member has not
   truncated.
-- Anything else covers a member gone, compressed or past the cap, a member
-  before the last grown or shrunk, the order changed, and the last member
-  rewritten.
+- Anything else covers a member gone, refused by `MemberLinks`, compressed or
+  past the cap, a member before the last grown or shrunk, the order changed,
+  and the last member rewritten.
 
 `MISSING` and `ROLLED` wait until two rescans in a row agree: a listing taken
 while a writer renames the series can miss a member.

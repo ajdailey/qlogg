@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.core.index.IndexProgress;
 import io.github.ajdailey.qlogg.core.index.IndexSettings;
 import io.github.ajdailey.qlogg.core.index.Indexer;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.Member;
 import io.github.ajdailey.qlogg.core.rotate.RotatedSet;
@@ -56,6 +57,7 @@ class RollOverTest {
   private MemoryBudget budget;
   private DocumentServices services;
   private Path base;
+  private MemberLinks links;
   private RotatedSet set;
 
   @BeforeEach
@@ -203,12 +205,13 @@ class RollOverTest {
   private void openSet(String header) throws Exception {
     write("app.log.1", header + rows("app.log.1", 3), 2);
     write("app.log", header, 1);
-    set = RotatedSet.discover(base, null, StandardCharsets.ISO_8859_1, null, false);
+    links = MemberLinks.of(base, null);
+    set = RotatedSet.discover(links, null, StandardCharsets.ISO_8859_1, null, false);
     for (int i = 0; i < set.members().size(); i++) {
       Member found = set.members().get(i);
       SetMember member =
           SetMember.open(
-              found.path(), found.encoding().bomLength(), set.encoding(), services, false);
+              found.path(), found.encoding().bomLength(), set.encoding(), services, links, false);
       members.add(member);
       if (i < set.members().size() - 1) {
         member.limit(member.file().size());
@@ -222,7 +225,7 @@ class RollOverTest {
     RollOver planner =
         new RollOver(
             set.encoding(),
-            null,
+            links,
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
@@ -231,7 +234,7 @@ class RollOverTest {
             },
             fileKeys);
     RotatedSet now =
-        RotatedSet.rescan(base, null, StandardCharsets.ISO_8859_1, null, false, set.detection());
+        RotatedSet.rescan(links, null, StandardCharsets.ISO_8859_1, null, false, set.detection());
     return planner.plan(members, members.size(), now);
   }
 

@@ -122,6 +122,8 @@ the path.
   key (without one, the creation time), the head digest, and the tail digest
   `FileCheck.record` passes to `expect`. The read runs on that verified
   channel, so old offsets never read a new file.
+- A rotated set's member is checked first by `MemberLinks`
+  ([Member links](rotated-sets.md#member-links)); a refusal reads as a mismatch.
 - A mismatch throws `FileChangedException` and sets `changed()`; a missing
   file throws `NoSuchFileException`. A failed read takes the normal error path
   of its caller.

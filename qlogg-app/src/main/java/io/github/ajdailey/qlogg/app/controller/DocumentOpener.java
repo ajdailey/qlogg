@@ -685,7 +685,12 @@ final class DocumentOpener {
     Path key = rotated ? RotatedTabs.base(path, ignoreCase) : path;
     PositionStore.Entry entry;
     try {
-      entry = config.positions().get(SafePaths.logPath(key, services.heldLock()).given());
+      // A set's base file is named only: MemberLinks checks its link before anything reads it.
+      Path named =
+          rotated
+              ? key.toAbsolutePath().normalize()
+              : SafePaths.logPath(key, services.heldLock()).given();
+      entry = config.positions().get(named);
     } catch (IOException e) {
       entry = PositionStore.Entry.NONE;
     }

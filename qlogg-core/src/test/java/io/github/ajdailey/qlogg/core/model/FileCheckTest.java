@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.ajdailey.qlogg.core.io.ByteSource;
 import io.github.ajdailey.qlogg.core.io.FileByteSource;
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.io.ReopeningByteSource;
 import io.github.ajdailey.qlogg.core.rotate.MemberIdentity;
 import java.io.IOException;
@@ -50,7 +51,8 @@ class FileCheckTest {
       check.record(file, end);
       assertEquals(before, check.identity());
       assertEquals(
-          MemberIdentity.Outcome.FOUND, check.identity().byContent().find(List.of(copy)).outcome());
+          MemberIdentity.Outcome.FOUND,
+          check.identity().byContent().find(List.of(copy), MemberLinks.of(file, null)).outcome());
     }
   }
 
@@ -115,7 +117,8 @@ class FileCheckTest {
       assertTrue(reopening.changed());
       assertEquals(before, check.identity());
       assertEquals(
-          MemberIdentity.Outcome.FOUND, check.identity().byContent().find(List.of(copy)).outcome());
+          MemberIdentity.Outcome.FOUND,
+          check.identity().byContent().find(List.of(copy), MemberLinks.of(file, null)).outcome());
     }
   }
 
@@ -184,7 +187,8 @@ class FileCheckTest {
       assertTrue(Files.size(file) > text.length());
       assertEquals(before, check.identity());
       assertEquals(
-          MemberIdentity.Outcome.FOUND, check.identity().byContent().find(List.of(copy)).outcome());
+          MemberIdentity.Outcome.FOUND,
+          check.identity().byContent().find(List.of(copy), MemberLinks.of(file, null)).outcome());
     }
   }
 }

@@ -2,7 +2,7 @@ package io.github.ajdailey.qlogg.core.model;
 
 import io.github.ajdailey.qlogg.core.index.LineIndex;
 import io.github.ajdailey.qlogg.core.io.FileByteSource;
-import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.Member;
 import io.github.ajdailey.qlogg.core.rotate.MemberIdentity;
@@ -64,7 +64,7 @@ final class RollOver {
   record Plan(Kind kind, List<Path> paths, List<Member> joins, boolean waiting, LineMap map) {}
 
   private final TextEncoding encoding;
-  private final SafePaths.HeldLock held;
+  private final MemberLinks links;
   private final BooleanSupplier closing;
   private final Map<Path, long[]> copies = new HashMap<Path, long[]>();
   private final boolean fileKeys;
@@ -73,26 +73,25 @@ final class RollOver {
    * Creates the planner for one set.
    *
    * @param encoding the set's encoding
-   * @param held the instance lock, or null
+   * @param links the set's link check
    * @param closing true once the set closes, which ends a line count
    */
-  RollOver(TextEncoding encoding, SafePaths.HeldLock held, BooleanSupplier closing) {
-    this(encoding, held, closing, true);
+  RollOver(TextEncoding encoding, MemberLinks links, BooleanSupplier closing) {
+    this(encoding, links, closing, true);
   }
 
   /**
    * Creates the planner for one set.
    *
    * @param encoding the set's encoding
-   * @param held the instance lock, or null
+   * @param links the set's link check
    * @param closing true once the set closes, which ends a line count
    * @param fileKeys false to match members by content alone, with creation times that decide
    *     nothing, as on Windows after NTFS tunneling
    */
-  RollOver(
-      TextEncoding encoding, SafePaths.HeldLock held, BooleanSupplier closing, boolean fileKeys) {
+  RollOver(TextEncoding encoding, MemberLinks links, BooleanSupplier closing, boolean fileKeys) {
     this.encoding = encoding;
-    this.held = held;
+    this.links = links;
     this.closing = closing;
     this.fileKeys = fileKeys;
   }
@@ -202,7 +201,7 @@ final class RollOver {
   private int locate(SetMember member, List<Path> paths, boolean[] claimed) {
     MemberIdentity identity = identity(member);
     if (identity != null) {
-      MemberIdentity.Match match = identity.find(unclaimed(paths, claimed));
+      MemberIdentity.Match match = identity.find(unclaimed(paths, claimed), links);
       if (match.outcome() == MemberIdentity.Outcome.FOUND) {
         return paths.indexOf(match.path());
       }
@@ -223,7 +222,7 @@ final class RollOver {
     if (identity == null) {
       return -1;
     }
-    MemberIdentity.Match match = identity.byContent().find(unclaimed(paths, claimed));
+    MemberIdentity.Match match = identity.byContent().find(unclaimed(paths, claimed), links);
     return match.outcome() == MemberIdentity.Outcome.FOUND ? paths.indexOf(match.path()) : -1;
   }
 
@@ -242,7 +241,7 @@ final class RollOver {
         longer.add(found.get(j).path());
       }
     }
-    MemberIdentity.Match match = identity.find(longer);
+    MemberIdentity.Match match = identity.find(longer, links);
     if (match.outcome() != MemberIdentity.Outcome.FOUND) {
       return -1;
     }
@@ -259,7 +258,8 @@ final class RollOver {
     MemberIdentity identity = identity(member);
     return identity != null
         && identity.fileKey() != null
-        && identity.byContent().find(List.of(file)).outcome() != MemberIdentity.Outcome.FOUND;
+        && identity.byContent().find(List.of(file), links).outcome()
+            != MemberIdentity.Outcome.FOUND;
   }
 
   /** The member's recorded identity; without file keys, its content alone. */
@@ -318,7 +318,7 @@ final class RollOver {
   }
 
   private long digest(Path path, int length) throws IOException {
-    try (FileByteSource file = FileByteSource.open(path, held)) {
+    try (FileByteSource file = links.open(path)) {
       ByteBuffer bytes = ByteBuffer.allocate(length);
       while (bytes.hasRemaining() && file.read(bytes.position(), bytes) >= 0) {
         // Positional reads until full or at the end.
@@ -384,7 +384,7 @@ final class RollOver {
     int unit = encoding.unitWidth();
     long end = file.size() / unit * unit;
     boolean open;
-    try (FileByteSource source = FileByteSource.open(file.path(), held)) {
+    try (FileByteSource source = links.open(file.path())) {
       LineCounter.Counted counted =
           LineCounter.count(source, file.path(), from, end, encoding, closing);
       complete += counted.complete();

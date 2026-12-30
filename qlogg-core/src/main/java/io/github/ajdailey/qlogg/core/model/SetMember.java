@@ -7,10 +7,12 @@ import io.github.ajdailey.qlogg.core.io.BlockCache;
 import io.github.ajdailey.qlogg.core.io.ByteSource;
 import io.github.ajdailey.qlogg.core.io.FileByteSource;
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.io.ReopeningByteSource;
-import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.rotate.MemberIdentity;
 import io.github.ajdailey.qlogg.core.text.TextEncoding;
+import io.github.ajdailey.qlogg.core.watch.ChangeDetector;
+import io.github.ajdailey.qlogg.core.watch.FileChange;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -21,12 +23,14 @@ import java.nio.file.attribute.BasicFileAttributes;
  * One file of a {@link RotatedContent} set: its current name, the open file, the line index over it
  * and the digests a check and a rescan compare. As a {@link ByteSource} it reads the open file
  * under the member's current name, up to its limit, and {@link #repoint} moves it to another open
- * file of the same content after a roll-over renamed or copied it. Thread-safe; the owner
- * serializes {@link #repoint}, {@link #limit} and {@link #rename} with indexing.
+ * file of the same content after a roll-over renamed or copied it. Every access by name goes
+ * through the set's {@link MemberLinks}. Thread-safe; the owner serializes {@link #repoint}, {@link
+ * #limit} and {@link #rename} with indexing.
  */
 final class SetMember implements ByteSource {
   private final int bomLength;
   private final GrowableLineIndex index;
+  private final MemberLinks links;
   private volatile Path path;
   private volatile ByteSource file;
   private volatile FileCheck check;
@@ -35,6 +39,7 @@ final class SetMember implements ByteSource {
   private SetMember(
       Path path,
       ByteSource file,
+      MemberLinks links,
       int bomLength,
       TextEncoding set,
       MemoryBudget budget,
@@ -42,6 +47,7 @@ final class SetMember implements ByteSource {
       throws IndexCapacityException {
     this.path = path;
     this.file = file;
+    this.links = links;
     this.check = new FileCheck(file);
     this.bomLength = bomLength;
     TextEncoding own = new TextEncoding(set.charset(), set.unitWidth(), set.order(), bomLength);
@@ -55,18 +61,24 @@ final class SetMember implements ByteSource {
    * @param bomLength its byte order mark length
    * @param set the set's encoding
    * @param services shared services
+   * @param links the set's link check
    * @param keepClosed true to open the file only for each read
    * @return the member; the caller closes it
    * @throws IOException when the file cannot be opened or the index share refuses an empty index
    */
   static SetMember open(
-      Path path, int bomLength, TextEncoding set, DocumentServices services, boolean keepClosed)
+      Path path,
+      int bomLength,
+      TextEncoding set,
+      DocumentServices services,
+      MemberLinks links,
+      boolean keepClosed)
       throws IOException {
-    ByteSource file = openFile(path, services.heldLock(), keepClosed);
+    ByteSource file = openFile(path, links, keepClosed);
     boolean opened = false;
     try {
       SetMember member =
-          new SetMember(path, file, bomLength, set, services.budget(), services.cache());
+          new SetMember(path, file, links, bomLength, set, services.budget(), services.cache());
       opened = true;
       return member;
     } finally {
@@ -80,22 +92,13 @@ final class SetMember implements ByteSource {
    * Opens a file as a member reads it.
    *
    * @param path the file
-   * @param held the instance lock, or null
+   * @param links the set's link check
    * @param keepClosed true for a {@link ReopeningByteSource}
    * @return the open file; the caller closes it
    * @throws IOException when the path is rejected or the file cannot be opened
    */
-  static ByteSource openFile(Path path, SafePaths.HeldLock held, boolean keepClosed)
-      throws IOException {
-    FileByteSource opened = FileByteSource.open(path, held);
-    if (!keepClosed) {
-      return opened;
-    }
-    try {
-      return ReopeningByteSource.of(opened);
-    } finally {
-      opened.close();
-    }
+  static ByteSource openFile(Path path, MemberLinks links, boolean keepClosed) throws IOException {
+    return keepClosed ? links.openReopening(path) : links.open(path);
   }
 
   /** Returns the member's current name. */
@@ -138,8 +141,21 @@ final class SetMember implements ByteSource {
     return file;
   }
 
-  FileCheck check() {
-    return check;
+  /**
+   * Classifies the file at the member's name as {@link FileCheck#classify} does. Blocking.
+   *
+   * @param covered the indexed bytes, or the end an indexing pass in progress covers
+   * @return the observation; {@code MISSING} for a name the link check refuses
+   * @throws IOException when the attributes or a digest cannot be read
+   */
+  ChangeDetector.Observation classify(long covered) throws IOException {
+    Path local;
+    try {
+      local = links.local(path);
+    } catch (IOException e) {
+      return new ChangeDetector.Observation(FileChange.MISSING, -1, -1);
+    }
+    return check.classify(local, covered);
   }
 
   long limit() {
@@ -175,7 +191,7 @@ final class SetMember implements ByteSource {
   ByteSource repoint(Path next, ByteSource opened) {
     ByteSource previous = file;
     FileCheck fresh = new FileCheck(opened);
-    fresh.record(next, index.snapshot().indexedBytes());
+    record(fresh, next);
     path = next;
     file = opened;
     check = fresh;
@@ -184,7 +200,15 @@ final class SetMember implements ByteSource {
 
   /** Records the digests at the indexed end, after an indexing pass. */
   void record() {
-    check.record(path, index.snapshot().indexedBytes());
+    record(check, path);
+  }
+
+  private void record(FileCheck into, Path name) {
+    try {
+      into.record(links.local(name), index.snapshot().indexedBytes());
+    } catch (IOException e) {
+      // The previous record stays.
+    }
   }
 
   /**
@@ -200,7 +224,8 @@ final class SetMember implements ByteSource {
       return false;
     }
     try {
-      return key.equals(Files.readAttributes(other, BasicFileAttributes.class).fileKey());
+      return key.equals(
+          Files.readAttributes(links.local(other), BasicFileAttributes.class).fileKey());
     } catch (IOException e) {
       return false;
     }

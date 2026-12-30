@@ -19,6 +19,7 @@ import io.github.ajdailey.qlogg.core.index.Indexer;
 import io.github.ajdailey.qlogg.core.index.LineIndex;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
 import io.github.ajdailey.qlogg.core.io.ByteSource;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.LeftOut;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.RotatedSet;
@@ -152,7 +153,8 @@ class RotatedContentTest {
   }
 
   private RotatedContent open(Path given, boolean keepClosed) throws IOException {
-    return RotatedContent.open(given, null, services, true, keepClosed, false);
+    return RotatedContent.open(
+        MemberLinks.of(given, null), null, services, true, keepClosed, false);
   }
 
   private LogDocument watched(RotatedContent content, Events events) throws Exception {
@@ -436,7 +438,8 @@ class RotatedContentTest {
       assertTrue(events.firstIndex.await(BOUND.toMillis(), TimeUnit.MILLISECONDS));
       String head = Files.readString(active, StandardCharsets.US_ASCII);
       Path copy = dir.resolve("app.log.0");
-      RollOver planner = new RollOver(content.detection().encoding(), null, never());
+      RollOver planner =
+          new RollOver(content.detection().encoding(), MemberLinks.of(active, null), never());
       List<SetMember> members = ((SetBytes) content.bytes()).layout().members();
       for (int i = 1; i <= 3; i++) {
         Files.writeString(copy, head.substring(0, i * 5), StandardCharsets.US_ASCII);
@@ -452,7 +455,7 @@ class RotatedContentTest {
 
   private RotatedSet rescan(Path given) throws IOException {
     return RotatedSet.rescan(
-        given,
+        MemberLinks.of(given, null),
         null,
         StandardCharsets.ISO_8859_1,
         null,

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.text.DetectionReason;
 import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
 import java.io.File;
@@ -291,8 +292,12 @@ class RotatedSetTest {
           }
         };
     RotatedSet set =
-        RotatedSet.assemble(
-            dir.resolve("app.log"), null, StandardCharsets.UTF_8, null, false, null, devices);
+        RotatedSet.discover(
+            MemberLinks.of(dir.resolve("app.log"), null, devices),
+            null,
+            StandardCharsets.UTF_8,
+            null,
+            false);
     assertTrue(Files.isSameFile(far, link), "the link was not retargeted");
     assertEquals(List.of("app.log"), names(set.members()));
   }

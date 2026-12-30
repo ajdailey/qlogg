@@ -7,7 +7,7 @@ import io.github.ajdailey.qlogg.core.index.IndexProgress;
 import io.github.ajdailey.qlogg.core.index.LineIndex;
 import io.github.ajdailey.qlogg.core.io.ByteSource;
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
-import io.github.ajdailey.qlogg.core.io.SafePaths;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.LeftOut;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.Member;
@@ -49,6 +49,7 @@ final class RotatedContent implements DocumentContent {
   private final ByteBuffer head;
   private final ColumnSchema columns;
   private final DocumentServices services;
+  private final MemberLinks links;
   private final boolean keepClosed;
   private final SetBytes bytes;
   private final SetFollow follow;
@@ -64,21 +65,24 @@ final class RotatedContent implements DocumentContent {
       ByteBuffer head,
       ColumnSchema columns,
       DocumentServices services,
+      MemberLinks links,
       boolean keepClosed,
       boolean ignoreCase,
       Charset forced)
       throws IOException {
     this.base = set.base();
-    this.realBase = SafePaths.logPath(base, services.heldLock()).real();
+    this.realBase = links.real(base);
     this.detection = set.detection();
     this.timeFormat = timeFormat;
     this.head = head.asReadOnlyBuffer();
     this.columns = columns;
     this.services = services;
+    this.links = links;
     this.keepClosed = keepClosed;
     this.bytes = bytes;
     this.follow =
-        new SetFollow(this, set, bytes, operations, services, forced, ignoreCase, keepClosed);
+        new SetFollow(
+            this, set, bytes, operations, services, links, forced, ignoreCase, keepClosed);
     this.totalBytes = bytes.size();
     publish();
   }
@@ -88,18 +92,18 @@ final class RotatedContent implements DocumentContent {
    * detects the column format and, when asked, the timestamp format from the newest member with
    * bytes. Blocking.
    *
-   * @param path any member's path, or the base path
+   * @param links the link check, made for any member's path or the base path
    * @param forcedEncoding the charset to use, or null to detect it
    * @param services shared services
    * @param detectTimeFormat false when the owner has a remembered format
    * @param keepClosed true to open each member only for each read
    * @param ignoreCase true where the file system compares names without regard to case
    * @return the content; the caller closes it
-   * @throws IOException when the path is rejected, the series has no readable member, a member
-   *     cannot be opened, or the line index share cannot hold an empty index per member
+   * @throws IOException when the series has no readable member, a member cannot be opened, or the
+   *     line index share cannot hold an empty index per member
    */
   static RotatedContent open(
-      Path path,
+      MemberLinks links,
       Charset forcedEncoding,
       DocumentServices services,
       boolean detectTimeFormat,
@@ -108,7 +112,7 @@ final class RotatedContent implements DocumentContent {
       throws IOException {
     RotatedSet set =
         RotatedSet.discover(
-            path, services.heldLock(), services.fallbackCharset(), forcedEncoding, ignoreCase);
+            links, services.heldLock(), services.fallbackCharset(), forcedEncoding, ignoreCase);
     if (set.members().isEmpty()) {
       throw new IOException(set.base() + " has no readable file in its rotation series");
     }
@@ -120,7 +124,12 @@ final class RotatedContent implements DocumentContent {
         Member member = set.members().get(i);
         SetMember open =
             SetMember.open(
-                member.path(), member.encoding().bomLength(), set.encoding(), services, keepClosed);
+                member.path(),
+                member.encoding().bomLength(),
+                set.encoding(),
+                services,
+                links,
+                keepClosed);
         members.add(open);
         if (i < set.members().size() - 1) {
           open.limit(open.file().size());
@@ -154,6 +163,7 @@ final class RotatedContent implements DocumentContent {
               head,
               columns,
               services,
+              links,
               keepClosed,
               ignoreCase,
               forcedEncoding);
@@ -205,7 +215,7 @@ final class RotatedContent implements DocumentContent {
               found == null ? identity.modifiedMillis() : found.modifiedMillis(),
               identity.headDigest()));
     }
-    return new SetFiles(loaded, follow.leftOut());
+    return new SetFiles(links.given(), loaded, follow.leftOut());
   }
 
   @Override

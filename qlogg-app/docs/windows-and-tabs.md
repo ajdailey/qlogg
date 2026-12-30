@@ -299,7 +299,8 @@ after Include Rotated Files. `DocumentOpener` then calls
 `APP.LOG.1` opens the set as `app.log`. A set's `path()` is its base path, so
 `find` matches a plain open of the active file, and a rotated open typed in
 another case, to the set's tab; a rotated open that finds the file shown alone
-turns that tab into the set.
+turns that tab into the set. A reopen of a set opens `SetFiles.given`, the path
+the set was opened by.
 
 `LineCarry` moves marks and comments into the reopened document on the worker:
 

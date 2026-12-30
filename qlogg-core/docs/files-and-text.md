@@ -39,8 +39,10 @@ Windows a read of a UNC path sends the user's credentials to its host.
 
 - Call `reach` directly before each read of a link's target, again when an
   earlier call checked it, and read the path it returns.
-- `FolderSearch` lists a link to another computer `NETWORK_LINK`; `RotatedSet`
-  leaves it out unless it is the file the user opened.
+- `FolderSearch` lists a link to another computer `NETWORK_LINK`.
+- A rotated set checks a member's link before each access, through
+  `MemberLinks`, and leaves out a link to another computer unless it is the file
+  the user opened ([Member links](rotated-sets.md#member-links)).
 - In a folder that is itself on the network, a link that stays on the folder's
   own share or `/net` host is `LOCAL`, and one to another is `NETWORK`.
 - A link target with a root but no drive (Windows, `\dir\x`) is on the link's

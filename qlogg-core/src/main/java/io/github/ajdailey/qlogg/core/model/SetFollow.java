@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.core.model;
 
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.LeftOut;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.Member;
@@ -40,6 +41,7 @@ final class SetFollow {
   private final SetBytes bytes;
   private final ContentOperations operations;
   private final DocumentServices services;
+  private final MemberLinks links;
   private final EncodingDetection detection;
   private final Charset forced;
   private final boolean ignoreCase;
@@ -67,6 +69,7 @@ final class SetFollow {
    * @param bytes the set's members and stream
    * @param operations the set's gate and indexing state
    * @param services shared services
+   * @param links the set's link check
    * @param forced the charset the user chose, or null
    * @param ignoreCase true where the file system compares names without regard to case
    * @param keepClosed true to open members only for each read
@@ -77,6 +80,7 @@ final class SetFollow {
       SetBytes bytes,
       ContentOperations operations,
       DocumentServices services,
+      MemberLinks links,
       Charset forced,
       boolean ignoreCase,
       boolean keepClosed) {
@@ -84,6 +88,7 @@ final class SetFollow {
     this.bytes = bytes;
     this.operations = operations;
     this.services = services;
+    this.links = links;
     this.detection = set.detection();
     this.forced = forced;
     this.ignoreCase = ignoreCase;
@@ -93,7 +98,7 @@ final class SetFollow {
     this.rollOver =
         new RollOver(
             detection.encoding(),
-            services.heldLock(),
+            links,
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
@@ -192,7 +197,7 @@ final class SetFollow {
     List<SetMember> members = layout.members();
     SetMember tail = layout.last();
     boolean rescan = rescanWanted || ++checks % RESCAN_CHECKS == 0 || directoryMoved();
-    ChangeDetector.Observation seen = tail.check().classify(tail.path(), covered(tail));
+    ChangeDetector.Observation seen = tail.classify(covered(tail));
     FileChange change = seen.change();
     rescan |= change != FileChange.UNCHANGED && change != FileChange.APPENDED;
     int before = members.size() - 2;
@@ -200,8 +205,7 @@ final class SetFollow {
         && members.get(before).index().snapshot().indexedBytes()
             == layout.rotated().memberEnd(before)) {
       SetMember prior = members.get(before);
-      rescan |=
-          prior.check().classify(prior.path(), prior.limit()).change() != FileChange.UNCHANGED;
+      rescan |= prior.classify(prior.limit()).change() != FileChange.UNCHANGED;
     }
     rescan |= foundOtherFiles(members);
     if (rescan && !rescanned()) {
@@ -229,12 +233,7 @@ final class SetFollow {
     rescanWanted = false;
     RotatedSet now =
         RotatedSet.rescan(
-            bytes.path(),
-            services.heldLock(),
-            services.fallbackCharset(),
-            forced,
-            ignoreCase,
-            detection);
+            links, services.heldLock(), services.fallbackCharset(), forced, ignoreCase, detection);
     leftOut = now.leftOut();
     listed = now.members();
     RollOver.Plan plan = rollOver.plan(bytes.layout().members(), content.indexedMembers(), now);
@@ -298,7 +297,7 @@ final class SetFollow {
       return false;
     }
     try {
-      bytes.follow(plan, services, keepClosed);
+      bytes.follow(plan, services, links, keepClosed);
       content.followed();
       return true;
     } finally {

@@ -10,6 +10,7 @@ import io.github.ajdailey.qlogg.core.index.IndexProgress;
 import io.github.ajdailey.qlogg.core.index.LineIndex;
 import io.github.ajdailey.qlogg.core.io.BlockCache;
 import io.github.ajdailey.qlogg.core.io.ByteSource;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.io.ReopeningByteSource;
 import io.github.ajdailey.qlogg.core.rotate.LineMap;
 import io.github.ajdailey.qlogg.core.rotate.SetFiles;
@@ -178,7 +179,12 @@ public final class LogDocument implements LineSource, Closeable {
       throws IOException {
     return new LogDocument(
         RotatedContent.open(
-            path, forcedEncoding, services, detectTimeFormat, keepClosed, ignoreCase),
+            MemberLinks.of(path, services.heldLock()),
+            forcedEncoding,
+            services,
+            detectTimeFormat,
+            keepClosed,
+            ignoreCase),
         services);
   }
 

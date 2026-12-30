@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.core.model;
 
 import io.github.ajdailey.qlogg.core.io.ByteSource;
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.rotate.Member;
 import io.github.ajdailey.qlogg.core.rotate.MemberIdentity;
 import io.github.ajdailey.qlogg.core.rotate.RotatedBytes;
@@ -82,11 +83,12 @@ final class SetBytes implements ByteSource {
    *
    * @param plan an {@code UNCHANGED} or {@code IN_PLACE} plan for these members
    * @param services shared services
+   * @param links the set's link check
    * @param keepClosed true to open members only for each read
    * @throws IOException when a file cannot be opened or does not hold a member's bytes; the members
    *     re-pointed before stay re-pointed
    */
-  void follow(RollOver.Plan plan, DocumentServices services, boolean keepClosed)
+  void follow(RollOver.Plan plan, DocumentServices services, MemberLinks links, boolean keepClosed)
       throws IOException {
     List<SetMember> members = new ArrayList<SetMember>(layout.members());
     for (int k = 0; k < members.size(); k++) {
@@ -95,25 +97,25 @@ final class SetBytes implements ByteSource {
       if (member.holds(next)) {
         member.rename(next);
       } else if (!next.equals(member.path()) || member.foundOtherFile()) {
-        SetMember.closeQuietly(member.repoint(next, reopen(member, next, services, keepClosed)));
+        SetMember.closeQuietly(member.repoint(next, reopen(member, next, links, keepClosed)));
       }
     }
     if (!plan.joins().isEmpty()) {
-      join(members, plan.joins(), services, keepClosed);
+      join(members, plan.joins(), services, links, keepClosed);
     }
   }
 
   /** Opens a member's file under its new name, verified to hold the member's indexed bytes. */
   private static ByteSource reopen(
-      SetMember member, Path next, DocumentServices services, boolean keepClosed)
-      throws IOException {
-    ByteSource opened = SetMember.openFile(next, services.heldLock(), keepClosed);
+      SetMember member, Path next, MemberLinks links, boolean keepClosed) throws IOException {
+    ByteSource opened = SetMember.openFile(next, links, keepClosed);
     MemberIdentity identity = member.memberIdentity();
     boolean same =
         identity == null
             || (identity.fileKey() != null
                 && identity.fileKey().equals(opened.identity().fileKey()))
-            || identity.byContent().find(List.of(next)).outcome() == MemberIdentity.Outcome.FOUND;
+            || identity.byContent().find(List.of(next), links).outcome()
+                == MemberIdentity.Outcome.FOUND;
     if (!same) {
       SetMember.closeQuietly(opened);
       throw new IOException(next + " no longer holds the member's bytes");
@@ -123,7 +125,11 @@ final class SetBytes implements ByteSource {
 
   /** Appends the joining files; every member before the new last keeps its current size. */
   private void join(
-      List<SetMember> members, List<Member> joins, DocumentServices services, boolean keepClosed)
+      List<SetMember> members,
+      List<Member> joins,
+      DocumentServices services,
+      MemberLinks links,
+      boolean keepClosed)
       throws IOException {
     List<SetMember> added = new ArrayList<SetMember>();
     List<SetMember> limited = new ArrayList<SetMember>();
@@ -132,7 +138,7 @@ final class SetBytes implements ByteSource {
       for (Member file : joins) {
         added.add(
             SetMember.open(
-                file.path(), file.encoding().bomLength(), encoding, services, keepClosed));
+                file.path(), file.encoding().bomLength(), encoding, services, links, keepClosed));
       }
       members.addAll(added);
       for (int i = 0; i < members.size() - 1; i++) {

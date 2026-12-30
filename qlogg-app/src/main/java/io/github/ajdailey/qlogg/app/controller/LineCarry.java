@@ -39,8 +39,8 @@ final class LineCarry {
   private LineCarry() {}
 
   /**
-   * Returns the path a reopen opens: the document's path, or a set's newest file when Include
-   * Rotated Files turns it back into one file.
+   * Returns the path a reopen opens: the document's path, the path a set was opened by, or a set's
+   * newest file when Include Rotated Files turns it back into one file.
    *
    * @param document the tab's document
    * @param toggled true when the reopen changes between one file and a set
@@ -48,8 +48,11 @@ final class LineCarry {
    */
   static Path reopenPath(LogDocument document, boolean toggled) {
     SetFiles files = document.files();
-    if (!toggled || files == null || files.members().isEmpty()) {
+    if (files == null) {
       return document.path();
+    }
+    if (!toggled || files.members().isEmpty()) {
+      return files.given();
     }
     return files.members().get(files.members().size() - 1).path();
   }

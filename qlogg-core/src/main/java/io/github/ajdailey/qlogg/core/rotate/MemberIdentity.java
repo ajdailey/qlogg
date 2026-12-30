@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.core.rotate;
 
 import io.github.ajdailey.qlogg.core.io.FileIdentity;
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -86,22 +87,22 @@ public record MemberIdentity(
   }
 
   /**
-   * Finds the member among files. A file that cannot be read does not match. Blocks; reads at most
-   * two digests' worth per file.
+   * Finds the member among files. A file that cannot be read, or that the link check refuses, does
+   * not match. Blocks; reads at most two digests' worth per file.
    *
    * @param candidates the files to compare, in any order
+   * @param links the set's link check, called before each file is read
    * @return the match
    */
-  public Match find(List<Path> candidates) {
+  public Match find(List<Path> candidates, MemberLinks links) {
     List<Path> matched = new ArrayList<Path>();
     List<Long> created = new ArrayList<Long>();
     for (Path candidate : candidates) {
       try {
-        BasicFileAttributes attributes = Files.readAttributes(candidate, BasicFileAttributes.class);
+        Path local = links.local(candidate);
+        BasicFileAttributes attributes = Files.readAttributes(local, BasicFileAttributes.class);
         boolean same =
-            fileKey != null
-                ? Objects.equals(fileKey, attributes.fileKey())
-                : sameContent(candidate);
+            fileKey != null ? Objects.equals(fileKey, attributes.fileKey()) : sameContent(local);
         if (same) {
           matched.add(candidate);
           created.add(attributes.creationTime().toMillis());

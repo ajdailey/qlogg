@@ -193,6 +193,21 @@ class RotatedSetTest {
     assertEquals("mock note", alone.markComment(1));
   }
 
+  /** Regression: a reopen opened the active file's name instead. */
+  @Test
+  void aReopenOfASetOpensTheFileTheUserOpened() throws Exception {
+    Path active = series();
+    Path opened = active.resolveSibling("app.log.1");
+    DocumentController set = openSet(opened, "app.log +2");
+    assertEquals(active, set.document().path());
+    assertEquals(opened, LineCarry.reopenPath(set.document(), false));
+    assertEquals(active, LineCarry.reopenPath(set.document(), true));
+    fixture.application.reload(set);
+    DocumentController again = replacement(set);
+    assertEquals(active, again.document().path());
+    assertEquals(opened, LineCarry.reopenPath(again.document(), false));
+  }
+
   @Test
   void aRollOverRenumbersLinesAndCarriesMarks() throws Exception {
     Path base = series();

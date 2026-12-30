@@ -16,7 +16,9 @@ import java.util.zip.CRC32C;
  * reading: its file key (without one, its creation time), its head digest and the tail digest given
  * to {@link #expect}. The verified channel stays open for the read, so a read returns that file's
  * bytes or fails. A file that fails the comparison throws {@link FileChangedException} and sets
- * {@link #changed}; a missing file throws {@link java.nio.file.NoSuchFileException}.
+ * {@link #changed}; a missing file throws {@link java.nio.file.NoSuchFileException}. A rotated
+ * member's source calls {@link MemberLinks#local} before each access and reports a refusal as
+ * another file.
  */
 public final class ReopeningByteSource implements ByteSource {
   /**
@@ -35,15 +37,18 @@ public final class ReopeningByteSource implements ByteSource {
   private final Path real;
   private final FileIdentity identity;
   private final SafePaths.HeldLock held;
+  private final MemberLinks links;
   private volatile Expected expected;
   private volatile boolean changed;
   private volatile boolean closed;
 
-  private ReopeningByteSource(Path path, FileIdentity identity, SafePaths.HeldLock held) {
+  private ReopeningByteSource(
+      Path path, FileIdentity identity, SafePaths.HeldLock held, MemberLinks links) {
     this.path = path;
     this.real = identity.realPath();
     this.identity = identity;
     this.held = held;
+    this.links = links;
     this.expected =
         new Expected(
             (int) Math.min(identity.size(), FileIdentity.HEAD_BYTES),
@@ -61,7 +66,18 @@ public final class ReopeningByteSource implements ByteSource {
    * @return the source; the caller closes it
    */
   public static ReopeningByteSource of(FileByteSource opened) {
-    return new ReopeningByteSource(opened.path(), opened.identity(), opened.heldLock());
+    return of(opened, null);
+  }
+
+  /**
+   * Creates a source as {@link #of(FileByteSource)} whose accesses are checked first.
+   *
+   * @param opened the open source
+   * @param links the check, or null for none
+   * @return the source; the caller closes it
+   */
+  static ReopeningByteSource of(FileByteSource opened, MemberLinks links) {
+    return new ReopeningByteSource(opened.path(), opened.identity(), opened.heldLock(), links);
   }
 
   @Override
@@ -76,7 +92,7 @@ public final class ReopeningByteSource implements ByteSource {
   @Override
   public long size() throws IOException {
     checkOpen();
-    return Files.size(real);
+    return Files.size(checked());
   }
 
   @Override
@@ -125,8 +141,25 @@ public final class ReopeningByteSource implements ByteSource {
     }
   }
 
+  /** Returns the real path after the link check. */
+  private Path checked() throws IOException {
+    if (links == null) {
+      return real;
+    }
+    Path local;
+    try {
+      local = links.local(real);
+    } catch (IOException e) {
+      throw changedFile();
+    }
+    if (!local.equals(real)) {
+      throw changedFile();
+    }
+    return local;
+  }
+
   private FileChannel verifiedChannel() throws IOException {
-    if (!real.equals(SafePaths.logFile(real, held))) {
+    if (!real.equals(SafePaths.logFile(checked(), held))) {
       throw changedFile();
     }
     FileChannel channel = OsTraits.current().regularOpen().open(real);

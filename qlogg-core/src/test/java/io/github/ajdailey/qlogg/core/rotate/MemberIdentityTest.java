@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.core.io.MemberLinks;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -28,7 +29,7 @@ class MemberIdentityTest {
     MemberIdentity identity = MemberIdentity.read(active, 100);
     assumeTrue(identity.fileKey() != null, "no file key on this platform");
     rotate();
-    MemberIdentity.Match match = identity.find(members());
+    MemberIdentity.Match match = identity.find(members(), links());
     assertEquals(MemberIdentity.Outcome.FOUND, match.outcome());
     assertEquals(dir.resolve("app.log.1"), match.path());
   }
@@ -52,9 +53,9 @@ class MemberIdentityTest {
     byte[] rewritten = text('a', 10_000);
     rewritten[9_000] = 'z';
     write("app.log", rewritten);
-    assertEquals(MemberIdentity.Outcome.NONE, identity.find(members()).outcome());
+    assertEquals(MemberIdentity.Outcome.NONE, identity.find(members(), links()).outcome());
     write("app.log", text('a', 9_999));
-    assertEquals(MemberIdentity.Outcome.NONE, identity.find(members()).outcome());
+    assertEquals(MemberIdentity.Outcome.NONE, identity.find(members(), links()).outcome());
   }
 
   @Test
@@ -66,7 +67,7 @@ class MemberIdentityTest {
     MemberIdentity read = MemberIdentity.read(dir.resolve("app.log.1"), 500);
     MemberIdentity unknownCreation =
         new MemberIdentity(null, -1, 500, read.headDigest(), read.tailDigest());
-    MemberIdentity.Match match = unknownCreation.find(members());
+    MemberIdentity.Match match = unknownCreation.find(members(), links());
     assertEquals(MemberIdentity.Outcome.AMBIGUOUS, match.outcome());
     assertNull(match.path());
     long created2 =
@@ -87,7 +88,7 @@ class MemberIdentityTest {
     MemberIdentity empty = withoutKey(MemberIdentity.read(dir.resolve("app.log"), 0));
     MemberIdentity creation =
         new MemberIdentity(null, -1, 0, empty.headDigest(), empty.tailDigest());
-    assertEquals(MemberIdentity.Outcome.AMBIGUOUS, creation.find(members()).outcome());
+    assertEquals(MemberIdentity.Outcome.AMBIGUOUS, creation.find(members(), links()).outcome());
   }
 
   /**
@@ -101,6 +102,10 @@ class MemberIdentityTest {
     write("app.log", new byte[0]);
   }
 
+  private MemberLinks links() throws IOException {
+    return MemberLinks.of(dir.resolve("app.log"), null);
+  }
+
   private List<Path> members() throws IOException {
     List<Path> paths = new ArrayList<Path>();
     for (Member member :
@@ -112,7 +117,7 @@ class MemberIdentityTest {
   }
 
   private void assertFound(MemberIdentity identity, String name) throws IOException {
-    MemberIdentity.Match match = identity.find(members());
+    MemberIdentity.Match match = identity.find(members(), links());
     assertEquals(MemberIdentity.Outcome.FOUND, match.outcome(), name);
     assertEquals(dir.resolve(name), match.path());
   }
