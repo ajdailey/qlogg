@@ -9,6 +9,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -159,16 +160,31 @@ final class Flock {
     }
   }
 
+  /** Reports whether the path's text, which the C call passes, is the path's own bytes. */
+  private static boolean named(Path file) {
+    try {
+      return file.getFileSystem().getPath(file.toString()).equals(file);
+    } catch (InvalidPathException e) {
+      return false;
+    }
+  }
+
   /**
    * Opens a file, creating it owner-only, and takes an exclusive {@code flock} without waiting. The
    * descriptor is close-on-exec, so no child process keeps the lock after this one dies. A symbolic
-   * link at the path is not followed: the open fails with {@code ELOOP}.
+   * link at the path is not followed: the open fails with {@code ELOOP}. The call passes the path's
+   * text, so a path whose bytes are not valid in the path encoding is refused: its text names
+   * another file.
    *
    * @param file the file
    * @return the descriptor, holding the lock, or {@link #HELD}
-   * @throws IOException when a call fails, or the path is a symbolic link
+   * @throws IOException when a call fails, the path is a symbolic link, or its text does not name
+   *     it
    */
   int acquire(Path file) throws IOException {
+    if (!named(file)) {
+      throw new IOException("The text of " + file + " does not name the file");
+    }
     byte[] name = file.toString().getBytes(pathCharset);
     try {
       Object arena = ofConfined.invoke(null);

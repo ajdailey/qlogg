@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URI;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -28,6 +29,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
@@ -340,5 +342,26 @@ class ProcessLockTest {
         throw new IllegalCallerException("mock");
       }
     }
+  }
+
+  /** The byte 0xE9 decodes to U+FFFD, so both folders have the same text. */
+  @Test
+  @EnabledOnOs(OS.LINUX)
+  void aPathThatIsNotUtf8IsRefusedAndLocksNoOtherFile(@TempDir Path folder) throws IOException {
+    final Path latin1 = Path.of(URI.create(folder.toUri() + "r%E9glages"));
+    Path replacement = Path.of(URI.create(folder.toUri() + "r%EF%BF%BDglages"));
+    Files.createDirectory(latin1);
+    Files.createDirectory(replacement);
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                ProcessLock.tryAcquire(latin1.resolve("instance.lock"));
+              }
+            });
+    assertTrue(refused.getMessage().endsWith("does not name the file"), refused.getMessage());
+    assertFalse(Files.exists(replacement.resolve("instance.lock")));
   }
 }

@@ -82,7 +82,9 @@ the lock held.
 | Windows | `FileChannel.tryLock` | Opened with `NOFOLLOW_LINKS`, which the JDK refuses for a link. A lock belongs to its handle; no `java.lang.foreign` class loads |
 
 A symbolic link at the lock path throws `IOException` on every system, so a
-planted link never makes the lock create or lock the file it names.
+planted link never makes the lock create or lock the file it names. On Linux
+and macOS a path whose bytes are not valid in the path encoding also throws:
+`flock` gets the path's text, which names another file.
 
 A JDK that lacks a name, has a different signature or denies native access
 fails the link, and `tryAcquire` throws `IOException`. Do not fall back to
