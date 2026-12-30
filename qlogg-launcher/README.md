@@ -352,7 +352,9 @@ call sites.
 `LogFileHandler` writes each line with one unbuffered write, so a crash loses
 no line and a slow disk holds the thread that logs. It writes no lock file. The
 `logs` folder is created owner-only, and on POSIX the file `rw-------`. The
-file opens with `NOFOLLOW_LINKS`, so a symbolic link at its name fails the open.
+file opens through `RegularOpen.openAppend`: a symbolic link at its name fails
+the open, and so does any other file that is not regular, such as a FIFO,
+without blocking.
 
 From the command-line parse until the attach, `Launcher` holds the file's
 records (`LogConfigurator.holdForFile`): `FileRelayHandler` keeps each one,
@@ -367,7 +369,8 @@ not change stderr or Show Log.
 |---|---|
 | A write would take the file past 10 MiB | Moves the file to `<name>.1` and starts a new one |
 | The move fails | Reopens the file and keeps appending; the move is tried again once the file has grown another 10 MiB, or at the next start. The first failure after a successful move logs a WARN |
-| A write or open fails | Detaches the file and logs an ERROR |
+| A write fails, or the open at a roll | Detaches the file and logs an ERROR |
+| The open at the start fails | Logs a WARN; the launch continues without the file |
 
 ### Pruning
 

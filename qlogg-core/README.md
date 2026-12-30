@@ -76,8 +76,8 @@ Every operation on a document's file holds a `LogDocument` entry
   `SettingsLinks.open` and writes resolve through `SettingsLinks.resolve`, then
   `writeReplacingLink`, so a link swapped in after the check is refused on read
   and replaced on write.
-- Reads of a log or settings file open through `OsTraits.regularOpen()`, so a
-  FIFO swapped in after a type check is refused without blocking. `AtomicFiles.deleteIfExists` deletes a file another
+- Reads of a log, settings or endpoint file, and the debug log's append, open
+  through `OsTraits.regularOpen()`, so a FIFO is refused without blocking. `AtomicFiles.deleteIfExists` deletes a file another
   process may hold open on Windows.
 - Nothing is memory mapped.
 - A value that did not originate in QLogg's code passes `LogText.oneLine`
@@ -139,7 +139,7 @@ system's answers from `OsTraits.of(name)`.
 | `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see the next table |
 | `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
 | `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no other write, no group write unless the group has the user's name | as macOS | `SafePaths.settingsDirectory` (with the [parent walk](docs/files-and-text.md#settings-parent-folders)), `SettingsLinks` |
-| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open` |
+| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open` |
 | `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg`, else `~/.config/qlogg` | `SettingsLocation` per-user mode |
 | `launcherDirectory` | null | null | `<home>/bin` | `SettingsLocation` ([portable mode](../qlogg-app/docs/settings.md#settings-directory)) |
 | `macKeymap` | false | true | false | `Keymap.defaults()` |

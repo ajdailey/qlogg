@@ -44,12 +44,13 @@ name. `user.home` is not used, since a launcher or test can set it to any
 directory.
 
 The attributes are read before the content and again while the file is open,
-and must name the same file. Windows opens it without delete sharing, so it
-cannot be renamed while open; on POSIX the file key and `ctime` must match,
-and a rename sets `ctime`.
+and must name the same file. `RegularOpen.openNoFollowHeld` opens it, so a FIFO
+swapped in before the open is refused without blocking, and on Windows the file
+cannot be renamed while open. On POSIX the file key and `ctime` must match, and
+a rename sets `ctime`.
 
-`InstanceClient` waits on an untrusted endpoint, or one replaced while it is
-read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
+`InstanceClient` waits on an endpoint that is untrusted, cannot be opened or is
+replaced while it is read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
 replace the file during the read. A user name that does not resolve, a
 `USERPROFILE` that is not absolute, or a profile directory ACL that cannot be
 read throws `HandoffConfigurationException`: every attempt fails the same way,
@@ -95,7 +96,7 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
 | Connection | Limit | When full |
 |---|---|---|
 | Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
-| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | Further launches wait in the socket backlog |
+| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection takes the place of the oldest one that has not proved the token, which is closed. When every one has proved it, the new one waits for a place |
 | Not accepted | `BACKLOG` (128) | A connect fails; with no new primary the launch opens its own window |
 
 - A connection that does not prove the token never takes a slot.
@@ -103,8 +104,14 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
   (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
   enough for a launch or primary stalled by paging. A request is taken only
   once its `END` is read.
-- `RefusalLog` writes at most one WARN a minute for failed proofs, with the
-  count since the last one; the rest are DEBUG.
+- `RefusalLog` writes at most one WARN a minute for failed proofs and closed
+  connections, with the count of each since the last one; the rest are DEBUG.
+- `ConnectionLimits.admit` does not wait for the closed connection's thread:
+  `LineChannel.abort` fails that thread's wait, and the thread closes the
+  socket.
+- After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. `close`
+  or an interrupt ends the pause. It logs at most one WARN a minute, with the
+  count.
 
 Until `deliverTo` names the `Receiver`, an authenticated request stays on its
 open connection, unanswered. `deliverTo` does not block. The held requests go

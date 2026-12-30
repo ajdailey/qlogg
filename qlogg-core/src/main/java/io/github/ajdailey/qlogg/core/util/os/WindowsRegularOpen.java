@@ -1,12 +1,15 @@
 package io.github.ajdailey.qlogg.core.util.os;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 
 /**
  * Windows: a path in the file namespace opens no FIFO (named pipes live under {@code \\.\pipe\},
@@ -32,13 +35,49 @@ final class WindowsRegularOpen implements RegularOpen {
     return checkedOpen(file, LinkOption.NOFOLLOW_LINKS);
   }
 
-  private static FileChannel checkedOpen(Path file, LinkOption... links) throws IOException {
-    if (links.length > 0 && Files.isSymbolicLink(file)) {
+  /** Opens without delete sharing, so the file cannot be renamed or deleted while open. */
+  @Override
+  public FileChannel openNoFollowHeld(Path file) throws IOException {
+    return checkedOpen(file, LinkOption.NOFOLLOW_LINKS, ExtendedOpenOption.NOSHARE_DELETE);
+  }
+
+  @Override
+  public OutputStream openAppend(Path file) throws IOException {
+    refuseLink(file);
+    OutputStream out =
+        Files.newOutputStream(
+            file, StandardOpenOption.CREATE, StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS);
+    boolean regular = false;
+    try {
+      regular = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+      if (!regular) {
+        throw new IOException(file + " is not a regular file");
+      }
+      return out;
+    } finally {
+      if (!regular) {
+        out.close();
+      }
+    }
+  }
+
+  private static void refuseLink(Path file) throws IOException {
+    if (Files.isSymbolicLink(file)) {
       throw new IOException(file + " is a symbolic link");
     }
-    OpenOption[] options = new OpenOption[links.length + 1];
+  }
+
+  /** Opens for reading with extra options; {@code NOFOLLOW_LINKS} among them refuses a link. */
+  private static FileChannel checkedOpen(Path file, OpenOption... extra) throws IOException {
+    boolean noFollow = List.of(extra).contains(LinkOption.NOFOLLOW_LINKS);
+    if (noFollow) {
+      refuseLink(file);
+    }
+    LinkOption[] links =
+        noFollow ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS} : new LinkOption[0];
+    OpenOption[] options = new OpenOption[extra.length + 1];
     options[0] = StandardOpenOption.READ;
-    System.arraycopy(links, 0, options, 1, links.length);
+    System.arraycopy(extra, 0, options, 1, extra.length);
     FileChannel channel = FileChannel.open(file, options);
     boolean regular = false;
     try {

@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.core.util.os;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Array;
 import java.lang.reflect.Method;
@@ -13,13 +14,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
 
 /**
  * Linux and macOS: C {@code open} with {@code O_NONBLOCK}, which returns at once for a FIFO, then
  * the type of the open descriptor, read through its {@code /proc/self/fd} or {@code /dev/fd} entry.
- * A regular file is then opened as a {@link FileChannel} through that entry, so the channel reads
- * the file the type check saw, and the descriptor is closed.
+ * A regular file is then opened through that entry, so the channel or stream uses the file the type
+ * check saw, and the descriptor is closed.
  *
  * <p>The calls go through {@code java.lang.foreign}, a preview in Java 21, so every name is
  * resolved by reflection. Where linking fails (a JDK without the names, native access denied) or
@@ -38,13 +40,16 @@ final class PosixRegularOpen implements RegularOpen {
    * One system's constants.
    *
    * @param flags {@code O_RDONLY | O_NONBLOCK | O_CLOEXEC}
+   * @param append {@code O_WRONLY | O_APPEND}, added to {@code flags}
    * @param noFollow {@code O_NOFOLLOW}
    * @param descriptors the folder naming each open descriptor of this process
    */
-  record Constants(int flags, int noFollow, String descriptors) {
-    static final Constants LINUX = new Constants(0x800 | 0x80000, 0x20000, "/proc/self/fd");
-    static final Constants LINUX_ARM64 = new Constants(0x800 | 0x80000, 0x8000, "/proc/self/fd");
-    static final Constants MACOS = new Constants(0x4 | 0x1000000, 0x100, "/dev/fd");
+  record Constants(int flags, int append, int noFollow, String descriptors) {
+    static final Constants LINUX =
+        new Constants(0x800 | 0x80000, 0x1 | 0x400, 0x20000, "/proc/self/fd");
+    static final Constants LINUX_ARM64 =
+        new Constants(0x800 | 0x80000, 0x1 | 0x400, 0x8000, "/proc/self/fd");
+    static final Constants MACOS = new Constants(0x4 | 0x1000000, 0x1 | 0x8, 0x100, "/dev/fd");
   }
 
   /** Linux, linked at first use. */
@@ -110,28 +115,71 @@ final class PosixRegularOpen implements RegularOpen {
     return open(file, true);
   }
 
+  /** POSIX has no open that stops a rename or a delete. */
+  @Override
+  public FileChannel openNoFollowHeld(Path file) throws IOException {
+    return open(file, true);
+  }
+
+  /**
+   * Creates a missing file through Java, since C {@code open} takes the mode as a variadic argument
+   * and this class links the two-argument form; a file deleted before the open fails it.
+   */
+  @Override
+  public OutputStream openAppend(Path file) throws IOException {
+    if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+      Files.createFile(
+          file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    }
+    if (calls == null || !named(file)) {
+      return checkedAppend(file);
+    }
+    int descriptor = descriptor(file, constants.append(), true, AccessMode.WRITE);
+    try {
+      return Files.newOutputStream(entry(file, descriptor), StandardOpenOption.APPEND);
+    } finally {
+      calls.close(descriptor);
+    }
+  }
+
   private FileChannel open(Path file, boolean noFollow) throws IOException {
     if (calls == null || !named(file)) {
       return checkedOpen(file, noFollow);
     }
-    int descriptor = calls.open(file, noFollow ? constants.noFollow() : 0);
-    if (descriptor < 0) {
-      if (noFollow && Files.isSymbolicLink(file)) {
-        throw new IOException(file + " is a symbolic link");
-      }
-      // checkAccess names a missing or unreadable file; a file readable now was replaced.
-      file.getFileSystem().provider().checkAccess(file, AccessMode.READ);
-      throw new IOException(file + " cannot be opened");
-    }
+    int descriptor = descriptor(file, 0, noFollow, AccessMode.READ);
     try {
-      Path entry = Path.of(constants.descriptors(), Integer.toString(descriptor));
-      if (!Files.readAttributes(entry, BasicFileAttributes.class).isRegularFile()) {
-        throw new IOException(file + " is not a regular file");
-      }
-      return FileChannel.open(entry, StandardOpenOption.READ);
+      return FileChannel.open(entry(file, descriptor), StandardOpenOption.READ);
     } finally {
       calls.close(descriptor);
     }
+  }
+
+  /** Opens a descriptor through the C call; the caller closes it. */
+  private int descriptor(Path file, int flags, boolean noFollow, AccessMode access)
+      throws IOException {
+    int descriptor = calls.open(file, flags | (noFollow ? constants.noFollow() : 0));
+    if (descriptor >= 0) {
+      return descriptor;
+    }
+    if (noFollow && Files.isSymbolicLink(file)) {
+      throw new IOException(file + " is a symbolic link");
+    }
+    // checkAccess names a missing file or one without the access. A write open of a FIFO without a
+    // reader fails with ENXIO; any other file accessible now was replaced.
+    file.getFileSystem().provider().checkAccess(file, access);
+    if (!Files.isRegularFile(file)) {
+      throw new IOException(file + " is not a regular file");
+    }
+    throw new IOException(file + " cannot be opened");
+  }
+
+  /** Returns the entry of a descriptor open on a regular file. */
+  private Path entry(Path file, int descriptor) throws IOException {
+    Path entry = Path.of(constants.descriptors(), Integer.toString(descriptor));
+    if (!Files.readAttributes(entry, BasicFileAttributes.class).isRegularFile()) {
+      throw new IOException(file + " is not a regular file");
+    }
+    return entry;
   }
 
   /** Reports whether the path's text in UTF-8, which the C call passes, is the path's own bytes. */
@@ -156,13 +204,7 @@ final class PosixRegularOpen implements RegularOpen {
   private static FileChannel checkedOpen(Path file, boolean noFollow) throws IOException {
     LinkOption[] links =
         noFollow ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS} : new LinkOption[0];
-    BasicFileAttributes before = Files.readAttributes(file, BasicFileAttributes.class, links);
-    if (before.isSymbolicLink()) {
-      throw new IOException(file + " is a symbolic link");
-    }
-    if (!before.isRegularFile()) {
-      throw new IOException(file + " is not a regular file");
-    }
+    refuseIrregular(file, links);
     FileChannel channel =
         noFollow
             ? FileChannel.open(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
@@ -178,6 +220,33 @@ final class PosixRegularOpen implements RegularOpen {
       if (!regular) {
         channel.close();
       }
+    }
+  }
+
+  /** Checks the type before and after a plain append open, as {@link #checkedOpen}. */
+  private static OutputStream checkedAppend(Path file) throws IOException {
+    refuseIrregular(file, LinkOption.NOFOLLOW_LINKS);
+    OutputStream out =
+        Files.newOutputStream(file, StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS);
+    boolean regular = false;
+    try {
+      refuseIrregular(file, LinkOption.NOFOLLOW_LINKS);
+      regular = true;
+      return out;
+    } finally {
+      if (!regular) {
+        out.close();
+      }
+    }
+  }
+
+  private static void refuseIrregular(Path file, LinkOption... links) throws IOException {
+    BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class, links);
+    if (attributes.isSymbolicLink()) {
+      throw new IOException(file + " is a symbolic link");
+    }
+    if (!attributes.isRegularFile()) {
+      throw new IOException(file + " is not a regular file");
     }
   }
 
@@ -229,7 +298,7 @@ final class PosixRegularOpen implements RegularOpen {
       asByteBuffer = segment.getMethod("asByteBuffer");
     }
 
-    /** Opens a file read-only and non-blocking with extra flags; returns the descriptor, or -1. */
+    /** Opens a file non-blocking, read-only without extra flags; returns the descriptor, or -1. */
     int open(Path file, int extra) throws IOException {
       byte[] name = file.toString().getBytes(StandardCharsets.UTF_8);
       try {

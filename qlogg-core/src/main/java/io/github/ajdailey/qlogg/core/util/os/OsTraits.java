@@ -92,7 +92,7 @@ public interface OsTraits {
   FolderTrust folderTrust();
 
   /**
-   * Returns how a regular file is opened for reading without blocking on a FIFO.
+   * Returns how a regular file is opened for reading or append without blocking on a FIFO.
    *
    * @return {@link WindowsRegularOpen} on Windows, else {@link PosixRegularOpen}
    */

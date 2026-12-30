@@ -49,7 +49,7 @@ class InstanceServerInterruptTest {
   @Test
   void anInterruptedAcceptReturnsWithTheFlagSet() {
     Thread.currentThread().interrupt();
-    server.accept(workers);
+    server.accept(workers, server.listener());
     assertTrue(Thread.interrupted());
   }
 

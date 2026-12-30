@@ -1,5 +1,6 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -15,15 +16,16 @@ import java.util.concurrent.TimeUnit;
  * A non-blocking loopback socket read and written as ASCII lines, every operation bounded by a
  * deadline. A line longer than {@link Protocol#MAX_LINE} bytes, a byte outside printable ASCII,
  * more than {@code maxBytes} read in all, end of stream or the deadline ends the exchange with an
- * {@link IOException}. Used by one thread.
+ * {@link IOException}. Used by one thread, except {@link #abort}.
  */
-final class LineChannel implements AutoCloseable {
+final class LineChannel implements Closeable, ConnectionLimits.Connection {
   private final SocketChannel channel;
   private final Selector selector;
-  private long deadline;
+  private volatile long deadline;
   private final long maxBytes;
   private final ByteBuffer in = ByteBuffer.allocate(4096);
   private long read;
+  private volatile boolean aborted;
 
   private LineChannel(SocketChannel channel, long deadline, long maxBytes) throws IOException {
     this.channel = channel;
@@ -93,6 +95,16 @@ final class LineChannel implements AutoCloseable {
   }
 
   /**
+   * Fails the wait for the peer now and every later one with an {@link IOException}. The using
+   * thread then closes the channel. Callable from any thread; does not block.
+   */
+  @Override
+  public void abort() {
+    aborted = true;
+    selector.wakeup();
+  }
+
+  /**
    * Reads one line without its LF.
    *
    * @return the line
@@ -150,6 +162,9 @@ final class LineChannel implements AutoCloseable {
     SelectionKey key = channel.register(selector, operation);
     try {
       while (true) {
+        if (aborted) {
+          throw new IOException("Aborted");
+        }
         long left = by - System.nanoTime();
         if (left <= 0) {
           throw new IOException("Timed out");

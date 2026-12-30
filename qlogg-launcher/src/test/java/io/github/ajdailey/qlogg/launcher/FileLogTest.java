@@ -3,8 +3,10 @@ package io.github.ajdailey.qlogg.launcher;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.LogLevel;
 import io.github.ajdailey.qlogg.core.testkit.Poll;
@@ -21,11 +23,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
 import java.util.logging.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -264,6 +271,95 @@ class FileLogTest {
         Files.setAttribute(file, "dos:readonly", Boolean.FALSE);
       }
     }
+  }
+
+  /** Makes a FIFO, or skips where there is none. */
+  private static void fifo(Path fifo) throws Exception {
+    assumeTrue(fifo.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    try {
+      Process mkfifo = new ProcessBuilder("mkfifo", fifo.toString()).inheritIO().start();
+      assumeTrue(mkfifo.waitFor() == 0, "mkfifo failed");
+    } catch (IOException e) {
+      assumeTrue(false, "no mkfifo");
+    }
+  }
+
+  /**
+   * Runs a task on its own thread; an open that blocks on {@code fifo} fails the test and is
+   * released by a reader.
+   */
+  private static void runWithoutBlocking(Callable<Void> task, Path fifo) throws Exception {
+    FutureTask<Void> run = new FutureTask<Void>(task);
+    Thread thread = new Thread(run, "mock-log-writer");
+    thread.start();
+    try {
+      run.get(BOUND.toSeconds(), TimeUnit.SECONDS);
+    } finally {
+      if (!run.isDone()) {
+        Files.newInputStream(fifo).close();
+      }
+      thread.join();
+    }
+  }
+
+  @Test
+  void aFifoAtTheFilesNameFailsTheAttachWithoutBlocking() throws Exception {
+    final Path file = Files.createDirectories(temp.resolve("logs")).resolve("qlogg.log");
+    fifo(file);
+    log = new FileLog(temp);
+    ExecutionException failed =
+        assertThrows(
+            ExecutionException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                runWithoutBlocking(
+                    new Callable<Void>() {
+                      @Override
+                      public Void call() throws IOException {
+                        log.attach();
+                        return null;
+                      }
+                    },
+                    file);
+              }
+            });
+    assertEquals(file + " is not a regular file", failed.getCause().getMessage());
+    assertFalse(log.attached());
+  }
+
+  /**
+   * The roll cannot move the file, since a non-empty directory has the {@code .1} name, and its
+   * reopen then meets a FIFO.
+   */
+  @Test
+  void aFifoAtTheFilesNameAtARollDetachesTheFile() throws Exception {
+    Path blocker = Files.createDirectories(temp.resolve("logs").resolve("qlogg.log.1"));
+    Files.writeString(blocker.resolve("keep.txt"), "mock\n");
+    long mark = LogConfigurator.RECENT.appended();
+    log = new FileLog(temp, FileLog.FILE, 512);
+    log.attach();
+    LOG.debug("mock first line");
+    final Path file = temp.resolve("logs").resolve("qlogg.log");
+    Files.delete(file);
+    fifo(file);
+    runWithoutBlocking(
+        new Callable<Void>() {
+          @Override
+          public Void call() {
+            for (int i = 0; i < 20 && log.attached(); i++) {
+              LOG.debug("mock line before the failed reopen {}", i);
+            }
+            return null;
+          }
+        },
+        file);
+    assertFalse(log.attached());
+    boolean reported = false;
+    for (String line : LogConfigurator.RECENT.linesSince(mark)) {
+      reported |= line.contains(" ERROR ") && line.contains("is not a regular file");
+    }
+    assertTrue(reported);
   }
 
   /** Creates a file in the logs folder modified at the given time. */

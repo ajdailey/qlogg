@@ -1,9 +1,9 @@
 package io.github.ajdailey.qlogg.app.ipc;
 
-import com.sun.nio.file.ExtendedOpenOption;
 import io.github.ajdailey.qlogg.core.util.Streams;
 import io.github.ajdailey.qlogg.core.util.os.Accounts;
 import io.github.ajdailey.qlogg.core.util.os.EnvPaths;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
@@ -11,9 +11,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
@@ -31,8 +29,9 @@ import java.util.Set;
  * endpoint, but cannot create a file the user owns.
  *
  * <p>The attributes are read before the content and again while the file is open, and must name the
- * same file. On Windows the file is opened without delete sharing, so it cannot be renamed while
- * open; on POSIX the file key and {@code ctime} must match, and a rename sets {@code ctime}.
+ * same file. {@code RegularOpen.openNoFollowHeld} opens it, so a FIFO is refused without blocking,
+ * and on Windows the file cannot be renamed while open. On POSIX the file key and {@code ctime}
+ * must match, and a rename sets {@code ctime}.
  */
 final class EndpointFile {
   private static final Set<PosixFilePermission> OTHERS =
@@ -46,6 +45,16 @@ final class EndpointFile {
 
   /** What identifies the file between the two attribute reads. */
   private record Seen(Object key, Object changed) {}
+
+  /** A step run between the first check and the open. */
+  interface Step {
+    /**
+     * Runs the step.
+     *
+     * @throws IOException when it fails
+     */
+    void run() throws IOException;
+  }
 
   private EndpointFile() {}
 
@@ -85,6 +94,16 @@ final class EndpointFile {
    * @throws IOException when it cannot be read, naming the step and its exception
    */
   static byte[] read(Path file, int limit, String user, Path profile) throws IOException {
+    return read(file, limit, user, profile, null);
+  }
+
+  /**
+   * Reads the endpoint as {@link #read(Path, int, String, Path)}, with a step for tests.
+   *
+   * @param beforeOpen runs after the first check, before the open; null for none
+   */
+  static byte[] read(Path file, int limit, String user, Path profile, Step beforeOpen)
+      throws IOException {
     if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
       throw new NoSuchFileException(file.toString());
     }
@@ -111,9 +130,12 @@ final class EndpointFile {
       }
     }
     Seen before = check(file, posix, acl, me, trusted);
+    if (beforeOpen != null) {
+      beforeOpen.run();
+    }
     byte[] bytes;
     Seen after;
-    try (SeekableByteChannel channel = Files.newByteChannel(file, options(acl))) {
+    try (SeekableByteChannel channel = open(file)) {
       bytes = Streams.readLimited(Channels.newInputStream(channel), limit);
       after = check(file, posix, acl, me, trusted);
     } catch (EndpointRefusal | NoSuchFileException e) {
@@ -127,15 +149,15 @@ final class EndpointFile {
     return bytes;
   }
 
-  /** Opens without following links; on Windows also without delete sharing. */
-  private static Set<OpenOption> options(boolean acl) {
-    Set<OpenOption> options = new HashSet<OpenOption>();
-    options.add(StandardOpenOption.READ);
-    options.add(LinkOption.NOFOLLOW_LINKS);
-    if (acl) {
-      options.add(ExtendedOpenOption.NOSHARE_DELETE);
+  /** Opens the file; a failed open is a refusal, since a new primary can replace the file. */
+  private static SeekableByteChannel open(Path file) throws IOException {
+    try {
+      return OsTraits.current().regularOpen().openNoFollowHeld(file);
+    } catch (NoSuchFileException e) {
+      throw e;
+    } catch (IOException e) {
+      throw new EndpointRefusal("the endpoint file cannot be opened: " + e, e);
     }
-    return options;
   }
 
   /** Checks the file's type, owner and access, and returns what identifies it. */
