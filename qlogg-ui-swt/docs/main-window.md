@@ -64,8 +64,9 @@ and a window manager with focus-stealing prevention (Marco, Metacity) refuses a
 request older than the user's last input elsewhere: a launch from a terminal
 handed its files over and left the window behind the terminal. `GtkX11Raise`
 focuses with a current X server time instead, read from the `PropertyNotify` of
-a title rewrite (`Shell.setText` with the same title, under `XSynchronize`,
-taken with `XCheckIfEvent`). A member that does not resolve or a call that fails
+a title rewrite: `Shell.setText` with a space added and then with the title,
+since GTK 3.24.50 and later skip an unchanged title, under `XSynchronize`, taken
+with `XCheckIfEvent`. A member that does not resolve or a call that fails
 logs one WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when
 an SWT upgrade removes a reflected member.
 
