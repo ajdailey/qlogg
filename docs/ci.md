@@ -51,6 +51,18 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
   `DisablePrivacyExperience` policy, stops the `wwahost.exe` that draws the
   screen and presses Esc on the Start menu that opens next; it fails when
   either stays up. `windows-2025` shows no such screen.
+- Both jobs on `windows-11-arm` then run
+  `.github/scripts/block-wsl-popup.ps1`. The runner's provisioning agent
+  (`provjobd.exe`) starts `wsl.exe` every 30 seconds, and about every third
+  start opens a Windows Terminal window that takes the foreground from the
+  test windows and covers them for up to a minute. The script:
+  - sets an Image File Execution Options `Debugger` for `wsl.exe`, so Windows
+    starts a windowless program that exits with 1 in its place, and the agent
+    opens no terminal for the rest of the job;
+  - ends a `wsl.exe` or Windows Terminal already running;
+  - hides the agent's console and the image's "System Properties" dialog, which
+    come to the front when a test window closes;
+  - fails when `wsl.exe` still runs or one of those windows stays up.
 - `coverage-badge`: `coverage.svg` holds the line coverage of
   `coverage-report` rounded down to one decimal and is the only file on
   `badges`; the job creates the branch as an orphan when missing, and skips a

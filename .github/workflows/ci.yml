@@ -85,6 +85,12 @@ jobs:
         if: matrix.runner == 'windows-11-arm'
         shell: powershell
         run: .github/scripts/clear-privacy-screen.ps1
+      # The runner's agent starts wsl.exe every 30 seconds, and Windows opens it
+      # in a terminal window that takes the foreground from the test windows.
+      - name: Block the WSL popup
+        if: matrix.runner == 'windows-11-arm'
+        shell: powershell
+        run: .github/scripts/block-wsl-popup.ps1
       # The WebKitGTK SWT's Browser loads on GTK 3, so the user guide tests run.
       - name: WebKitGTK
         if: runner.os == 'Linux'
@@ -397,6 +403,10 @@ jobs:
         if: matrix.runner == 'windows-11-arm'
         shell: powershell
         run: .github/scripts/clear-privacy-screen.ps1
+      - name: Block the WSL popup
+        if: matrix.runner == 'windows-11-arm'
+        shell: powershell
+        run: .github/scripts/block-wsl-popup.ps1
       - name: Run the bundle (Linux, macOS)
         if: runner.os != 'Windows'
         run: .github/scripts/check-bundle.sh
