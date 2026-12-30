@@ -220,10 +220,17 @@ class SafePathsTest {
             "C:\\logs\\COM1",
             "\\\\.\\PhysicalDrive0",
             "\\\\?\\GLOBALROOT\\x",
-            "lpt9.log")) {
+            "lpt9.log",
+            "COM\u00B9",
+            "com\u00B3.log",
+            "LPT\u00B2.log",
+            "CON .txt",
+            "C:\\logs\\com1  .log")) {
       assertTrue(windows.opensDevice(path), path);
     }
-    for (String path : List.of("C:\\logs\\console.log", "context", "COM10", "app.log")) {
+    for (String path :
+        List.of(
+            "C:\\logs\\console.log", "context", "COM10", "COM\u2074", "con man.log", "app.log")) {
       assertFalse(windows.opensDevice(path), path);
     }
   }

@@ -28,7 +28,9 @@ is removed before one in front of the extension, so `my-app-1.0.log` opened
 alone has the base `my-app.log`.
 
 Members are regular files that pass `SafePaths.logPath`; a file that vanishes
-during the listing is skipped. The base file need not exist: with only dated
+during the listing is skipped. A link to another computer is left out, checked
+at the listing and again before its head is read, unless it is `given`
+([File access](files-and-text.md#path-validation)). The base file need not exist: with only dated
 files, the newest is last.
 
 - Order: the base file last; the others by modification time, oldest first;

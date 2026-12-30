@@ -6,6 +6,7 @@ import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.EncodingDetection;
 import io.github.ajdailey.qlogg.core.text.EncodingDetector;
 import io.github.ajdailey.qlogg.core.text.TextEncoding;
+import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -91,7 +92,8 @@ public record RotatedSet(
   public static RotatedSet discover(
       Path given, SafePaths.HeldLock held, Charset fallback, Charset forced, boolean ignoreCase)
       throws IOException {
-    return assemble(given, held, fallback, forced, ignoreCase, null);
+    return assemble(
+        given, held, fallback, forced, ignoreCase, null, OsTraits.current().deviceNames());
   }
 
   /**
@@ -115,16 +117,24 @@ public record RotatedSet(
       boolean ignoreCase,
       EncodingDetection keep)
       throws IOException {
-    return assemble(given, held, fallback, forced, ignoreCase, keep);
+    return assemble(
+        given, held, fallback, forced, ignoreCase, keep, OsTraits.current().deviceNames());
   }
 
-  private static RotatedSet assemble(
+  /**
+   * Lists the series as {@link #discover} does, or as {@link #rescan} does when {@code keep} is not
+   * null.
+   *
+   * @param devices the device names links are checked with
+   */
+  static RotatedSet assemble(
       Path given,
       SafePaths.HeldLock held,
       Charset fallback,
       Charset forced,
       boolean ignoreCase,
-      EncodingDetection keep)
+      EncodingDetection keep,
+      DeviceNames devices)
       throws IOException {
     Path absolute = SafePaths.logPath(given, held).given();
     Path directory = absolute.getParent();
@@ -133,7 +143,7 @@ public record RotatedSet(
       throw new IOException(absolute + " names no file in a folder");
     }
     MemberNames names = MemberNames.of(name.toString(), ignoreCase);
-    List<Candidate> found = list(directory, name, names, held);
+    List<Candidate> found = list(directory, absolute, names, held, devices);
     found.sort(ORDER);
     List<LeftOut> leftOut = new ArrayList<LeftOut>();
     List<Candidate> loadable = new ArrayList<Candidate>();
@@ -152,7 +162,7 @@ public record RotatedSet(
     ByteBuffer head = ByteBuffer.allocate(EncodingDetector.SAMPLE_BYTES);
     EncodingDetection detected = keep;
     for (int i = loadable.size() - 1; i >= 0 && detected == null; i--) {
-      if (loadable.get(i).size() > 0 && readHead(loadable.get(i).path(), head)) {
+      if (loadable.get(i).size() > 0 && readHead(loadable.get(i).path(), absolute, devices, head)) {
         detected = detect(head, fallback, forced);
       }
     }
@@ -166,7 +176,7 @@ public record RotatedSet(
     for (Candidate candidate : loadable) {
       int bom = 0;
       if (candidate.size() > 0) {
-        if (!readHead(candidate.path(), head)) {
+        if (!readHead(candidate.path(), absolute, devices, head)) {
           continue;
         }
         TextEncoding own = detect(head, fallback, forced).encoding();
@@ -237,7 +247,8 @@ public record RotatedSet(
    * given, which the user opened.
    */
   private static List<Candidate> list(
-      Path directory, Path given, MemberNames names, SafePaths.HeldLock held) throws IOException {
+      Path directory, Path given, MemberNames names, SafePaths.HeldLock held, DeviceNames devices)
+      throws IOException {
     List<Candidate> found = new ArrayList<Candidate>();
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
       for (Path entry : entries) {
@@ -247,12 +258,11 @@ public record RotatedSet(
           continue;
         }
         try {
-          if (!name.equals(given)
-              && FolderLinks.reach(entry, OsTraits.current().deviceNames())
-                  != LinkHops.Kind.LOCAL) {
+          Path local = local(entry, given, devices);
+          if (local == null) {
             continue;
           }
-          Path real = SafePaths.logPath(entry, held).real();
+          Path real = SafePaths.logPath(local, held).real();
           BasicFileAttributes attributes = Files.readAttributes(real, BasicFileAttributes.class);
           if (attributes.isRegularFile()) {
             found.add(
@@ -271,13 +281,37 @@ public record RotatedSet(
     return found;
   }
 
-  /** Reads a file's head into the buffer, flipped; false when the file cannot be read. */
-  private static boolean readHead(Path file, ByteBuffer head) {
+  /**
+   * Checks an entry's link; call it directly before each read of the entry and read the path
+   * returned.
+   *
+   * @return the entry itself when it is the file given or no link, else where its link leads; null
+   *     when that is another computer or a device
+   */
+  private static Path local(Path entry, Path given, DeviceNames devices) throws IOException {
+    if (entry.equals(given)) {
+      return entry;
+    }
+    LinkHops.Reach reach = FolderLinks.reach(entry, devices);
+    return reach.kind() == LinkHops.Kind.LOCAL ? reach.path() : null;
+  }
+
+  /**
+   * Reads a member's head into the buffer, flipped; false when it cannot be read or its link leaves
+   * this computer.
+   */
+  private static boolean readHead(Path file, Path given, DeviceNames devices, ByteBuffer head) {
     head.clear();
-    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
-      while (head.hasRemaining()) {
-        if (channel.read(head, head.position()) < 0) {
-          break;
+    try {
+      Path local = local(file, given, devices);
+      if (local == null) {
+        return false;
+      }
+      try (FileChannel channel = OsTraits.current().regularOpen().open(local)) {
+        while (head.hasRemaining()) {
+          if (channel.read(head, head.position()) < 0) {
+            break;
+          }
         }
       }
     } catch (IOException e) {

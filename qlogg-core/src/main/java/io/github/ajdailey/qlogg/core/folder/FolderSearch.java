@@ -66,7 +66,8 @@ import java.util.regex.PatternSyntaxException;
  * skipped: Windows reports a directory junction as a folder, and one naming an ancestor would recur
  * until the path is too long. A file or folder the walk cannot read is listed {@code UNREADABLE}. A
  * symbolic link that leads to another computer ({@link FolderLinks}) is listed {@code
- * NETWORK_LINK}, its target never touched.
+ * NETWORK_LINK}, its target never touched. Each link is checked again directly before its file is
+ * opened, at the path the check resolved.
  *
  * <p>A file that does not open or index is listed {@code UNREADABLE}; one with a one-byte code unit
  * and a NUL byte in its first {@link EncodingDetector#SAMPLE_BYTES} is listed {@code NOT_TEXT}
@@ -308,7 +309,7 @@ public final class FolderSearch {
                 size = attrs.size();
               } else if (attrs.isSymbolicLink()) {
                 try {
-                  LinkHops.Kind reach = FolderLinks.reach(file, OsTraits.current().deviceNames());
+                  LinkHops.Kind reach = reach(file).kind();
                   if (reach == LinkHops.Kind.NETWORK) {
                     return listed(file, FileHits.Status.NETWORK_LINK);
                   }
@@ -405,6 +406,10 @@ public final class FolderSearch {
       return FileVisitResult.CONTINUE;
     }
 
+    private static LinkHops.Reach reach(Path file) throws IOException {
+      return FolderLinks.reach(file, OsTraits.current().deviceNames());
+    }
+
     private void searchFile(Candidate file) throws InterruptedException {
       tally.current = file.path();
       tally.currentSize = file.size();
@@ -414,7 +419,14 @@ public final class FolderSearch {
       try {
         LogDocument document;
         try {
-          document = LogDocument.open(file.path(), null, runServices, false);
+          LinkHops.Reach reach = reach(file.path());
+          if (reach.kind() == LinkHops.Kind.NETWORK) {
+            results.add(
+                FileHits.skipped(file.path(), FileHits.Status.NETWORK_LINK, null, file.reserved()));
+            handedOver = true;
+            return;
+          }
+          document = LogDocument.open(reach.path(), null, runServices, false);
         } catch (IOException e) {
           results.add(unread(file.path(), e, file.reserved()));
           handedOver = true;

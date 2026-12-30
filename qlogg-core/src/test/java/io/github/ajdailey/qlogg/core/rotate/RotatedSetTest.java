@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.core.text.DetectionReason;
+import io.github.ajdailey.qlogg.core.util.os.DeviceNames;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -251,6 +253,48 @@ class RotatedSetTest {
     List<String> members = names(discover("app.log").members());
     assertEquals(3, members.size(), members.toString());
     assertFalse(members.contains("app.log.2"), members.toString());
+  }
+
+  /** The link is retargeted as its first check ends; the head read must check it again. */
+  @Test
+  void aLinkRetargetedAfterItsCheckIsLeftOut() throws IOException {
+    write("app.log", "a\n", 2);
+    final Path near = Files.writeString(dir.toRealPath().resolve("near"), "b\n");
+    final Path far = Files.writeString(dir.toRealPath().resolve("far"), "c\n");
+    final Path link = dir.resolve("app.log.1");
+    try {
+      Files.createSymbolicLink(link, near);
+    } catch (IOException e) {
+      assumeTrue(false, "symbolic links need a privilege on this system: " + e);
+    }
+    DeviceNames devices =
+        new DeviceNames() {
+          private boolean retargeted;
+
+          @Override
+          public boolean opensDevice(String path) {
+            return false;
+          }
+
+          @Override
+          public boolean onNetwork(String folder, String path) {
+            if (!retargeted && path.equals(near.toString())) {
+              retargeted = true;
+              try {
+                Files.delete(link);
+                Files.createSymbolicLink(link, far);
+              } catch (IOException e) {
+                throw new UncheckedIOException(e);
+              }
+            }
+            return path.equals(far.toString());
+          }
+        };
+    RotatedSet set =
+        RotatedSet.assemble(
+            dir.resolve("app.log"), null, StandardCharsets.UTF_8, null, false, null, devices);
+    assertTrue(Files.isSameFile(far, link), "the link was not retargeted");
+    assertEquals(List.of("app.log"), names(set.members()));
   }
 
   private RotatedSet discover(String name) throws IOException {

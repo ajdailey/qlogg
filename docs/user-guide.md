@@ -668,9 +668,11 @@ that far.
 - Compressed or binary files show **Not text**. A file that cannot be read
   shows why, such as **Access denied** for a folder or file your account cannot
   read.
-- A symbolic link to a file on another computer shows **Not read: link to
-  another computer**, so a search never connects to it. Open the file itself to
-  read it.
+- A symbolic link to another computer (a network share on Windows, a path under
+  `/net` on Linux and macOS) shows **Not read: link to another computer**. Open
+  the file itself to read it. In a folder that is itself on a share or under
+  `/net/<host>`, links to that same share or host are searched, and links to
+  others are not.
 - When the matching lines fill the memory set aside for results, the oldest
   unpinned earlier result set is dropped first, with a notice. When none is
   left, the search stops and says so; narrow the search or the file names.
@@ -877,7 +879,8 @@ or dated names such as `app.log-20261125` and `app-2026-11-25.log`.
   each kind, the tool tip names them, and the status bar counts compressed
   files.
 - A rotated file that is a symbolic link to another computer is left out
-  without a notice, unless it is the file you open.
+  without a notice, unless it is the file you open. In a folder on a share or
+  under `/net/<host>`, links to that same share or host are included.
 
 The set follows its log through rotation:
 

@@ -135,7 +135,7 @@ system's answers from `OsTraits.of(name)`.
 
 | Method | Windows | macOS | Linux | Caller |
 |---|---|---|---|---|
-| `deviceNames` | `WindowsDeviceNames` | `FileNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere. `LinkHops` ends at a name `DeviceNames.onNetwork` matches: a UNC path on another share on Windows, `/net` elsewhere |
+| `deviceNames` | `WindowsDeviceNames` | `MacDeviceNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere. `LinkHops` ends at a name `DeviceNames.onNetwork` matches: a UNC path on another share on Windows; elsewhere `/net` itself and `/net/<host>` of another host than the file's. macOS ignores case there and drops a leading `/System/Volumes/Data` |
 | `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see the next table |
 | `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
 | `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no other write, no group write unless the group has the user's name | as macOS | `SafePaths.settingsDirectory` (with the [parent walk](docs/files-and-text.md#settings-parent-folders)), `SettingsLinks` |

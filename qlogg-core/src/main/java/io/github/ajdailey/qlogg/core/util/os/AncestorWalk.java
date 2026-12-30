@@ -97,7 +97,8 @@ final class AncestorWalk {
           return "the symbolic link " + next + " cannot be read: " + e.getMessage();
         }
         if (target.getRoot() != null) {
-          current = target.getRoot();
+          // Windows: a target such as \dir has the root \ and stays on the link's drive.
+          current = current.resolve(target).getRoot();
         }
         push(names, target);
         continue;

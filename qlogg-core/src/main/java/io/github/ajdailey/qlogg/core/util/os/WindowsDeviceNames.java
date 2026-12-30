@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 final class WindowsDeviceNames implements DeviceNames {
   private static final Pattern RESERVED =
       Pattern.compile(
-          "(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]|CONIN\\$|CONOUT\\$)(\\..*)?",
+          "(CON|PRN|AUX|NUL|(COM|LPT)[0-9\\u00B9\\u00B2\\u00B3]|CONIN\\$|CONOUT\\$) *(\\..*)?",
           Pattern.CASE_INSENSITIVE);
 
   @Override
@@ -41,12 +41,12 @@ final class WindowsDeviceNames implements DeviceNames {
   }
 
   /**
-   * Compares two share prefixes, ignoring the case of ASCII letters only: a Unicode case mapping
-   * could match a different host's name.
+   * Compares two share prefixes or host names, ignoring the case of ASCII letters only: a Unicode
+   * case mapping could match a different host's name.
    *
-   * @param a a prefix
-   * @param b a prefix, or null
-   * @return true when they name the same share
+   * @param a a prefix or host
+   * @param b a prefix or host, or null
+   * @return true when they name the same share or host
    */
   static boolean sameShare(String a, String b) {
     if (b == null || a.length() != b.length()) {

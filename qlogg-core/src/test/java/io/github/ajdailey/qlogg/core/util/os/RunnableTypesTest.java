@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class RunnableTypesTest {
   @Test
   void everyWindowsExtensionRuns() {
-    assertEquals(66, RunnableTypes.WINDOWS.size());
+    assertEquals(71, RunnableTypes.WINDOWS.size());
     for (String extension : RunnableTypes.WINDOWS) {
       assertTrue(RunnableTypes.windows("file" + extension, null), extension);
       assertTrue(
@@ -19,7 +19,17 @@ class RunnableTypesTest {
     }
     assertFalse(RunnableTypes.windows("app.log", null));
     assertFalse(RunnableTypes.windows("app.wsx", null));
-    for (String name : List.of("disk.iso", "Setup.MSIX", "x.searchConnector-ms", "a.theme")) {
+    for (String name :
+        List.of(
+            "disk.iso",
+            "Setup.MSIX",
+            "x.searchConnector-ms",
+            "a.theme",
+            "a.pyz",
+            "a.pyzw",
+            "a.pyc",
+            "a.rdp",
+            "a.ppkg")) {
       assertTrue(RunnableTypes.windows(name, null), name);
     }
   }

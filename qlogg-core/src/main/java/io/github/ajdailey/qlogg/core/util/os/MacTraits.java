@@ -12,7 +12,7 @@ final class MacTraits implements OsTraits {
 
   @Override
   public DeviceNames deviceNames() {
-    return new FileNames();
+    return new MacDeviceNames();
   }
 
   @Override

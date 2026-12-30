@@ -11,8 +11,8 @@ import java.util.Locale;
 public final class RunnableTypes {
   /**
    * Extensions Windows runs, installs, mounts or applies on open: programs and scripts, app
-   * packages, disk images, themes, search connectors and saved web pages; {@code PATHEXT} adds to
-   * them.
+   * packages, disk images, themes, remote desktop files, search connectors and saved web pages;
+   * {@code PATHEXT} adds to them.
    */
   public static final List<String> WINDOWS =
       List.of(
@@ -51,12 +51,17 @@ public final class RunnableTypes {
           ".mst",
           ".msu",
           ".pif",
+          ".ppkg",
           ".ps1",
           ".ps1xml",
           ".psc1",
           ".psd1",
           ".py",
+          ".pyc",
           ".pyw",
+          ".pyz",
+          ".pyzw",
+          ".rdp",
           ".reg",
           ".scf",
           ".scr",

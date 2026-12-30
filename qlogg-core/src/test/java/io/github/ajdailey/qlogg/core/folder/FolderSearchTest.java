@@ -361,6 +361,52 @@ class FolderSearchTest {
     assertReleased();
   }
 
+  /** The link is retargeted while an earlier file is searched, after the walk checked it. */
+  @Test
+  void aLinkRetargetedAfterTheWalkIsListedUnread() throws Exception {
+    boolean windows = File.separatorChar == '\\';
+    start(MemoryBudget.of(1L << 30));
+    write("a.log", "flagword\n");
+    write("target.txt", "flagword\n");
+    final Path link = dir.resolve("b.log");
+    final Path remote =
+        Path.of(windows ? "\\\\mockhost.invalid\\share\\x.log" : "/net/mockhost.invalid/x.log");
+    try {
+      Files.createSymbolicLink(link, Path.of("target.txt"));
+      Files.createSymbolicLink(dir.resolve("c.log"), Path.of("target.txt"));
+    } catch (IOException e) {
+      assumeTrue(false, "symbolic links need a privilege on this system: " + e);
+    }
+    FolderResults results = new FolderResults(budget);
+    Recording recording =
+        new Recording() {
+          private boolean retargeted;
+
+          @Override
+          public void progressed(FolderProgress progress) {
+            super.progressed(progress);
+            if (!retargeted) {
+              retargeted = true;
+              try {
+                Files.delete(link);
+                Files.createSymbolicLink(link, remote);
+              } catch (IOException e) {
+                throw new UncheckedIOException(e);
+              }
+            }
+          }
+        };
+    run(dir.toString(), "*.log", "", false, literal("flagword"), results, recording);
+    assertEquals(OperationOutcome.COMPLETED, recording.outcome, String.valueOf(recording.failure));
+    List<String> rows = new ArrayList<String>();
+    for (FileHits file : results.files()) {
+      rows.add(file.path().getFileName() + "=" + file.status());
+    }
+    assertEquals(List.of("a.log=SEARCHED", "b.log=NETWORK_LINK", "c.log=SEARCHED"), rows);
+    results.close();
+    assertReleased();
+  }
+
   @Test
   void unreadableFilesAndFoldersAreListedAndTheRestSearched() throws Exception {
     assumeTrue(File.separatorChar == '/', "POSIX permissions and links");

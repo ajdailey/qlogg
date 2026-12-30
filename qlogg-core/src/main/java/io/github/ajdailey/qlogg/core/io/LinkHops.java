@@ -12,8 +12,9 @@ import java.util.List;
 /**
  * Finds whether reading a file stays on this computer through every symbolic link on its path. The
  * path is walked one name at a time; each name is checked with {@link DeviceNames#opensDevice} and
- * {@link DeviceNames#onNetwork} before it is examined, so the walk ends at a link to a share or to
- * {@code /net} before anything under it is touched.
+ * {@link DeviceNames#onNetwork} before it is examined, so the walk ends at a link to another share
+ * or to another host under {@code /net} before anything under it is touched. A file on the network
+ * is walked past its own share or {@code /net/<host>}.
  */
 public final class LinkHops {
   /** The most links followed, as Linux allows. */
@@ -23,7 +24,7 @@ public final class LinkHops {
 
   /** Where a path leads. */
   public enum Kind {
-    /** A path on this computer, or a UNC path on the file's own share. */
+    /** A path on this computer, or on the file's own share or {@code /net} host. */
     LOCAL,
     /** A path whose read connects to another computer. */
     NETWORK,
@@ -72,7 +73,7 @@ public final class LinkHops {
       if (names.opensDevice(text)) {
         return new Reach(Kind.DEVICE, join(next, rest));
       }
-      if (names.onNetwork(origin, text)) {
+      if (names.onNetwork(origin, text) && !ownHost(origin, next, rest, names)) {
         return new Reach(Kind.NETWORK, join(next, rest));
       }
       if (!Files.isSymbolicLink(next)) {
@@ -87,7 +88,8 @@ public final class LinkHops {
       for (int i = hop.size() - 1; i >= 0; i--) {
         rest.addFirst(hop.get(i));
       }
-      Path root = target.getRoot();
+      // Windows: a target such as \dir has the root \ and stays on the link's drive.
+      Path root = target.getRoot() == null ? null : built.resolve(target).getRoot();
       if (root != null) {
         built = root;
         if (names.onNetwork(origin, built.toString())) {
@@ -96,6 +98,14 @@ public final class LinkHops {
       }
     }
     return new Reach(Kind.LOCAL, built);
+  }
+
+  /**
+   * Reports whether a network name is passed on the way to the file's own host: {@code /net} before
+   * {@code /net/<host>}.
+   */
+  private static boolean ownHost(String origin, Path next, Deque<String> rest, DeviceNames names) {
+    return !rest.isEmpty() && !names.onNetwork(origin, next.resolve(rest.peekFirst()).toString());
   }
 
   private static Path join(Path start, Deque<String> rest) {

@@ -22,7 +22,7 @@ and type-checked, not contained to a directory.
 
 - The form checks reject an empty path, a NUL and, on Windows
   (`DeviceNames.opensDevice`), device forms (`\\.\`, `\\?\`, `CON`, `NUL`,
-  `COM1`...).
+  `COM1`..., with an extension or spaces before it too).
 - The path is made absolute and normalized. An existing path resolves to its
   real path and must be a regular file: a FIFO blocks the reader and a device
   never ends.
@@ -34,11 +34,17 @@ and type-checked, not contained to a directory.
 
 `FolderLinks.reach` finds where a symbolic link in a listed folder leads,
 through `LinkHops.follow`, which reads link entries only and stops at the first
-name on another computer (`DeviceNames.onNetwork`) or naming a device. Call it
-before reading a link's target: on Windows a read of a UNC path sends the
-user's credentials to its host. `FolderSearch` lists such a link
-`NETWORK_LINK`; `RotatedSet` leaves it out unless it is the file the user
-opened. In a folder that is itself on the network every link is `LOCAL`.
+name on another computer (`DeviceNames.onNetwork`) or naming a device. On
+Windows a read of a UNC path sends the user's credentials to its host.
+
+- Call `reach` directly before each read of a link's target, again when an
+  earlier call checked it, and read the path it returns.
+- `FolderSearch` lists a link to another computer `NETWORK_LINK`; `RotatedSet`
+  leaves it out unless it is the file the user opened.
+- In a folder that is itself on the network, a link that stays on the folder's
+  own share or `/net` host is `LOCAL`, and one to another is `NETWORK`.
+- A link target with a root but no drive (Windows, `\dir\x`) is on the link's
+  own drive or share.
 
 `HeldLock.of` names a lock file the process holds (the instance or session
 lock), compared by real path and file key, so a hard link matches;
@@ -134,19 +140,23 @@ collection, and on Windows a live mapping blocks the writer's truncation.
 
 ## Atomic writes
 
-`AtomicFiles.write` puts the content in a temporary file in the target's
+`AtomicFiles` puts the content in a temporary file in the target's
 directory (POSIX `rw-------`), then moves it over the target with
 `ATOMIC_MOVE`. On failure the target is unchanged and the temporary file is
-deleted. Nothing goes to `java.io.tmpdir`. `write` and `writeUserFile` resolve
-a target that is a symbolic link first, dangling or not, so the link stays and
-the file it names is replaced. `writeOwnerOnly` replaces the link itself, so a
-secret is never written where a link points. Where POSIX permissions do not exist (Windows), a move that throws a
+deleted. Nothing goes to `java.io.tmpdir`.
+
+| Method | A target that is a symbolic link |
+|---|---|
+| `writeReplacingLink`, `writeOwnerOnly` | The link is replaced; the file it names is unchanged |
+| `writeUserFile` | The link, dangling or not, stays; the file it names is replaced |
+
+Where POSIX permissions do not exist (Windows), a move that throws a
 `FileSystemException` is tried up to 10 times, 25 ms apart: a target another
 process holds open without delete sharing refuses the move for that moment.
 Any other `IOException` throws at once. `AtomicFiles.deleteIfExists` retries a
 delete the same way.
 
-- `write(Path, InputStream)` streams the content through a 64 KiB buffer.
+- `writeReplacingLink(Path, InputStream)` streams the content through a 64 KiB buffer.
 - `writeOwnerOnly`, for a secret, where there are ACLs but no POSIX
   permissions (Windows), creates the temporary file in a new `.qlogg-`
   directory beside the target whose ACL is first set to one inheritable entry
@@ -157,7 +167,7 @@ delete the same way.
   user's name is qualified with `USERDOMAIN` first (`Accounts.user`); the
   owner is the fallback when no name resolves.
 
-`write` and `writeOwnerOnly` are for QLogg's own files. `writeUserFile` writes
+`writeReplacingLink` and `writeOwnerOnly` are for QLogg's own files. `writeUserFile` writes
 a file the user names (Save Selection, Save Filtered Results, filter and
 highlighter exports) and keeps its group and mode:
 
