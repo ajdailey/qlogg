@@ -11,6 +11,7 @@ rem   container.bat shell           a shell in the build image
 rem   container.bat --rebuild       rebuild the build image first
 rem   container.bat ./mvnw -B ...   any other command, verbatim in the image
 rem
+rem QLOGG_IMAGE names the build image (default qlogg-build:local).
 rem QLOGG_CONTAINER_DRYRUN=1 prints the output directory and the docker compose
 rem run line, and runs nothing.
 
@@ -18,6 +19,7 @@ setlocal DisableDelayedExpansion
 cd /d "%~dp0.."
 
 set "IMAGE=qlogg-build:local"
+if defined QLOGG_IMAGE set "IMAGE=%QLOGG_IMAGE%"
 set "REBUILD="
 set "OUT="
 
