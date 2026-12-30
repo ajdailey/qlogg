@@ -4,7 +4,7 @@
 # tree at run time; nothing from it is baked in.
 
 # Pinned by multi-platform index digest; Dependabot proposes updates.
-FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1
+FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
 
 # git: Spotless reads .gitattributes for line endings.
 # unzip: without it ./mvnw fetches the .tar.gz Maven distribution, which fails
