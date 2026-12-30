@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  * alternating live switches with no rebuild (the window waits for its dialog). Under dark it reads
  * {@code #2b2b2b}; under light the system list background, never {@code #212121}, the color of the
  * dark theme SWT gives a field colored under the dark setting (measured on {@code windows-2025}).
- * Skipped where the screen does not show the field's first dark fill ({@code windows-11-arm}).
+ * Skipped where the screen does not show the field's first dark fill, as under a covering window.
  */
 @Tag("swt")
 class Win32ContextFieldTest {

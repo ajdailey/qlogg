@@ -79,8 +79,8 @@ a display; the untagged classes run without one. Module overview:
   `DialogTabsTest` a posted Shift press, `GuidePolicyTest` a later page's
   request, `MaximizeRoundTripTest` the next maximize.
 - `ScreenProbe` checks that a screen read shows a test window: a probe child of
-  a known color must read back through `GC.copyArea`. A covering window (the
-  `windows-11-arm` runner's first-run screen) and GTK 4 fail the read.
+  a known color must read back through `GC.copyArea`. A covering window and
+  GTK 4 fail the read.
   `assumeShows` aborts the test with the platform in the reason; `parkPointer`
   moves the pointer off the window so no tool tip covers a read or takes a
   posted key: GTK 3 `Display.post` sends a key to the first focused top-level
@@ -131,8 +131,7 @@ a display; the untagged classes run without one. Module overview:
   `ControlPrint.of`, which retries a failed print for up to 5 s while
   dispatching events: GTK 4 prints the last drawn frame and fails while a
   redraw is queued. It also retries an all-black print, which win32 can return
-  for a new shell's first print. Under a covering window (the
-  `windows-11-arm` runner's first-run screen) a win32 print can return an
+  for a new shell's first print. Under a covering window a win32 print can return an
   earlier frame of the window, with no recent change painted. A check that
   needs a new state, such as a selection just set in `LogViewTest`,
   `RowPixelsTest` or `DragSelectionGuiTest`, prints again until it shows
@@ -291,7 +290,7 @@ does not show the window.
 | `LiveThemeGuiTest` | 10 View > Theme switches in a 960x600 window with 1, 5 and 20 tabs: window state, tool windows, running work and stacking carried; shells, tracked resources and listener fields flat from switch 2 to 10; on win32 menu and title bar pixels. One test per tab count keeps each under the `HangWatchdog` bound. Diagnostics go to `target/diagnostics/livew/` |
 | `RebuildLayoutGuiTest` | Tab strips and views at their bounds after a rebuild, a maximized window kept maximized, the busy cursor carried through a rebuild |
 | `LiveSwitchTest` | A switch with Preferences and Keyboard Shortcuts open (`SlotWindows`): on win32 Preferences replaced with its state and bounds (`SameRectangle`); from screen pixels, pages, tables, scroll tracks, fields and title bars dark under 0.2 luminance and light over 0.8, checked toggles at 3:1. Regression: each of those stayed on its creation side until reopen or rebuild |
-| `ComboListGuiTest` | A read-only combo's closed field and open list under dark and switches; on win32 x86-64 the unselected row at `ComboCapture.READABLE` (4.45, absorbing the native `#0078d7` selection's 4.499:1) |
+| `ComboListGuiTest` | A read-only combo's closed field and open list under dark and switches; on win32 the unselected row at `ComboCapture.READABLE` (4.45, absorbing the native `#0078d7` selection's 4.499:1) |
 | `ComboSelectionGuiTest` | win32 only, dark start: open combo lists under four colorings, the shipped two readable |
 | `Win32ContextFieldTest` | win32 only, from screen pixels: a light-built text field behind a modal dialog through three Dark -> Light round trips reading `#2b2b2b` and the system color, never `#212121` |
 | `Win32FindRowTest` | win32 only, from screen pixels: the quick find button, box and find row fields dark behind Preferences under Dark and light after the switch back. Regression: a light-built window kept light faces, boxes and borders |

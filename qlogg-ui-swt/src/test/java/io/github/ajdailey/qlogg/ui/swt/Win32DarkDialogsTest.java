@@ -66,13 +66,13 @@ import org.junit.jupiter.api.io.TempDir;
  * On win32 under a dark startup setting, dialog bodies draw the dark dialog color with light text,
  * matching the dark title bar and push buttons; under a light one they draw as before. The check
  * reads screen pixels, since {@code getBackground} can differ from what win32 draws. Where a screen
- * read does not show the main window, as on the {@code windows-11-arm} runner, whose desktop lies
- * under the Windows setup screen, the test skips every body check and reads the first label through
- * {@code Control.print}, checking its text against its background; the same applies to a single
- * dialog a screen read does not show. On each tab of a tabbed dialog the tab row, the folder's edge
- * and the selected tab's text are read too: dark under a dark start. The quick find bar's check
- * boxes are read through {@code Control.print}. Each dialog is saved to {@code
- * target/diagnostics/win32-dark-dialogs/}, with the read of each check in the report there.
+ * read does not show the main window, as under a covering window, the test skips every body check
+ * and reads the first label through {@code Control.print}, checking its text against its
+ * background; the same applies to a single dialog a screen read does not show. On each tab of a
+ * tabbed dialog the tab row, the folder's edge and the selected tab's text are read too: dark under
+ * a dark start. The quick find bar's check boxes are read through {@code Control.print}. Each
+ * dialog is saved to {@code target/diagnostics/win32-dark-dialogs/}, with the read of each check in
+ * the report there.
  */
 @Tag("swt")
 class Win32DarkDialogsTest {

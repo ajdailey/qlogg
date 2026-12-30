@@ -167,8 +167,8 @@ class TabColorsGuiTest {
   }
 
   /**
-   * Reports whether a screen read shows the main window. The windows-11-arm runner's desktop lies
-   * under a full-screen first-run page, so a read there returns that page.
+   * Reports whether a screen read shows the main window; under a covering window a read returns
+   * that window's pixels.
    */
   private boolean screenShowsWindows() {
     window.shell().forceActive();

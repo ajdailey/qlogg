@@ -25,10 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
  * win32 under a dark start: the selected and an unselected row of a read-only and an editable
  * combo's open list, for each coloring below, logged with their text contrast and saved to {@code
  * target/diagnostics/combo-selection/}. Every coloring is measured before the assertions. The
- * unselected row of the two colorings QLogg ships reads at 4.5:1 or more on win32 x86-64. The
- * selected row is only logged: under dark at a fractional scale Windows draws it white on white
- * whatever the combo's colors. The {@code windows-11-arm} runner's screen read does not reach the
- * window, so it only logs.
+ * unselected row of the two colorings QLogg ships reads at 4.5:1 or more. The selected row is only
+ * logged: under dark at a fractional scale Windows draws it white on white whatever the combo's
+ * colors.
  */
 @Tag("swt")
 class ComboSelectionGuiTest {
@@ -115,10 +114,9 @@ class ComboSelectionGuiTest {
     }
     ImageData list = capture.openList(combo, capture.below(combo, 4));
     try {
-      boolean measured = shipped && !"aarch64".equals(System.getProperty("os.arch"));
       if (list == null) {
         System.err.println("ComboSelectionGuiTest " + name + ": list not seen");
-        if (measured) {
+        if (shipped) {
           failures.add(name + ": list not seen");
         }
         return;
@@ -133,7 +131,7 @@ class ComboSelectionGuiTest {
               + ComboCapture.describe(selectedRow)
               + "; unselected "
               + ComboCapture.describe(otherRow));
-      if (measured && ComboCapture.contrast(otherRow) < ComboCapture.READABLE) {
+      if (shipped && ComboCapture.contrast(otherRow) < ComboCapture.READABLE) {
         failures.add(name + " unselected: " + ComboCapture.describe(otherRow));
       }
     } finally {

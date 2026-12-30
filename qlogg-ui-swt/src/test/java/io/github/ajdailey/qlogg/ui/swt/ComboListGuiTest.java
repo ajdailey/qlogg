@@ -27,16 +27,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The search row's read-only visibility combo under a dark start and after a switch each way, and a
- * dialog's read-only combo under a dark start beside one in a plain shell. On win32 x86-64 the open
- * list's unselected row reads at 4.5:1 or more, in the combo's colors where QLogg colors it, and
- * the selected row does under light; the selected row is logged in every case. On the {@code
- * windows-11-arm} runner a screen read does not reach the window, so the read is only logged there.
- * The closed field and the open list are saved to {@code target/diagnostics/combo-list/}.
+ * dialog's read-only combo under a dark start beside one in a plain shell. On win32 the open list's
+ * unselected row reads at 4.5:1 or more, in the combo's colors where QLogg colors it, and the
+ * selected row does under light; the selected row is logged in every case. The closed field and the
+ * open list are saved to {@code target/diagnostics/combo-list/}.
  */
 @Tag("swt")
 class ComboListGuiTest {
-  private static final boolean MEASURED =
-      "win32".equals(SWT.getPlatform()) && !"aarch64".equals(System.getProperty("os.arch"));
+  private static final boolean MEASURED = "win32".equals(SWT.getPlatform());
   private static final Path DIAGNOSTICS = Path.of("target", "diagnostics", "combo-list");
 
   @TempDir Path temp;
@@ -149,7 +147,7 @@ class ComboListGuiTest {
   }
 
   /**
-   * Saves the open list and logs both rows. On win32 x86-64 the unselected row reads at {@link
+   * Saves the open list and logs both rows. On win32 the unselected row reads at {@link
    * ComboCapture#READABLE}, on the combo's own background when {@code colored}; the selected row is
    * asserted only under light.
    */

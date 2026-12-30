@@ -783,10 +783,10 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * Reports whether a screen read shows the main window: the windows-11-arm runner's desktop lies
-   * under a full-screen first-run page. Drains events between reads without {@code Display.sleep},
-   * unlike {@link ScreenProbe#shows}: with a sleep here a later rebuild allocates a new system
-   * {@code CURSOR_HAND} and the flat-count check fails (GTK 3 under Xvfb, every run).
+   * Reports whether a screen read shows the main window, which another window can cover. Drains
+   * events between reads without {@code Display.sleep}, unlike {@link ScreenProbe#shows}: with a
+   * sleep here a later rebuild allocates a new system {@code CURSOR_HAND} and the flat-count check
+   * fails (GTK 3 under Xvfb, every run).
    */
   private boolean screenShowsWindow() {
     Shell shell = slot.window().shell();

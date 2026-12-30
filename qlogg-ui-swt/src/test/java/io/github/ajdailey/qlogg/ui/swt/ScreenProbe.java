@@ -18,9 +18,8 @@ import org.junit.jupiter.api.Assumptions;
 /**
  * Checks, before a test reads screen pixels, that the screen shows the test window: a probe child
  * of a known color, placed above the shell's other children, must read back through {@code
- * GC.copyArea} from the Display. It reads another color where a window covers the shell (the {@code
- * windows-11-arm} runner shows Windows' first-run screen over the desktop) and on GTK 4, where the
- * copy reads white. The probe does not raise the shell.
+ * GC.copyArea} from the Display. It reads another color where a window covers the shell and on GTK
+ * 4, where the copy reads white. The probe does not raise the shell.
  */
 final class ScreenProbe {
   static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
