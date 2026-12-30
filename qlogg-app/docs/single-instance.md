@@ -89,29 +89,37 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
 
 ## Serving requests
 
-`start` accepts on a `qlogg-ipc-` thread and serves each connection on its own,
-at most 4 at once; a launch past that waits in the socket backlog of 128.
-Authentication and the request are read within 20 s of the accept
-(`InstanceServer.EXCHANGE_BOUND`), long enough for a launch or primary stalled
-by paging. A request is taken only once its `END` is read. A launch queued
-behind 4 connections that stall waits up to 20 s for a slot; behind 8 or more,
-its 35 s deadline can end first.
+`start` accepts on a `qlogg-ipc-` thread and serves each connection on its own.
+`ConnectionLimits` counts the connections:
+
+| Connection | Limit | When full |
+|---|---|---|
+| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
+| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | Further launches wait in the socket backlog |
+| Not accepted | `BACKLOG` (128) | A connect fails; with no new primary the launch opens its own window |
+
+- A connection that does not prove the token never takes a slot.
+- A connection reads authentication and the request within 20 s
+  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
+  enough for a launch or primary stalled by paging. A request is taken only
+  once its `END` is read.
+- `RefusalLog` writes at most one WARN a minute for failed proofs, with the
+  count since the last one; the rest are DEBUG.
 
 Until `deliverTo` names the `Receiver`, an authenticated request stays on its
 open connection, unanswered. `deliverTo` does not block. The held requests go
 to the receiver in arrival order and each client then reads `OK`, so a client
 that exits 0 knows the receiver has its files.
 
-- Held files are bounded by the connection cap: 4 requests of at most 256 files
+- Held files are bounded by the slots: 4 requests of at most 256 files
   and 1 MiB.
 - `close`, or 30 s after `claim` without `deliverTo`, answers the held requests
   `ERR`. A primary that dies closes the connections. Either way the launch
   hands off to the next primary, becomes it, or opens its own window, so a
   held file is not lost.
-- An interrupt of the accept thread ends it; an interrupt during a held wait
-  answers that request `ERR`. Either leaves the interrupt flag set.
-- Past the backlog a connect fails; with no new primary the launch opens its
-  own window.
+- An interrupt of the accept thread ends it, during a held wait answers that
+  request `ERR`, and during the wait for a slot closes the connection. Each
+  leaves the interrupt flag set.
 
 `close` stops accepting, deletes the endpoint, then releases the lock. Call it
 before `Workers.close`, which waits for the accept thread.

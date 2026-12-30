@@ -1674,6 +1674,11 @@ warning for the next one. To clear the warning, have the folder's owner remove
 write permission for other accounts, or move the settings folder to a folder of
 your own.
 
+QLogg started from the universal zip or the macOS app unpacks system libraries
+at the first start. When the check refuses a portable or `--settings` folder, or
+a folder above it, they go to your account's cache folder instead of `cache` in
+the settings folder.
+
 In the per-user folder, a folder inside it, such as `cache` or `logs`, that
 another account owns or can write to is not used, and QLogg logs a warning or
 shows a message naming the reason. A portable copy or `--settings` folder uses

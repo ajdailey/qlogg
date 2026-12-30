@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.cli.FileRequest;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
+import io.github.ajdailey.qlogg.core.testkit.Poll;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -345,17 +347,44 @@ class HandoffLimitsTest {
   }
 
   /**
-   * Peers that connect and send nothing hold every slot, so a launch waits in the backlog and ends
-   * in its own 1 s bound, well inside the {@link InstanceServer#EXCHANGE_BOUND} the server gives
-   * each peer. The server then closes each silent peer without a reply and serves the next launch.
+   * Peers that send nothing, or stop after PROOF, take no slot: a launch beside {@link
+   * InstanceServer#MAX_UNPROVEN} less one of them is taken, and each peer is still served after it.
    */
   @Test
-  void silentPeersHoldingEverySlotAreClosedAndTheNextLaunchIsServed() throws Exception {
+  void aLaunchBesideSilentPeersIsTaken() throws Exception {
     Endpoint endpoint = Endpoint.read(temp);
-    List<Peer> silent = new ArrayList<Peer>();
+    List<Peer> peers = new ArrayList<Peer>();
     try {
-      for (int i = 0; i < InstanceServer.MAX_CONNECTIONS; i++) {
-        silent.add(new Peer(endpoint.port()));
+      for (int i = 0; i < InstanceServer.MAX_UNPROVEN - 1; i++) {
+        peers.add(new Peer(endpoint.port()));
+      }
+      Peer afterProof = peers.get(0);
+      afterProof.send(ascii(Protocol.HELLO + Protocol.encode(Protocol.secret()) + "\n"));
+      assertTrue(afterProof.readLine().startsWith(Protocol.PROOF));
+      assertTheNextLaunchIsServed();
+      received.clear();
+      Peer silent = peers.get(1);
+      silent.authenticate(endpoint.token());
+      silent.send(request("silent.log"));
+      assertEquals(Protocol.OK, silent.readLine());
+      assertEquals(1, received.size());
+    } finally {
+      closeAll(peers);
+    }
+  }
+
+  /**
+   * Unproven peers at {@link InstanceServer#MAX_UNPROVEN} keep a launch waiting in the backlog,
+   * which ends in its own 1 s bound. {@link InstanceServer#EXCHANGE_BOUND} then drops each peer
+   * without a reply and the next launch is served.
+   */
+  @Test
+  void unprovenPeersAtTheirLimitAreDroppedAtTheExchangeBound() throws Exception {
+    Endpoint endpoint = Endpoint.read(temp);
+    List<Peer> peers = new ArrayList<Peer>();
+    try {
+      for (int i = 0; i < InstanceServer.MAX_UNPROVEN; i++) {
+        peers.add(new Peer(endpoint.port()));
       }
       IOException waited =
           assertThrows(
@@ -371,15 +400,74 @@ class HandoffLimitsTest {
                 }
               });
       assertEquals("Timed out", waited.getMessage());
-      for (Peer peer : silent) {
+      for (Peer peer : peers) {
         assertNull(peer.readLine());
       }
     } finally {
-      for (Peer peer : silent) {
-        peer.close();
-      }
+      closeAll(peers);
     }
     assertTrue(received.isEmpty());
     assertTheNextLaunchIsServed();
+  }
+
+  /** Authenticated peers hold every slot; one more waits for a slot and is taken when one ends. */
+  @Test
+  void anAuthenticatedPeerWaitsForASlot() throws Exception {
+    Endpoint endpoint = Endpoint.read(temp);
+    List<Peer> peers = new ArrayList<Peer>();
+    try {
+      for (int i = 0; i < InstanceServer.MAX_CONNECTIONS; i++) {
+        Peer peer = new Peer(endpoint.port());
+        peers.add(peer);
+        peer.authenticate(endpoint.token());
+      }
+      awaitFreeSlots(0);
+      Peer waiting = new Peer(endpoint.port());
+      peers.add(waiting);
+      waiting.authenticate(endpoint.token());
+      waiting.send(request("waiting.log"));
+      awaitWaiting(1);
+      assertTrue(received.isEmpty(), received.toString());
+      peers.get(0).close();
+      assertEquals(Protocol.OK, waiting.readLine());
+      assertEquals(1, received.size());
+    } finally {
+      closeAll(peers);
+    }
+  }
+
+  /** A request for one file in the test's folder. */
+  private byte[] request(String name) {
+    return lines(List.of(Protocol.FOLLOW + "0", openLine(temp.resolve(name), 0), Protocol.END));
+  }
+
+  private void awaitFreeSlots(final int count) throws InterruptedException {
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return server.limits().freeSlots() == count;
+              }
+            },
+            BOUND));
+  }
+
+  private void awaitWaiting(final int count) throws InterruptedException {
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return server.limits().waitingForSlot() == count;
+              }
+            },
+            BOUND));
+  }
+
+  private static void closeAll(List<Peer> peers) throws IOException {
+    for (Peer peer : peers) {
+      peer.close();
+    }
   }
 }

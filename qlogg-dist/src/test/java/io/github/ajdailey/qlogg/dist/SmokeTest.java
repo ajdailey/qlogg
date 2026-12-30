@@ -209,6 +209,29 @@ class SmokeTest {
     return unpacked.resolve("qlogg");
   }
 
+  /**
+   * The natives go to the per-user cache when the settings folder check refuses the {@code
+   * --settings} folder, here one every account can write.
+   */
+  @Test
+  void aSharedSettingsFolderGetsNoNatives() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path shared = Files.createDirectory(temp.resolve("shared"));
+    Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxrwx"));
+    Path cache = temp.resolve("xdg");
+    List<String> command =
+        List.of(java(), "-jar", jar().toString(), "--settings", shared.toString(), "-v");
+    try (ChildRun run = new ChildRun(command, Map.of("XDG_CACHE_HOME", cache.toString()), false)) {
+      assertNotNull(run.await(Pattern.compile("^qlogg ")), run.describe());
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
+      assertEquals(0, run.process.exitValue(), run.describe());
+    }
+    assertFalse(Files.exists(shared.resolve("cache")), "natives under the shared folder");
+    if (System.getProperty("qlogg.target.name").startsWith("linux")) {
+      assertTrue(Files.isDirectory(cache.resolve("qlogg").resolve("swt")));
+    }
+  }
+
   @Test
   void linuxBundleCarriesThePortableMarker() throws Exception {
     Path home = unpackLinuxBundle();

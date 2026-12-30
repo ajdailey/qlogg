@@ -12,7 +12,9 @@ import java.util.Map;
  *   <li>a bundle's {@code <qlogg.home>/lib/swt}, verified and never written;
  *   <li>{@code <settings>/cache/swt/<swt version>-<target>} for {@code --settings <dir>}, or with
  *       the portable settings directory: {@code <qlogg.home>} when it holds {@code portable.txt} or
- *       {@code qlogg.conf}, else on Linux {@code <qlogg.home>/bin} when that holds either;
+ *       {@code qlogg.conf}, else on Linux {@code <qlogg.home>/bin} when that holds either. A folder
+ *       {@link FolderCheck} refuses is passed over, since another account could replace a library
+ *       in it;
  *   <li>the per-user cache: {@code ${XDG_CACHE_HOME:-~/.cache}/qlogg/swt} on Linux, {@code
  *       %LOCALAPPDATA%\QLogg\cache\swt} on Windows, {@code
  *       ~/Library/Caches/io.github.ajdailey.qlogg/swt} on macOS, each with a {@code <swt
@@ -32,7 +34,9 @@ record NativesLocation(Path dir, boolean writable) {
    * @param swtVersion the SWT version from the index
    * @param env the process environment
    * @param userHome the {@code user.home} property
+   * @param check checks the {@code --settings} or portable folder
    * @return the location
+   * @throws ReflectiveOperationException when the check cannot run
    */
   static NativesLocation resolve(
       Path home,
@@ -40,18 +44,17 @@ record NativesLocation(Path dir, boolean writable) {
       Target target,
       String swtVersion,
       Map<String, String> env,
-      String userHome) {
+      String userHome,
+      FolderCheck check)
+      throws ReflectiveOperationException {
     Path bundled = home.resolve("lib").resolve("swt");
     if (Files.isDirectory(bundled)) {
       return new NativesLocation(bundled, false);
     }
     String leaf = swtVersion + "-" + target.id();
-    if (settings != null) {
-      return new NativesLocation(settings.resolve("cache").resolve("swt").resolve(leaf), true);
-    }
-    Path portable = portable(home, target);
-    if (portable != null) {
-      return new NativesLocation(portable.resolve("cache").resolve("swt").resolve(leaf), true);
+    Path folder = settings != null ? settings : portable(home, target);
+    if (folder != null && check.accepts(folder)) {
+      return new NativesLocation(folder.resolve("cache").resolve("swt").resolve(leaf), true);
     }
     return new NativesLocation(userCache(target, env, userHome).resolve(leaf), true);
   }
