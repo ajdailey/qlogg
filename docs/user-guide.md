@@ -1658,8 +1658,8 @@ When the check refuses the folder:
 
 - The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
   naming the account that owns the folder or who can write to it. Started
-  from a shortcut, the app menu or a file manager, QLogg also shows the
-  reason in a message.
+  from a shortcut, the app menu, a file manager or `qlogg.cmd`, QLogg also
+  shows the reason in a message, unless the `CI` environment variable is set.
 - A portable copy's folder or a `--settings` folder: QLogg starts and logs a
   warning with the same reason.
 
@@ -1689,9 +1689,10 @@ To fix the folder:
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
 kept in a dotfiles folder. QLogg reads and saves through the link only when
-your account owns the link and no other account can write to the folder it
-points into. Otherwise QLogg logs a warning and does not read or save that
-file. The debug log and this guide's copy never follow a link.
+your account owns the link and no other account can write to the folder that
+holds it or the folder it points into. Otherwise QLogg logs a warning and does
+not read or save that file. The debug log and this guide's copy never follow a
+link.
 
 ### Move a portable installation
 
