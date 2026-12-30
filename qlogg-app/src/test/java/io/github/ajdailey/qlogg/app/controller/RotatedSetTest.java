@@ -235,6 +235,29 @@ class RotatedSetTest {
     assertTrue(notice.contains("1 marks left the set"), notice);
   }
 
+  /**
+   * Regression: the tab counted the new file, the window title only after another tab was shown.
+   */
+  @Test
+  void aRotationTheSetTakesInPlaceRenamesTheTabAndTheWindow() throws Exception {
+    Path base = series();
+    final DocumentController set = openSet(base, "app.log +2");
+    assertEquals("app.log +2 - QLogg", fixture.view.title);
+    Files.move(base.resolveSibling("app.log.2"), base.resolveSibling("app.log.3"));
+    Files.move(base.resolveSibling("app.log.1"), base.resolveSibling("app.log.2"));
+    Files.move(base, base.resolveSibling("app.log.1"));
+    write("app.log", "line after the rotation\n", 0);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return set.state().title().equals("app.log +3");
+          }
+        });
+    assertFalse(set.isClosed());
+    assertEquals("app.log +3 - QLogg", fixture.view.title);
+  }
+
   @Test
   void aRollOverKeepsTheCaretOnItsTextWhileFollowing() throws Exception {
     caretThroughARollOver(true);

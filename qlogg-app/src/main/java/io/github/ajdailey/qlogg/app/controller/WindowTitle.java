@@ -1,18 +1,39 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.app.view.DocumentViewListener;
+import io.github.ajdailey.qlogg.app.view.DocumentViewState;
 import io.github.ajdailey.qlogg.app.view.MainView;
 
 /**
- * Writes the window title for the shown tab. From a session restore that holds files named at the
- * launch until their open ends, writes are skipped, so the title names no tab before the launch's
- * final one; {@link #catchUp} after {@link #release} writes the skipped title. Used on the UI
- * thread.
+ * Writes the window title for the shown tab, and again when that tab's own title changes, as a
+ * rotated set's does when it takes in a new file. From a session restore that holds files named at
+ * the launch until their open ends, writes are skipped, so the title names no tab before the
+ * launch's final one; {@link #catchUp} after {@link #release} writes the skipped title. Used on the
+ * UI thread.
  */
 final class WindowTitle {
   private final MainView view;
   private boolean held;
   private boolean stale;
+  private DocumentController named;
+  private String name;
+
+  /** Listens to {@link #named} only. */
+  private final DocumentViewListener renames =
+      new DocumentViewListener() {
+        @Override
+        public void stateChanged(DocumentViewState state) {
+          if (!state.title().equals(name)) {
+            show(named);
+          }
+        }
+
+        @Override
+        public void contentChanged() {
+          // The title does not depend on the lines.
+        }
+      };
 
   WindowTitle(MainView view) {
     this.view = view;
@@ -34,15 +55,27 @@ final class WindowTitle {
    * @param shown the shown tab, or null
    */
   void show(DocumentController shown) {
+    listenTo(shown);
     if (held) {
       stale = true;
       return;
     }
     stale = false;
     view.setTitle(
-        shown == null
-            ? UiText.WINDOW_TITLE.text()
-            : UiText.WINDOW_TITLE_FILE.format(shown.state().title()));
+        shown == null ? UiText.WINDOW_TITLE.text() : UiText.WINDOW_TITLE_FILE.format(name));
+  }
+
+  private void listenTo(DocumentController shown) {
+    if (named != shown) {
+      if (named != null) {
+        named.removeListener(renames);
+      }
+      if (shown != null) {
+        shown.addListener(renames);
+      }
+      named = shown;
+    }
+    name = shown == null ? null : shown.state().title();
   }
 
   /**
