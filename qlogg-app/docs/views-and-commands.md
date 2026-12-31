@@ -66,7 +66,7 @@ view's `Line` only shows it.
 |---|---|---|
 | `NotificationService.showNotice` (`NoticeQueue.showNow`) | The result of the user's own command, prompt answer or click in the window, including a worker's result for it | At once. A queued notice it replaces goes back to the front of the waiting ones and later shows for a full 8 s; a `showNotice` notice it replaces is dropped |
 | `NotificationService.endNotice` (`NoticeQueue.end`) | A notice whose subject ended: Stop Loading's notice once a reloaded tab's load completes | Removes it from the line, or from the waiting ones |
-| `NotificationService.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup (error exit, unopened names, dropped comments), a launch, handoff or session file that does not open, session marks and filter tabs not restored, a rotated set's left-out files, file changes and the reopen after one, follow stopped by a trigger, trigger, record and filter tab growth limits, a Search in Folder set dropped | After the notices before it, in arrival order |
+| `NotificationService.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for, such as a startup report, a file change or a memory limit | After the notices before it, in arrival order |
 
 - A notice equal to the one showing or one waiting is not added again.
 - At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
@@ -89,11 +89,9 @@ first active operation and off with the last.
 `BusyWork` pairs the calls for a user-started operation whose result applies in
 one UI task: `start` raises the indicator and runs `work` on a worker,
 `finished` runs on the UI thread, and the idle call follows `finished` on every
-outcome, including a throwing `work` or `finished`. Copy and save, Copy Cell,
-Show Record, quick find, mark toggles, mark steps over many marks, Go to Time,
-Select Range, column fit, Filter to Tab and Open Path at Caret use it.
-Indexing, the search and Search in Folder pair the calls by hand, because their
-tasks start in `qlogg-core`.
+outcome, including a throwing `work` or `finished`. Indexing, the search and
+Search in Folder pair the calls by hand, because their tasks start in
+`qlogg-core`; `RecordScanner` and `LaunchCursor` pair them by hand too.
 
 Mark each anonymous `work` override `@WorkerThread`; the annotation on
 `BusyWork.work` does not carry to the override, and the worker rules
@@ -111,7 +109,8 @@ Mark each anonymous `work` override `@WorkerThread`; the annotation on
 
 - `contentChanged` asks the view to repaint from the controller's snapshot.
 - `timeChanged` reports a change of the `TimeStatus` (the view's caret, first
-  and last line times as read, before the offset), the offset or the format.
+  and last line times as read, before the offset), the offset, the format or
+  the selected char count.
 - `navigationChanged` reports that Go Back or Go Forward gained or lost an
   entry.
 - `optionsChanged` fires when a key or an add-to-search edit changes the
@@ -120,8 +119,8 @@ Mark each anonymous `work` override `@WorkerThread`; the annotation on
 - `SearchOptions` holds the matching toggles plus In selection, auto-refresh,
   keep results, range and its end, the context counts and the search bar
   column; each `with...` method returns a copy with one value changed.
-- `SearchViewState.statusText()` is the search bar's line; it names the lines
-  too long to search.
+- `SearchViewState.statusText()` is the search bar's line; it counts the
+  lines too long to search.
 
 ### Text formatters
 
@@ -131,7 +130,7 @@ Mark each anonymous `work` override `@WorkerThread`; the annotation on
 | `PositionText` | The top row's position field: `Ln 12/200  Col 5`, the selection size and its time difference |
 | `TimeText` | The caret time, a selection's time difference and the time offset; parses an offset and a Go to Time target |
 
-`PositionText` appends `Sel 6 chars` for a selection within one line or
+`PositionText` appends `Sel 6 characters` for a selection within one line or
 `Sel 4 lines` for one over several lines, from the focused view's selection; a
 multi-line selection also appends its time difference. The char count comes
 from `SelectedChars`, which reads the line on a `qlogg-read-` worker and counts
@@ -225,11 +224,7 @@ which is false only on macOS while the window calls it needs are unavailable.
 - the Time Spread cascade inside Timestamps (`nestedCascade`);
 - the radio items (`RADIO`: Theme, the filtered view modes, Encoding > Auto,
   Time Spread, the Columns formats);
-- the context menus: `LOG_VIEW_MENU` with `logViewCascade` and
-  `LOG_VIEW_CASCADES`, `TAB_MENU`, `RESULT_TAB_MENU`, `PATH_MENU` and
-  `SEARCH_FIELD_MENU`; null is a separator. `RESULT_TAB_MENU` holds a results
-  tab's close items; the view adds Keep Results as a check item after a
-  separator, then Filter to Tab.
+- the context menus ([Menus](../../qlogg-ui-swt/docs/menus.md)).
 
 Every item of a menu, cascade or context menu has a mnemonic no other item
 there shares (`MenuTableTest` for the menu bar and context menu tables,
@@ -267,10 +262,6 @@ stroke cancels it. The SWT side of a pending sequence (timeout, focus loss,
 cleared accelerators) is in
 [qlogg-ui-swt Log view](../../qlogg-ui-swt/docs/log-view.md#mouse-and-keys).
 
-`KeymapTest` rejects a stroke bound twice, a single stroke that is also a
-sequence prefix, an accelerator on a command with no menu, and a log view
-command with no key, on both platforms' defaults.
-
 ### User overrides
 
 `ShortcutOverrides` holds the bindings the user set in place of a command's
@@ -297,11 +288,11 @@ defaults, in `qlogg.conf`: `shortcut.<COMMAND>.count` and
 View > Command Palette (`Ctrl+Shift+P`) calls `MainView.showCommandPalette`
 over `commandPalette()`. `CommandPalette.filter` lists every menu command but
 itself, with its menu path (`Search > Search Options`) and
-`CommandStates.enabled`; Minimize and Zoom are listed on every platform. A
-query matches when its non-blank chars appear in order in the title, ignoring
-case, else in the menu path and title; adjacent chars and word starts score
-higher. Rows sort by score, then enabled before disabled, then menu order.
-`run` passes an enabled command to `execute` and ignores a disabled one.
+`CommandStates.enabled`. A query matches when its non-blank chars appear in
+order in the title, ignoring case, else in the menu path and title; adjacent
+chars and word starts score higher. Rows sort by score, then enabled before
+disabled, then menu order. `run` passes an enabled command to `execute` and
+ignores a disabled one.
 
 ## UI text
 

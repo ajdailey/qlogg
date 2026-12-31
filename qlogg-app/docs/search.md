@@ -104,9 +104,9 @@ starts in the state the engine reported before the last searched line, so an
 open range extends over appended lines.
 
 `selectRange()` (`Ctrl+R`) selects the range around the main view's caret with
-the field text, the range end and the current toggles. It runs `RangeFinder` on
-a `qlogg-search-` worker inside a document entry, matching each block read as
-one CPU step, holding the `ActivityIndicator`. A newer request or `cancel()`
+the field text, the range end and the current toggles, except Inverse and In
+selection. It runs `RangeFinder` on a `qlogg-search-` worker inside a document
+entry, holding the `ActivityIndicator`. A newer request or `cancel()`
 stops an older one. With no range there, a notice shows and the selection
 stays.
 
@@ -150,8 +150,8 @@ the bar's Match case box.
 - A newer find cancels the older one, and a result from an older generation is
   dropped.
 - The match becomes the view's selection. With no occurrence left in the
-  direction, the notice "Reached end of file" or "Reached start of file" shows
-  and the selection stays; there is no wrap.
+  direction, the notice `Reached end of file, no occurrence found.` or its
+  start-of-file form shows and the selection stays; there is no wrap.
 - With `quickFind.incremental` on, each change to the text searches forward
   again from where the caret was when typing began.
 - `*` and `.` (forward), `/` and `,` (backward) find the selected text.
@@ -162,8 +162,9 @@ the bar's Match case box.
 of every open document, through each document's `SearchController`. Each search
 uses its document's encoding and result set and is charged to `RESULTS`.
 
-- `results()` is one `FileResults` group per file in tab order. A group is a
-  snapshot of its file at run time.
+- `results()` is one `FileResults` group per file in tab order. A group shows
+  its document's current search, so a later search in that tab replaces its count
+  and state, and growth extends it only with the tab's `autoRefresh` on.
 - Stop cancels every search of the group. A closed or reloaded tab drops its
   group.
 - A group stopped by a limit, or with skipped lines, shows the search bar's
@@ -219,7 +220,7 @@ results a refused run closed.
 |---|---|
 | New run | Drops the oldest unpinned sets beyond `KEPT_SETS` (10) |
 | `togglePin(set)` | A pinned set does not count toward the 10 and is never dropped for memory |
-| `drop(set)` (Clear) | Stops its search, closes its `FolderResults`, shows the newest other set |
+| `drop(set)` (Clear) | Stops its search, closes its `FolderResults`; when `set` was the shown one, shows the newest other set |
 | `clear()` (Clear All) | Drops every set; closing the main window calls it |
 | `RESULTS` refusal during a run | See below |
 

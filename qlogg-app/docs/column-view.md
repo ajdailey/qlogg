@@ -92,7 +92,7 @@ change of the time offset or zone re-reads the rows.
 | Copy Raw Lines (`COPY_RAW_LINES`) | Every line of each selected row's record | Disabled |
 | Copy Cell (`COPY_CELL`) | The full value of the caret's cell | Disabled |
 | Show Record (`SHOW_RECORD`) | `Name: value` per column, hidden ones included, in a text window (`DocumentHost.showText`) | Disabled |
-| `selectedText` | The full value of the cell at the selection start | The selected chars |
+| `selectedText`, cut at 4,096 chars | The value of the cell at the selection start | The selected chars |
 
 The current cell is the cell holding the caret's composed column
 (`ColumnLayout.cellAt`). In column view `CellCaret` takes `SCROLL_LEFT` and

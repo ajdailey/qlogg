@@ -13,8 +13,7 @@ a `RanSearch`), else a notice shows. A `qlogg-search-` worker copies the set
 leaves the tab as it is; a refused copy shows a notice. A filter tab of a
 filter tab makes a chain, every level in root lines.
 
-`DocumentController` takes a `RowMap` and a `DocumentRole` at construction;
-callers never check the tab kind.
+`DocumentController` takes a `RowMap` and a `DocumentRole` at construction.
 
 | | File tab | Filter tab |
 |---|---|---|
@@ -83,4 +82,4 @@ tab whose parent is not saved. On restore it derives each tab in its own window
 once the window's file tabs are open, matched to their entries by path, a level
 after its parent, with empty rows its growth fills. A filter tab whose parent
 did not open is dropped; one whose search does not parse is dropped with a
-notice. `derived.column` gives the search its search bar column back.
+notice.

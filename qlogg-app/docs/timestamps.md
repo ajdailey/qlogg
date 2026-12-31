@@ -9,7 +9,8 @@ spread in `OverviewController`. Format detection and lookups are in
 
 `TimeController` (`DocumentController.time()`) holds a document's format, the
 zone of local times, the display zone (`time.displayZone`) and the tab's offset
-in nanoseconds. A null format disables Go to Time, Time Offset and Time Zone.
+in nanoseconds. A null format disables Go to Time, Scroll All Tabs to This
+Time, Time Offset and Time Zone.
 
 | Change | Effect |
 |---|---|
