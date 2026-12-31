@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.bootstrap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,10 +11,13 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
@@ -32,12 +36,43 @@ class BootTest {
     assertEquals(
         "/mock/cache: access denied", Boot.nativesReason(new AccessDeniedException("/mock/cache")));
     assertEquals(
-        "/mock/cache: FileAlreadyExistsException",
+        "/mock/cache: a file is in the folder's place",
         Boot.nativesReason(new FileAlreadyExistsException("/mock/cache")));
+    assertEquals(
+        "/mock/cache: a folder on this path is missing or is a file",
+        Boot.nativesReason(new NoSuchFileException("/mock/cache")));
+    assertEquals(
+        "/mock/cache: not a folder", Boot.nativesReason(new NotDirectoryException("/mock/cache")));
+    assertEquals(
+        "/mock/cache: DirectoryNotEmptyException",
+        Boot.nativesReason(new DirectoryNotEmptyException("/mock/cache")));
     assertEquals(
         "/mock/cache: No space left",
         Boot.nativesReason(new FileSystemException("/mock/cache", null, "No space left")));
     assertEquals("mock failure", Boot.nativesReason(new IOException("mock\nfailure")));
+  }
+
+  /** The real failures: a file in the folder's place, and one in place of a parent folder. */
+  @Test
+  void aFileInThePathOfTheNativesFolderGivesPlainWords() throws IOException {
+    Path file = Files.createFile(temp.resolve("mock-file"));
+    assertEquals(file + ": a file is in the folder's place", creationFailure(file));
+    String below = creationFailure(file.resolve("cache").resolve("swt"));
+    assertTrue(below.contains("mock-file"), below);
+    assertFalse(below.contains("Exception"), below);
+  }
+
+  private static String creationFailure(Path dir) {
+    IOException failure =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws IOException {
+                Natives.createOwnerOnly(dir);
+              }
+            });
+    return Boot.nativesReason(failure);
   }
 
   @Test

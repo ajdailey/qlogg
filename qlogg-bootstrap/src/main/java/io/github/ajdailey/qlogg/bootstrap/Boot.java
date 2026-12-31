@@ -6,11 +6,14 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayList;
@@ -154,7 +157,8 @@ public final class Boot {
 
   /**
    * Returns why the natives failed: {@link #reason}, and what is wrong when that is a path alone,
-   * as for {@link AccessDeniedException}.
+   * as for {@link AccessDeniedException}. Windows reports a file in place of a parent folder as
+   * {@link NoSuchFileException}.
    *
    * @param failure the failure
    * @return the text, on one line
@@ -165,6 +169,15 @@ public final class Boot {
     }
     if (io instanceof AccessDeniedException denied && denied.getReason() == null) {
       return reason(io) + ": access denied";
+    }
+    if (io instanceof NoSuchFileException missing && missing.getReason() == null) {
+      return reason(io) + ": a folder on this path is missing or is a file";
+    }
+    if (io instanceof FileAlreadyExistsException existing && existing.getReason() == null) {
+      return reason(io) + ": a file is in the folder's place";
+    }
+    if (io instanceof NotDirectoryException other && other.getReason() == null) {
+      return reason(io) + ": not a folder";
     }
     if (io instanceof FileSystemException file && file.getReason() == null) {
       return reason(io) + ": " + io.getClass().getSimpleName();
