@@ -8,7 +8,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 - `ManualUiDispatcher` queues UI submissions until the test drains them on its
   own thread. `runUntil` drains to a condition within a bound and rechecks the
   condition at least every 10 ms, so a condition a worker sets ends the wait
-  without a UI task; no test sleeps. `runPending` also runs what workers queue
+  without a UI task. `runPending` also runs what workers queue
   while it drains; `runQueued` does not. `holdTimers` holds `timerExec` waits
   of one delay, or of every delay (`EVERY_DELAY`), until the test releases
   them; `cancelTimer` removes a held or queued timer task. `timerExec` off the
@@ -130,7 +130,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | Class | Guards |
 |---|---|
 | `MarkCommentsTest` | Edit Mark Comment and the marks list following edits and the shown tab, its charge released on close |
-| `HighlightControllerTest` | Highlighter file round trip, read and write failures, an import dropped by shutdown |
+| `HighlightControllerTest` | Active sets, the match rule, color labels and overview bins over a document; highlighter file round trip, read and write failures, an import dropped by shutdown |
 | `HighlightSelectorTest` | A file-name glob matching; a malformed glob and a first-line selector not matching; a backtracking glob returning within 30 s (regression: the platform matcher froze the UI thread) |
 | `HighlightFileTest` | Triggers and rule columns round-tripping through export and `qlogg.conf`; a malformed action; a UTF-8 BOM |
 | `FilterFileTest` | Filter imports with a UTF-8 BOM and with a non-ASCII letter in UTF-8 or ISO-8859-1 |

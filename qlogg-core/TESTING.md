@@ -159,6 +159,10 @@ with all whitespace removed.
 | `TimeSearchTest` | `locate` and `locateLinear` against an in-memory oracle; bisection over 3 GB of `GeneratedSource`; descents, jitter and bracket cases; cancel |
 | `TimeSpreadTest` | Level boundaries, the clamp and the rows left out |
 
+`UserFormatTest` throws its `StackOverflowError` from a `CharSequence`: the
+256-char read bound is too short for a pattern to overflow the regex stack on
+every platform.
+
 `TimeSearchTest.aBlockThatFitsItsBracketLandsThereAndStaysConsistent` pins the
 disorder the bisection check does not detect; a change that closes the gap
 updates it.
@@ -233,12 +237,12 @@ system's name rules run on every OS through `OsTraits.of`.
 | `SafePathsTest`, `ChangeDetectorTest`, `RegularOpenTest`, `PropertiesFilesTest` FIFO (`mkfifo`) | Without POSIX attributes or `mkfifo` |
 | `SafePathsTest` settings folder modes, `FolderTrustTest` real folder | Without the `posix` view |
 | `SafePathsTest` group-write refusal, `FolderTrustTest` real-folder group refusals (`ForeignGroup`) | When the folder's group has the user's name and the user has no other group |
-| `SettingsLinksTest`, `MemberLinksTest`, `MemberLinksFollowTest` | Where symbolic links cannot be created |
+| `FolderSearchTest` links to another computer, and every symbolic link case not listed below | Where symbolic links cannot be created |
 | `MemberLinksFollowTest` target not followed | Where the file system records no access time for a link; the member leaving is still asserted |
 | `AtomicFilesTest` ACL cases, `FileConfinementTest` grant, `ForegroundRightsTest` link, `AncestorWalkTest`, `FolderLinksTest` rooted target | Outside Windows; the last two also without the right to create links or a free drive letter |
 | `AtomicFilesTest` mode and read-only cases | Without the `posix` (or `unix`) view, or when the user can write anyway (root) |
 | `SafePathsTest` `/dev/null` | Where the device is absent |
-| `SafePathsTest`, `FolderSearchTest` symbolic links and permissions | On Windows; `FolderSearchTest` permissions also as root |
+| `SafePathsTest` symbolic links, `FolderSearchTest` access errors and links to a parent folder | On Windows; the access errors also as root |
 | `LogDocumentFollowTest`, `ChangeDetectorTest`, `ReopeningByteSourceTest` symbolic links | On Windows without `SeCreateSymbolicLinkPrivilege` |
 | `SafePathsTest` held-lock links, `MemberIdentityTest` and `ChangeDetectorTest` file-key cases | Where the file system has no file key |
 | `FileMonitorTest` event cases | On macOS, whose `WatchService` polls |

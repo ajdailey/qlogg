@@ -42,6 +42,7 @@ The module's other test classes and probes:
 | `ChildRunTest` | `CharsetProbe`, which prints and exits at once, run to its exit first: a wait for a line it never prints returns with `done` read, and the exit code is 0 |
 | `CharsetProbe` | Run by the bundle's `java`; fails unless every charset the Encoding menu lists is supported |
 | `LauncherProbe` | Run as `lib\qlogg.jar` under `qlogg.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QLOGG_PROBE_OUT` names |
+| `HfsPlusVolumeTest`, `UdifTest`, `DmgImageTest` | The disk image writer ([macOS disk images](README.md#macos-disk-images)) |
 
 The classes above other than `SmokeTest` are untagged and run in the headless
 gate half.

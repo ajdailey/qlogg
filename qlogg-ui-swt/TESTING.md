@@ -142,7 +142,9 @@ and `ColumnShotsProbe` run only with one; the others run either way.
 |---|---|---|
 | `-Dqlogg.guide.shots=<dir>` | `GuideScreenshotsTest` (`tools/screenshots.sh`) | The user guide's images except column view |
 | `-Dqlogg.shots=<dir>` | `TabMoveGuiTest` | `tabmove-source.png`, `tabmove-target.png` |
-| `-Dqlogg.shots=<dir>` | `PreferencesAndMenusTest` | `options.png`, `main.png` |
+| `-Dqlogg.shots=<dir>` | `PreferencesAndMenusTest` | `options-shortcuts.png`, `options-view.png`, `options-folding.png`, `options-advanced.png`, `zoom-in-place.png`, `main.png` |
+| `-Dqlogg.shots=<dir>` | `HelpItemsTest` | `warning-marker.png`, `show-log.png`, `guide.png` |
+| `-Dqlogg.shots=<dir>` | `ViewFeaturesGuiTest` | `drag-autoscroll.png` |
 | `-Dqlogg.shots=<dir>` | `NavigationGuiTest` | `palette.png`, `palette-filtered.png` at 1100x700 |
 | `-Dqlogg.shots=<dir>` | `FolderSearchGuiTest` | `folder-search.png`, `folder-search-opened.png` at 1100x700 |
 | `-Dqlogg.shots=<dir>` | `MarkCommentsGuiTest` | `gutter.png`, `mark-comment.png`, `marks-list.png` |

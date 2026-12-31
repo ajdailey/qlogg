@@ -287,8 +287,9 @@ A set created with a background color (`ToolIcons(Control, Color)`) is for a
 palette-painted surface, the tab strip buttons: `reink` leaves it alone, and
 `follow` takes the ink of the palette's next `gutter`.
 
-The About dialog picks the logo variant from the background of the label that
-holds it, not from the palette or the main shell.
+The About dialog picks the logo variant from `Dialogs.background`, not from the
+palette: the dialog body under dark on win32, elsewhere the main shell's
+background.
 
 ### GTK 4 tool item size
 

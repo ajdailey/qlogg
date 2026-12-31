@@ -39,8 +39,8 @@ under, also while the window waits for a rebuild.
 
 ### Fields and buttons
 
-The first color set on a `Text` under the dark setting puts the field under the
-dark Explorer theme for the life of the control. Unfocused and holding text, it
+SWT gives a `Text` the dark Explorer theme when a color is first set on it under
+the dark setting and never removes it. Unfocused and holding text, the field
 then draws near-black under light colors. So, until `Win32FieldTheme` changes a
 field's theme:
 
@@ -72,7 +72,7 @@ need neither call.
 `MainWindow` registers the top row, the search row, the quick find bar, the
 status bar and each sash of the split. The fields are the path field
 (read-only), the pattern and range combos, the two context fields and the quick
-find field; the visibility combo is the read-only one. The walk does not enter
+find field; the visibility and Column combos are read-only. The walk does not enter
 push and arrow buttons, `List`, `Table`, `Tree`, `Spinner`, `ProgressBar`,
 `StyledText`, `Browser`, `CTabFolder` or a `ChromeColors.PALETTE_COLORED`
 control. A check box (a `Button` with `SWT.CHECK`) is drawn by the native setting
