@@ -31,7 +31,7 @@ public final class InstallerArt {
   private static final int WELCOME_HEIGHT = 314;
   private static final int HEADER_WIDTH = 150;
   private static final int HEADER_HEIGHT = 57;
-  private static final Color WELCOME_BACKGROUND = new Color(0x0b, 0x15, 0x20);
+  private static final Color WELCOME_BACKGROUND = new Color(0x0e, 0x1a, 0x27);
   private static final Color HEADER_BACKGROUND = Color.WHITE;
 
   private InstallerArt() {}

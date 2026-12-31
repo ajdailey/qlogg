@@ -1,7 +1,8 @@
 #!/bin/sh
-# Renders the icon set from qlogg-dist/src/icons/qlogg.svg and qlogg-light.svg.
-# Needs ImageMagick 6 (convert) and Python 3 with Pillow; the build uses the
-# committed outputs and needs neither.
+# Renders the icon set from qlogg-dist/src/icons/qlogg.svg and
+# qlogg-light.svg. Needs icotool (icoutils) and Python 3 with Pillow,
+# PyGObject and the SVG loader of librsvg; the build uses the committed outputs
+# and needs none of them.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -10,24 +11,49 @@ png="$root/qlogg-ui-swt/src/main/resources/io/github/ajdailey/qlogg/ui/swt/icons
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-render() {
-    # -strip and the excluded chunks keep dates and tool names out of the PNG.
-    convert -background none -density 384 "$1" -resize "$2x$2" -strip \
-        -define png:exclude-chunks=date,time,tEXt,zTXt,iTXt "PNG32:$3"
-}
-
-for size in 16 24 32 48 64 128 256; do
-    render "$icons/qlogg.svg" "$size" "$png/qlogg-$size.png"
-    render "$icons/qlogg-light.svg" "$size" "$png/qlogg-light-$size.png"
-done
-
-convert "$png/qlogg-16.png" "$png/qlogg-24.png" "$png/qlogg-32.png" \
-    "$png/qlogg-48.png" "$png/qlogg-64.png" "$png/qlogg-128.png" \
-    "$png/qlogg-256.png" "$icons/qlogg.ico"
-
-render "$icons/qlogg.svg" 1024 "$work/qlogg-1024.png"
-python3 -I - "$work/qlogg-1024.png" "$icons/QLogg.icns" <<'PY'
+python3 -I - "$icons" "$png" "$work" <<'PY'
+import io
+import struct
 import sys
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
 from PIL import Image
-Image.open(sys.argv[1]).save(sys.argv[2], format="ICNS")
+
+icons, png, work = sys.argv[1:]
+
+
+def render(name, size):
+    """Pixels only: no date and no tool name gets into a file."""
+    pixels = GdkPixbuf.Pixbuf.new_from_file_at_size(f"{icons}/{name}.svg", size, size)
+    image = Image.frombytes(
+        "RGBA", (size, size), pixels.get_pixels(), "raw", "RGBA", pixels.get_rowstride()
+    )
+    # Some renderers leave out strokes without an error. The ring is one.
+    if image.getpixel((size * 53 // 256, size * 118 // 256))[0] < 200:
+        sys.exit(f"icons.sh: {name} at {size} pixels has no ring")
+    return image
+
+
+for size in (16, 24, 32, 48, 64, 128, 256):
+    for name in ("qlogg", "qlogg-light"):
+        render(name, size).save(f"{png}/{name}-{size}.png", optimize=True)
+for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):
+    render("qlogg", size).save(f"{work}/{size:03}.png")
+# Pillow leaves the sizes 16, 32 and 64 out of an .icns file.
+entries = b""
+for kind, size in (
+    ("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256), ("ic09", 512),
+    ("ic10", 1024), ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512),
+):
+    data = io.BytesIO()
+    render("qlogg", size).save(data, "PNG", optimize=True)
+    entries += struct.pack(">4sI", kind.encode(), 8 + data.tell()) + data.getvalue()
+with open(f"{icons}/QLogg.icns", "wb") as file:
+    file.write(struct.pack(">4sI", b"icns", 8 + len(entries)) + entries)
 PY
+
+mv "$work/256.png" "$work/large"
+icotool -c -o "$icons/qlogg.ico" "$work"/*.png --raw="$work/large"
