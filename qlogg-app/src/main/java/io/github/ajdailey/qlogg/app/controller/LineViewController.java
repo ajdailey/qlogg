@@ -268,7 +268,8 @@ public abstract class LineViewController {
   /**
    * Returns the first row to paint, and to map a point from: the viewport's top, except while the
    * view keeps to the end ({@link #keepsEnd}) and the rows there are not read yet. Then it is the
-   * top the latest rows were read for, so a growing file shows its last text until the next.
+   * top the latest rows were read for, so a growing file shows its last text until the next. A fold
+   * that moves those rows to other lines ends it, since a point on them would map to the new line.
    *
    * @return a 0-based row
    */
@@ -276,7 +277,16 @@ public abstract class LineViewController {
     long top = viewport.topLine();
     long last = Math.min(viewport.lineCount(), top + viewport.rows()) - 1;
     boolean read = last < top || lines.contains(last);
-    return keepsEnd() && !read && linesTop < top && lines.contains(linesTop) ? linesTop : top;
+    return keepsEnd() && !read && linesTop < top && lines.contains(linesTop) && rowsKept()
+        ? linesTop
+        : top;
+  }
+
+  /** Reports whether the first and last row read, and so each between, still show their lines. */
+  private boolean rowsKept() {
+    long last = lines.firstLine() + lines.count() - 1;
+    return sourceLine(linesTop) == lines.sourceLine(linesTop)
+        && sourceLine(last) == lines.sourceLine(last);
   }
 
   /** Reports whether the view moves to each new last row by itself. False by default. */

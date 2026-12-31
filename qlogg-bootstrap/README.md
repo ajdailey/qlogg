@@ -67,7 +67,7 @@ platform writes the message to standard error.
 
 | Platform | Dialog |
 |---|---|
-| Linux | The first of `zenity` (without markup), `kdialog` and `xmessage` that starts, when `DISPLAY` or `WAYLAND_DISPLAY` is set; the exit does not wait for it |
+| Linux | The first of `zenity`, `kdialog` and `xmessage` that starts, each given the text so that a path shows as written, when `DISPLAY` or `WAYLAND_DISPLAY` is set; the exit does not wait for it |
 | Windows | A message box, not from a terminal (`LaunchTerminal`) and not with `CI` set; the exit waits until the user closes it. `WindowsMessageBox` calls user32 `MessageBoxW` through `java.lang.foreign` by reflection, a preview API in Java 21. javaw and `qlogg.exe` have no console, so without the box the start ends with no sign |
 | macOS | None |
 

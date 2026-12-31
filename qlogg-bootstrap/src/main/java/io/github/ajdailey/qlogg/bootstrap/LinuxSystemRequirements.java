@@ -94,19 +94,28 @@ final class LinuxSystemRequirements implements SystemRequirements {
     }
     List<List<String>> dialogs =
         List.of(
-            List.of(
-                "zenity",
-                "--error",
-                "--no-markup",
-                "--title=QLogg",
-                "--text=" + message.replace("\\", "\\\\")),
-            List.of("kdialog", "--title", "QLogg", "--error", message),
+            List.of("zenity", "--error", "--no-markup", "--title=QLogg", "--text=" + message),
+            List.of("kdialog", "--title", "QLogg", "--error", kdialogText(message)),
             List.of("xmessage", "-center", message));
     for (List<String> dialog : dialogs) {
       if (commands.start(dialog)) {
         return;
       }
     }
+  }
+
+  /**
+   * Returns the text that makes kdialog show a message as written: kdialog expands backslash
+   * escapes, and Qt reads text that looks like markup as markup, so all of it is given as markup.
+   */
+  private static String kdialogText(String message) {
+    String escaped =
+        message
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\\", "\\\\");
+    return "<qt>" + escaped + "</qt>";
   }
 
   /**

@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.config.Preferences;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -109,6 +111,37 @@ class OverviewFoldsTest {
   private void searchHits() throws InterruptedException {
     document.search().run("hit", LITERAL);
     fixture.runUntilEnded(document.search());
+  }
+
+  /** Regression: a click on a row still shown from before the unfolding took another line. */
+  @Test
+  void unfoldingWhileFollowingEndsTheHoldOnTheOldRows() throws Exception {
+    toggleAt(FIRST, 1);
+    fixture.application.execute(CommandId.FOLLOW);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.lines().contains(ROWS - 1);
+          }
+        });
+    StringBuilder more = new StringBuilder();
+    for (int i = 0; i < 100; i++) {
+      more.append(LAYOUT.format(BASE.plusHours(3).plusSeconds(i))).append(" INFO more\n");
+    }
+    Files.writeString(
+        temp.resolve("folds.log"), more, StandardCharsets.US_ASCII, StandardOpenOption.APPEND);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.paintTop() < document.viewport().topLine();
+          }
+        });
+    assertTrue(document.following());
+    document.toggleFold();
+    assertEquals(0, document.folds().size());
+    assertEquals(document.viewport().topLine(), document.paintTop());
   }
 
   /** Waits for bins of a height with a match in each pixel given and nowhere else. */
