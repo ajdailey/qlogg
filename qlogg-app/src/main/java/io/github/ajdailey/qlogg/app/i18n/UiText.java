@@ -1418,6 +1418,8 @@ public enum UiText {
   NOTICE_ERROR_EXIT_FILE,
   /** {@link #NOTICE_ERROR_EXIT_LOG} naming the crash file; file path. */
   NOTICE_ERROR_EXIT_LOG_FILE,
+  /** The copy of the session a start after an internal error skipped; file path. */
+  NOTICE_SESSION_KEPT,
   /** Message box after a quit for UI-thread failures; error line, crash file path. */
   ERROR_EXIT_BOX,
   /** Message box after a quit for UI-thread failures with no crash file; error line. */

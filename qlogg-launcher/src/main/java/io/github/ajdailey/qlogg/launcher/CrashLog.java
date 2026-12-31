@@ -54,7 +54,12 @@ final class CrashLog {
    * @return {@code crash-<time>-<pid>.log}
    */
   static String fileName(Instant time, long pid) {
-    return "crash-" + TIME.format(time) + "-" + pid + ".log";
+    return "crash-" + stamp(time, pid) + ".log";
+  }
+
+  /** Returns {@code <time>-<pid>}, which sorts by time. */
+  static String stamp(Instant time, long pid) {
+    return TIME.format(time) + "-" + pid;
   }
 
   /**
@@ -96,17 +101,23 @@ final class CrashLog {
             + System.lineSeparator()
             + LineFormatter.stackTrace(failure);
     AtomicFiles.writeOwnerOnly(file, text.getBytes(StandardCharsets.UTF_8));
-    prune(folder);
+    prune(folder, NAME, KEEP);
     return file;
   }
 
-  /** Deletes the crash files past the newest {@link #KEEP}; a failure logs at DEBUG. */
-  private static void prune(Path folder) {
+  /**
+   * Deletes the files past the newest ones; a failure logs at DEBUG.
+   *
+   * @param folder the logs folder
+   * @param pattern the names counted, which sort by time
+   * @param keep the files kept
+   */
+  static void prune(Path folder, Pattern pattern, int keep) {
     List<String> names = new ArrayList<String>();
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
       for (Path entry : entries) {
         Path name = entry.getFileName();
-        if (name != null && NAME.matcher(name.toString()).matches()) {
+        if (name != null && pattern.matcher(name.toString()).matches()) {
           names.add(name.toString());
         }
       }
@@ -117,7 +128,7 @@ final class CrashLog {
       return;
     }
     Collections.sort(names);
-    for (int i = 0; i < names.size() - KEEP; i++) {
+    for (int i = 0; i < names.size() - keep; i++) {
       try {
         Files.deleteIfExists(SafePaths.child(folder, names.get(i)));
       } catch (IOException e) {

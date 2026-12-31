@@ -2,6 +2,7 @@ package io.github.ajdailey.qlogg.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,7 @@ import io.github.ajdailey.qlogg.app.config.ErrorExitMarker;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SessionLock;
+import io.github.ajdailey.qlogg.app.config.SessionStore;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.SettingsMode;
 import io.github.ajdailey.qlogg.app.config.WindowState;
@@ -27,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -371,6 +374,37 @@ class GuiTest {
 
     List<String> second = launch(SessionMode.LOAD, List.of());
     assertEquals(List.of("named.log"), second);
+  }
+
+  /** Regression: the quit of the start that skipped the session replaced its tabs and marks. */
+  @Test
+  void theSessionAnErrorExitSkipsIsKeptAndRestoresOnceCopiedBack() throws Exception {
+    Path named = errorExit();
+    Path session = temp.resolve("settings").resolve(SessionStore.FILE);
+    String before = Files.readString(session);
+    launch(SessionMode.LOAD, List.of(new FileRequest(named, 0)));
+    assertNotEquals(before, Files.readString(session));
+    List<Path> copies = sessionCopies();
+    assertEquals(1, copies.size());
+    assertEquals(before, Files.readString(copies.get(0)));
+
+    Files.copy(copies.get(0), session, StandardCopyOption.REPLACE_EXISTING);
+    List<String> titles = launch(SessionMode.LOAD, List.of());
+    assertFalse(titles.contains("named.log"), titles.toString());
+    assertFalse(titles.isEmpty());
+    assertEquals(1, sessionCopies().size());
+  }
+
+  private List<Path> sessionCopies() throws IOException {
+    List<Path> copies = new ArrayList<Path>();
+    try (DirectoryStream<Path> files =
+        Files.newDirectoryStream(
+            temp.resolve("settings").resolve(FileLog.FOLDER), "session-*.conf")) {
+      for (Path file : files) {
+        copies.add(file);
+      }
+    }
+    return copies;
   }
 
   @Test

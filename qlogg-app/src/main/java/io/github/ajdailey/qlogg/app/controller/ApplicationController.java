@@ -2263,6 +2263,15 @@ public final class ApplicationController
   }
 
   /**
+   * Shows where the session that this launch did not restore is kept.
+   *
+   * @param copy the copy of the session file
+   */
+  public void noticeSessionKept(Path copy) {
+    view.queueNotice(UiText.NOTICE_SESSION_KEPT.format(copy));
+  }
+
+  /**
    * Shows the notice about command-line names the launch did not open and logs it at WARN, so Show
    * Log keeps the full text.
    *

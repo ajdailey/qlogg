@@ -31,10 +31,9 @@ import java.util.zip.CRC32C;
  * the old bytes. A plain file replaced that way stays undetected.
  *
  * <p>A digest reads through the document's open {@link FileByteSource} when its file key equals the
- * path's, and never opens the path: a FIFO renamed in after the attribute read would block that
- * open until a writer appears. Without a file key (Windows) or a held source ({@code
- * ReopeningByteSource}), each digest opens the path and closes it at once, and a FIFO renamed in
- * before that open still blocks it.
+ * path's, and never opens the path. Without a file key (Windows) or a held source ({@code
+ * ReopeningByteSource}), each digest opens the path through {@code RegularOpen}, which refuses a
+ * FIFO without blocking, and closes it at once.
  */
 public final class ChangeDetector {
   /** Bytes covered by the tail digest. */
