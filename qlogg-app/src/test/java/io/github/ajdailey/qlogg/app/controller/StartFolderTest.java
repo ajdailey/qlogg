@@ -1,7 +1,6 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
@@ -17,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,12 +63,13 @@ class StartFolderTest {
           ui,
           home,
           memory,
-          new Consumer<Path>() {
+          new Predicate<Path>() {
             @Override
-            public void accept(Path folder) {
+            public boolean test(Path folder) {
               if (folder.endsWith("hung")) {
                 hold();
               }
+              return !folder.endsWith("missing");
             }
           });
   private final List<Path> opened = new ArrayList<Path>();
@@ -142,6 +143,7 @@ class StartFolderTest {
     assertEquals(List.of(), silent);
     ask(temp.resolve("missing"));
     untilOpened(2);
+    assertEquals(List.of(temp, home), opened);
   }
 
   @Test
@@ -191,12 +193,12 @@ class StartFolderTest {
   }
 
   @Test
-  void noFolderLeavesTheStartToTheSystem() throws Exception {
+  void noFolderGivesTheHomeFolder() throws Exception {
     ui.holdTimers(StartFolder.ANSWER_MILLIS);
     remembered = temp;
     ask(null);
     untilOpened(1);
-    assertNull(opened.get(0));
+    assertEquals(List.of(home), opened);
     assertEquals(0, forgotten.get(), "a folder that answers stays remembered");
   }
 }

@@ -297,6 +297,10 @@ final class ViewFeatures {
   private void validated(
       Path file, String error, LineViewController target, boolean filtered, boolean original) {
     if (target.isClosed()) {
+      // A reload replaced the tab's content, and with it the lines to save.
+      if (host.activeDocument() != null) {
+        view.showError(UiText.SAVE_TITLE.text(), UiText.SAVE_RELOADED.text());
+      }
       return;
     }
     if (error != null) {

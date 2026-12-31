@@ -17,6 +17,8 @@ import java.util.Map;
  * @param lineNumbers {@code view.lineNumbers}: a new tab's main view shows line numbers
  * @param filteredLineNumbers {@code view.filteredLineNumbers}: a new tab's filtered view shows them
  * @param openDirectory {@code open.directory}: where File > Open starts, or empty
+ * @param saveDirectory {@code save.directory}: where save, import and export dialogs start, or
+ *     empty
  * @param recentFiles {@code recent.N}: most recent first, at most {@link Options#MAX_RECENT}
  * @param dialogs {@code dialog.<name>.width} and {@code .height}: a dialog's last size
  * @param closedFiles {@code closed.N}: File > Recently Closed, most recent first, at most {@link
@@ -33,6 +35,7 @@ public record UiState(
     boolean lineNumbers,
     boolean filteredLineNumbers,
     String openDirectory,
+    String saveDirectory,
     List<String> recentFiles,
     Map<String, Size> dialogs,
     List<String> closedFiles,
@@ -52,6 +55,7 @@ public record UiState(
           SearchToggles.DEFAULTS,
           true,
           true,
+          "",
           "",
           List.of(),
           Map.of(),
@@ -79,6 +83,7 @@ public record UiState(
     if (window == null
         || search == null
         || openDirectory == null
+        || saveDirectory == null
         || recentFiles == null
         || dialogs == null
         || closedFiles == null
@@ -116,6 +121,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         closedFiles,
@@ -137,6 +143,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         closedFiles,
@@ -159,6 +166,7 @@ public record UiState(
         main,
         filtered,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         closedFiles,
@@ -179,6 +187,29 @@ public record UiState(
         search,
         lineNumbers,
         filteredLineNumbers,
+        value,
+        saveDirectory,
+        recentFiles,
+        dialogs,
+        closedFiles,
+        closedSets,
+        folderSearch);
+  }
+
+  /**
+   * Returns a copy with another folder for save, import and export dialogs.
+   *
+   * @param value the folder
+   * @return the copy
+   */
+  public UiState withSaveDirectory(String value) {
+    return new UiState(
+        window,
+        split,
+        search,
+        lineNumbers,
+        filteredLineNumbers,
+        openDirectory,
         value,
         recentFiles,
         dialogs,
@@ -201,6 +232,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         value,
         dialogs,
         closedFiles,
@@ -241,6 +273,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         value,
@@ -293,6 +326,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         list,
@@ -336,6 +370,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         copy,
         closedFiles,
@@ -359,6 +394,7 @@ public record UiState(
         lineNumbers,
         filteredLineNumbers,
         openDirectory,
+        saveDirectory,
         recentFiles,
         dialogs,
         closedFiles,

@@ -41,7 +41,8 @@ path and must not resolve it: every stored path passes before the first window
 and at each save, and a path on a network share that hangs would stop both. A
 file opened through a link from outside into the installation stays absolute.
 The keys are `recent.N`, `closed.N`,
-`favorite.N`, `open.directory` and `folderSearch.folder` in `qlogg.conf`,
+`favorite.N`, `open.directory`, `save.directory` and `folderSearch.folder` in
+`qlogg.conf`,
 `window.W.tab.N.path` in `qlogg_session.conf` and `pos.N.path` in
 `positions.conf`. `Preferences`, `Session` and `PositionStore` hold resolved
 absolute paths, so a relative and an absolute entry for one file match.
@@ -139,7 +140,7 @@ Two settings can hold text taken from a log:
 | `ViewOptions` | `view.wrapOnOpen`, `view.showWhitespace`, `view.hideAnsi`, `view.syntaxColors`, `fold.*`, `highlight.selector.*`, `view.timeSpread`, `view.colors`, `view.columns.auto`, `columns.*` (`ColumnSettings`) | `ViewFile`, `ColumnFile` for `columns.*` |
 | `TimeSettings` | `time.*`. An unknown zone reads as the system zone; a format that does not compile, or repeats a name, is dropped | `TimeFile` |
 | `Options` | `font.*`, `recent.count`, `monitor.*`, `encoding.default`, `session.loadLast`, `shortcut.*`, `favorite.N`, `log.file`, `tabs.*` | `OptionsFile` |
-| `UiState` | `window.*`, `searchOption.*`, `view.lineNumbers`, `view.filteredLineNumbers`, `open.directory`, `recent.N`, `closed.N`, `closed.N.rotated`, `dialog.*`, `folderSearch.*` | `OptionsFile` |
+| `UiState` | `window.*`, `searchOption.*`, `view.lineNumbers`, `view.filteredLineNumbers`, `open.directory`, `save.directory`, `recent.N`, `closed.N`, `closed.N.rotated`, `dialog.*`, `folderSearch.*` | `OptionsFile` |
 
 ### Column layouts
 
@@ -209,6 +210,7 @@ continuation patterns and at least one pattern in all are allowed.
 | `searchOption.*` | The search toggles, range end and context counts a new tab starts with | regex, match case | The search toggles |
 | `view.lineNumbers`, `view.filteredLineNumbers` | Line numbers in a new tab's views | `true` | View > Line Numbers, Line Numbers in Filtered View |
 | `open.directory` | Where File > Open starts with no file shown ([saved paths](#saved-paths)) | none | File > Open |
+| `save.directory` | Where save, import and export dialogs start ([saved paths](#saved-paths)); without it, the shown file's folder | none | Choosing a file in one |
 | `dialog.<name>.width`, `.height` | A dialog's or tool window's last size, clamped to the monitor's work area when it opens | none | Closing the dialog |
 | `folderSearch.folder`, `.names`, `.recursive`, `.exclude` | Search in Folder's folder ([saved paths](#saved-paths)), name globs, Include subfolders, exclude globs; each text at most 4,096 chars | none, `*.log*`, `false`, none | Each folder search |
 | `time.zone` | Zone id of local times in files without a zone chosen | system zone | `qlogg.conf` |

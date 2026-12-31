@@ -9,7 +9,7 @@ public interface StartFolders {
    * Opens a dialog once its folder answered, else in the home folder after a notice. Nothing opens
    * when the window closed or another dialog shows by then. Call on the UI thread.
    *
-   * @param folder the folder, or null to leave the start to the system
+   * @param folder the folder, or null for the home folder
    * @param notice shows a line in the window that asks; called before {@code open}
    * @param open opens the dialog in the folder given
    */

@@ -56,7 +56,9 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -130,6 +132,9 @@ public final class ApplicationController
   private long droppedComments;
   // True from a session restore's start to its restoreFinished; launch files wait for it.
   private boolean restoring;
+
+  /** The tabs the running restore opened. */
+  private final Set<DocumentController> restoredTabs = new HashSet<DocumentController>();
 
   /** The tab the restore showed first; another active tab before its end is the user's choice. */
   private DocumentController restoreShown;
@@ -890,8 +895,12 @@ public final class ApplicationController
     boolean empty = active == null;
     // A burst builds the views for its last tab only, and for its first in an empty window.
     boolean asked = opening.late() != null && opening.late().shows(active);
-    if (created || !session) {
-      // A session's late document leaves a tab the user opened as it is.
+    if (created && session && restoring) {
+      restoredTabs.add(shown);
+    }
+    boolean twice = restoring && opening.late() == null && restoredTabs.contains(shown);
+    if (created || !session || twice) {
+      // A session's document leaves a tab the user opened as it is; a file can be in it twice.
       present(shown, line, follow, empty || opening.last() || asked, session);
     }
     if (session && empty) {
@@ -1113,6 +1122,7 @@ public final class ApplicationController
     public void restoreFinished() {
       // Cleared first, so a failure below does not keep the launch files waiting.
       restoring = false;
+      restoredTabs.clear();
       remembered.scheduleSave();
       noticeDroppedComments();
       set.derivedTabs().sessions().restored(ApplicationController.this, false);
@@ -2313,14 +2323,8 @@ public final class ApplicationController
   }
 
   private void chooseAndOpen() {
-    Path initial = null;
-    if (active != null && !active.document().inMemory()) {
-      initial = active.document().path().getParent();
-    } else {
-      initial = remembered.rememberedDirectory();
-    }
     withStartFolder(
-        initial,
+        shownFolder(),
         view::showNotice,
         new Consumer<Path>() {
           @Override
@@ -2362,15 +2366,24 @@ public final class ApplicationController
         });
   }
 
+  /** Returns the shown file's folder, else the one File > Open chose from last, or null. */
+  private Path shownFolder() {
+    if (active != null && !active.document().inMemory()) {
+      return active.document().path().getParent();
+    }
+    return remembered.rememberedDirectory();
+  }
+
   /**
-   * Opens a dialog as {@link #withStartFolder} does, in the folder of the last dialog. Without a
-   * folder named, Windows goes to the one it remembers, which nothing has looked at.
+   * Opens a dialog as {@link #withStartFolder} does, in the folder of the last such dialog, else in
+   * the shown file's.
    *
    * @param notice shows a line in the window that asks
    * @param open opens the dialog
    */
   public void withLastFolder(Consumer<String> notice, Consumer<Path> open) {
-    withStartFolder(remembered.dialogFolder(), notice, open);
+    Path last = remembered.saveDirectory();
+    withStartFolder(last == null ? shownFolder() : last, notice, open);
   }
 
   /**
@@ -2379,7 +2392,7 @@ public final class ApplicationController
    * @param chosen the file chosen
    */
   public void dialogChose(Path chosen) {
-    remembered.rememberDialogFolder(chosen.getParent());
+    remembered.rememberSaveDirectory(chosen.getParent());
   }
 
   private void openChosen(List<Path> chosen) {
@@ -2390,7 +2403,6 @@ public final class ApplicationController
     Path parent = chosen.isEmpty() ? null : chosen.get(0).getParent();
     if (parent != null) {
       remembered.rememberOpenDirectory(parent);
-      remembered.rememberDialogFolder(parent);
     }
     open(requests, false);
   }

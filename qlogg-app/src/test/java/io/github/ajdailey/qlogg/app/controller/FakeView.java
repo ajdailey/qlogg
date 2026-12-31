@@ -359,12 +359,18 @@ final class FakeView implements MainView {
 
   // Save, scratchpad, search across open files and automatic highlighter sets.
   Path saveTarget;
+  Path saveStart;
+  Runnable duringSave;
   final List<String> scratchpad = new ArrayList<String>();
   int multiSearchShown;
 
   @Override
   public Path chooseSaveFile(Path start, String suggestedName) {
     check("chooseSaveFile");
+    saveStart = start;
+    if (duringSave != null) {
+      duringSave.run();
+    }
     return saveTarget;
   }
 

@@ -50,6 +50,7 @@ class SavedPathsTest {
         .withState(
             d.state()
                 .withOpenDirectory(first)
+                .withSaveDirectory(first)
                 .withRecentFiles(List.of(first, second))
                 .withClosedFiles(List.of(first))
                 .withFolderSearch(new FolderSearchSettings(first, "*.log", false, "")));
@@ -75,6 +76,7 @@ class SavedPathsTest {
     assertEquals(outside.toString(), conf.getProperty("recent.1"));
     assertEquals("logs/a.log", conf.getProperty("closed.0"));
     assertEquals("logs/a.log", conf.getProperty("open.directory"));
+    assertEquals("logs/a.log", conf.getProperty("save.directory"));
     assertEquals("logs/a.log", conf.getProperty("folderSearch.folder"));
     assertEquals(
         "logs/a.log", read(install.resolve(SessionStore.FILE)).getProperty("window.0.tab.0.path"));

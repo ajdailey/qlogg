@@ -968,6 +968,23 @@ class RememberedStateTest {
     }
   }
 
+  /** Regression: the second entry of a file lost its follow state. */
+  @Test
+  void aFileTwiceInASessionKeepsFollowing() throws Exception {
+    String path = lines("twice.log", 5).toString();
+    try (final Run run = new Run()) {
+      run.application.restoreSession(
+          new Session(
+              List.of(
+                  new Session.Tab(path, "", false, new long[0], List.of()),
+                  new Session.Tab(path, "", true, new long[0], List.of())),
+              0));
+      run.until(ended(run));
+      assertEquals(1, run.application.documents().size());
+      assertTrue(run.tab("twice.log").following());
+    }
+  }
+
   @Test
   void sessionPositionsAndStateRoundTripThroughRestart() throws Exception {
     Path alpha = lines("alpha.log", 40);

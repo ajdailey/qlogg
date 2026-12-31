@@ -116,8 +116,10 @@ of its own and waits for it before it starts the next:
   start folder without an answer gives way to the home folder, with a notice in
   the window that asks. A remembered one is forgotten before the dialog opens
   (core `DialogMemory`; macOS goes there whatever folder a dialog is given).
-  Save, import and export dialogs start in the last dialog's folder. On Windows
-  the folder dialog of Search in Folder can still go to the one Windows remembers.
+  Save, import and export dialogs start in the last such dialog's folder
+  (`save.directory`), else the shown file's. A folder that is gone gives the home
+  folder. On Windows the folder dialog of Search in Folder can still go to the
+  one Windows remembers.
 - A late file takes its place in the order of its open (`OpenOrder`). It is shown
   in a window without a tab, or when it is the only file of an open and the tab
   shown at the start of that open still is. A late file of a session, its filter
@@ -132,11 +134,12 @@ of its own and waits for it before it starts the next:
   passes the key on.
 - An unchecked exception reports the file as not opened and goes on to the
   worker's handler.
-- Past 128 unanswered files over all windows, a session's further files of a
-  folder that has not answered are not started and keep their entries; past 200,
-  no file is. The JDK backs blocked
-  virtual threads with at most 256 platform threads, and with all of them
-  blocked the program stops.
+- Past 128 unanswered files over all windows, a session's further files are not
+  started and keep their entries where nothing has answered (`SilentFolders`).
+- At most 200 opens run at once (`OpenSlots`). Past that a file waits for a
+  place, and fails or keeps its entry when 200 files do not answer. The JDK
+  backs blocked virtual threads with at most 256 platform threads, and with all
+  of them blocked the program stops.
 - `Workers` owns these threads. The quit waits for them within its bound.
 
 No code before the first window, on the UI thread or in a save may read a stored

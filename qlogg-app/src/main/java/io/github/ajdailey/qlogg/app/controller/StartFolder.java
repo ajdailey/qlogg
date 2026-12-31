@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,11 +29,12 @@ final class StartFolder {
    * for: macOS answers for the folder itself, and for known names, from memory for a while after a
    * share died. Listing the folder would ask too, but can make macOS prompt for access to it.
    */
-  static final class Look implements Consumer<Path> {
+  static final class Look implements Predicate<Path> {
     @Override
     @WorkerThread
-    public void accept(Path folder) {
+    public boolean test(Path folder) {
       Files.exists(folder.resolve(".qlogg-" + Long.toHexString(System.nanoTime())));
+      return Files.isDirectory(folder);
     }
   }
 
@@ -40,7 +42,7 @@ final class StartFolder {
   private final UiDispatcher ui;
   private final Path home;
   private final DialogMemory memory;
-  private final Consumer<Path> look;
+  private final Predicate<Path> look;
   private Request running;
 
   /**
@@ -50,10 +52,11 @@ final class StartFolder {
    * @param ui the UI-thread dispatcher
    * @param home where a dialog starts when its folder does not answer
    * @param memory the folder the system remembers, forgotten when it does not answer
-   * @param look reads a folder from the disk and returns once it answered; runs on a worker
+   * @param look asks the disk and tells whether a folder is there, once it answered; runs on a
+   *     worker
    */
   StartFolder(
-      Workers workers, UiDispatcher ui, Path home, DialogMemory memory, Consumer<Path> look) {
+      Workers workers, UiDispatcher ui, Path home, DialogMemory memory, Predicate<Path> look) {
     this.workers = workers;
     this.ui = ui;
     this.home = home;
@@ -66,14 +69,14 @@ final class StartFolder {
     private final Path folder;
     private final Consumer<Path> open;
     private final Consumer<Path> silent;
+    private volatile boolean missing;
     private boolean folderAnswered;
     private boolean memoryAnswered;
 
     Request(Path folder, Consumer<Path> open, Consumer<Path> silent) {
-      this.folder = folder;
+      this.folder = folder == null ? home : folder;
       this.open = open;
       this.silent = silent;
-      this.folderAnswered = folder == null;
     }
 
     /** The timer: a folder did not answer in time. A silent memory goes before the dialog. */
@@ -106,7 +109,7 @@ final class StartFolder {
       if (running == this && folderAnswered && memoryAnswered) {
         ui.cancelTimer(this);
         running = null;
-        open.accept(folder);
+        open.accept(missing ? home : folder);
       }
     }
 
@@ -116,7 +119,7 @@ final class StartFolder {
       }
       running = null;
       if (folderAnswered) {
-        open.accept(folder);
+        open.accept(missing ? home : folder);
       } else {
         silent.accept(folder);
         open.accept(home);
@@ -125,14 +128,15 @@ final class StartFolder {
   }
 
   /**
-   * Opens a dialog in a folder, or in the home folder when the folder does not answer in time. Does
-   * nothing while another dialog waits.
+   * Opens a dialog in a folder, or in the home folder when the folder is gone or does not answer in
+   * time. Does nothing while another dialog waits. The dialog always gets a folder: without one,
+   * Windows goes to the one it remembers, which nothing has looked at.
    *
-   * @param folder the folder, or null to leave the start to the system
-   * @param open opens the dialog in the folder given, or null
+   * @param folder the folder, or null for the home folder
+   * @param open opens the dialog in the folder given
    * @param silent receives the folder first when it did not answer
    */
-  void ask(final Path folder, Consumer<Path> open, Consumer<Path> silent) {
+  void ask(Path folder, Consumer<Path> open, Consumer<Path> silent) {
     if (running != null) {
       return;
     }
@@ -149,7 +153,7 @@ final class StartFolder {
                 post(request, true);
               }
             });
-    if (started && folder != null) {
+    if (started) {
       started =
           workers.tryStart(
               Workers.Kind.INDEX,
@@ -157,7 +161,7 @@ final class StartFolder {
                 @Override
                 @WorkerThread
                 public void run() {
-                  look.accept(folder);
+                  request.missing = !look.test(request.folder);
                   post(request, false);
                 }
               });
@@ -174,7 +178,7 @@ final class StartFolder {
     try {
       Path remembered = memory.remembered();
       if (remembered != null) {
-        look.accept(remembered);
+        look.test(remembered);
       }
     } catch (IOException e) {
       LOG.warn("Last dialog folder not read: {}", LogText.oneLine(e.getMessage()));

@@ -7,7 +7,9 @@ import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SessionStore;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
+import io.github.ajdailey.qlogg.core.concurrent.OpenSlots;
 import io.github.ajdailey.qlogg.core.concurrent.OpenTurns;
+import io.github.ajdailey.qlogg.core.concurrent.SilentFolders;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.io.PathCase;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
@@ -26,12 +28,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -237,7 +237,7 @@ final class DocumentOpener {
   private final ConfigStore config;
   private final OpenListener listener;
   private final BooleanSupplier keepClosed;
-  private final AtomicInteger waiting;
+  private final OpenSlots slots;
   private final PathCase names;
   private final boolean ignoreCase;
   private final BooleanSupplier closing =
@@ -264,7 +264,7 @@ final class DocumentOpener {
    *     file name case rule spells each opened path and finds a rotated set's files
    * @param listener receives the opened documents
    * @param keepClosed read at each open: true opens the file only for each read
-   * @param waiting the count of files that have not answered, shared by the windows
+   * @param slots the files being opened, shared by every window
    */
   DocumentOpener(
       Workers workers,
@@ -272,9 +272,9 @@ final class DocumentOpener {
       ConfigStore config,
       OpenListener listener,
       BooleanSupplier keepClosed,
-      AtomicInteger waiting) {
+      OpenSlots slots) {
     this.keepClosed = keepClosed;
-    this.waiting = waiting;
+    this.slots = slots;
     this.names = config.pathCase();
     this.ignoreCase = names.ignoreCase();
     this.workers = workers;
@@ -335,7 +335,7 @@ final class DocumentOpener {
                 final AtomicBoolean skipped = new AtomicBoolean();
                 LogDocument delivered = null;
                 boolean lastDelivered = false;
-                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, waiting);
+                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, slots);
                 final OpenOrder order = new OpenOrder(requests.size(), shownNow);
                 List<Waiting> late = new ArrayList<Waiting>();
                 for (int i = 0; i < requests.size() && !closed; i++) {
@@ -562,11 +562,11 @@ final class DocumentOpener {
               private void restoreTabs() {
                 LogDocument activeDocument = null;
                 LogDocument delivered = null;
-                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, waiting);
+                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, slots);
                 final OpenOrder order = new OpenOrder(tabs.size(), null);
                 List<Waiting> late = new ArrayList<Waiting>();
                 List<Session.Tab> skipped = new ArrayList<Session.Tab>();
-                Set<Path> silent = new HashSet<Path>();
+                SilentFolders silent = new SilentFolders();
                 for (int i = 0; i < tabs.size() && !closed; i++) {
                   final Session.Tab tab = tabs.get(i);
                   final int index = i;
@@ -580,18 +580,18 @@ final class DocumentOpener {
                                   paths.get(index), tab, services, new Place(mine, order, index));
                             }
                           },
-                          // A file of another folder is tried past the limit too.
-                          silent.contains(paths.get(i).getParent())
-                              ? OpenTurns.MAX_SESSION
-                              : OpenTurns.MAX_ALL);
+                          // A file elsewhere is tried past the limit too.
+                          silent.silent(paths.get(i)) ? OpenTurns.MAX_SESSION : OpenTurns.MAX_ALL);
                   if (turn == null) {
                     break;
+                  }
+                  if (!turn.skipped()) {
+                    silent.add(paths.get(i), turn);
                   }
                   if (turn.skipped()) {
                     skipped.add(tab);
                   } else if (turn.late()) {
                     late.add(new Waiting(new Place(turn, order, index), paths.get(i), tab, true));
-                    silent.add(paths.get(i).getParent());
                   }
                   LogDocument document = turn.document();
                   if (document != null) {

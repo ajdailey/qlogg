@@ -17,6 +17,7 @@ import io.github.ajdailey.qlogg.app.theme.ThemeController;
 import io.github.ajdailey.qlogg.app.theme.ThemeService;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
+import io.github.ajdailey.qlogg.core.concurrent.OpenSlots;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
 import io.github.ajdailey.qlogg.core.model.LogDocument;
@@ -30,7 +31,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
@@ -143,7 +143,7 @@ public final class WindowSet implements RememberedStateHost {
 
   private final UnrestoredTabs unrestored = new UnrestoredTabs(derivedTabs.sessions());
 
-  private final AtomicInteger filesWaiting = new AtomicInteger();
+  private final OpenSlots filesWaiting = new OpenSlots();
 
   private final HandoffGroups handoffs;
 
@@ -510,7 +510,7 @@ public final class WindowSet implements RememberedStateHost {
   }
 
   /** The count of files that have not answered an open, over all windows. */
-  AtomicInteger filesWaiting() {
+  OpenSlots filesWaiting() {
     return filesWaiting;
   }
 

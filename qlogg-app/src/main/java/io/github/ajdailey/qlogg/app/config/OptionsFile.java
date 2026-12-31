@@ -16,8 +16,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Reads and writes the {@link Options} and {@link UiState} keys of {@code qlogg.conf}. A value that
  * does not parse falls back to its default with one WARN naming the key. The path keys ({@code
- * recent.N}, {@code closed.N}, {@code favorite.N}, {@code open.directory}, {@code
- * folderSearch.folder}) pass through {@link InstallPaths}.
+ * recent.N}, {@code closed.N}, {@code favorite.N}, {@code open.directory}, {@code save.directory},
+ * {@code folderSearch.folder}) pass through {@link InstallPaths}.
  */
 final class OptionsFile {
   static final String FONT_FAMILY = "font.family";
@@ -57,6 +57,7 @@ final class OptionsFile {
   static final String LINE_NUMBERS = "view.lineNumbers";
   static final String FILTERED_LINE_NUMBERS = "view.filteredLineNumbers";
   static final String OPEN_DIRECTORY = "open.directory";
+  static final String SAVE_DIRECTORY = "save.directory";
   static final String DIALOG = "dialog.";
   // Search in a folder.
   static final String FOLDER_SEARCH_FOLDER = "folderSearch.folder";
@@ -190,6 +191,7 @@ final class OptionsFile {
         flag(p, LINE_NUMBERS, d.lineNumbers(), file),
         flag(p, FILTERED_LINE_NUMBERS, d.filteredLineNumbers(), file),
         paths.read(p.getProperty(OPEN_DIRECTORY, "")),
+        paths.read(p.getProperty(SAVE_DIRECTORY, "")),
         list(p, RECENT, Options.MAX_RECENT, paths),
         dialogs,
         closed,
@@ -268,6 +270,7 @@ final class OptionsFile {
     p.setProperty(LINE_NUMBERS, Boolean.toString(state.lineNumbers()));
     p.setProperty(FILTERED_LINE_NUMBERS, Boolean.toString(state.filteredLineNumbers()));
     p.setProperty(OPEN_DIRECTORY, paths.write(state.openDirectory()));
+    p.setProperty(SAVE_DIRECTORY, paths.write(state.saveDirectory()));
     storeList(p, RECENT, state.recentFiles(), paths);
     storeList(p, CLOSED, state.closedFiles(), paths);
     for (int i = 0; i < state.closedFiles().size(); i++) {
@@ -300,7 +303,7 @@ final class OptionsFile {
     boolean changed = relativize(p, FAVORITE, Options.MAX_FAVORITES, paths);
     changed |= relativize(p, RECENT, Options.MAX_RECENT, paths);
     changed |= relativize(p, CLOSED, UiState.MAX_CLOSED, paths);
-    String[] keys = {OPEN_DIRECTORY, FOLDER_SEARCH_FOLDER};
+    String[] keys = {OPEN_DIRECTORY, SAVE_DIRECTORY, FOLDER_SEARCH_FOLDER};
     for (String key : keys) {
       changed |= relativizeKey(p, key, paths);
     }

@@ -64,6 +64,7 @@ class StateStoresTest {
             .withSearch(new SearchToggles(false, true, false, true, false, false, false))
             .withLineNumbers(false, true)
             .withOpenDirectory("/mock")
+            .withSaveDirectory("/mock/saved")
             .addRecent("/mock/a.log", 7, EXACT)
             .addRecent("/mock/c.log", 7, EXACT)
             .withDialog("preferences", new UiState.Size(640, 480));

@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,35 +59,92 @@ class OpenTurnsTest {
 
   @Test
   void aFileThatDoesNotAnswerIsLateAndTheNextOneOpens() throws Exception {
-    AtomicInteger waiting = new AtomicInteger();
-    OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
+    OpenSlots slots = new OpenSlots();
+    OpenTurns<String> turns = new OpenTurns<String>(workers, slots);
     Held held = new Held();
     assertTrue(turns.next(held, OpenTurns.MAX_ALL).late());
-    assertEquals(1, waiting.get());
+    assertEquals(1, slots.unanswered());
     assertFalse(turns.next(new Quick(), OpenTurns.MAX_ALL).late());
     answer.countDown();
     assertTrue(ended.await(60, TimeUnit.SECONDS));
     assertFalse(held.inTime);
     assertTrue(workers.close(Duration.ofSeconds(60)));
-    assertEquals(0, waiting.get());
+    assertEquals(0, slots.unanswered());
   }
 
   /** Past the limit nothing is started, so nothing holds up the files after it. */
   @Test
-  void atTheLimitAFileIsNotStarted() {
-    AtomicInteger waiting = new AtomicInteger(OpenTurns.MAX_SESSION - 1);
-    OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
+  void atTheLimitAFileIsNotStarted() throws Exception {
+    OpenSlots slots = silent(OpenTurns.MAX_SESSION - 1);
+    OpenTurns<String> turns = new OpenTurns<String>(workers, slots);
     assertFalse(turns.next(new Quick(), OpenTurns.MAX_SESSION).skipped());
-    waiting.incrementAndGet();
+    slots.enter(OpenTurns.MAX_ALL);
+    slots.silent();
     assertTrue(turns.next(new Held(), OpenTurns.MAX_SESSION).skipped());
     assertEquals(0, workers.liveThreads());
     assertFalse(turns.next(new Quick(), OpenTurns.MAX_ALL).skipped(), "the user's own file");
+  }
+
+  /** Regression: 256 opens that hung at once, each in its first wait, stopped the program. */
+  @Test
+  void opensPastTheLimitWaitForAPlace() throws Exception {
+    final OpenSlots slots = silent(OpenTurns.MAX_ALL - 1);
+    assertTrue(slots.enter(OpenTurns.MAX_ALL));
+    final CountDownLatch asked = new CountDownLatch(1);
+    final CountDownLatch placed = new CountDownLatch(1);
+    Thread next =
+        new Thread(
+            new Runnable() {
+              @Override
+              public void run() {
+                asked.countDown();
+                try {
+                  if (slots.enter(OpenTurns.MAX_ALL)) {
+                    placed.countDown();
+                  }
+                } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+                }
+              }
+            });
+    next.start();
+    assertTrue(asked.await(60, TimeUnit.SECONDS));
+    assertEquals(1, placed.getCount());
+    slots.leave(false);
+    assertTrue(placed.await(60, TimeUnit.SECONDS));
+    next.join();
+    slots.silent();
+    assertFalse(slots.enter(OpenTurns.MAX_ALL), "every place is held by a silent file");
+  }
+
+  /** Regression: a share with one folder per file never met the session's limit. */
+  @Test
+  void aShareIsSilentAcrossItsFolders() {
+    OpenTurns<String> turns = new OpenTurns<String>(workers, new OpenSlots());
+    SilentFolders folders = new SilentFolders();
+    Path net = Path.of("mock", "net");
+    folders.add(net.resolve("a").resolve("app.log"), turns.next(new Held(), OpenTurns.MAX_ALL));
+    assertTrue(folders.silent(net.resolve("b").resolve("app.log")));
+    assertFalse(folders.silent(Path.of("other", "app.log")));
+    Path local = Path.of("mock", "local");
+    folders.add(local.resolve("a.log"), turns.next(new Quick(), OpenTurns.MAX_ALL));
+    assertFalse(folders.silent(local.resolve("b.log")));
+    assertTrue(folders.silent(net.resolve("a").resolve("b.log")));
+  }
+
+  private static OpenSlots silent(int files) throws InterruptedException {
+    OpenSlots slots = new OpenSlots();
+    for (int i = 0; i < files; i++) {
+      slots.enter(OpenTurns.MAX_ALL);
+      slots.silent();
+    }
+    return slots;
   }
 
   @Test
   void aClosedOwnerEndsTheOpen() {
     workers.close();
     assertNull(
-        new OpenTurns<String>(workers, new AtomicInteger()).next(new Quick(), OpenTurns.MAX_ALL));
+        new OpenTurns<String>(workers, new OpenSlots()).next(new Quick(), OpenTurns.MAX_ALL));
   }
 }

@@ -16,14 +16,13 @@ import java.util.function.BooleanSupplier;
 
 /**
  * One window's writes of remembered state: tab positions to the {@link ConfigStore}'s positions,
- * and the recent files, search toggles, line numbers, Open dialog folder, window placement and
- * dialog sizes to {@link UiState}. A write that changes nothing leaves the settings as they are.
- * Saves go through the host, {@link ApplicationController#SAVE_DELAY_MILLIS} after the last change.
- * Confined to the UI thread.
+ * and the recent files, search toggles, line numbers, dialog folders, window placement and dialog
+ * sizes to {@link UiState}. A write that changes nothing leaves the settings as they are. Saves go
+ * through the host, {@link ApplicationController#SAVE_DELAY_MILLIS} after the last change. Confined
+ * to the UI thread.
  */
 public final class RememberedState {
   private final RememberedStateHost host;
-  private Path dialogFolder;
   private final ConfigStore config;
   private final BooleanSupplier closing;
 
@@ -147,21 +146,25 @@ public final class RememberedState {
     }
   }
 
-  /** Records the folder of the last file dialog of this run; null records nothing. */
-  void rememberDialogFolder(Path folder) {
-    if (folder != null) {
-      dialogFolder = folder;
+  /** Saves the folder a save, import or export dialog chose; null saves nothing. */
+  void rememberSaveDirectory(Path folder) {
+    UiState state = host.settings().state();
+    if (folder != null && !folder.toString().equals(state.saveDirectory())) {
+      host.setPreferences(host.settings().withState(state.withSaveDirectory(folder.toString())));
     }
   }
 
-  /** Returns the last file dialog's folder, else {@link #rememberedDirectory}. */
-  Path dialogFolder() {
-    return dialogFolder == null ? rememberedDirectory() : dialogFolder;
+  /** Returns the folder a save, import or export dialog chose last, or null as below. */
+  Path saveDirectory() {
+    return folder(host.settings().state().saveDirectory());
   }
 
   /** Returns the folder File > Open chose from last, or null when none or it does not parse. */
   Path rememberedDirectory() {
-    String text = host.settings().state().openDirectory();
+    return folder(host.settings().state().openDirectory());
+  }
+
+  private static Path folder(String text) {
     if (text.isEmpty()) {
       return null;
     }

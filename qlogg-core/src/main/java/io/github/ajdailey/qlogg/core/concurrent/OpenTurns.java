@@ -3,7 +3,6 @@ package io.github.ajdailey.qlogg.core.concurrent;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Opens files in the order given, each on a {@code qlogg-index-} worker of its own, and goes on
@@ -33,7 +32,7 @@ public final class OpenTurns<T> {
    */
   public static final int MAX_SESSION = 128;
 
-  /** Unanswered files, over all windows, past which no file is started. */
+  /** Most files being opened at once over all windows, unanswered ones included. */
   public static final int MAX_ALL = 200;
 
   /**
@@ -76,20 +75,18 @@ public final class OpenTurns<T> {
       return !late;
     }
 
-    private synchronized boolean giveUp(AtomicInteger waiting) {
+    private synchronized boolean giveUp(OpenSlots slots) {
       if (arrived || over) {
         return false;
       }
       late = true;
-      waiting.incrementAndGet();
+      slots.silent();
       return true;
     }
 
-    private synchronized void end(AtomicInteger waiting) {
+    private synchronized void end(OpenSlots slots) {
       over = true;
-      if (late) {
-        waiting.decrementAndGet();
-      }
+      slots.leave(late);
       ended.countDown();
     }
 
@@ -145,18 +142,18 @@ public final class OpenTurns<T> {
   }
 
   private final Workers workers;
-  private final AtomicInteger waiting;
+  private final OpenSlots slots;
   private boolean unanswered;
 
   /**
    * Creates the sequence of one open.
    *
    * @param workers the thread owner
-   * @param waiting the count of unanswered files, shared by every open of the program
+   * @param slots the count of files being opened, shared by every open of the program
    */
-  public OpenTurns(Workers workers, AtomicInteger waiting) {
+  public OpenTurns(Workers workers, OpenSlots slots) {
     this.workers = workers;
-    this.waiting = waiting;
+    this.slots = slots;
   }
 
   /**
@@ -168,9 +165,14 @@ public final class OpenTurns<T> {
    */
   public Turn<T> next(final OneFile<T> file, int most) {
     final Turn<T> turn = new Turn<T>();
-    if (waiting.get() >= most) {
-      turn.skipped = true;
-      return turn;
+    try {
+      if (!slots.enter(most)) {
+        turn.skipped = true;
+        return turn;
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return null;
     }
     boolean started =
         workers.tryStart(
@@ -181,17 +183,18 @@ public final class OpenTurns<T> {
                 try {
                   turn.document = file.open(turn);
                 } finally {
-                  turn.end(waiting);
+                  turn.end(slots);
                 }
               }
             });
     if (!started) {
+      slots.leave(false);
       return null;
     }
     Duration limit = unanswered ? LATER_PATIENCE : PATIENCE;
     try {
       if (!turn.ended.await(limit.toMillis(), TimeUnit.MILLISECONDS)) {
-        if (turn.giveUp(waiting)) {
+        if (turn.giveUp(slots)) {
           unanswered = true;
         } else {
           // It arrived in this moment and only has its posts left.

@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Assumptions;
@@ -297,6 +298,83 @@ class ViewFeaturesTest {
           });
       assertTrue(fixture.view.errors.get(0).contains(UiText.SAVE_OPEN_FILE.text()));
       assertEquals(20, Files.readAllLines(source).size());
+    }
+  }
+
+  /** Regression: a dialog without a folder went to the one Windows remembers. */
+  @Test
+  void aSaveStartsInTheShownFilesFolderThenInTheLastOne() throws Exception {
+    try (final ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
+      fixture.ui.holdTimers(StartFolder.ANSWER_MILLIS);
+      Path source = fixture.lines("start.log", 5);
+      DocumentController document = fixture.open(source);
+      document.select(new Selection(new TextPosition(0, 0), new TextPosition(1, 0)));
+      Path folder = Files.createDirectory(fixture.temp.resolve("exports"));
+      fixture.view.saveTarget = folder.resolve("one.txt");
+      fixture.application.execute(CommandId.SAVE_SELECTION);
+      fixture.runUntil(startsIn(fixture, document.document().path().getParent()));
+      // A second save is refused while the first one runs.
+      fixture.runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return fixture.view.lastNotice() != null;
+            }
+          });
+      fixture.runUntilIdle();
+      fixture.view.saveTarget = null;
+      fixture.application.execute(CommandId.SAVE_SELECTION);
+      fixture.runUntil(startsIn(fixture, folder));
+    }
+  }
+
+  private static BooleanSupplier startsIn(final ControllerFixture fixture, final Path folder) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return folder.equals(fixture.view.saveStart);
+      }
+    };
+  }
+
+  /** Regression: a save ended without a word when the file was read again meanwhile. */
+  @Test
+  void aSaveOfAFileReadAgainMeanwhileSaysSo() throws Exception {
+    try (final ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
+      final Path source = fixture.lines("again.log", 5);
+      final DocumentController document = fixture.open(source);
+      document.select(new Selection(new TextPosition(0, 0), new TextPosition(1, 0)));
+      Path target = fixture.temp.resolve("again.txt");
+      fixture.view.saveTarget = target;
+      fixture.view.duringSave =
+          new Runnable() {
+            @Override
+            public void run() {
+              fixture.application.execute(CommandId.RELOAD);
+              try {
+                fixture.ui.runUntil(
+                    new BooleanSupplier() {
+                      @Override
+                      public boolean getAsBoolean() {
+                        return document.isClosed();
+                      }
+                    },
+                    Duration.ofSeconds(60));
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            }
+          };
+      fixture.application.execute(CommandId.SAVE_SELECTION);
+      fixture.runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return !fixture.view.errors.isEmpty();
+            }
+          });
+      assertTrue(fixture.view.errors.get(0).contains(UiText.SAVE_RELOADED.text()));
+      assertFalse(Files.exists(target));
     }
   }
 
