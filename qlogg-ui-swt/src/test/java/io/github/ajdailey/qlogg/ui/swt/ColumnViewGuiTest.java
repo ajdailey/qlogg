@@ -405,6 +405,8 @@ class ColumnViewGuiTest {
   void theSearchBarColumnShowsInColumnViewAndSearchInColumnSetsIt() throws Exception {
     openColumns("bar.csv", CSV);
     final ColumnChooser chooser = window.searchBar().columnChooser();
+    boolean records = controller.activeDocument().columns().recordView();
+    assertEquals(!records, window.searchBar().contextFields()[0].isEnabled());
     assertTrue(chooser.control().getVisible());
     assertEquals(
         List.of(UiText.SEARCH_ALL_COLUMNS.text(), "id", "level", "message", "tail"),

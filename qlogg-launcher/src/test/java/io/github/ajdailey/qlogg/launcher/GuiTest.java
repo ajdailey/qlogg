@@ -395,6 +395,17 @@ class GuiTest {
     assertEquals(1, sessionCopies().size());
   }
 
+  @Test
+  void aSessionThatCannotBeCopiedIsNotReplaced() throws Exception {
+    Path named = errorExit();
+    Path session = temp.resolve("settings").resolve(SessionStore.FILE);
+    String before = Files.readString(session);
+    Files.writeString(temp.resolve("settings").resolve(FileLog.FOLDER), "mock");
+    launch(SessionMode.LOAD, List.of(new FileRequest(named, 0)));
+    assertEquals(before, Files.readString(session));
+    assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
+  }
+
   private List<Path> sessionCopies() throws IOException {
     List<Path> copies = new ArrayList<Path>();
     try (DirectoryStream<Path> files =

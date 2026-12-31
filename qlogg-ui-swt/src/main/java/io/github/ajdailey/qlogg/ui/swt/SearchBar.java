@@ -815,8 +815,16 @@ public final class SearchBar {
     show(SearchViewState.IDLE);
   }
 
-  /** Shows the Column drop-down in the bound tab's column view, with that tab's names. */
+  /**
+   * Shows the Column drop-down in the bound tab's column view, with that tab's names, and turns the
+   * context line counts off while records are the unit.
+   */
   private void syncColumns() {
+    if (!bar.isDisposed() && document != null) {
+      boolean lines = !document.columns().recordView();
+      contextBefore.setEnabled(lines);
+      contextAfter.setEnabled(lines);
+    }
     if (!bar.isDisposed() && columnChooser.sync(document == null ? null : document.columns())) {
       bar.layout(true);
     }

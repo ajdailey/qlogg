@@ -45,7 +45,7 @@ public final class SessionStore {
   public static final int MAX_COMMENTS = MarkComments.MAX_COMMENTS;
 
   /** Largest file read. */
-  static final int MAX_BYTES = 4 << 20;
+  public static final int MAX_BYTES = 4 << 20;
 
   private static final String WINDOW = "window.";
   private static final String COMMENT = "comment.";

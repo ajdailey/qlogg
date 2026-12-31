@@ -695,6 +695,19 @@ public final class WindowSet implements RememberedStateHost {
     }
   }
 
+  /**
+   * Reports whether a window's tabs are still being restored: a session written now, by a quit or
+   * an error exit too, would replace the saved one with the tabs open so far.
+   */
+  private boolean restoring() {
+    for (ApplicationController window : windows) {
+      if (window.restoring()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private SaveSnapshot capture() {
     long sequence = ++captured;
     for (ApplicationController window : windows) {
@@ -702,7 +715,7 @@ public final class WindowSet implements RememberedStateHost {
     }
     Preferences saved = preferencesDirty ? preferences.get() : null;
     preferencesDirty = false;
-    if (!sessionOwner) {
+    if (!sessionOwner || restoring()) {
       return new SaveSnapshot(sequence, saved, null);
     }
     List<WindowDraft> drafts = new ArrayList<WindowDraft>();

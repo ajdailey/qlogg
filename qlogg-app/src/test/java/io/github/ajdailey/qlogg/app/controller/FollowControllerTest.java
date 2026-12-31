@@ -293,6 +293,20 @@ class FollowControllerTest {
   }
 
   @Test
+  void theNoticeOfAChangeOnDiskCountsTheMarksDropped() throws Exception {
+    DocumentController document = open(Preferences.DEFAULTS, 50);
+    document.document().marks().add(3);
+    document.document().marks().add(7);
+    Files.writeString(
+        temp.resolve("follow.log"), lines(0, 5), StandardOpenOption.TRUNCATE_EXISTING);
+    DocumentController reopened = replacement(document);
+    fixture.runUntil(lineCount(reopened, 5));
+    assertEquals(0, reopened.marks().size());
+    String notice = fixture.view.notices.get(fixture.view.notices.size() - 1);
+    assertTrue(notice.contains("results cleared.") && notice.endsWith("2 marks dropped"), notice);
+  }
+
+  @Test
   void aChangeOnDiskRunsAnAutoRefreshSearchAgain() throws Exception {
     DocumentController document = open(Preferences.DEFAULTS, 50);
     document.search().run("hit", AUTO_REFRESH);

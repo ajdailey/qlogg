@@ -193,6 +193,10 @@ class RotatedSetTest {
         });
     assertEquals(List.of(1L), ControllerFixture.toList(alone.marks()));
     assertEquals("mock note", alone.markComment(1));
+    String notice = fixture.view.lastNotice();
+    assertNotNull(notice);
+    assertTrue(notice.startsWith("app.log shown without its rotated files"), notice);
+    assertTrue(notice.contains("1 marks left the set"), notice);
   }
 
   /** Regression: a reopen opened the active file's name instead. */

@@ -1420,6 +1420,8 @@ public enum UiText {
   NOTICE_ERROR_EXIT_LOG_FILE,
   /** The copy of the session a start after an internal error skipped; file path. */
   NOTICE_SESSION_KEPT,
+  /** No copy could be made, so this run saves no tabs. */
+  NOTICE_SESSION_NOT_KEPT,
   /** Message box after a quit for UI-thread failures; error line, crash file path. */
   ERROR_EXIT_BOX,
   /** Message box after a quit for UI-thread failures with no crash file; error line. */
@@ -1429,6 +1431,10 @@ public enum UiText {
   // Reopen with auto-refresh.
   /** Notice: a file changed on disk and its auto-refresh search runs again; the tab title. */
   NOTICE_FILE_SEARCH_RERUN,
+  /** Added to a file change's notice; mark count. */
+  NOTICE_FILE_MARKS_DROPPED,
+  /** Include Rotated Files turned off with marks on the older files; file name. */
+  NOTICE_SET_ALONE,
   // Failed reopen retries.
   /** Status field: a failed reopen waits for the next check of the file. */
   STATUS_REOPEN_WAITING,

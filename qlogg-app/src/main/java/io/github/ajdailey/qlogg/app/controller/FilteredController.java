@@ -58,8 +58,9 @@ public final class FilteredController extends LineViewController {
         @Override
         public void stateChanged(SearchViewState state) {
           SearchOptions shown = search.shownOptions();
-          if (shown.contextBefore() != view.contextBefore()
-              || shown.contextAfter() != view.contextAfter()) {
+          if (!owner.columns().recordView()
+              && (shown.contextBefore() != view.contextBefore()
+                  || shown.contextAfter() != view.contextAfter())) {
             applyContext();
             refresh();
           }
@@ -196,12 +197,22 @@ public final class FilteredController extends LineViewController {
 
   // Context lines.
 
-  /** Sets the shown set's context counts on the view. */
+  /** Column view turned to or from records; the context lines go or come back. */
+  void recordViewChanged() {
+    SearchOptions shown = search.shownOptions();
+    if (shown.contextBefore() > 0 || shown.contextAfter() > 0) {
+      applyContext();
+      refresh();
+    }
+  }
+
+  /** Sets the shown set's context counts on the view: none while records are the unit. */
   private void applyContext() {
     SearchOptions shown = search.shownOptions();
+    boolean off = owner.columns().recordView();
     view.setContext(
-        shown.contextBefore(),
-        shown.contextAfter(),
+        off ? 0 : shown.contextBefore(),
+        off ? 0 : shown.contextAfter(),
         new ContextRows.LineCount() {
           @Override
           public long get() {

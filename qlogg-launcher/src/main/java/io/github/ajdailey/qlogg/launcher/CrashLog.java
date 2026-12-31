@@ -101,7 +101,7 @@ final class CrashLog {
             + System.lineSeparator()
             + LineFormatter.stackTrace(failure);
     AtomicFiles.writeOwnerOnly(file, text.getBytes(StandardCharsets.UTF_8));
-    prune(folder, NAME, KEEP);
+    prune(folder, NAME, KEEP, file);
     return file;
   }
 
@@ -111,8 +111,9 @@ final class CrashLog {
    * @param folder the logs folder
    * @param pattern the names counted, which sort by time
    * @param keep the files kept
+   * @param written the file just written, kept also when the clock was set back
    */
-  static void prune(Path folder, Pattern pattern, int keep) {
+  static void prune(Path folder, Pattern pattern, int keep, Path written) {
     List<String> names = new ArrayList<String>();
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
       for (Path entry : entries) {
@@ -129,6 +130,9 @@ final class CrashLog {
     }
     Collections.sort(names);
     for (int i = 0; i < names.size() - keep; i++) {
+      if (written.endsWith(names.get(i))) {
+        continue;
+      }
       try {
         Files.deleteIfExists(SafePaths.child(folder, names.get(i)));
       } catch (IOException e) {

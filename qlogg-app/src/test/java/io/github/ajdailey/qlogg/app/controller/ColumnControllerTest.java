@@ -91,6 +91,35 @@ class ColumnControllerTest {
       "id,level,message\n1,INFO,\"first\nsecond\"\n2,WARN,plain\n3,INFO,third\n";
 
   @Test
+  void contextLinesAreOffWhileRecordsAreTheUnit() throws Exception {
+    final DocumentController document = open(Preferences.DEFAULTS, "data.csv", CSV);
+    scanned(document);
+    SearchOptions context =
+        new SearchOptions(MatchMode.LITERAL, true, false, false, false, false, false, false)
+            .withContextBefore(1)
+            .withContextAfter(1);
+    search(document, "plain", context);
+    assertTrue(document.columns().recordView());
+    assertEquals(List.of(3L), ControllerFixture.rows(document.filtered()));
+    fixture.application.execute(CommandId.TOGGLE_COLUMNS);
+    // The context rows are built on a worker.
+    untilRows(document, List.of(2L, 3L, 4L));
+    fixture.application.execute(CommandId.TOGGLE_COLUMNS);
+    untilRows(document, List.of(3L));
+  }
+
+  private void untilRows(final DocumentController document, final List<Long> rows)
+      throws InterruptedException {
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return ControllerFixture.rows(document.filtered()).equals(rows);
+          }
+        });
+  }
+
+  @Test
   void detectionTheToggleAndTheHeaderAreRememberedPerFile() throws Exception {
     DocumentController document = open(Preferences.DEFAULTS, "data.csv", CSV);
     CommandStates states = new CommandStates(fixture.application);

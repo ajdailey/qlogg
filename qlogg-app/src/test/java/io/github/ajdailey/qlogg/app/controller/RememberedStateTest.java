@@ -144,6 +144,23 @@ class RememberedStateTest {
     return files;
   }
 
+  /** Regression: the quit saved the tabs open so far, none here, over the whole session. */
+  @Test
+  void aQuitWhileTheSessionIsRestoredLeavesTheSavedSession() throws Exception {
+    saveThreeTabSession();
+    Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    String before = Files.readString(saved);
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      assertEquals(0, run.application.documents().size());
+    }
+    assertEquals(before, Files.readString(saved));
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(3);
+    }
+  }
+
   /** Restores the saved session with a file named at the launch and waits for every open. */
   private String restoreWithLaunchFile(final Run run, Path named, final int tabs) throws Exception {
     return restoreWithLaunchFiles(run, List.of(named), tabs);

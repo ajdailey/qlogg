@@ -33,6 +33,7 @@ import io.github.ajdailey.qlogg.app.theme.ThemeService;
 import io.github.ajdailey.qlogg.app.view.MainView;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
+import io.github.ajdailey.qlogg.app.view.StatusText;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
@@ -1431,6 +1432,7 @@ public final class ApplicationController
     long caret =
         LineCarry.line(carried.map(), Math.max(0, old.sourceLine(old.selection().caret().line())));
     LabelState labels = old.labels();
+    long lostMarks = kept ? carried.droppedMarks() : old.marks().size();
     takeTab(old, replacement);
     replacement.mapHistory(carried.map());
     replacement.replaces(old);
@@ -1459,8 +1461,15 @@ public final class ApplicationController
       view.queueNotice(
           RotatedTabs.rolledNotice(
               replacement.document().name(), carried.map(), carried.droppedMarks()));
+    } else if (change == null && lostMarks > 0) {
+      view.showNotice(
+          UiText.NOTICE_SET_ALONE.format(replacement.document().name())
+              + StatusText.GAP
+              + UiText.NOTICE_SET_MARKS_DROPPED.format(lostMarks));
     } else if (rerun) {
-      view.queueNotice(UiText.NOTICE_FILE_SEARCH_RERUN.format(replacement.state().title()));
+      view.queueNotice(
+          withLostMarks(
+              UiText.NOTICE_FILE_SEARCH_RERUN.format(replacement.state().title()), lostMarks));
     } else if (change != null) {
       UiText notice =
           switch (change) {
@@ -1468,8 +1477,14 @@ public final class ApplicationController
             case MODIFIED -> UiText.NOTICE_FILE_MODIFIED;
             default -> UiText.NOTICE_FILE_REPLACED;
           };
-      view.queueNotice(notice.format(replacement.state().title()));
+      view.queueNotice(withLostMarks(notice.format(replacement.state().title()), lostMarks));
     }
+  }
+
+  private static String withLostMarks(String notice, long marks) {
+    return marks == 0
+        ? notice
+        : notice + StatusText.GAP + UiText.NOTICE_FILE_MARKS_DROPPED.format(marks);
   }
 
   /**
@@ -2227,6 +2242,11 @@ public final class ApplicationController
     }
   }
 
+  /** Reports whether {@link #restoreSession} still opens tabs. */
+  boolean restoring() {
+    return restoring;
+  }
+
   private void noticeDroppedComments() {
     if (droppedComments > 0 && !shuttingDown) {
       view.queueNotice(
@@ -2269,6 +2289,13 @@ public final class ApplicationController
    */
   public void noticeSessionKept(Path copy) {
     view.queueNotice(UiText.NOTICE_SESSION_KEPT.format(copy));
+  }
+
+  /**
+   * Shows that the session this launch did not restore could not be copied, so it stays as it is.
+   */
+  public void noticeSessionNotKept() {
+    view.queueNotice(UiText.NOTICE_SESSION_NOT_KEPT.text());
   }
 
   /**

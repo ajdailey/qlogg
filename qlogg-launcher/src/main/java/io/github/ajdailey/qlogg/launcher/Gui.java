@@ -233,9 +233,14 @@ final class Gui {
       boolean notice = errorExit == ErrorExitMarker.State.PENDING;
       Path crashFile =
           notice ? CrashLog.resolve(config.location().directory(), marker.crashFile()) : null;
-      Path sessionCopy = null;
+      SessionCopy.Result sessionCopy = SessionCopy.Result.NONE;
       if (skipped && !request.multi()) {
-        sessionCopy = keepSession(config.location().directory());
+        sessionCopy =
+            SessionCopy.keep(
+                config.location().directory(),
+                config.sessions(),
+                Instant.now(),
+                ProcessHandle.current().pid());
         marker.clear();
       } else if (notice) {
         marker.markShown();
@@ -286,16 +291,6 @@ final class Gui {
     }
   }
 
-  /** Copies the session this start skips; a failure logs one WARN and the start goes on. */
-  private static Path keepSession(Path settings) {
-    try {
-      return SessionCopy.keep(settings, Instant.now(), ProcessHandle.current().pid());
-    } catch (IOException e) {
-      LOG.warn("Cannot keep a copy of the session: {}", LogText.oneLine(LogText.message(e)));
-      return null;
-    }
-  }
-
   /**
    * Composes the application on the Display and runs the event loop until every window closes.
    *
@@ -310,7 +305,7 @@ final class Gui {
       boolean skipped,
       boolean notice,
       Path crashFile,
-      Path sessionCopy,
+      SessionCopy.Result sessionCopy,
       List<Session> sessions,
       ErrorExitMarker marker) {
     MemoryBudget budget = MemoryBudget.fromRuntime();
@@ -446,12 +441,14 @@ final class Gui {
         }
         controller.windowActivated();
       }
-      controller.setSessionOwner(restore && !request.multi());
+      controller.setSessionOwner(restore && !request.multi() && !sessionCopy.failed());
       if (notice) {
         controller.noticeErrorExit(skipped, crashFile);
       }
-      if (sessionCopy != null) {
-        controller.noticeSessionKept(sessionCopy);
+      if (sessionCopy.failed()) {
+        controller.noticeSessionNotKept();
+      } else if (sessionCopy.copy() != null) {
+        controller.noticeSessionKept(sessionCopy.copy());
       }
       controller.openAtLaunch(request.files(), request.follow());
       if (message != null) {

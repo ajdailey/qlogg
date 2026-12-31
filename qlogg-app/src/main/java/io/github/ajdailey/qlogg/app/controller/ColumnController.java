@@ -151,11 +151,17 @@ public final class ColumnController {
                 recordView() && owner.ownsDocument() ? new RecordRows(records(), hideHeader) : null;
           }
         });
+    owner.filtered().recordViewChanged();
     owner.host().documentStateChanged();
   }
 
-  /** True in column view on a multi-line format, where a record is the unit. */
-  private boolean recordView() {
+  /**
+   * Reports whether a record is the unit of the view, in column view on a multi-line format. The
+   * filtered view then shows no context lines, which count lines of the file.
+   *
+   * @return true while records are the unit
+   */
+  public boolean recordView() {
     return shown && schema != null && schema.format().multiLine();
   }
 
