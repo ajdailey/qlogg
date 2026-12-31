@@ -94,33 +94,35 @@ repository.
 
    ![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
 
-4. Choose the install folder. When **Next** refuses it, see the folder rules
-   below.
+4. Choose the install folder. Setup refuses these folders and shows the reason
+   when you click **Install**:
+   - A folder whose path holds characters outside the Windows code page for
+     non-Unicode programs, such as a profile folder with a Japanese user name
+     on an English system. For **For me only**, this can include the default
+     folder. Install for all users, or choose a folder without those
+     characters.
+   - For all users, a folder outside Program Files.
+   - For all users and for me only, a folder that holds a portable copy
+     (`portable.txt` or `qlogg.conf`).
+   - For a portable copy, a folder that holds an installed QLogg, a folder
+     under Program Files or Windows, or a folder you cannot write to.
+
+   For a portable copy, choose a folder that only your account can write to.
 
    ![Windows setup: install folder](images/guide/installer-folder.png)
 
-5. On the last page, select **Create a desktop shortcut** if you want one,
-   and leave **Run QLogg** selected to start QLogg. QLogg starts without
-   administrator rights.
+5. Click **Install**.
+6. On the last page, select **Create a desktop shortcut** if you want one (not
+   offered for a portable copy). Clear **Run QLogg** if you do not want QLogg
+   to start now. QLogg starts without administrator rights.
 
    ![Windows setup: last page with Run QLogg and the desktop shortcut box](images/guide/installer-finish.png)
+
+7. Click **Finish**.
 
 For all users and for me only, setup adds a Start menu shortcut, QLogg under
 **Open With** for `.log` and `.txt` files, and an entry in **Installed apps**:
 **QLogg** for all users, **QLogg (current user)** for you only.
-
-Setup refuses a folder QLogg cannot use, and **Next** on the folder page shows
-the reason:
-
-- A folder whose path holds characters outside the Windows code page for
-  non-Unicode programs, such as a profile folder with a Japanese user name on
-  an English system. For **For me only**, this can include the default folder.
-  Install for all users, or choose a folder without those characters.
-- For all users, a folder outside Program Files.
-- For all users and for me only, a folder that holds a portable copy
-  (`portable.txt` or `qlogg.conf`).
-- For a portable copy, a folder that holds an installed QLogg, a folder under
-  Program Files or Windows, or a folder you cannot write to.
 
 To install without prompts, use silent setup, described in
 `docs/installing.md`.
@@ -224,7 +226,7 @@ not start. On Linux, `XDG_CACHE_HOME` sets another folder.
 
 | Install | Upgrade |
 |---|---|
-| Windows setup | Run the newer setup. It upgrades the existing install in place, including a portable folder |
+| Windows setup | Run the newer setup. It upgrades the existing install in place. For a portable copy, choose **Portable** and the folder that holds it |
 | Package repository | The system's updates install the new version (`sudo apt upgrade`, `sudo dnf upgrade`) |
 | Downloaded `.deb` or `.rpm` | Install the newer package with the same command |
 | Homebrew | `brew upgrade` |
@@ -234,8 +236,8 @@ not start. On Linux, `XDG_CACHE_HOME` sets another folder.
 An upgrade keeps your settings. On Windows, setup and the uninstaller stop when
 QLogg is running from the install folder, with the message
 `QLogg is running from <folder>. Close every QLogg window and click Retry, or click Cancel to leave QLogg as it is.`
-They show the same prompt, naming the file, when another program holds a file
-in the install folder open.
+When another program has a file in the install folder open, the message names
+the file: close that program and click **Retry**.
 
 ### Open files from the file manager
 
@@ -283,7 +285,7 @@ The first start creates the settings folder (see
 | Tab row | One tab per open file. See [Tabs](#tabs) |
 | Log view | The file, with line numbers and mark bullets in the gutter |
 | Overview bar | Beside the log view: matches and marks across the whole file. Click to go there |
-| Search row | Below the splitter: the search field, its toggles and the context line counts ([Search and the filtered view](#search-and-the-filtered-view)) |
+| Search row | Below the splitter: the search field, its toggles, the context line counts and the match count ([Search and the filtered view](#search-and-the-filtered-view)) |
 | Result tabs and filtered view | The lines the search found, the marked lines, or both |
 | Status bar | Indexing progress, follow state, the compressed files a [rotated set](#open-a-log-with-its-rotated-files) leaves out, and notices. A **Warnings** link appears when QLogg logs a warning and opens **Help > Show Log** |
 
@@ -339,8 +341,7 @@ already open shows its tab.
 
 - **File > Open...** (`Ctrl+O`, macOS: `Cmd+O`), or **Open** in the toolbar.
 - Drop the file on the window. A drop always copies, so the source never moves
-  or deletes the file. Folders in a drop are not opened, and the notice
-  `Folders are not opened` shows.
+  or deletes the file. Folders in a drop are not opened.
 - **File > Recent Files**, **File > Recently Closed** or **File > Favorites**
   (see [Sessions and recent files](#sessions-and-recent-files)).
 - The command line (see [Command line](#command-line)), or a file manager (see
@@ -369,9 +370,8 @@ windows-1252 unless changed.
 
 To force another encoding, choose it from the **Encoding** menu, or
 **Encoding > Other** for one not listed. **Encoding > Auto** returns to
-detection. QLogg remembers the choice for the file, and the status bar shows
-the encoding with `(forced)`. An encoding that QLogg cannot search is refused
-with `<encoding> is not supported: QLogg cannot search files in this encoding`.
+detection. QLogg remembers the choice for the file, and the toolbar shows the
+encoding with `(forced)`.
 
 ### Open a file in an editor
 
@@ -414,7 +414,7 @@ file whose path is at the caret, such as `logs/app.log` or
 | `PgUp`, `PgDn` | `PgUp`, `PgDn` | Move one page |
 | `Ctrl+Up`, `Ctrl+Down` | `Cmd+Up`, `Cmd+Down` | Scroll without moving the current line |
 | `Ctrl+Home`, `Ctrl+End`, `Shift+G` | `Cmd+Home`, `Cmd+End`, `Shift+G` | First line, last line |
-| `Home`, `0`, `^`, `$`, `End` | `Home`, `0`, `^`, `$`, `End` | Line start, line end, right edge of the text |
+| `Home`, `0`, `^`, `$`, `End` | `Home`, `0`, `^`, `$`, `End` | Scroll to the start of the line (`Home`, `0`, `^`), its end (`$`) or the end of the longest visible line (`End`) |
 | `Ctrl+L` | `Cmd+L` | Go to a line |
 | `Ctrl+Shift+L` | `Cmd+Shift+L` | Go to a time ([Go to a time](#go-to-a-time)) |
 | `Alt+Left`, `Alt+Right` | `Ctrl+Cmd+Left`, `Ctrl+Cmd+Right` | Go back to the line before a jump, and forward again |
@@ -444,6 +444,7 @@ is one of these:
 - **Find Next** and **Find Previous**, the next or previous mark, a
   **Marks List** row and a quick find match.
 - A click or `Enter` on a filtered view row.
+- **Locate Source Line**, in the tab it shows.
 
 Scrolling and moving the current line are not jumps. A reload keeps the jumps.
 
@@ -455,8 +456,9 @@ Scrolling and moving the current line are not jumps. A reload keeps the jumps.
    (`Ctrl+S`, macOS: `Cmd+S`) moves the focus there.
 2. Press `Enter` or click **Search**.
 
-Matching lines appear in the filtered view below the main view, and the status
-bar shows the count, such as `1,204 matches`. **Stop** stops a running search.
+Matching lines appear in the filtered view below the main view, and the search
+row shows the count, such as `1,204 matches`. **Stop** in the search row stops a
+running search.
 A click on a filtered view row goes to the line in the main view.
 
 To step through the matches:
@@ -469,7 +471,8 @@ To step through the matches:
 ### Search options
 
 The toggles beside the search field change the next search. The keys work in a
-log view, and **Search > Search Options** holds the same settings.
+log view. **Search > Search Options** holds every toggle except **Whole word**
+and **In selection**.
 
 | Toggle | Key | Effect |
 |---|---|---|
@@ -506,7 +509,8 @@ For column terms such as `level:"ERROR"`, see [Search columns](#search-columns).
 ### Limit a search and choose what the filtered view lists
 
 - **Search > Search Limits > Set Search Start** and **Set Search End** limit
-  every search to the lines between. **Clear Search Limits** removes the limit.
+  the tab's searches to the lines from the start through the end line.
+  **Clear Search Limits** removes the limit.
 - The filtered view lists **Marks and matches**, **Marks** or **Matches**
   (`1`, `2`, `3`; `V` and `Shift+V` cycle). The same choices are under
   **View > Filtered View**.
@@ -526,10 +530,13 @@ For column terms such as `level:"ERROR"`, see [Search columns](#search-columns).
   and **Export...**. A filter's **Regex** box switches it between a
   regular expression and plain text. **Tools > Save as Filter** saves the
   current search.
+- The **Predefined Filters** button beside the search field lists the stored
+  filters. Checking filters there replaces the search with one for the lines
+  matching any checked filter, and runs it.
 
 ### Keep and close result tabs
 
-- **Search > Clear Results**, or the close button on the **Results** tab,
+- **Search > Clear Results**, or the close button on the first result tab,
   stops the shown tab's search and empties its results. Kept result tabs stay.
 - A kept result tab's close button removes that tab.
 - A result tab's context menu holds **Close**, **Close Others** and
@@ -561,11 +568,11 @@ matching the end, both lines included.
 
 ### Open results in a filter tab
 
-**Search > Filter to Tab** opens the shown results as a tab of their own. The
-search must have run to its end; otherwise the notice
-`Filter to Tab needs a search that ran to its end.` shows. The tab is named
-after the file and the search, such as `app.log: ERROR`, and its tool tip lists
-the searches it was made from.
+**Search > Filter to Tab** opens the shown results as a tab of their own. For a
+search that is still running, failed or was stopped with **Stop**, the notice
+`Filter to Tab needs a search that ran to its end.` shows instead. The tab is
+named after the file and the search, such as `app.log: ERROR`, and its tool tip
+lists the searches it was made from.
 
 - A filter tab lists the lines the search found, with their line numbers in
   the file. It grows as the file grows, whatever the **Auto-refresh** setting.
@@ -587,8 +594,9 @@ the searches it was made from.
 ### Search all open files
 
 **Search > Search All Open Files** (`Ctrl+Shift+S`, macOS: `Cmd+Shift+S`) runs
-the search in every tab, and each tab's filtered view gets the results for its
-file. It ignores **In selection**; each tab's search start and end lines apply.
+the search in every tab of the window, and each tab's filtered view gets the
+results for its file. It ignores **In selection**; each tab's search start and
+end lines apply.
 The **Search in Open Files** window lists each file with its match count and
 state under a summary. Choosing a row shows that tab, and **Stop** stops every
 file's search.
@@ -609,7 +617,8 @@ a tab for each.
      `*.gz` for compressed rotations.
    - **Include subfolders**: also search the folders below it. Links to
      folders are not followed.
-   - **Search**: the search text.
+   - **Search**: the search text. The boxes below it work as the
+     [search options](#search-options) of the same names.
 3. Click **Search**. **Stop** stops a running search.
 
 ![Search in Folder results, with a compressed file shown as Not text](images/guide/folder-search.png)
