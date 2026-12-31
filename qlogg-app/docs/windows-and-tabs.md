@@ -100,8 +100,6 @@ then shows the notice "Folders are not opened".
   filter and highlighter import and export show. A denied, missing or folder
   path gets a fixed reason too, because `AccessDeniedException` and
   `NoSuchFileException` carry only the path.
-- The end of the first indexing pass (`DocumentController`) and of every search
-  (`SearchController`) is logged at INFO with its duration and counts.
 
 ### Clipboard text
 
@@ -120,19 +118,19 @@ and makes this instance the session's owner. `openAtLaunch` during a restore
 holds the command-line files until `restoreFinished`, then opens them, so the
 last one that opens is the active tab and a restored file keeps its tab and
 session marks. Marks and comments are added before indexing starts, as a reload
-adds them. Only the owner writes the tab list. The launcher makes an instance
-the owner when it restored the session and has no `-m`.
+adds them.
 
-The window title names the shown tab. `WindowTitle.show` writes it when a tab is
-shown and when a reopen replaces the shown tab. It also listens to the shown
-tab's state and writes the title again when the tab's own title changes: a set
-that takes in a rotation without a reopen counts one more file.
+Only the owner writes the tab list. The launcher then sets the owner
+(`setSessionOwner`): an instance without `-m` that restores the session. A
+start that skips the restore after an internal error is the owner too, unless
+it could not copy the session it skipped.
 
-From the hold until the launch open ends, `WindowTitle` skips title writes, so
-the title names no tab before the launch's final one. Only the `LAUNCH` open
-(`DocumentOpener.Source`), one per window, ends the hold, whether its last file
+`WindowTitle` writes the window title for the shown tab, and again when that
+tab's own title changes: a set that takes in a rotation without a reopen counts
+one more file. While `openAtLaunch` holds files, and until their open ends, it
+skips the writes, so the title names no tab before the launch's final one. Only
+the `LAUNCH` open (`DocumentOpener.Source`) ends the hold, whether its last file
 opens or fails; a File > Open, drop, paste or handoff that ends first does not.
-`catchUp` then names the tab shown.
 
 While a window's tabs are being restored, `WindowSet` writes no session part: a
 quit or an error exit then would replace the saved session with the tabs open so
@@ -241,8 +239,7 @@ move as they are; nothing is reopened.
   inserts it (`documentMovedIn`) with its Rename Tab name and shows it.
 - A source left with no tab follows the last-tab rule as a close of that tab
   (`EmptiedWindow`): open and empty, or closed with
-  `tabs.closeWindowWithLastTab` on. The rule is posted to the UI thread, so it
-  runs after the move returns and the target shows the tab.
+  `tabs.closeWindowWithLastTab` on.
 - Move to New Window, which has no drop point, opens the new window at the
   source's bounds and maximized state when the move closes the source; with
   tabs left in the source, the window system places it.
@@ -273,7 +270,7 @@ notice names the dropped members and counts the marks.
 
 A rerun runs the search that ran, with its text and toggles, unless it was
 canceled or never ran; the search field and toggles stay as the user left them.
-A change on disk shows a notice.
+A change on disk shows a notice, which counts the marks it dropped.
 
 ### Rotated sets
 
@@ -296,7 +293,8 @@ after Include Rotated Files. `DocumentOpener` then calls
   `LogDocument.memberBases`, which counts the lines of the members before the
   last.
 - Turned off: the tab reopens the set's newest file alone; the lines of that
-  member keep their member line numbers and the other members' marks go.
+  member keep their member line numbers. The other members' marks go, and a
+  notice counts them.
 
 `RotatedTabs` builds the tab title (`app.log +2`), the tooltip's member list,
 the status note of compressed files, the notices for files left out (over the
@@ -344,13 +342,11 @@ reload does, indexed again with the forced charset.
 `EncodingChoices.available()` computes the menu's lists once: the supported
 entries of `COMMON_NAMES` in order, then every other charset of
 `Charsets.available()` that can encode (`Options.supported`). Listing every
-charset loads each provider, so it runs on a worker:
-`ApplicationController.loadEncodingChoices` delivers the lists on the UI
-thread, at once when computed, else from a `qlogg-lifecycle-` worker.
-`commonCharsets()` looks up the common names only. `COMMON_NAMES` matches
-QCaret's Encoding menu, and the distribution `SmokeTest` checks the runtime
-carries each. `forced(document)` is the charset the menu checks: the forced one
-of a document with a file, else empty for Auto.
+charset loads each provider, so call it on a worker;
+`ApplicationController.loadEncodingChoices` does, and delivers the lists on the
+UI thread. `COMMON_NAMES` matches QCaret's Encoding menu, and the distribution
+`SmokeTest` checks the runtime carries each. `forced(document)` is the charset
+the menu checks: the forced one of a document with a file, else empty for Auto.
 
 The index and search encode, so a decode-only charset (`x-JISAutoDetect`,
 `ISO-2022-CN`) is not listed, and `Options.charset` reads its name as
@@ -387,8 +383,8 @@ disabled item's accelerator does not fire.
 |---|---|---|
 | `APPLICATION_CHECKS` | Settings, theme, block mode, debug log file, Always on Top, full screen | Always; Always on Top only while `MainView.onTopSupported` |
 | Other checks | The shown document | A document shows |
-| `FILE_COMMANDS` (Reload, the path commands, Encoding > Auto) | - | The shown document has a file (not clipboard text) |
-| `OFF_IN_COLUMNS` (wrap, block selection, folding, whitespace) | - | The shown tab does not show columns |
+| `FILE_COMMANDS` (Reload, the path commands, Encoding > Auto) | Encoding > Auto: the shown file has no forced charset | The shown document has a file (not clipboard text) |
+| `OFF_IN_COLUMNS` (wrap, block selection, folding, whitespace) | As in the rows above | The shown tab does not show columns; Wrap Line also needs text wrap off |
 | Include Rotated Files | The shown document is a rotated set | The shown tab is a file tab with a file |
 | Move to New Window | - | A document shows |
 | Close Others, Close to the Left, Close to the Right | - | The active tab has a tab on that side (`tabItems`) |
@@ -402,7 +398,7 @@ disabled item's accelerator does not fire.
 | Filter to Tab | - | The shown set's search ran to its end (`shownRan`) |
 | Locate Source Line | - | The shown tab is a filter tab |
 | Toggle Fold, Fold All, Unfold All | - | The shown tab is a file tab |
-| Toggle Columns | - | The shown document has a column schema |
+| Toggle Columns | The shown tab shows columns | The shown document has a column schema |
 | Copy Raw Lines, Copy Cell, Show Record | - | The shown tab shows columns |
 
 `FormatCommands` gives the state of the timestamp format commands.
@@ -459,9 +455,6 @@ toggles, the Open dialog's directory and dialog sizes (`rememberDialogSize`).
   `--window-*` placed it (`WindowSet.keepPlacement`); the session then saves
   the bounds that window started from, so command-line placement is never saved
   back.
-- `RememberedState` reads and replaces the settings and schedules saves through
-  `RememberedStateHost`, which `WindowSet` implements. The view reaches dialog
-  sizes through `ApplicationController.rememberedState()`.
 
 ### Settings saves
 
@@ -472,9 +465,9 @@ a tab's follow state or marks (`DocumentHost.documentStateChanged`) restarts a
 1. records every window's tab positions in the `PositionStore`;
 2. captures the settings and each window's tab list on the UI thread;
 3. on a `qlogg-lifecycle-` worker, writes the changed keys of `qlogg.conf`,
-   `positions.conf` (when changed) and `qlogg_session.conf` (`window.N` per
-   window), reading each tab's marks and mark comments inside
-   `LogDocument.enter`.
+   `positions.conf` (when changed) and, when this instance owns the session,
+   `qlogg_session.conf` (`window.N` per window), reading each tab's marks and
+   mark comments inside `LogDocument.enter`.
 
 Each capture takes a sequence number, and a writer skips a part a later capture
 has written. When the `qlogg.conf` or `qlogg_session.conf` write fails, the

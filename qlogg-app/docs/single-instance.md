@@ -21,8 +21,7 @@ tabs](windows-and-tabs.md#windows).
 
 It returns null while another live process holds the lock. The OS releases the
 lock when that process dies, SIGKILL included, so a stale endpoint file never
-decides liveness. A second claim in the same JVM gets null too. A test of
-concurrent launches runs them as real processes.
+decides liveness. A second claim in the same JVM gets null too.
 
 ### Endpoint trust
 
@@ -78,13 +77,19 @@ primary could claim the new one.
 ### Session lock
 
 `SessionLock` (`app.config`) takes a `ProcessLock` on `qlogg_session.lock`,
-polling for up to 1 s. Only its holder restores and writes `qlogg_session.conf`
-and the window placement in `qlogg.conf`. `Gui` takes it for every launch
-without `-m`, so while a primary holds it a launch that runs `ALONE` after a
-failed handoff runs without the session. The quit releases it after the session
-save and before closing `InstanceServer`. `heldLock()` names the file with
-`SESSION_LOCK_REFUSED`, and `Gui` joins it to the instance lock's
-(`HeldLock.both`) for `DocumentServices`.
+polling for up to 1 s. Its holder restores and writes `qlogg_session.conf` and
+writes the window placement in `qlogg.conf`. `Gui` takes it for every launch
+without `-m`:
+
+- While another instance holds it, a launch that runs `ALONE` after a failed
+  handoff restores no session and writes neither.
+- A launch that cannot create or lock the file logs one WARN and restores and
+  writes without the lock.
+- A `-m` launch restores the session as any launch does and writes neither.
+
+The quit releases the lock after the session save and before closing
+`InstanceServer`. `heldLock()` names the file with `SESSION_LOCK_REFUSED`, and
+`Gui` joins it to the instance lock's (`HeldLock.both`) for `DocumentServices`.
 
 ## Serving requests
 
@@ -93,15 +98,14 @@ save and before closing `InstanceServer`. `heldLock()` names the file with
 
 | Connection | Limit | When full |
 |---|---|---|
-| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
+| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its admission, then gets `ERR` |
 | Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection waits for a place, or takes the place of the oldest one that has not proved the token within 2 s (`ConnectionLimits.GRACE`) of its admission, which is closed |
 | Not accepted | `BACKLOG` (128) | A connect fails; with no new primary the launch opens its own window |
 
 - A connection that does not prove the token never takes a slot.
 - A connection reads authentication and the request within 20 s
-  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
-  enough for a launch or primary stalled by paging. A request is taken only
-  once its `END` is read.
+  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted. A request
+  is taken only once its `END` is read.
 - `RefusalLog` writes at most one WARN a minute for failed proofs and closed
   connections, with the count of each since the last one; the rest are DEBUG.
 - After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. It logs
@@ -125,10 +129,9 @@ before `Workers.close`, which waits for the accept thread.
 ## Handing off
 
 `InstanceClient.handOff` reads the endpoint, waiting up to 2 s while it is
-missing or refused, runs `Protocol.warm` (the first `SecureRandom` and HMAC use
-can take over a second), connects within 1 s and runs the exchange within 35 s
-(`InstanceClient.EXCHANGE_BOUND`). That bound outlasts the 30 s hold and the
-server's 20 s exchange bound, so the client reads the `ERR`.
+missing or refused, runs `Protocol.warm`, connects within 1 s and runs the
+exchange within 35 s (`InstanceClient.EXCHANGE_BOUND`). That bound outlasts the
+30 s hold and the server's 20 s exchange bound, so the client reads the `ERR`.
 
 ```text
 C: QLOGG 1 HELLO nonceC
@@ -150,9 +153,7 @@ S: OK | ERR
 - `ROTATED 1` marks every file of the request `FileRequest.rotated`. An older
   primary answers `ERR` to it, so the launch opens its own window.
 - A malformed request (a bad `FOLLOW` or `OPEN` line, more than 256 `OPEN`
-  lines) gets `ERR` after the server reads its remaining lines up to `END`: a
-  socket closed with unread bytes sends a reset, and on Windows the reset
-  discards the `ERR` before the client reads it.
+  lines) gets `ERR` after the server reads its remaining lines up to `END`.
 - A launch naming more than 256 files is not handed off; it opens its own
   window.
 - An exchange that fails before the client has written `END` runs once more on
@@ -162,14 +163,14 @@ S: OK | ERR
   files.
 - A failed step throws `HandoffFailedException`, whose `endpointId` names the
   endpoint the handoff read (null when it read none), or
-  `HandoffConfigurationException`. The launcher then waits for a successor
-  primary (an `InstanceClient.endpointId` other than the failed one) and opens
-  its own window when none comes, at once for a `HandoffConfigurationException`
+  `HandoffConfigurationException`. After a `HandoffFailedException` the
+  launcher claims the instance itself or hands off to a successor primary (an
+  `InstanceClient.endpointId` other than the failed one). It opens its own
+  window when neither happens in time, and at once after a
+  `HandoffConfigurationException`
   ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
   `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
-  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is. The wait
-  ends only when two polls in a row read the same endpoint, since a successor
-  can replace it between the two reads of one poll.
+  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is.
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one
 deadline, because `ArchitectureTest` bans `java.net.Socket`, whose timeouts a

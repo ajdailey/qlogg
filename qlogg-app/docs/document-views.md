@@ -105,8 +105,7 @@ twice over for `COLUMNS` and `CELL`, plus a fixed cost per shown cell; text
 that outgrows that size is refused as too large.
 
 A selection the share cannot hold is refused with a notice naming both sizes.
-The builder is sized once, because a doubling builder peaks above the charge.
-Copy holds the `ActivityIndicator` active until it ends.
+Copy and save hold the `ActivityIndicator` active until they end.
 
 ### Cancel and failure
 
@@ -169,7 +168,7 @@ first, so Go Forward returns to it.
 | Jump | Records through |
 |---|---|
 | Go to Line, `+line:N`, Find Next and Previous over search matches | `jumpToLine` |
-| Next and previous mark, a Marks List row, Go to Time (not a time sync move) | `recordJump` before `showLine` |
+| Next and previous mark, a Marks List row, Locate Source Line, Go to Time (not a time sync move) | `recordJump` before `showLine` |
 | Go to Top and Bottom, a quick find match | `LineViewController.jump` |
 | A click or `Enter` (`GO_TO_RESULT`) on a filtered-view row | `FilteredController.rowChosen` |
 
@@ -219,8 +218,7 @@ runs, `STOP` cancels only that and leaves loading for the next press.
 
 A stop during an indexing pass shows `Loading stopped at <n> lines.`
 (`StopNotice`) at the first flush after the pass ends, so `<n>` is the line
-count of the final index, the count the position field shows; a count read at
-the stop can be short of it. The tab a reload or reopen puts in its place ends
+count of the final index. The tab a reload or reopen puts in its place ends
 that notice (`endNotice`) once its own load completes.
 
 ### Follow
@@ -267,9 +265,7 @@ shows. One computation runs at a time, the newest generation is kept, and the
 bins are charged to `HIGHLIGHT`.
 
 - The bar spreads the main view's rows, so a collapsed entry takes one row's
-  share and its hidden lines count in that row's pixel. `refresh` maps each
-  pixel row through `sourceLine` on the UI thread, a binary search of the
-  `FoldMap` that reads no file.
+  share and its hidden lines count in that row's pixel.
 - `jumpTo(y)` shows the line of the row under the pointer.
 - A fold change refreshes the bar.
 - It stops computing when the bar is removed with its tab (`barRemoved`) and
@@ -321,7 +317,8 @@ through the same snapshot, rebuilt when the rows grow.
 
 Context counts come from the shown set's toggles
 (`SearchController.shownOptions`: the current search's as it ran, or a kept
-set's), so a kept set keeps its counts.
+set's), so a kept set keeps its counts. While records show in column view
+(`ColumnController.recordView`) the counts are 0.
 
 - After the matches change, `ContextRows.extend` runs from a `qlogg-search-`
   worker as one CPU step before the marks snapshot, one build at a time. The
@@ -372,7 +369,8 @@ scan covers the last new match.
 
 ## Tab and result text
 
-`TabTips.text` builds a document tab's tooltip from its path, state and sync
-group. `ResultTabs` builds the filtered view's result-set tab text, tooltips
-and accessible name; `FolderSearchText` and `MultiSearchText` build the Search
-in Folder and Search All Open Files text.
+`TabTips.text` builds a document tab's tooltip from its path, a rotated set's
+files or a filter tab's searches, its data state and its sync group.
+`ResultTabs` builds the filtered view's result-set tab text, tooltips and
+accessible name; `FolderSearchText` and `MultiSearchText` build the Search in
+Folder and Search All Open Files text.

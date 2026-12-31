@@ -50,8 +50,7 @@ heading an `<a id>` with its GitHub anchor. The first element after the charset
 meta is a `Content-Security-Policy` meta carrying `UserGuide.POLICY`
 (`default-src 'none'; style-src 'unsafe-inline'; img-src data:`), so a browser
 loads nothing but the inline style and the embedded images, raw HTML in the
-guide included. `GuideRenderer` repeats the string because a source-launcher
-script cannot load the app's classes.
+guide included. `GuideRenderer` holds its own copy of the string.
 
 - A link that leaves the page or names no heading fails the build.
 - An image that is not a PNG beside the guide fails the build.
@@ -69,25 +68,23 @@ else a notice naming it. The launcher's `Gui` passes `UserGuide.embedded` to
 `showGuide`. The view also calls `showGuideElsewhere` when its guide window
 fails after `showGuide` returned true.
 
-`embedded` is false on Linux in portable and `--settings` mode, because
+`embedded` is false on Windows when the WebView2 data folder could not be
+prepared, and on Linux in portable and `--settings` mode, because
 WebKitGTK writes `~/.cache/QLogg` and `~/.local/share/QLogg` once the embedded
 browser opens, outside the settings directory. Do not move them through
 `XDG_CACHE_HOME` and `XDG_DATA_HOME`: set before the Display, that hides
 `~/.local/share/fonts` and passes to launched programs; set later, it moves
 nothing because GLib caches both. The shader caches move: `bin/qlogg` sets
 `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH`, which only the
-graphics drivers read, to `<settings>/cache/shaders`, and programs QLogg
-launches inherit them.
+graphics drivers read, to `<settings>/cache/shaders` unless they are set, and
+programs QLogg launches inherit them.
 
 ## Recent log lines
 
 `RecentLog` holds the last 500 log lines, each cut at 2,000 chars, for Show
-Log. Append and snapshot each hold the deque's lock only to copy references.
-The launcher's `RecentHandler` feeds it and marks WARN and ERROR lines;
+Log. The launcher's `RecentHandler` feeds it and marks WARN and ERROR lines;
 `warnings()` counts them, and the warning listener runs on the logging thread
 after each one.
-`appended()` counts every line appended, dropped lines included;
-`linesSince(mark)` returns the held lines appended after that count.
 
 `LogFiles` is the debug log file as the controllers see it; the launcher's
 `FileLog` implements it.

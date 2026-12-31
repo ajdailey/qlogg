@@ -45,8 +45,8 @@ absolute paths, so a relative and an absolute entry for one file match.
 
 In explicit and portable mode, a load that finds a path key written differently
 from what `InstallPaths.write` gives (an absolute path under the base) marks
-the store changed. `ConfigStore.pathsStale` makes `WindowSet` save
-`qlogg.conf`, and that save rewrites the stale keys; `PositionStore` marks
+the store changed. `ConfigStore.pathsStale` makes the first save of `WindowSet`
+write `qlogg.conf`, which rewrites the stale keys; `PositionStore` marks
 itself changed, so its first save rewrites the file. Per-user mode and a
 read-only directory rewrite nothing.
 
@@ -96,6 +96,8 @@ The launcher's `SettingsFolderCheck` checks the folder:
 - `SettingsLinks` does not consult the exemption, so a link in the tree is
   still refused.
 - A folder group-writable by a group named like the user passes both checks.
+- On Windows the accounts core `AclTrust` trusts, `SYSTEM` and `Administrators`
+  on a default profile, do not count as another account for a folder or a link.
 - When the user name or, on Windows, `USERPROFILE` does not resolve, one WARN
   shows at launch (`FolderTrust.userLookupFailure`); the checks then skip the
   owner and keep the write check.
@@ -129,7 +131,7 @@ Two settings can hold text taken from a log:
 
 | Part | Keys | Read and written by |
 |---|---|---|
-| `Preferences` fields | `ui.theme`, `search.*`, `quickFind.*`, `view.splitPercent`, `view.overview`, `follow.*`, `filter.*` | `ConfigStore` |
+| `Preferences` fields | `ui.theme`, `search.*`, `quickFind.*`, `view.splitPercent`, `view.overview`, `follow.*`, `filter.*` | `ConfigStore`, `FilterFile` for `filter.*` |
 | `HighlightSettings` | `highlight.*`, `label.*`, `matchHighlight.*` | `HighlightFile` |
 | `ViewOptions` | `view.wrapOnOpen`, `view.showWhitespace`, `view.hideAnsi`, `view.syntaxColors`, `fold.*`, `highlight.selector.*`, `view.timeSpread`, `view.colors`, `view.columns.auto`, `columns.*` (`ColumnSettings`) | `ViewFile`, `ColumnFile` for `columns.*` |
 | `TimeSettings` | `time.*`. An unknown zone reads as the system zone; a format that does not compile, or repeats a name, is dropped | `TimeFile` |
@@ -161,7 +163,7 @@ continuation patterns and at least one pattern in all are allowed.
 | Key | Values | Default | Set from |
 |---|---|---|---|
 | `ui.theme` | `light`, `dark`, `system` | `light` | View > Theme |
-| `search.historySize` | 1 to 1000 | 50 | Search > Edit Search History; Tools > Preferences |
+| `search.historySize` | 1 to 1000 | 50 | Search > Edit Search History; Tools > Preferences, General |
 | `search.history.N` | Search text, most recent first | none | Each search; Search > Clear Search History |
 | `search.maxResults` | 0 (no limit) or the match count that stops a search; read at startup | 0 | Tools > Preferences, Advanced |
 | `search.runOnAdd` | `true`, `false` | `true` | Search > Search Options > Search After Add, Exclude or Replace; Tools > Preferences, General |
@@ -213,7 +215,8 @@ continuation patterns and at least one pattern in all are allowed.
 `window.*` holds the bounds before View > Full Screen when it is on. They size
 Window > New Window, and the first window when the session holds none;
 `--window-*` options win for that run. A window placed by `--window-*`, and
-every window of a `-m` process, writes none (`PlacementMemory`).
+every window of a `-m` process or one without the session lock, writes none
+(`PlacementMemory`).
 
 `log.file` writes `logs/qlogg.log`, or `logs/qlogg-<pid>.log` in a process
 that is not the running instance; the running instance deletes those older
@@ -223,9 +226,10 @@ than 7 days when it starts with the log on (`FileLog` in `qlogg-launcher`).
 
 `SchemeStore.load` reads `<id>.properties` files in the `colors` folder of the
 settings directory; the launcher calls it before the Display exists. A folder
-that `SafePaths.settingsDirectory` refuses is not read, with one WARN. The
-schemes follow Light, Dark and the bundled ones in `ColorSchemes.all()`, in
-file name order.
+that `SafePaths.settingsDirectory` refuses is not read, with one WARN; a
+symbolic link named `colors` is not followed and logs nothing. The schemes
+follow Light, Dark and the bundled ones in `ColorSchemes.all()`, in file name
+order.
 
 | Key | Value |
 |---|---|
@@ -257,7 +261,7 @@ last saved file stays.
 | `PositionStore` | `positions.conf` | 500 entries, least recently used dropped; 1 MiB |
 | `SessionStore` | `qlogg_session.conf` | 32 windows, 256 tabs over all windows, 100,000 mark ranges and 1,000 comments over all tabs; 4 MiB |
 
-Only the holder of `SessionLock` restores and writes `qlogg_session.conf`
+`SessionLock` decides which instance restores and writes `qlogg_session.conf`
 ([session lock](single-instance.md#session-lock)).
 
 `PositionStore` keeps, per canonical path ([saved paths](#saved-paths)), the

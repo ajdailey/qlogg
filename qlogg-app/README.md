@@ -60,7 +60,7 @@ Controllers run work on these `Workers` pools:
 | `qlogg-index-` | Open, paste, reload, reopen, session restore, indexing, record scans |
 | `qlogg-read-` | Row and line reads: copy, save, selected text, column fits, Show Record, Open Path at Caret, caret times, fold classification, the marks list |
 | `qlogg-search-` | Search, folder search, quick find, mark toggles, range selection, overview bins, time search, trigger scans, filtered-view snapshots |
-| `qlogg-cpu-N` | CPU steps (`CpuSteps`) of quick find, trigger scans, linear time search, range matching, mark toggles, context rows, the marks snapshot, copy and save text; the submitting worker parks while a step runs |
+| `qlogg-cpu-N` | CPU steps (`CpuSteps`) of quick find, trigger scans, linear time search, range matching, mark toggles, context rows, the marks snapshot, copy and save text; the submitting worker parks while a step runs. The UI thread itself submits mark steps in a filter tab with over 75,000 marks and scratchpad transforms of over 65,536 chars |
 | `qlogg-lifecycle-` | Settings writes, document close, quit, imports and exports, path checks, About facts, Help actions |
 
 Every worker that reads a document runs inside `LogDocument.enter` and `exit`.
