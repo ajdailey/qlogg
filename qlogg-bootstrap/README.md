@@ -45,6 +45,8 @@ then:
      Debian 12, RHEL 9 or newer). This system has glibc <major>.<minor>.`
      and exits 5.
    - No command runs through a shell.
+
+   `src/bin/qlogg` in qlogg-dist makes the same check; change both together.
 3. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
 4. Reads `META-INF/qlogg/index.properties` and prepares the natives
    (`Natives`).
@@ -68,7 +70,7 @@ platform writes the message to standard error.
 | Platform | Dialog |
 |---|---|
 | Linux | The first of `zenity`, `kdialog` and `xmessage` that starts, each given the text so that a path shows as written, when `DISPLAY` or `WAYLAND_DISPLAY` is set; the exit does not wait for it |
-| Windows | A message box, not from a terminal (`LaunchTerminal`) and not with `CI` set; the exit waits until the user closes it. `WindowsMessageBox` calls user32 `MessageBoxW` through `java.lang.foreign` by reflection, a preview API in Java 21. javaw and `qlogg.exe` have no console, so without the box the start ends with no sign |
+| Windows | A message box, not from a terminal (`LaunchTerminal`) and not with `CI` set; the exit waits until the user closes it. javaw and `qlogg.exe` have no console, so without the box the start ends with no sign. `WindowsMessageBox` uses `java.lang.foreign` by reflection: the API is a preview in Java 21 |
 | macOS | None |
 
 ## Universal jar
@@ -80,6 +82,7 @@ platform writes the message to standard error.
 | `META-INF/qlogg/lib/*.jar` | Application jars, slf4j-api, slf4j-jdk14 |
 | `META-INF/qlogg/swt/<target>.jar` | The six SWT fragments, unmodified |
 | `META-INF/qlogg/natives/<target>/<library>.sha256` | SHA-256 of each native, hex |
+| `META-INF/LICENSE`, `NOTICE`, `THIRD-PARTY.txt` | License notices |
 
 Every name in the index must match `[A-Za-z0-9._-]+`; the bootstrap refuses
 the jar otherwise.
@@ -93,15 +96,13 @@ nested jar. The parent is the platform class loader, so no QLogg or SWT class
 is visible through the application class loader.
 
 - Resources resolve to `qlogg-nested:` URLs. SWT calls `getResource` on its own
-  classes while loading natives and throws `NullPointerException` without one.
+  classes while loading natives and fails without one.
 - `findResources` returns every root's match, which `ServiceLoader` needs for
   the SLF4J provider.
 - The loader is the main thread's context class loader. `LogManager` loads the
   launcher's `RetainingLogManager` through it after the application class
   loader fails.
-- Each package is defined from its jar's manifest, so
-  `Package.getImplementationVersion()` works for `-v`.
-- The zip file systems stay open for the life of the process.
+- The zip file systems must stay open for the life of the process.
 
 ## Natives
 
@@ -166,14 +167,14 @@ failure also shows a message box. Standard output and error are inherited.
 
 | Class | Covers |
 |---|---|
-| `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
-| `SystemRequirementsTest` | One class chosen per target; the Windows and macOS checks pass; the macOS report on standard error; the Windows report also in a box, except from a terminal or under `CI`; why a box cannot show; the box text as UTF-16; on Windows, `MessageBoxW` linked and not called |
-| `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
-| `BootTest` | `--settings` found before `--` and its errors, `qlogg.home`, a created settings directory owner-only and an existing one keeping its permissions, the natives location precedence, no natives in a portable folder, the macOS relaunch decision and command |
-| `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |
-| `RelaunchTest` | A relaunch parent ended by `Process.destroy` and `destroyForcibly`: the child is gone after it. On macOS the parent runs the real relaunch with `-XstartOnFirstThread`; elsewhere it runs the child through `MacRelaunch.run` |
-| `ChildStopTest` | A stop during a child's start stops the child; a start after a stop starts nothing |
-| `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with a message naming both, `current` matching this JVM |
-| `NativesTest` | Extraction into an owner-only directory, an existing cache directory set owner-only, a tampered library extracted again, a failed move over a matching and a mismatched library, a bundle directory verified and never written, names outside the directory refused |
+| `MainTest` | `Main` is Java 8 bytecode and accepts Java 21 and later only; one test runs it under the Java 8 binary `-Dqlogg.test.java8=<path to java>` names and skips without it |
+| `SystemRequirementsTest` | The macOS and Windows failure reports, with no box from a terminal or under `CI`; the message box text |
+| `LinuxSystemRequirementsTest` | The glibc check, its message, and the dialog order |
+| `BootTest` | `--settings` found and its folder created owner-only, the reason a natives failure shows, the natives location, never the settings folder, and the macOS relaunch decision and command |
+| `CmdArgumentsTest` | The C runtime's splitting rules, and `QLOGG_CMDLINE` read only under `qlogg.cmd` with no arguments |
+| `RelaunchTest` | The relaunched child ends when its parent is stopped or killed |
+| `ChildStopTest` | A stop during a child's start stops the child |
+| `TargetTest` | The supported `os.name` and `os.arch` pairs |
+| `NativesTest` | Extraction and verification: a tampered library is extracted again, a bundle directory is never written, no name leaves the directory |
 | `NestedJarClassLoaderTest` | Classes and resources from nested jars |
-| `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target` (the last two shown to fail on `archfixture.BootViolations`) |
+| `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target`, `Class.forName` only in `Main`, `Boot` and `WindowsMessageBox` (the last three shown to fail on `archfixture.BootViolations`) |

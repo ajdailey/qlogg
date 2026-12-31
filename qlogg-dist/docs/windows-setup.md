@@ -18,9 +18,9 @@ Signing and reproducible output are in the qlogg-dist README's
 Setup and its uninstaller run unelevated (`RequestExecutionLevel user`,
 manifest `asInvoker`); per-user and portable installs never raise UAC.
 
-- Elevation: when setup is not elevated, Next on the type page with All users
-  selected starts setup again through `ExecShell` with the `runas` verb, which
-  raises UAC, and exits.
+- Elevation: when setup is not elevated, Next on the type page with For all
+  users selected starts setup again through `ExecShell` with the `runas` verb,
+  which raises UAC, and exits.
   - The new instance gets `/MACHINE /ELEVATED`, plus `/DESKTOP`,
     `/NOEXPLORERMENU` and `/D=<folder>` when given or chosen. `/ELEVATED`
     skips the welcome, license and type pages: setup opens on the components
@@ -42,14 +42,11 @@ manifest `asInvoker`); per-user and portable installs never raise UAC.
 | Current user (`/USER`) | `$LOCALAPPDATA\Programs\QLogg` | The same under `HKCU` and the user's Start menu, except the Installed apps entry: `...\Uninstall\QLogg.User`, DisplayName "QLogg (current user)" (the `UserEntryName` string) |
 | Portable (`/PORTABLE`) | `$DOCUMENTS\QLogg` by default | `portable.txt`, the archives' marker, unless one exists; nothing else |
 
-- The license page shows `LICENSE` (Apache-2.0) with a Next button and asks for
-  no acceptance.
 - Finish page:
-  - Run QLogg, checked, executes `explorer.exe <folder>\qlogg.exe`. Explorer
-    hands the file to the running shell, which starts it with the signed-in
-    user's unelevated token, so an all-users install started as
-    administrator does not run QLogg elevated. A silent install starts
-    nothing.
+  - Run QLogg, checked, starts it through `explorer.exe`, so the running shell
+    gives it the signed-in user's unelevated token: an all-users install
+    started as administrator does not run QLogg elevated. A silent install
+    starts nothing.
   - Create a desktop shortcut, unchecked and hidden for portable; `/DESKTOP`
     selects the shortcut in a silent install. The shortcut goes on the common
     desktop for all users and on the user's desktop for the current user.
@@ -62,8 +59,7 @@ manifest `asInvoker`); per-user and portable installs never raise UAC.
   (the `ExplorerMenu` string), checked; portable skips the page, and
   `/NOEXPLORERMENU` clears it in a silent install.
   - It writes the static verb `Software\Classes\*\shell\QLogg.Open`
-    (`MUIVerb` "Open in QLogg", `Icon` `"<folder>\qlogg.exe",0`, `command`
-    `"<folder>\qlogg.exe" "%1"`).
+    ("Open in QLogg").
   - Every regular install deletes the key before the section runs, so
     clearing the choice on an upgrade removes it, and the uninstaller always
     deletes it. Either then deletes `*\shell` and `*` when they hold no value
@@ -99,16 +95,14 @@ an install it replaces, and the uninstaller its own folder:
 
 | Check | Detects | Silent exit and standard error line |
 |---|---|---|
-| `IsRunning`, then `CloseRunning` | Opening `qlogg.exe` or `runtime\bin\server\jvm.dll` for write fails with `ERROR_SHARING_VIOLATION` while a process has it loaded, whatever the sharing mode, so either launcher counts and a scanner's handle does not | 7: `QLogg setup: QLogg is running from <folder>. Close QLogg and run setup again.` |
-| `CloseHeld`, after the running check, in every scope | `HeldFile` opens each file through `CreateFileW` with full sharing and treats `ERROR_SHARING_VIOLATION` as held | 8: `QLogg setup: another program has <file> open in <folder>. Close that program and run setup again.` |
+| `IsRunning`, then `CloseRunning` | A process has loaded `qlogg.exe` or `runtime\bin\server\jvm.dll`, so either launcher counts and a scanner's open handle does not | 7: `QLogg setup: QLogg is running from <folder>. Close QLogg and run setup again.` |
+| `CloseHeld`, after the running check, in every scope | `HeldFile` gets a sharing violation on a file setup would write or delete, or the uninstaller would delete | 8: `QLogg setup: another program has <file> open in <folder>. Close that program and run setup again.` |
 
 - Interactively each asks the user to close the program, with Retry and
-  Cancel; Cancel exits 1 and changes nothing. The uninstaller writes the
-  same lines starting `QLogg uninstall:`.
-- The uninstaller requests `DELETE` for each file it deletes
-  (`QLOGG_FIND_HELD` in `files.nsh`); setup requests `GENERIC_WRITE` and
-  `DELETE` for each file it writes and, on an upgrade, every file under
-  `lib\` and `runtime\`.
+  Cancel; Cancel exits 1 and changes nothing. The uninstaller's lines start
+  with `QLogg uninstall:` and end with `run the uninstaller again.`
+- On an upgrade setup also checks every file under `lib\` and `runtime\`,
+  whichever version wrote it.
 - Without the held-file check a silent run exits 0 and leaves the file: NSIS
   skips a `File` it cannot write (silent default Ignore), and an unelevated
   uninstaller cannot schedule a restart delete.
@@ -126,9 +120,9 @@ an install it replaces, and the uninstaller its own folder:
 - `CheckProgramFiles` refuses an all-users install outside `$PROGRAMFILES64`,
   where a standard user could replace `qlogg.exe` or `uninstall.exe` before
   an administrator runs it:
-  - `NormalizePath` resolves `.` and `..` with `GetFullPathName`, then
-    expands 8.3 names with `GetLongPathName`; a folder that does not exist
-    yet keeps its short names and is refused.
+  - `NormalizePath` resolves `.` and `..` and expands 8.3 names first. A folder
+    that does not exist yet keeps its short names, so one under
+    `C:\PROGRA~1` is refused.
   - The path must start with `$PROGRAMFILES64\`, compared without case, so
     the Program Files root and a sibling such as `C:\Program Files2` are
     refused.
@@ -139,27 +133,19 @@ an install it replaces, and the uninstaller its own folder:
   - The directory page shows the refusal and stays; the elevated instance
     runs the same check, and the install section runs it again before
     writing anything. Silent setup exits 2 (`OUTSIDE_PROGRAM_FILES_EXIT`)
-    with the standard error line below.
+    and writes the reason to standard error.
 - `CheckCodePage` refuses, for every choice, a folder whose path does not
-  convert to the system ANSI code page: `WideCharToMultiByte(CP_ACP,
-  WC_NO_BEST_FIT_CHARS)` through the `System` plugin fails or sets the
-  used-default flag. Java 21 and SWT cannot start from such a folder
-  ([qlogg.exe](launchers.md#qloggexe)). Under ANSI code page 65001 every path
-  passes. The check runs before anything is written: Next on the directory
-  page shows a message suggesting all users or another folder, also for the
-  per-user default under a profile folder with such a name; silent setup
-  exits 6 and writes the reason to standard error.
-
-| Case | Dialog | Standard error |
-|---|---|---|
-| Folder outside Program Files | `An installation for all users must be in a folder under <Program Files>. Choose a folder there, or go back and install for the current user only.` | `QLogg setup: <folder> is not under <Program Files>. An installation for all users must be in a folder under <Program Files>; use /D= a folder there, or /USER.` |
-| Existing all-users install outside it | `QLogg is installed for all users in <folder>, which is not under <Program Files>. Uninstall it, then run setup again.` | `QLogg setup: QLogg is installed for all users in <folder>, which is not under <Program Files>. Uninstall it, then run setup again.` |
+  convert to the system ANSI code page: Java 21 and SWT cannot start from such
+  a folder ([qlogg.exe](launchers.md#qloggexe)). The check runs before
+  anything is written: Next on the directory page shows a message suggesting
+  all users or another folder, also for the per-user default under a profile
+  folder with such a name; silent setup exits 6 and writes the reason to
+  standard error.
 
 ## Uninstall
 
-- `NsisFiles.java` writes `files.nsh`, sorted by name: a `File` per bundle
-  file, a `Delete /REBOOTOK` and `RMDir /REBOOTOK` per file and folder for
-  the uninstaller, and a `Push`/`Call` per file for the held-file check.
+- `NsisFiles.java` writes `files.nsh`, the list of bundle files and folders
+  that setup installs, the held-file check opens and the uninstaller deletes.
 - The uninstaller removes exactly those, `uninstall.exe`, the shortcuts and
   then the registry keys; the settings under `%APPDATA%\QLogg` stay.
 - Deleting `uninstall.exe` and the install folder retries for up to 10 s, as
@@ -177,12 +163,7 @@ an install it replaces, and the uninstaller its own folder:
 
 - The file properties carry the version, `QLogg` as company and the
   copyright. The installer and uninstaller use `qlogg.ico`.
-- Setup is DPI-aware (`ManifestDPIAware`), so the image controls grow with the
-  display scale, and MUI stretches its 100% bitmap to fit, which blurs it.
-  `SetWelcomeArt` and `SetHeaderArt` (`SCALED_ART`) replace it with the scale
-  whose bitmap width is nearest the control's client width, extracted to
-  `$PLUGINSDIR` and loaded at its own size. They run from the welcome and
-  finish show functions and from `HeaderArtGuiInit` (setup's and the
-  uninstaller's GUI init).
-- `SS_CENTERIMAGE` and the bitmap's background color on the control center a
-  smaller or clip a larger bitmap without resizing the control.
+- Setup is DPI-aware, so MUI stretches its 100% bitmaps with the display scale,
+  which blurs them. `SetWelcomeArt` and `SetHeaderArt` (`SCALED_ART`) load the
+  bitmap of the nearest scale instead, unstretched. A new page that shows a
+  bitmap must call one of them from its show function.

@@ -4,12 +4,12 @@
 every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
 `windows-11-arm`).
 
-- A newer run on the same ref cancels the running one; `coverage-badge` and
-  `continuous` run one at a time, and a newer run waits for the running one.
+- A newer run on the same ref cancels the running one. `coverage-badge` and
+  `continuous` each run one at a time.
 - Actions are pinned by commit SHA, and every checkout sets
   `persist-credentials: false`.
-- Linux jobs install Xvfb, GTK 3 and the X11 utilities from the Ubuntu
-  archive when the runner image lacks them.
+- The `test`, `test-gtk4` and `bundle` jobs on Linux install Xvfb, GTK 3 and
+  the X11 utilities from the Ubuntu archive when the runner image lacks them.
 - No job calls the Adoptium API. Before each `setup-java` step,
   `.github/scripts/fetch-jdk.sh <target>` downloads the target's Temurin
   archive from the `adoptium/temurin21-binaries` GitHub release named by the
@@ -36,7 +36,7 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` job passes: `publish-badge.sh` commits `coverage.svg` to the `badges` branch |
 | `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qlogg-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). `sbom-components.sh` adds the generic components to the SBOM and checks it. Uploads the 15 files and the SBOM as `qlogg-archives` |
 | `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages; checks the launchers, signatures, notarization and install, upgrade and uninstall ([qlogg-dist testing](../qlogg-dist/TESTING.md#ci-bundle-check)), and the container scripts |
-| `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files, checks the SBOM and creates a draft GitHub Release ([Releases](#releases)) |
+| `release` | `ubuntu-24.04` | `v*` tags only, after every `test` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qlogg-unsigned-sha256`, writes `SHA256SUMS` over the 15 files of `qlogg-archives`, checks the SBOM and creates a draft GitHub Release ([Releases](#releases)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: checks the SBOM, then `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
@@ -86,7 +86,8 @@ image with an Apple Developer ID certificate ([macOS signing](#macos-signing));
 pull requests, other branches and manual runs stay unsigned, with the macOS
 bundles ad-hoc signed. The `package` job's `environment` expression names
 `signing` only on those refs and no environment on any other run, so no other
-run can obtain the Azure token or the Apple secrets.
+CI run can obtain the Azure token or the Apple secrets. `sign-check.yml`, below,
+is the only other workflow that names `signing`.
 
 `.github/scripts/sign.sh login` fetches jsign 7.6 and logs in; `sign.sh <file>`
 signs a file in place. The jar comes from the job's cache, Maven Central or
@@ -189,7 +190,7 @@ Signing changes only the Windows and macOS files, so a local or container
 `qlogg-unsigned-sha256`:
 
 ```sh
-./mvnw -B clean package -Pall-targets -DskipTests "-Drevision=<revision>+<short commit>"
+./mvnw -B clean package -Pall-targets -DskipTests "-Drevision=<revision>+$(git rev-parse HEAD | cut -c1-7)"
 gh run download <run-id> -n qlogg-unsigned-sha256 -D unsigned
 (cd dist && sha256sum -c ../unsigned/SHA256SUMS)
 ```
@@ -233,10 +234,10 @@ of an older run never replaces a newer build.
 Every module's version is `${revision}`, set once in the parent POM
 (`<revision>0.2.6-SNAPSHOT</revision>`); flatten-maven-plugin writes the
 resolved POM into each jar. The `package` job builds with `-Drevision`: the
-tag's version for a `v*` tag, otherwise `<revision>+<short commit>` (for
-example `0.2.0-SNAPSHOT+60d8d67`), which the archive names,
-`Implementation-Version`, `qlogg.exe`'s version text and `-v` carry. A local
-build without `-Drevision` uses `<revision>`.
+tag's version for a `v*` tag, otherwise `<revision>+` and the commit's first 7
+characters (for example `0.2.0-SNAPSHOT+60d8d67`; Git may abbreviate to more),
+which the archive names, `Implementation-Version`, `qlogg.exe`'s version text
+and `-v` carry. A local build without `-Drevision` uses `<revision>`.
 
 To release:
 

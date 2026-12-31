@@ -31,7 +31,7 @@ bootstrap's statuses, is [Exit status](../docs/command-line.md#exit-status).
 | Status | Cause |
 |---|---|
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
-| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings folder another account owns or can write (`SettingsFolderCheck`, also shown by `DesktopStartNotice`; a portable or `--settings` folder, or a folder of any kind under a refused parent folder or link, logs one WARN and starts), or an `IOException` out of the log or GUI setup |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings folder another account owns or can write (`SettingsFolderCheck`, also shown by `DesktopStartNotice`; a portable or `--settings` folder, or a folder of any kind under a refused parent folder or link, logs one WARN and starts), or a `logs` path that does not resolve inside the settings folder (`FileLog`) |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
@@ -102,19 +102,11 @@ it. It compares against the endpoint the failed handoff used
 | Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`), and the poll reads as the one before | One WARN, then `Handoff.ALONE`: its own window |
 | Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`), and the poll reads as the one before | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
 
-A poll reads the endpoint, then checks whether a file is present. A successor
-can delete the failed endpoint and write its own between the two, which reads as
-no endpoint with a file present; requiring two polls that read the same keeps
-that poll from ending the wait on the 2 s bound.
-
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
 check) skips the poll: one WARN, then `Handoff.ALONE` at once. An `ALONE`
 window restores and saves the session and window placement only when it takes
 the session lock ([Gui](#gui) step 2).
 
-An endpoint file another account could have written (`EndpointFile`) is
-waited on for 2 s and polled for 2 s more, so the launch opens its own window
-after 4 s. A primary that never answers costs a launch 37 s before its window.
 `-d` and `-l` of a launch that hands off apply to that process only. A launch
 that does not hand off opens the debug log file when `-l` or `log.file` asks
 for it.
@@ -194,11 +186,13 @@ caller's batch line keeps the pipe open until QLogg exits
     ([Browser lifetime](../qlogg-ui-swt/docs/dialogs.md#browser-lifetime)),
     and it disposes the Display and returns.
 
-The instance saves the tab list only when it holds the session lock and
-restored the session; `-m` never takes the lock. New Window goes through the
-set's `Factory` in `Gui`: a window at the remembered size, placed by the window
-system. A window's close button closes that window (`closeWindow`); the last
-one quits.
+The instance saves the tab list only when it restored the session or skipped it
+after an error exit, and not when the copy of a skipped session failed. A launch
+with `-m`, or one that finds the session lock held, never saves it.
+
+New Window goes through the set's `Factory` in `Gui`: a window at the remembered
+size, placed by the window system. A window's close button closes that window
+(`closeWindow`); the last one quits.
 
 A window close and Exit record the placement unless the run was given `-m` or
 runs without the session lock (`rememberNoWindow`); a first window a
@@ -261,8 +255,8 @@ The quit, on the UI thread and in order:
 2. `ErrorExitMarker` writes `qlogg_error.flag` in the settings directory,
    holding the crash file's name.
 3. `WindowSet.quit` runs once and `Gui.run` returns 4. That quit saves the
-   session and shows no dialog. A failure during the quit is logged and starts
-   no second one.
+   session, unless a window's tabs are still being restored, and shows no
+   dialog. A failure during the quit is logged and starts no second one.
 4. Once the windows have closed, `Gui` shows the `ExitNotice`, by default
    `ErrorExitBox`: a native message box with the error on one line and the
    crash file (`ERROR_EXIT_BOX`), over a hidden shell from
@@ -280,7 +274,7 @@ or a worker may not run after an `Error`.
 |---|---|---|---|
 | Restores the session, without `-m` | Skipped | `NOTICE_ERROR_EXIT_FILE`, or `NOTICE_ERROR_EXIT` without a crash file | Deleted |
 | Restores the session, with `-m` | Skipped | `NOTICE_ERROR_EXIT_FILE`, or `NOTICE_ERROR_EXIT` without a crash file | `noticeShown` |
-| Does not restore (files given, or `-n`) | Not loaded | `NOTICE_ERROR_EXIT_LOG_FILE`, or `NOTICE_ERROR_EXIT_LOG` without a crash file; neither claims skipped tabs | `noticeShown` |
+| Does not restore (files given, `-n`, `session.loadLast` off, or the session lock held elsewhere) | Not loaded | `NOTICE_ERROR_EXIT_LOG_FILE`, or `NOTICE_ERROR_EXIT_LOG` without a crash file; neither claims skipped tabs | `noticeShown` |
 
 A marker holding `noticeShown` shows no notice. The `_FILE` notices name the
 crash file; a marker naming anything but a `CrashLog` name counts as none. A launch that skips the tabs
@@ -384,9 +378,7 @@ A primary instance started with the file attached runs `FileLog.prune` on a
 lock), or its rolled `qlogg-<pid>.log.1`, that was modified more than 7 days
 ago and whose process is not running. `FileLog.running` counts a process as
 running when `ProcessHandle.of` finds it and its reported command, if any, is
-`java`, `javaw` or `qlogg`: Windows ignores the low two bits of a process id,
-so `ProcessHandle.of(1111)` finds a running process 1108. Both checks protect
-a live instance's file: its process runs, and its writes keep it young.
+`java`, `javaw` or `qlogg`: Windows ignores the low two bits of a process id.
 `qlogg.log` and other names are never deleted.
 
 ## Architecture rules

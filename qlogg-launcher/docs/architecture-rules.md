@@ -34,7 +34,7 @@ the rule's report names the violation.
 | A string starting `org.eclipse.swt.internal.win32.Table` only in `Win32HeaderLines` (`headerLineKeyOnlyInWin32HeaderLines`) | The header divider color key is a Public SWT API exception confined to one class |
 | `Dialog.open` (file, folder and color choosers and message boxes) is called only in `ui.swt.NativeDialogs` (`nativeChoosersOnlyThroughNativeDialogs`) | A window rebuild for a theme switch waits only for a chooser `NativeDialogs` counts |
 | `core` does not depend on `app`, `ui` or `launcher`; `app` not on `ui` or `launcher` | Layering |
-| `core.{io, text, index, search, watch, concurrent}` not on `core.model`; `app.view` not on `app.{controller, config, cli, ipc}`; `ui.swt` not on `core.{io, index, concurrent}` | Layering |
+| `core.{io, text, index, search, watch, concurrent, time, rotate, columns}` not on `core.model`; `core.columns` not on `core.search`; `app.view` not on `app.{controller, config, cli, ipc}`; `ui.swt` not on `core.{io, index, concurrent}` | Layering |
 | No package cycles | Layering |
 | `core.util` depends on no QLogg class outside `core.util` (`utilitiesDependOnNoOtherPackage`) | Utilities stay leaf classes |
 | `ui.swt` uses `core.{search, watch}` only for their enums | Views read controller state, not the search and file-watch model |
@@ -54,8 +54,8 @@ the rule's report names the violation.
 | No `ProcessBuilder`, any `Runtime.exec` overload, object streams, `XMLDecoder`, or `java.util.Random` and its subtypes other than `SecureRandom` | Security |
 | `System.exit`, `Runtime.exit` and `Runtime.halt` only in `launcher.Main` | `main` exits only for a nonzero status, after `Gui.run` has disposed the Display |
 | No `Display.syncExec` or `syncCall`; `Display.asyncExec`, `timerExec` and `execute` only in `SwtUiDispatcher` | A worker never waits on the UI thread; submissions after disposal are dropped |
-| No `Future.get`, `Thread.join`, `Thread.sleep`, `Object.wait`, `Lock.lock`, `Condition.await`, `Semaphore.acquire`, `BlockingQueue.put` or `take`, `CountDownLatch.await`, `OperationHandle.await`, `Charset.availableCharsets` or `java.nio.channels` in `ui.swt` and `app.view` | The UI thread never blocks |
+| No `Future.get`, `Thread.join`, `Thread.sleep`, `Object.wait`, `Lock.lock`, `Condition.await`, `Semaphore.acquire`, `BlockingQueue.put` or `take`, `CountDownLatch.await`, `OperationHandle.await`, `Charset.availableCharsets`, `Charsets.available` or `java.nio.channels` in `ui.swt` and `app.view` | The UI thread never blocks |
 | No `Future.get`, `Thread.join`, `Thread.sleep`, `OperationHandle.await` or `CountDownLatch.await` in `app.controller` and `app.command` | Controllers run on the UI thread |
 | In `app.controller`, blocking file, document and settings calls only in `@WorkerThread` methods or tasks submitted to `Workers`; `@WorkerThread` methods called only from those | Controllers run on the UI thread |
-| No `new Thread`, `Thread.ofVirtual`, `ofPlatform`, `startVirtualThread`, `Executors`, pool constructors, `ForkJoinTask`, `CompletableFuture` `*Async` calls, `BaseStream.parallel` or `Arrays.parallel*` outside `Workers`; the last four run on the common `ForkJoinPool` | One owner for every thread |
+| No `new Thread`, `Thread.ofVirtual`, `ofPlatform`, `startVirtualThread`, `Executors`, thread pools, `Timer`, `ThreadFactory`, `ForkJoinTask`, `CompletableFuture` `*Async` calls, `BaseStream.parallel` or `Arrays.parallel*` outside `Workers`; the last four run on the common `ForkJoinPool` | One owner for every thread |
 | `LogDocument.open` and `ofText` only in `app.controller.DocumentOpener` within `app` | A document whose open ends after its window closed is closed, not leaked |

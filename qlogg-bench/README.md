@@ -43,9 +43,9 @@ $H filtered <scratch>/ascii-short-1g.log literal:flagword 3 3
 $H time <scratch>/timed-1g.log [go-tos]
 $H tail <scratch>/tail.log 50000 20
 $H folder literal:flagword <scratch>/logs '*.log*' [recursive]
-xvfb-run -a env GDK_BACKEND=x11 $H startup qlogg-dist/target/qlogg.jar \
+xvfb-run -a -s "-screen 0 1280x1024x24" env GDK_BACKEND=x11 $H startup qlogg-dist/target/qlogg.jar \
     <scratch>/ascii-short-100m.log <scratch>/startup-jar [runs]
-xvfb-run -a env GDK_BACKEND=x11 $H startup <scratch>/bundle/qlogg/bin/qlogg \
+xvfb-run -a -s "-screen 0 1280x1024x24" env GDK_BACKEND=x11 $H startup <scratch>/bundle/qlogg/bin/qlogg \
     <scratch>/ascii-short-100m.log <scratch>/startup-bundle [runs]
 ```
 
@@ -58,20 +58,21 @@ xvfb-run -a env GDK_BACKEND=x11 $H startup <scratch>/bundle/qlogg/bin/qlogg \
 | `time` | Timestamp navigation: format detection on the 64 KiB head, the 256 order samples, `GO_TOS` (1,000 by default) go to times by bisection to random times and as many caret-time reads of random lines (p50, p99, max of each), one linear pass; heap after GC, shares, peak RSS. A file with no detected format ends after the detection |
 | `folder` | One `SEARCH` over a folder's files as Search in Folder runs it (`FolderSearch`: each file opened, indexed, searched, its matching lines read, closed, in turn): total time and CPU, MiB per second, files, matches, lines listed and their `RESULTS` bytes; heap after GC with the results held, shares, peak RSS. `multi` over the same files gives the open-files path for comparison |
 | `tail` | Appends lines at the given rate for the given seconds to a new file opened with the default monitor settings; latency from the write to the line entering the index (p50, p99, max) |
-| `startup` | Launches QLogg `runs` times (6 by default), one at a time, with `--settings <dir> -m -n -d debug <file>`, and times each from process start to the first paint that shows file text (`LogCanvas` logs it at DEBUG); the first run, which also fills the settings directory and extracts the SWT natives, is reported apart from the median of the rest |
+| `startup` | Launches QLogg `runs` times (6 by default), one at a time, with `--settings <dir> -m -n -d debug <file>`, and times each from process start to the first paint that shows file text (`LogCanvas` logs it at DEBUG); the first run, which also fills the settings directory and, for `qlogg.jar`, extracts the SWT natives missing from the per-user cache, is reported apart from the median of the rest |
 
 A `SEARCH` is `literal:TEXT`, `literal-i:TEXT` (case folded), `regex:PATTERN`,
 or a search-field expression with combining on: `expr:TEXT` (literal terms)
 or `expr-regex:TEXT` (regex terms), terms in double quotes, operators `and`,
 `or`, `xor`, `not` and parentheses.
 
-`startup` takes `qlogg.jar`, run with the harness JVM's `java` and
-`-XX:MaxRAMPercentage=50`, or an executable launcher: extract the bundle
+`startup` takes `qlogg.jar`, run with the harness JVM's `java` and the
+launchers' heap options, or an executable launcher: extract the bundle
 archive from `dist/` first, because the staging tree under
-`qlogg-dist/target` has no execute bits. QLogg writes only inside the
-settings directory (on Linux `--settings` also moves `user.home` there),
-which holds each run's output as `startup-<n>.out`. Under Xvfb,
-`GDK_BACKEND=x11` keeps GTK off a Wayland session.
+`qlogg-dist/target` has no execute bits. Apart from the SWT natives of
+`qlogg.jar`, QLogg writes only inside the settings directory (on Linux
+`--settings` also moves `user.home` there), which holds each run's output as
+`startup-<n>.out`. Under Xvfb, `GDK_BACKEND=x11` keeps GTK off a Wayland
+session.
 
 ### Heap
 
@@ -111,7 +112,7 @@ qlogg-bench/scripts/kdock.sh <tree> $S /scripts/ui-heap.sh /data/qlogg.jar \
 | `run-reference.sh` | In the container: opens the file, waits for indexing, then runs each pattern (default `flagword`, `blockterm` and the harness regex) through the search box in the viewer's default regex mode; prints index and search milliseconds and peak RSS |
 | `compare.sh` | `RUNS` rounds; each round runs `Harness run` and then `run-reference.sh` on every file after a `cat` warms the cache. Raw output in `$S/compare/<file>.<tool>.<round>`; prints the median of every time and of peak RSS per file and tool. `RUNS` 0 reprints the medians |
 | `heap-run.sh` | `Harness run` at `$HEAP` (default `-Xmx256m`) with JFR, a GC log and native memory tracking; writes `<prefix>.out`, `.jfr`, `.gc.log`, `.nmt` (`VM.native_memory summary` every 2 s) and `.heap` (`jdk.GCHeapSummary`) |
-| `ui-heap.sh` | In the container: opens the file in `qlogg.jar` at `$HEAP` (default `-Xmx256m`) with JFR and native memory tracking, searches the text through the search field, goes to the end of the file; prints NMT committed, the heap before and after a full GC, peak RSS and the count of `OutOfMemoryError` lines; writes `<prefix>.out`, `.jfr`, `.heap` and `.png` |
+| `ui-heap.sh` | In the container: opens the file in `qlogg.jar` at `$HEAP` (default `-Xmx256m`; `kdock.sh` passes no variables, so set it with `env HEAP=... /scripts/ui-heap.sh ...`) with JFR and native memory tracking, searches the text through the search field, goes to the end of the file; prints NMT committed, the heap before and after a full GC, peak RSS and the count of `OutOfMemoryError` lines; writes `<prefix>.out`, `.jfr`, `.heap` and `.png` |
 | `cold.sh` | Rounds of `Harness run ... literal:flagword` and then the viewer with `flagword`. The page cache is not dropped, so the file must be larger than RAM |
 
 ## JMH probes
@@ -127,7 +128,8 @@ java -jar qlogg-bench/target/benchmarks.jar ColumnProbe
 java -Dqlogg.bench.dir=<scratch> -jar qlogg-bench/target/benchmarks.jar RecordProbe
 ```
 
-Each fork runs at `-XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`;
+Each fork runs at `-XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`,
+`DerivedSetProbe` and `ColumnProbe` without `-Xms64m`;
 `-jvmArgsPrepend -XX:MaxRAMPercentage=25` runs the JVM default heap instead.
 
 | Benchmark | Measures |
@@ -149,9 +151,9 @@ the time from the scroll to the end of the first paint that shows the new top
 line with its text. It runs only when `qlogg.bench.file` is set:
 
 ```sh
-xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=ScrollFrameProbe \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.file=<file>
-SWT_GTK4=1 xvfb-run -a ./mvnw ...   # the same under GTK 4
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -pl qlogg-ui-swt -am test \
+  -Dtest=ScrollFrameProbe -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.file=<file>
+SWT_GTK4=1 xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw ...   # the same under GTK 4
 ```
 
 ## UI-thread stall at open
@@ -163,8 +165,8 @@ a 10 ms UI timer for each open and close. The first open also carries one-time
 class loading and GTK setup. It runs only when `qlogg.bench.file` is set:
 
 ```sh
-xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=OpenStallProbe \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.file=<file>
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -pl qlogg-ui-swt -am test \
+  -Dtest=OpenStallProbe -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.file=<file>
 ```
 
 ## Many tabs
@@ -189,11 +191,11 @@ Both run only when their property is set, and a run can outlast the 120 s
 hang bound:
 
 ```sh
-xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=TabsProbe \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.tabs=5,25,100 \
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -pl qlogg-ui-swt -am test \
+  -Dtest=TabsProbe -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.tabs=5,25,100 \
   -Dqlogg.test.hangSeconds=1800
-xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=FolderWindowProbe \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.folderFiles=500,2000 \
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -pl qlogg-ui-swt -am test \
+  -Dtest=FolderWindowProbe -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.folderFiles=500,2000 \
   -Dqlogg.test.hangSeconds=1800
 ```
 
@@ -221,8 +223,8 @@ The probe runs only when `qlogg.bench.rowPaint` is `true`.
 can outlast the test hang bound of 120 s, so the command raises it:
 
 ```sh
-xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=RowPaintProbe \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.rowPaint=true \
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -pl qlogg-ui-swt -am test \
+  -Dtest=RowPaintProbe -Dsurefire.failIfNoSpecifiedTests=false -Dqlogg.bench.rowPaint=true \
   -Dqlogg.test.hangSeconds=900
 ```
 
@@ -231,4 +233,4 @@ xvfb-run -a ./mvnw -pl qlogg-ui-swt -am test -Dtest=RowPaintProbe \
 | Class | Covers |
 |---|---|
 | `LogGeneratorTest` | The same seed writing the same bytes; both token densities in `ascii-short`; 10-byte `tiny` lines; the `utf16le` byte order mark; `no-final-newline` ending with text; non-ASCII lines in `utf8-mixed`; `timed` stamps in order with stack traces |
-| `HarnessTest` | `multi` counting the same matches in turn and at once; `filtered` with and without context listing matches and marks; `time` running every lookup on a timed file and stopping after detection without a format |
+| `HarnessTest` | `multi` counting the same matches in turn and at once; `folder` counting the same matches as a search of each file; `filtered` with and without context listing matches and marks; `time` running every lookup on a timed file and stopping after detection without a format |

@@ -14,7 +14,8 @@ releases are in [ci.md](ci.md).
 ## Build commands
 
 Archives and bundles are built on Linux x86_64 only; on any other host each
-command builds and smoke-tests `qlogg.jar` ([Archives](#archives)).
+command builds and smoke-tests `qlogg.jar` ([Archives](#archives)). A
+target's bundle comes with its setup, disk image or packages.
 
 | Command | Builds |
 |---|---|
@@ -114,11 +115,12 @@ check are in [qlogg-dist](../qlogg-dist/README.md#release-artifacts).
 ## Container build
 
 A host with Docker (or Podman with compose) and no JDK builds in the image
-`docker/Dockerfile` defines: Temurin 21, git, jq, Xvfb, the X11 utilities,
-GTK 3 and 4, WebKitGTK 4.1 and Python 3, which the GUI tests that click
-through XTest need. `compose.yaml` holds the mounts and environment
-and runs the same `./mvnw`. The default command runs CI's `package` job, and
-`check` its Linux `test` job.
+`docker/Dockerfile` defines: Temurin 21, git, jq, xz, a C compiler, Xvfb, the
+X11 utilities, GTK 3 and 4, WebKitGTK 4.1 and Python 3, which the GUI tests
+that click through XTest need. `compose.yaml` holds the mounts and environment
+and runs the same `./mvnw`. The default command writes the files of CI's
+unsigned `package` build and runs the tests that need no display; `check` runs
+CI's Linux `test` job.
 
 ```sh
 scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
@@ -134,7 +136,7 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 
 - Any other command runs verbatim in the image at the repository root.
 - Windows uses `scripts\container.bat` with the same arguments, from cmd or
-  PowerShell. WSL uses the Linux script.
+  PowerShell; it runs `docker` only, not Podman. WSL uses the Linux script.
 - `QLOGG_CONTAINER_DRYRUN=1` prints the output directory and the
   `docker compose run` line, and runs nothing.
 - Both scripts print a note when the build image was not built from the current
@@ -145,13 +147,12 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
   `qlogg-maven-repo`; the JDK archives and tools `dist.xml` downloads live in
   `qlogg-build-tools`.
 - The `env SWT_GTK4=1` line runs CI's `test-gtk4` job on the experimental
-  GTK 4 backend. Its tests use `target/test-home-gtk4` as `user.home`, apart
-  from GTK 3's `target/test-home`: SWT caches shell trims there, and GTK 3's
-  values misplace GTK 4 shells.
+  GTK 4 backend.
 - `check` passes its arguments to `mvnw`. The container builds the coverage
   report but publishes no badge; the `coverage-badge` job does
   ([ci.md](ci.md)).
-- `check` stops after 90 minutes with exit status 124.
+- `check` stops after 90 minutes. `container.sh` then exits 124;
+  `container.bat` exits 1, as for every failure.
 - On Linux the container runs as the calling user, so files in `dist/` and
   `target/` belong to that user.
 - The service is `linux/amd64`, because packaging runs the x86-64 Linux
