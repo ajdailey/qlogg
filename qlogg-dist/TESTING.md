@@ -25,7 +25,7 @@ reads its merged output on a thread:
 | Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
 | `java -jar qlogg.jar` | Opens a 900 x 600 window at 50,40 (the location not checked under GTK 4, which cannot move a window) and writes no `logs` folder |
 | Linux bundle marker | A one-line `portable.txt` and no `qlogg.conf` |
-| Linux bundle with `-l`, `PATH` holding only `uname`, `readlink` and `mkdir` | Reports its own `runtime/` as `java.home`, opens the same window, and after SIGTERM leaves one `qlogg-<pid>.log` holding the shutdown hook's line and no other file in `logs` |
+| Linux bundle with `-l`, `PATH` holding only `uname`, `readlink`, `mkdir` and, where installed, `bwrap` | Reports its own `runtime/` as `java.home`, opens the same window, and after SIGTERM leaves one `qlogg-<pid>.log` holding the shutdown hook's line and no other file in `logs` |
 | Linux bundle runtime | Has `jdk.charsets` and no `keytool`, and supports every charset the Encoding menu lists (`CharsetProbe`) |
 | Linux bundle `bin/qlogg`, stub `runtime/bin/java` | `qlogg -m --gtk4 -- --gtk4` passes `SWT_GTK4=1`, the JVM options, `-jar <home>/lib/qlogg.jar`, `-m`, `--`, `--gtk4` |
 

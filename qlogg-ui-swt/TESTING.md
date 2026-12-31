@@ -117,6 +117,10 @@ a display; the untagged classes run without one. Module overview:
   while still progressing on a loaded host). It and `TrimCacheRestore`
   register for every test through `META-INF/services` and
   `junit-platform.properties`.
+- GTK keeps the dark theme preference for the process, past the `Display` that
+  set it. `DarkPreferenceReset`, registered like `HangWatchdog`, turns it off
+  after each `swt`-tagged class, so a class that ends dark does not start the
+  next one dark.
 - `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
   filter to the Display current on the test thread after `@BeforeEach` and
   fails the test when a shell shows while a visible modal shell does not own
@@ -339,4 +343,5 @@ upgrade that removes one fails there.
 |---|---|
 | `SwtUiDispatcherTest` | A canceled timer not running; cancel after dispose doing nothing |
 | `HangWatchdogTest` | The dump naming the test and showing the calling thread's stack |
+| `DarkPreferenceResetTest` | On GTK, a new `Display` light after the one before it preferred dark |
 | `TrimCacheRestoreTest` | The trim cache restored to the starting file, or deleted when there was none |
