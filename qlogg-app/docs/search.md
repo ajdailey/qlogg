@@ -163,8 +163,9 @@ of every open document, through each document's `SearchController`. Each search
 uses its document's encoding and result set and is charged to `RESULTS`.
 
 - `results()` is one `FileResults` group per file in tab order. A group shows
-  its document's current search, so a later search in that tab replaces its count
-  and state, and growth extends it only with the tab's `autoRefresh` on.
+  its document's current search. A tab that ran another search since, or cleared
+  it, is `changed`: its row says so, and the total leaves it out. Growth extends
+  a group only with the tab's `autoRefresh` on.
 - Stop cancels every search of the group. A closed or reloaded tab drops its
   group.
 - A group stopped by a limit, or with skipped lines, shows the search bar's

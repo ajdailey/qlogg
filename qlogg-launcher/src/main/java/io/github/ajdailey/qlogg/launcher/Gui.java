@@ -271,7 +271,10 @@ final class Gui {
       if (server != null) {
         server.close();
       }
-      workers.close();
+      // A quit closed them already; a second close would wait again for a file that hangs.
+      if (!workers.isClosed()) {
+        workers.close();
+      }
       if (display != null) {
         MainWindow.awaitClosedBrowsers(display);
         display.dispose();

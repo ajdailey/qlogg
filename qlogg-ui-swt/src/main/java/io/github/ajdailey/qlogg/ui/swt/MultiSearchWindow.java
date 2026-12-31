@@ -93,7 +93,7 @@ final class MultiSearchWindow {
     List<MultiSearchController.FileResults> results = search.results();
     summary.setText(
         Mnemonics.literal(
-            UiText.MULTI_SUMMARY.format(search.text(), search.totalMatches(), results.size())));
+            UiText.MULTI_SUMMARY.format(search.text(), search.totalMatches(), search.files())));
     while (groups.getItemCount() > results.size()) {
       groups.getItem(groups.getItemCount() - 1).dispose();
     }
@@ -105,8 +105,7 @@ final class MultiSearchWindow {
       TableItem item = groups.getItem(i);
       item.setData(group.document());
       item.setText(
-          MultiSearchText.text(
-              BidiControls.visible(group.document().state().title()), group.state()));
+          MultiSearchText.text(BidiControls.visible(group.document().state().title()), group));
     }
     groups.deselectAll();
     for (int i = 0; selected != null && i < results.size(); i++) {

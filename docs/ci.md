@@ -57,7 +57,7 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
   handoff.
 - `bundle` runs `check-container-args.ps1` on the Windows runners and
   `linux-x86_64`: `container.bat` and `container.sh` must pass their arguments
-  to the image unchanged.
+  to the image unchanged, and `container.bat` must exit with the run's status.
 - `release` fails unless the tag is `v` plus `<revision>` without
   `-SNAPSHOT`, optionally followed by `-rc<N>`.
 

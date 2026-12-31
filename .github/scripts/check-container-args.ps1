@@ -3,7 +3,9 @@
 # directory and docker compose run line: named commands, check -Pcoverage, --out with a space,
 # docs/building.md's GTK 4 route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in
 # arguments. On Windows it then checks that container.bat pauses before exit only when
-# double-clicked, not when run from PowerShell with output redirected or from cmd /c.
+# double-clicked, not when run from PowerShell with output redirected or from cmd /c, and, with a
+# stand-in docker.exe, that it exits with the status of docker compose run, and with 1 when the
+# image build fails.
 $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -102,6 +104,57 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
       $failures++
     } else {
       Write-Output "PASS: $($case[0])"
+    }
+  }
+
+  # Windows PowerShell compiles the stand-in: PowerShell 7 cannot write an exe, and container.bat
+  # runs docker without call, so a docker.cmd would never return to it.
+  $fake = Join-Path $work 'path-with-stand-in-docker'
+  New-Item -ItemType Directory -Force -Path $fake | Out-Null
+  $exe = Join-Path $fake 'docker.exe'
+  Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue
+  $env:STAND_IN_EXE = $exe
+  $env:STAND_IN_SOURCE = @'
+public static class Docker {
+  public static int Main(string[] args) {
+    if (args.Length < 2 || args[0] != "compose") { return 0; }
+    string status = System.Environment.GetEnvironmentVariable("STAND_IN_" + args[1].ToUpperInvariant());
+    return status == null ? 0 : int.Parse(status);
+  }
+}
+'@
+  & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command 'Add-Type -TypeDefinition $env:STAND_IN_SOURCE -OutputAssembly $env:STAND_IN_EXE -OutputType ConsoleApplication'
+  if (-not (Test-Path -LiteralPath $exe)) { throw 'the stand-in docker.exe did not compile' }
+  # Each case: the arguments, the statuses of docker compose build and run, the expected exit.
+  $statusCases = @(
+    @('check', 0, 0, 0),
+    @('check', 0, 1, 1),
+    @('check', 0, 124, 124),
+    @('--rebuild check', 17, 0, 1)
+  )
+  foreach ($case in $statusCases) {
+    $name = "container.bat $($case[0]), build $($case[1]), run $($case[2])"
+    $info = New-Object System.Diagnostics.ProcessStartInfo $env:ComSpec
+    $info.Arguments = "/d /s /c `"`"$bat`" $($case[0])`""
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.Environment['PATH'] = "$fake;$env:SystemRoot\System32"
+    $info.Environment['STAND_IN_BUILD'] = "$($case[1])"
+    $info.Environment['STAND_IN_RUN'] = "$($case[2])"
+    $info.Environment.Remove('QLOGG_CONTAINER_DRYRUN') | Out-Null
+    $process = [System.Diagnostics.Process]::Start($info)
+    $process.StandardInput.Close()
+    $read = $process.StandardOutput.ReadToEndAsync()
+    if (-not $process.WaitForExit(60000)) {
+      $process.Kill($true)
+      Write-Output "FAIL: $name did not exit within 60 s"; $failures++; continue
+    }
+    if ($process.ExitCode -ne $case[3]) {
+      Write-Output "FAIL: $name exited $($process.ExitCode), expected $($case[3]), printed`n$($read.Result)"
+      $failures++
+    } else {
+      Write-Output "PASS: $name exited $($case[3])"
     }
   }
 } else {

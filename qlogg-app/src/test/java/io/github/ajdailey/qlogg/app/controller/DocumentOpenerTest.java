@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,7 +64,8 @@ class DocumentOpenerTest {
               public boolean getAsBoolean() {
                 return false;
               }
-            });
+            },
+            new AtomicInteger());
   }
 
   @AfterEach
@@ -88,7 +90,7 @@ class DocumentOpenerTest {
     assertEquals(second, recorder.documents.get(1).path());
     assertEquals(
         new DocumentOpener.Opening(
-            3, true, false, true, DocumentOpener.Source.COMMAND, 0, 0, false),
+            3, true, false, true, DocumentOpener.Source.COMMAND, 0, 0, false, null, 0),
         recorder.openings.get(0));
     assertTrue(recorder.openings.get(1).last());
     assertEquals(0, opener.unclaimedCount());
@@ -290,7 +292,8 @@ class DocumentOpenerTest {
         List.of("opened a.log", "name a.log first", "opened b.log", "active a.log"),
         recorder.events);
     assertEquals(
-        new DocumentOpener.Opening(0, true, true, true, DocumentOpener.Source.SESSION, 0, 0, false),
+        new DocumentOpener.Opening(
+            0, true, true, true, DocumentOpener.Source.SESSION, 0, 0, false, null, 1),
         recorder.openings.get(1));
     assertTrue(recorder.documents.get(1).marks().contains(0));
   }

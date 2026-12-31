@@ -3,8 +3,6 @@ package io.github.ajdailey.qlogg.app.config;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.Deque;
 
 /**
  * Resolves the file and folder paths {@code qlogg.conf}, {@code qlogg_session.conf} and {@code
@@ -12,14 +10,17 @@ import java.util.Deque;
  * ({@link SettingsLocation#home}), or the settings directory in a run without one.
  *
  * <p>In {@link SettingsMode#PORTABLE} and {@link SettingsMode#EXPLICIT} mode {@link #write} gives a
- * path whose real path is the base or under it relative to the base's real path, {@code /}
- * separated, {@code .} for the base itself; any other path, and every path in {@link
- * SettingsMode#PER_USER} mode, stays as given. {@link #read} resolves a relative value against the
- * base's real path in every mode, never the working directory; an absolute value is only
- * normalized, so a hand-edited {@code C:/logs/a.log} reads as {@code C:\logs\a.log} and matches the
- * path of an open tab; a value with a root but no drive, such as {@code \mock} on Windows, stays as
- * stored. Real paths make a link into the installation relativize and keep a {@code ..} from
- * escaping it. Blocking; thread-safe.
+ * path that is the base or under it, by the base's name as given or its real path, relative to the
+ * base, {@code /} separated, {@code .} for the base itself; any other path, and every path in
+ * {@link SettingsMode#PER_USER} mode, stays as given. {@link #read} resolves a relative value
+ * against the base's real path in every mode, never the working directory; an absolute value is
+ * only normalized, so a hand-edited {@code C:/logs/a.log} reads as {@code C:\logs\a.log} and
+ * matches the path of an open tab; a value with a root but no drive, such as {@code \mock} on
+ * Windows, stays as stored.
+ *
+ * <p>Only the text of a stored path is compared. DO NOT resolve its real path here: every stored
+ * path passes at each start before the window and at each save, and one on a network share that
+ * hangs would stop both. The base is the only path read, once. Thread-safe.
  */
 public final class InstallPaths {
   private final Path base;
@@ -63,7 +64,7 @@ public final class InstallPaths {
    * Returns the value to store for a path.
    *
    * @param path an absolute path; empty for none
-   * @return the path relative to the base where the mode and its real path allow, else unchanged
+   * @return the path relative to the base where the mode allows and it is inside, else unchanged
    */
   public String write(String path) {
     if (!relativizes || path.isEmpty()) {
@@ -78,12 +79,15 @@ public final class InstallPaths {
     if (!given.isAbsolute()) {
       return path;
     }
-    Path root = realBase();
-    Path real = real(given);
-    if (!real.startsWith(root)) {
+    Path normal = given.normalize();
+    Path inside;
+    if (normal.startsWith(base)) {
+      inside = base.relativize(normal);
+    } else if (normal.startsWith(realBase())) {
+      inside = realBase().relativize(normal);
+    } else {
       return path;
     }
-    Path inside = root.relativize(real);
     StringBuilder text = new StringBuilder();
     for (Path name : inside) {
       if (text.length() > 0) {
@@ -117,28 +121,5 @@ public final class InstallPaths {
     } catch (IOException e) {
       return base;
     }
-  }
-
-  /** Returns the real path of the nearest existing ancestor with the missing names appended. */
-  private static Path real(Path path) {
-    Path current = path.normalize();
-    Deque<Path> missing = new ArrayDeque<Path>();
-    while (current != null) {
-      try {
-        Path real = current.toRealPath();
-        for (Path name : missing) {
-          real = real.resolve(name);
-        }
-        return real;
-      } catch (IOException e) {
-        Path name = current.getFileName();
-        if (name == null) {
-          break;
-        }
-        missing.addFirst(name);
-        current = current.getParent();
-      }
-    }
-    return path.normalize();
   }
 }

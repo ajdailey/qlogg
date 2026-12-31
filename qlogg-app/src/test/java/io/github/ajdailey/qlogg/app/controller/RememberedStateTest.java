@@ -20,6 +20,7 @@ import io.github.ajdailey.qlogg.app.config.UiState;
 import io.github.ajdailey.qlogg.app.config.WindowState;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
+import io.github.ajdailey.qlogg.app.view.SearchViewState;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.model.MarkComments;
@@ -202,6 +203,85 @@ class RememberedStateTest {
             }
           });
     }
+  }
+
+  /**
+   * A file that does not answer, as on a hung network share: the others open in order, the user's
+   * tab stays shown, a save keeps the waiting entry with its mark in its place, and the file takes
+   * its place without the focus once it answers.
+   */
+  @Test
+  void aFileThatDoesNotAnswerHoldsUpNoOtherTabAndKeepsItsEntry() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(3);
+      run.tab("svc-b.log").document().marks().add(0);
+      run.application.setTabName(run.tab("svc-b.log"), "mock name");
+      final DocumentController root = run.tab("svc-b.log");
+      root.search().run("line", root.search().options());
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return root.search().state().phase() == SearchViewState.Phase.DONE;
+            }
+          });
+      run.application.filterToTab(root);
+      run.untilOpen(4);
+      run.application.activate(root);
+    }
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    String before = Files.readString(saved);
+    Files.write(files.get(1), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(run.config.sessions().load());
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !run.application.restoring();
+              }
+            });
+        assertEquals(List.of("svc-a.log", "svc-c.log"), titles(run));
+        assertEquals(List.of(UiText.NOTICE_OPEN_WAITING.format("svc-b.log")), run.view.queued);
+        run.application.activate(run.tab("svc-a.log"));
+        final List<String> kept = before.replace("active=1", "active=0").lines().sorted().toList();
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                try {
+                  return Files.readString(saved).lines().sorted().toList().equals(kept);
+                } catch (IOException e) {
+                  return false;
+                }
+              }
+            });
+      } finally {
+        gate.release();
+      }
+      run.untilOpen(4);
+      List<DocumentController> tabs = run.application.documents();
+      assertEquals("svc-a.log", tabs.get(0).state().title());
+      assertEquals("svc-b.log", tabs.get(1).state().title());
+      assertFalse(tabs.get(2).ownsDocument(), "the filter tab right of its parent");
+      assertEquals("svc-c.log", tabs.get(3).state().title());
+      assertEquals("svc-a.log", run.application.activeDocument().state().title());
+      assertTrue(run.tab("svc-b.log").document().marks().contains(0));
+      assertEquals("mock name", run.application.tabTitle(run.tab("svc-b.log")));
+    }
+  }
+
+  private static List<String> titles(Run run) {
+    List<String> titles = new ArrayList<String>();
+    for (DocumentController document : run.application.documents()) {
+      titles.add(document.state().title());
+    }
+    return titles;
   }
 
   /** Restores the saved session with a file named at the launch and waits for every open. */

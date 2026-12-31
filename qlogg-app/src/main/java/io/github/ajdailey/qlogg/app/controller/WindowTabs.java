@@ -53,10 +53,23 @@ final class WindowTabs {
    * @param derived the filter tabs' parent links
    */
   void open(DocumentController tab, DerivedTabs derived) {
+    open(tab, derived, null, 0);
+  }
+
+  /**
+   * Adds a new tab as {@link #open(DocumentController, DerivedTabs)} does, or, for a file that
+   * opened late, in its place in the order of its open.
+   *
+   * @param tab the new tab
+   * @param derived the filter tabs' parent links
+   * @param late the order, or null for a file that opened in time
+   * @param position the file's position in the order
+   */
+  void open(DocumentController tab, DerivedTabs derived, OpenOrder late, int position) {
     Derivation link = derived.derivation(tab);
     int index = link == null ? -1 : tabs.indexOf(link.parent());
     if (index < 0) {
-      index = tabs.size();
+      index = late == null ? tabs.size() : late.tabIndex(position, this);
     } else {
       index++;
       while (index < tabs.size() && derived.descends(tabs.get(index), link.parent())) {

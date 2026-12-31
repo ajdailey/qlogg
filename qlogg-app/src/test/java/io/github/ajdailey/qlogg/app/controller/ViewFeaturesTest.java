@@ -442,6 +442,14 @@ class ViewFeaturesTest {
           List.of(3L, 10L, 17L, 24L),
           ControllerFixture.toList(first.search().results()).subList(0, 4));
 
+      // Another search in one tab leaves the list and the total.
+      first.search().run("line", first.search().options());
+      assertTrue(multi.results().get(0).changed());
+      assertFalse(multi.results().get(1).changed());
+      assertEquals(1, multi.totalMatches());
+      assertEquals(1, multi.files());
+      fixture.runUntilEnded(first.search());
+
       fixture.application.closeDocument(first);
       assertEquals(1, multi.results().size());
       assertEquals(second, multi.results().get(0).document());

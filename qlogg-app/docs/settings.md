@@ -30,14 +30,17 @@ without `qlogg.home` (tests, an IDE) uses the settings directory.
 
 | Mode | Write |
 |---|---|
-| Explicit, portable | A path whose real path is the base or under it: relative to the base's real path, `/`-separated, `.` for the base. Any other path: as given |
+| Explicit, portable | A path that is the base or under it, by its name as given or its real path: relative to it, `/`-separated, `.` for the base. Any other path: as given |
 | Per-user | As given |
 
 `read` resolves a value without a root against the base's real path, never the
 working directory.
 
-Real paths make a path reached through a link into the installation relative
-and keep `..` from leaving the base. The keys are `recent.N`, `closed.N`,
+Only the base is read from the disk, once. `write` compares the text of a stored
+path and must not resolve it: every stored path passes before the first window
+and at each save, and a path on a network share that hangs would stop both. A
+file opened through a link from outside into the installation stays absolute.
+The keys are `recent.N`, `closed.N`,
 `favorite.N`, `open.directory` and `folderSearch.folder` in `qlogg.conf`,
 `window.W.tab.N.path` in `qlogg_session.conf` and `pos.N.path` in
 `positions.conf`. `Preferences`, `Session` and `PositionStore` hold resolved

@@ -4,7 +4,9 @@ import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.SearchViewListener;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Search across open files: one text and set of toggles run as the current search of every open
@@ -15,8 +17,9 @@ import java.util.List;
  * the UI thread.
  *
  * <p>{@link #cancel} stops every search of the group. Closing a tab cancels its search and drops
- * its group ({@link #documentClosed}). A group is a snapshot of its file at run time: growth does
- * not extend it unless the file's own {@code autoRefresh} is on.
+ * its group ({@link #documentClosed}). A group shows its file's current search: growth extends it
+ * only with the file's own {@code autoRefresh} on, and a file that ran another search since, or
+ * cleared it, is {@link FileResults#changed} and left out of the total.
  *
  * <p>A run ignores {@code inSelection}, so a selection left in a tab does not narrow its group;
  * each tab keeps its own In Selection toggle for its later searches. Each tab's search start and
@@ -28,8 +31,9 @@ public final class MultiSearchController {
    *
    * @param document the file's controller
    * @param state its search's state; {@code matchCount} counts the group
+   * @param changed true when the file's search is not the one this controller ran
    */
-  public record FileResults(DocumentController document, SearchViewState state) {}
+  public record FileResults(DocumentController document, SearchViewState state, boolean changed) {}
 
   /** Receives group changes. */
   public interface Listener {
@@ -38,6 +42,8 @@ public final class MultiSearchController {
   }
 
   private final List<DocumentController> group = new ArrayList<DocumentController>();
+  private final Map<DocumentController, SearchOptions> ran =
+      new HashMap<DocumentController, SearchOptions>();
   private final List<Listener> listeners = new ArrayList<Listener>();
   private final SearchViewListener progress =
       new SearchViewListener() {
@@ -75,6 +81,7 @@ public final class MultiSearchController {
       document.search().addListener(progress);
       boolean inSelection = document.search().options().inSelection();
       document.search().run(searchText, options.withInSelection(false));
+      ran.put(document, compared(document.search().state().options()));
       document.search().setOptions(document.search().options().withInSelection(inSelection));
     }
     fire();
@@ -104,20 +111,37 @@ public final class MultiSearchController {
   public List<FileResults> results() {
     List<FileResults> found = new ArrayList<FileResults>();
     for (DocumentController document : group) {
-      found.add(new FileResults(document, document.search().state()));
+      found.add(new FileResults(document, document.search().state(), changed(document)));
     }
     return found;
   }
 
   /**
-   * Counts the matches of every group.
+   * Counts the groups that still show this search.
+   *
+   * @return the count
+   */
+  public int files() {
+    int count = 0;
+    for (DocumentController document : group) {
+      if (!changed(document)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Counts the matches of every group that still shows this search.
    *
    * @return the sum of the groups' match counts
    */
   public long totalMatches() {
     long total = 0;
     for (DocumentController document : group) {
-      total += document.search().state().matchCount();
+      if (!changed(document)) {
+        total += document.search().state().matchCount();
+      }
     }
     return total;
   }
@@ -129,6 +153,7 @@ public final class MultiSearchController {
    */
   public void documentClosed(DocumentController document) {
     if (group.remove(document)) {
+      ran.remove(document);
       document.search().removeListener(progress);
       fire();
     }
@@ -157,6 +182,21 @@ public final class MultiSearchController {
       document.search().removeListener(progress);
     }
     group.clear();
+    ran.clear();
+  }
+
+  private boolean changed(DocumentController document) {
+    SearchViewState now = document.search().state();
+    return !now.text().equals(text) || !compared(now.options()).equals(ran.get(document));
+  }
+
+  /** The toggles that pick matches; the others leave the same results. */
+  private static SearchOptions compared(SearchOptions options) {
+    return options
+        .withAutoRefresh(false)
+        .withKeepResults(false)
+        .withContextBefore(0)
+        .withContextAfter(0);
   }
 
   private void fire() {

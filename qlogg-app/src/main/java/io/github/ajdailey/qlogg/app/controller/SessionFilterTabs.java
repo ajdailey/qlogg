@@ -29,11 +29,10 @@ import java.util.Map;
  */
 final class SessionFilterTabs {
   /** A filter tab waiting for its parent. */
-  private record Pending(
-      ApplicationController window, String key, Session.Tab tab, boolean shown) {}
+  record Pending(ApplicationController window, String key, Session.Tab tab, boolean shown) {}
 
   /** A window whose session restore started, and its number in the session. */
-  private record Restoring(ApplicationController window, int number, Session session) {}
+  record Restoring(ApplicationController window, int number, Session session) {}
 
   private final DerivedTabs tabs;
   private final WindowSet set;
@@ -111,6 +110,21 @@ final class SessionFilterTabs {
         link.column());
   }
 
+  /** Returns the windows whose restore started, in session order. */
+  List<Restoring> started() {
+    return restoring;
+  }
+
+  /** Returns the filter tabs waiting for their parent. */
+  List<Pending> pending() {
+    return pending;
+  }
+
+  /** Returns the filter tab derived for a session entry {@code W.N}, or null. */
+  DocumentController derivedTab(String key) {
+    return opened.get(key);
+  }
+
   // Restore.
 
   /**
@@ -157,7 +171,7 @@ final class SessionFilterTabs {
    * Returns the file tab of a session entry: by its path as saved, absolute, or, where names ignore
    * case, in another case (an entry saved in a typed spelling).
    */
-  private DocumentController fileTab(ApplicationController window, String path) {
+  DocumentController fileTab(ApplicationController window, String path) {
     Path absolute;
     try {
       Path given = Path.of(path);

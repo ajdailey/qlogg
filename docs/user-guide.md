@@ -600,7 +600,8 @@ results for its file. It ignores **In selection**; each tab's search start and
 end lines apply.
 The **Search in Open Files** window lists each file with its match count and
 state under a summary. Choosing a row shows that tab, and **Stop** stops every
-file's search.
+file's search. A tab in which you ran another search since shows
+`another search ran in this tab` and is left out of the summary.
 
 ### Search a folder
 
@@ -1787,6 +1788,7 @@ not want to publish.
 |---|---|
 | `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
 | `Search stopped at <n> matches (memory limit); narrow the search or close files` | Narrow the search, close files, or raise the maximum heap with an `-Xmx` option in `qlogg.vmoptions`, described in `docs/command-line.md` |
+| `Still waiting for <name>; its tab appears when the file answers` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab. Check the connection to the share |
 | The status bar shows `Waiting to reopen` | The file could not be opened after a rotation. QLogg retries at each check and resumes when the file opens ([Rotation and deletion](#rotation-and-deletion)) |
 | Another program cannot rename or delete a log open in QLogg on Windows | Turn on [Keep file closed](#keep-file-closed), then reload the file |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |

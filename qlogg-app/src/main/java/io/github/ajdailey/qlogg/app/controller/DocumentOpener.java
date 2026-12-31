@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +41,10 @@ import org.slf4j.LoggerFactory;
  * {@link #close}, {@link #closeUnclaimed} on a worker closes what is left. Whichever of the worker,
  * the UI task and the sweep removes a document owns it, so a document opened after the window
  * closes is never leaked. Open and restore loops stop before their next file once closed.
+ *
+ * <p>{@link OpenTurns} opens the files of one open or restore in order and goes on past a file that
+ * does not answer. Such a file is delivered late: in its place among the tabs ({@link OpenOrder}),
+ * without taking the focus.
  *
  * <p>Every method except {@link #closeUnclaimed} runs on the UI thread. Listener calls run on the
  * UI thread and never after {@link #close}.
@@ -87,8 +93,22 @@ final class DocumentOpener {
      */
     void restoredActive(Path path);
 
-    /** The session's last tab was handled; called after {@link #restoredActive}. */
+    /**
+     * The session's last tab was handled, except those that have not answered yet; called after
+     * {@link #restoredActive}.
+     */
     default void restoreFinished() {}
+
+    /**
+     * A session's file tab opened, did not open or was skipped; called after its other calls. Until
+     * then the saved session has to keep the entry.
+     *
+     * @param tab the session's entry
+     */
+    default void restored(Session.Tab tab) {}
+
+    /** The open or restore went on past files that have not answered yet. */
+    default void stillWaiting(List<Path> files) {}
 
     /** A drop held folders, which were not opened; called after the drop's files. */
     default void foldersSkipped() {}
@@ -127,7 +147,9 @@ final class DocumentOpener {
    * @param timeOffset the restored tab's time offset in nanoseconds, else 0
    * @param syncGroup the restored tab's time sync group number, else 0
    * @param last true for the final file of an open and for pasted text; false for the earlier files
-   *     of a multi-file open and for a restored tab
+   *     of a multi-file open, a late file and a restored tab
+   * @param late the order the file belongs in when it is late, else null
+   * @param index the file's position in {@code late}
    */
   record Opening(
       long line,
@@ -137,7 +159,12 @@ final class DocumentOpener {
       Source source,
       long timeOffset,
       int syncGroup,
-      boolean last) {}
+      boolean last,
+      OpenOrder late,
+      int index) {}
+
+  /** A file's turn and its position in the order of its open. */
+  private record Place(OpenTurns.Turn turn, OpenOrder order, int index) {}
 
   private static final Logger LOG = LoggerFactory.getLogger(DocumentOpener.class);
 
@@ -148,6 +175,7 @@ final class DocumentOpener {
   private final ConfigStore config;
   private final OpenListener listener;
   private final BooleanSupplier keepClosed;
+  private final AtomicInteger waiting;
   private final PathCase names;
   private final boolean ignoreCase;
   private final BooleanSupplier closing =
@@ -170,14 +198,17 @@ final class DocumentOpener {
    *     file name case rule spells each opened path and finds a rotated set's files
    * @param listener receives the opened documents
    * @param keepClosed read at each open: true opens the file only for each read
+   * @param waiting the count of files that have not answered, shared by the windows
    */
   DocumentOpener(
       Workers workers,
       UiDispatcher ui,
       ConfigStore config,
       OpenListener listener,
-      BooleanSupplier keepClosed) {
+      BooleanSupplier keepClosed,
+      AtomicInteger waiting) {
     this.keepClosed = keepClosed;
+    this.waiting = waiting;
     this.names = config.pathCase();
     this.ignoreCase = names.ignoreCase();
     this.workers = workers;
@@ -187,7 +218,7 @@ final class DocumentOpener {
   }
 
   /**
-   * Opens files one after another on one worker, each with its remembered forced encoding.
+   * Opens files one after another ({@link OpenTurns}), each with its remembered forced encoding.
    *
    * @param files the files, in the order given
    * @param follow true to follow each one
@@ -230,31 +261,48 @@ final class DocumentOpener {
             new Runnable() {
               @Override
               public void run() {
-                boolean skipped = false;
+                final AtomicBoolean skipped = new AtomicBoolean();
                 LogDocument delivered = null;
                 boolean lastDelivered = false;
+                OpenTurns turns = new OpenTurns(workers, waiting);
+                final OpenOrder order = new OpenOrder(requests.size());
+                List<Path> late = new ArrayList<Path>();
                 for (int i = 0; i < requests.size() && !closed; i++) {
-                  FileRequest request = requests.get(i);
-                  if (dropped && Files.isDirectory(request.path())) {
-                    skipped = true;
-                    continue;
+                  final FileRequest request = requests.get(i);
+                  final int index = i;
+                  final boolean last = i == requests.size() - 1;
+                  OpenTurns.Turn turn =
+                      turns.next(
+                          new OpenTurns.OneFile() {
+                            @Override
+                            public LogDocument open(OpenTurns.Turn mine) {
+                              if (dropped && Files.isDirectory(request.path())) {
+                                skipped.set(true);
+                                return null;
+                              }
+                              return load(
+                                  request.path(),
+                                  request.line(),
+                                  follow,
+                                  null,
+                                  services,
+                                  source,
+                                  last,
+                                  request.rotated(),
+                                  new Place(mine, order, index));
+                            }
+                          });
+                  if (turn == null) {
+                    break;
                   }
-                  boolean last = i == requests.size() - 1;
-                  LogDocument document =
-                      load(
-                          request.path(),
-                          request.line(),
-                          follow,
-                          null,
-                          services,
-                          source,
-                          last,
-                          request.rotated());
-                  if (document != null) {
-                    delivered = document;
+                  if (turn.late()) {
+                    late.add(request.path());
+                  } else if (turn.document() != null) {
+                    delivered = turn.document();
                     lastDelivered = last;
                   }
                 }
+                postWaiting(late);
                 if (!lastDelivered) {
                   final Path shown = delivered == null ? null : delivered.path();
                   post(
@@ -265,7 +313,7 @@ final class DocumentOpener {
                         }
                       });
                 }
-                if (skipped) {
+                if (skipped.get()) {
                   post(
                       new Runnable() {
                         @Override
@@ -376,8 +424,8 @@ final class DocumentOpener {
   }
 
   /**
-   * Opens a session's tabs one after another on one worker, each with its follow state and marks,
-   * then reports the names and the active tab. An entry that is not a path is logged and skipped.
+   * Opens a session's tabs one after another ({@link OpenTurns}), each with its name, follow state
+   * and marks, then reports the active tab. An entry that is not a path is logged and skipped.
    *
    * @param session the session
    * @param services the services the documents open with
@@ -398,6 +446,7 @@ final class DocumentOpener {
         tabs.add(tab);
       } catch (InvalidPathException e) {
         LOG.warn("Session entry is not a path: {}", LogText.oneLine(e.getReason()));
+        listener.restored(tab);
       }
     }
     final Session.Tab shown = session.active() >= 0 ? session.tabs().get(session.active()) : null;
@@ -425,36 +474,36 @@ final class DocumentOpener {
               private void restoreTabs() {
                 LogDocument activeDocument = null;
                 LogDocument delivered = null;
+                OpenTurns turns = new OpenTurns(workers, waiting);
+                final OpenOrder order = new OpenOrder(tabs.size());
+                List<Path> late = new ArrayList<Path>();
                 for (int i = 0; i < tabs.size() && !closed; i++) {
-                  Session.Tab tab = tabs.get(i);
-                  LogDocument document =
-                      load(
-                          paths.get(i),
-                          0,
-                          tab.follow(),
-                          tab,
-                          services,
-                          Source.SESSION,
-                          false,
-                          tab.rotated());
+                  final Session.Tab tab = tabs.get(i);
+                  final int index = i;
+                  OpenTurns.Turn turn =
+                      turns.next(
+                          new OpenTurns.OneFile() {
+                            @Override
+                            public LogDocument open(OpenTurns.Turn mine) {
+                              return restoreTab(
+                                  paths.get(index), tab, services, new Place(mine, order, index));
+                            }
+                          });
+                  if (turn == null) {
+                    break;
+                  }
+                  if (turn.late()) {
+                    late.add(paths.get(i));
+                  }
+                  LogDocument document = turn.document();
                   if (document != null) {
                     delivered = document;
-                  }
-                  if (document != null && !tab.name().isEmpty()) {
-                    final Path opened = document.path();
-                    final String name = tab.name();
-                    post(
-                        new Runnable() {
-                          @Override
-                          public void run() {
-                            listener.restoredName(opened, name);
-                          }
-                        });
                   }
                   if (tab == shown) {
                     activeDocument = document;
                   }
                 }
+                postWaiting(late);
                 if (activeDocument == null) {
                   activeDocument = delivered;
                 }
@@ -473,6 +522,50 @@ final class DocumentOpener {
     if (!started) {
       LOG.warn("Session not restored: workers are closed");
     }
+  }
+
+  /** Opens one session tab and reports its name; runs on its worker. */
+  @WorkerThread
+  private LogDocument restoreTab(
+      Path path, final Session.Tab tab, DocumentServices services, Place place) {
+    LogDocument document =
+        load(path, 0, tab.follow(), tab, services, Source.SESSION, false, tab.rotated(), place);
+    if (document != null && !tab.name().isEmpty()) {
+      final Path opened = document.path();
+      post(
+          new Runnable() {
+            @Override
+            public void run() {
+              listener.restoredName(opened, tab.name());
+            }
+          });
+    }
+    post(
+        new Runnable() {
+          @Override
+          public void run() {
+            listener.restored(tab);
+          }
+        });
+    return document;
+  }
+
+  /** Reports the files that have not answered, if any. */
+  @WorkerThread
+  private void postWaiting(final List<Path> late) {
+    if (late.isEmpty()) {
+      return;
+    }
+    for (Path path : late) {
+      LOG.warn("Still waiting for {}", LogText.oneLine(path));
+    }
+    post(
+        new Runnable() {
+          @Override
+          public void run() {
+            listener.stillWaiting(late);
+          }
+        });
   }
 
   /**
@@ -516,6 +609,7 @@ final class DocumentOpener {
    * @param tab the restored tab, or null
    * @param last the delivered {@link Opening#last}
    * @param rotated true to open the rotated set
+   * @param place the file's turn and its position in the open
    * @return the document, or null when it did not open or the window closed
    */
   @WorkerThread
@@ -527,7 +621,8 @@ final class DocumentOpener {
       DocumentServices services,
       Source source,
       boolean last,
-      boolean rotated) {
+      boolean rotated,
+      Place place) {
     try {
       final LogDocument document = openRemembered(path, services, rotated);
       if (!register(document)) {
@@ -548,6 +643,8 @@ final class DocumentOpener {
         marksComplete &= restored.complete();
         leftOut = restored.droppedMarks();
       }
+      boolean inTime = place.turn().arrive();
+      place.order().opened(place.index(), document.path());
       final Opening opening =
           new Opening(
               line,
@@ -557,7 +654,9 @@ final class DocumentOpener {
               source,
               tab == null ? 0 : tab.timeOffset(),
               tab == null ? 0 : tab.syncGroup(),
-              last);
+              last && inTime,
+              inTime ? null : place.order(),
+              place.index());
       deliver(
           document,
           new Runnable() {
@@ -602,7 +701,8 @@ final class DocumentOpener {
       if (!register(document)) {
         return;
       }
-      final Opening opening = new Opening(0, false, false, true, Source.COMMAND, 0, 0, true);
+      final Opening opening =
+          new Opening(0, false, false, true, Source.COMMAND, 0, 0, true, null, 0);
       deliver(
           document,
           new Runnable() {

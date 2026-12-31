@@ -44,6 +44,7 @@ import io.github.ajdailey.qlogg.core.model.HighlightSet;
 import io.github.ajdailey.qlogg.core.model.LogDocument;
 import io.github.ajdailey.qlogg.core.model.Visibility;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
+import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.time.TimestampFormat;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
@@ -128,6 +129,10 @@ public final class ApplicationController
   private long droppedComments;
   // True from a session restore's start to its restoreFinished; launch files wait for it.
   private boolean restoring;
+
+  /** The tab the restore showed first; another active tab before its end is the user's choice. */
+  private DocumentController restoreShown;
+
   private List<FileRequest> launchFiles = List.of();
   private boolean launchFollow;
   private final Workers workers;
@@ -248,7 +253,8 @@ public final class ApplicationController
               public boolean getAsBoolean() {
                 return preferences.get().follow().keepClosed();
               }
-            });
+            },
+            set.filesWaiting());
     this.help = new HelpController(set, view, this::isShuttingDown);
     this.paths = new PathCommands(workers, ui, view, help, this::isShuttingDown);
     this.openPath =
@@ -764,7 +770,7 @@ public final class ApplicationController
       }
     } else {
       shown = create(document);
-      tabs.open(shown, set.derivedTabs());
+      tabs.open(shown, set.derivedTabs(), opening.late(), opening.index());
       if (opening.marksCopied()) {
         shown.restore(LabelState.EMPTY, document.marks().size() > 0);
         if (!opening.marksComplete()) {
@@ -779,13 +785,13 @@ public final class ApplicationController
         view.queueNotice(notice);
       }
     }
+    boolean session = opening.source() == DocumentOpener.Source.SESSION;
+    boolean empty = active == null;
     // A burst builds the views for its last tab only, and for its first in an empty window.
-    present(
-        shown,
-        line,
-        follow,
-        active == null || opening.last(),
-        opening.source() == DocumentOpener.Source.SESSION);
+    present(shown, line, follow, empty || opening.last(), session);
+    if (session && empty) {
+      restoreShown = active;
+    }
     if (opening.last() && opening.source() == DocumentOpener.Source.LAUNCH) {
       endLaunchHold();
     }
@@ -838,7 +844,7 @@ public final class ApplicationController
     @Override
     public void openEnded(Path path, DocumentOpener.Source source) {
       if (path != null) {
-        restoredActive(path);
+        show(path);
       }
       if (source == DocumentOpener.Source.LAUNCH) {
         endLaunchHold();
@@ -878,6 +884,12 @@ public final class ApplicationController
 
     @Override
     public void restoredActive(Path path) {
+      if (active == null || active == restoreShown) {
+        show(path);
+      }
+    }
+
+    private void show(Path path) {
       DocumentController controller = find(path);
       if (controller != null) {
         activate(controller);
@@ -885,10 +897,30 @@ public final class ApplicationController
     }
 
     @Override
+    public void restored(Session.Tab tab) {
+      set.unrestoredTabs().restored(tab);
+      if (!restoring) {
+        // A late file: its filter tabs open now.
+        set.derivedTabs().sessions().restored(ApplicationController.this);
+        remembered.scheduleSave();
+      }
+    }
+
+    @Override
+    public void stillWaiting(List<Path> files) {
+      Path name = files.get(0).getFileName();
+      String first = BidiControls.visible((name == null ? files.get(0) : name).toString());
+      view.queueNotice(
+          files.size() == 1
+              ? UiText.NOTICE_OPEN_WAITING.format(first)
+              : UiText.NOTICE_OPEN_WAITING_MORE.format(first, files.size() - 1));
+    }
+
+    @Override
     public void restoreFinished() {
-      // Cleared first: while it is set no session is saved, so a failure below must not keep it.
+      // Cleared first, so a failure below does not keep the launch files waiting.
       restoring = false;
-      // Saves made during the restore wrote no session.
+      restoreShown = null;
       remembered.scheduleSave();
       noticeDroppedComments();
       set.derivedTabs().sessions().restored(ApplicationController.this);
@@ -2440,6 +2472,7 @@ public final class ApplicationController
               set.timeSync().sessionNumber(document),
               document.document(),
               document,
+              null,
               null));
     }
     return new WindowSet.WindowDraft(drafts, shown, alwaysOnTop.saved(), windowState());

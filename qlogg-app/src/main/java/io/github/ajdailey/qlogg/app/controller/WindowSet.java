@@ -24,11 +24,13 @@ import io.github.ajdailey.qlogg.core.model.MarkComments;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.watch.FileMonitor;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
@@ -47,9 +49,10 @@ import org.slf4j.LoggerFactory;
  * the last closes its documents and drops its tabs from the session; closing the last one, or Quit
  * from any window, runs {@link #quit}: stop accepting operations and detach every window's tabs on
  * the UI thread, hide the windows, then on a {@code qlogg-lifecycle-} worker save, run the quit
- * listeners, close every document at once ({@link LogDocument#closeAll}, 5 s overall), close {@link
- * Workers} (5 s) and any document an open finished but no window claimed, run the finish listeners,
- * and dispose the windows on the UI thread, which ends the event loop. The UI thread never waits.
+ * listeners, close every document at once ({@link LogDocument#closeAll}) and {@link Workers}, 5 s
+ * for both and up to 1.5 s more when a file does not answer, and any document an open finished but
+ * no window claimed, run the finish listeners, and dispose the windows on the UI thread, which ends
+ * the event loop. The UI thread never waits.
  *
  * <p>A save captures, on the UI thread, the settings, every tab's position and, when this instance
  * owns the session, each window's tabs and bounds as {@code window.N}; a worker writes them. Each
@@ -130,8 +133,16 @@ public final class WindowSet implements RememberedStateHost {
 
   // Time sync.
   private final TimeSyncGroups timeSync = new TimeSyncGroups(this);
+
   // Filter tabs and their parents, across the windows.
+  /** The quit's wait for the workers when the documents took the whole bound. */
+  private static final long CLOSE_MIN_NANOS = 500_000_000L;
+
   private final DerivedTabs derivedTabs = new DerivedTabs(this);
+
+  private final UnrestoredTabs unrestored = new UnrestoredTabs(derivedTabs.sessions());
+
+  private final AtomicInteger filesWaiting = new AtomicInteger();
 
   private final HandoffGroups handoffs;
 
@@ -482,6 +493,16 @@ public final class WindowSet implements RememberedStateHost {
     return derivedTabs;
   }
 
+  /** The restored session's entries whose file has not opened yet. */
+  UnrestoredTabs unrestoredTabs() {
+    return unrestored;
+  }
+
+  /** The count of files that have not answered an open, over all windows. */
+  AtomicInteger filesWaiting() {
+    return filesWaiting;
+  }
+
   // Time sync.
 
   /**
@@ -670,8 +691,17 @@ public final class WindowSet implements RememberedStateHost {
    */
   private record SaveSnapshot(long sequence, Preferences preferences, List<WindowDraft> windows) {}
 
-  /** A window's session tabs, Always on Top flag and bounds captured on the UI thread. */
-  record WindowDraft(List<DraftTab> tabs, int active, boolean onTop, WindowState window) {}
+  /**
+   * A window's session tabs, Always on Top flag and bounds captured on the UI thread.
+   *
+   * @param droppedComments the restored session's count while its notice is due, else 0
+   */
+  record WindowDraft(
+      List<DraftTab> tabs, int active, boolean onTop, WindowState window, long droppedComments) {
+    WindowDraft(List<DraftTab> tabs, int active, boolean onTop, WindowState window) {
+      this(tabs, active, onTop, window, 0);
+    }
+  }
 
   /**
    * A session tab captured on the UI thread; a file tab's marks are read on the worker.
@@ -679,6 +709,8 @@ public final class WindowSet implements RememberedStateHost {
    * @param tab the tab's controller
    * @param derived a filter tab's definition once {@link SessionFilterTabs#link} gave it its
    *     parent, else null
+   * @param kept an entry of the restored session whose file has not opened yet, written as it was
+   *     except for {@code derived}; the document and the tab are null then. Null for an open tab
    */
   record DraftTab(
       String path,
@@ -688,24 +720,13 @@ public final class WindowSet implements RememberedStateHost {
       int syncGroup,
       LogDocument document,
       DocumentController tab,
-      Session.Derived derived) {
+      Session.Derived derived,
+      Session.Tab kept) {
     /** Returns this tab with a filter tab's definition. */
     DraftTab withDerived(Session.Derived definition) {
-      return new DraftTab(path, name, follow, timeOffset, syncGroup, document, tab, definition);
+      return new DraftTab(
+          path, name, follow, timeOffset, syncGroup, document, tab, definition, kept);
     }
-  }
-
-  /**
-   * Reports whether a window's tabs are still being restored: a session written now, by a quit or
-   * an error exit too, would replace the saved one with the tabs open so far.
-   */
-  private boolean restoring() {
-    for (ApplicationController window : windows) {
-      if (window.restoring()) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private SaveSnapshot capture() {
@@ -715,14 +736,15 @@ public final class WindowSet implements RememberedStateHost {
     }
     Preferences saved = preferencesDirty ? preferences.get() : null;
     preferencesDirty = false;
-    if (!sessionOwner || restoring()) {
+    if (!sessionOwner) {
       return new SaveSnapshot(sequence, saved, null);
     }
     List<WindowDraft> drafts = new ArrayList<WindowDraft>();
     for (ApplicationController window : windows) {
       drafts.add(placements.draft(window));
     }
-    return new SaveSnapshot(sequence, saved, derivedTabs.sessions().link(drafts));
+    return new SaveSnapshot(
+        sequence, saved, unrestored.add(derivedTabs.sessions().link(drafts), windows));
   }
 
   /** Writes a snapshot. */
@@ -777,12 +799,17 @@ public final class WindowSet implements RememberedStateHost {
     }
     sessionWritten = snapshot.sequence();
     List<Session> sessions = new ArrayList<Session>();
-    int ranges = 0;
-    int comments = 0;
+    // The entries kept as they were come first in the limits; they fitted when they were read.
+    int ranges = UnrestoredTabs.ranges(snapshot.windows());
+    int comments = UnrestoredTabs.comments(snapshot.windows());
     for (WindowDraft window : snapshot.windows()) {
-      long dropped = 0;
+      long dropped = window.droppedComments();
       List<Session.Tab> tabs = new ArrayList<Session.Tab>();
       for (DraftTab draft : window.tabs()) {
+        if (draft.kept() != null) {
+          tabs.add(UnrestoredTabs.entry(draft));
+          continue;
+        }
         long[] marks = new long[0];
         List<MarkComments.Comment> tabComments = List.of();
         boolean rotated = draft.document().files() != null && draft.derived() == null;
@@ -961,13 +988,16 @@ public final class WindowSet implements RememberedStateHost {
           public void run() {
             save(snapshot);
             runQuitListeners();
+            // One bound for both waits: a file on a network share that hangs outlives each.
+            long deadline = System.nanoTime() + Workers.CLOSE_BOUND.toNanos();
             for (LogDocument late : LogDocument.closeAll(files, workers, LogDocument.CLOSE_BOUND)) {
               LOG.warn(
                   "Operations on {} still running after {}",
                   LogText.oneLine(late.name()),
                   LogDocument.CLOSE_BOUND);
             }
-            if (!workers.close(Workers.CLOSE_BOUND)) {
+            long left = Math.max(CLOSE_MIN_NANOS, deadline - System.nanoTime());
+            if (!workers.close(Duration.ofNanos(left))) {
               LOG.warn(
                   "Worker threads still running after {}: {}",
                   Workers.CLOSE_BOUND,

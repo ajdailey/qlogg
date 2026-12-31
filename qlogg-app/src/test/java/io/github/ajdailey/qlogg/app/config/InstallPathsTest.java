@@ -109,7 +109,7 @@ class InstallPathsTest {
   }
 
   @Test
-  void aLinkIntoTheInstallationWritesRelative() throws IOException {
+  void aLinkIntoTheInstallationStaysAsGivenSinceNoStoredPathIsRead() throws IOException {
     Path link = temp.resolve("link");
     try {
       Files.createSymbolicLink(link, install);
@@ -117,7 +117,8 @@ class InstallPathsTest {
       Assumptions.assumeTrue(false, "symbolic links unavailable: " + e);
     }
     InstallPaths paths = paths(SettingsMode.PORTABLE, install, install);
-    assertEquals("docs/a.txt", paths.write(link.resolve("docs").resolve("a.txt").toString()));
+    String through = link.resolve("docs").resolve("a.txt").toString();
+    assertEquals(through, paths.write(through));
     InstallPaths throughLink = paths(SettingsMode.PORTABLE, link, link);
     assertEquals("docs/a.txt", throughLink.write(file.toString()));
   }

@@ -13,6 +13,17 @@ public final class MultiSearchText {
    * its notice as the search bar words it.
    *
    * @param title the document's title
+   * @param group the group
+   * @return the row
+   */
+  public static String text(String title, MultiSearchController.FileResults group) {
+    return group.changed() ? UiText.MULTI_CHANGED.format(title) : text(title, group.state());
+  }
+
+  /**
+   * Returns the row of a group that shows the search that was run.
+   *
+   * @param title the document's title
    * @param state the group's search state
    * @return the row
    */

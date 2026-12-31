@@ -197,6 +197,10 @@ public final class MainWindow implements MainView, ApplicationListener {
       new ClipboardWriter() {
         @Override
         public void write(String text) {
+          // SWT throws for an empty text.
+          if (text.isEmpty()) {
+            return;
+          }
           if (clipboard == null) {
             clipboard = new Clipboard(shell.getDisplay());
           }

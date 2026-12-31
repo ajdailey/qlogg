@@ -59,8 +59,8 @@ delivers each opened document to its window on the UI thread. After the window
 closes (`detachAll`), a document whose open ends later is closed by its worker
 or by `closeUnclaimed`, never delivered.
 
-`open(files, follow)` runs `LogDocument.open` for each file on one
-`qlogg-index-` worker, in the order given. Each file opens a tab after the
+`open(files, follow)` runs `LogDocument.open` for each file in the order given,
+one after another ([files that do not answer](#files-that-do-not-answer)). Each file opens a tab after the
 others, and the last one ends shown, at its `+line:N`. A delivered tab is shown
 only when the window shows none or it is the last file of the request, so a
 burst of opens builds the views at most twice; when the last file fails, the
@@ -101,6 +101,24 @@ then shows the notice "Folders are not opened".
   path gets a fixed reason too, because `AccessDeniedException` and
   `NoSuchFileException` carry only the path.
 
+### Files that do not answer
+
+A file on a network share that hangs blocks its system call, which Java cannot
+end. `OpenTurns` gives each file of an open or a restore a `qlogg-index-` worker
+of its own and waits for it before it starts the next:
+
+- The first file without an answer is waited for 5 s, each later one 250 ms.
+  Then the next file opens, and a notice names the files still waited for.
+- A late file takes its place in the order of its open (`OpenOrder`) and never
+  the focus, except in a window without a tab.
+- At most 64 files are left unanswered over all windows. The next one without an
+  answer holds its open until it or another one ends: the JDK backs blocked
+  virtual threads with at most 256 platform threads.
+- `Workers` owns these threads. The quit waits for them within its bound.
+
+No code before the first window, on the UI thread or in a save may read a stored
+file path from the disk, its real path included.
+
 ### Clipboard text
 
 `openClipboard` (File > Open from Clipboard, `Ctrl+V` in a log view) reads the
@@ -112,10 +130,11 @@ watched, followed or reloaded, and the path commands show a notice instead.
 
 ### Session restore
 
-`restoreSession` opens a `Session`'s tabs on one `qlogg-index-` worker with
-their names, follow state, marks and mark comments, then shows its active tab
-and makes this instance the session's owner. `openAtLaunch` during a restore
-holds the command-line files until `restoreFinished`, then opens them, so the
+`restoreSession` opens a `Session`'s tabs in order with their names, follow
+state, marks and mark comments, then shows its active tab, unless the user chose
+another one meanwhile, and makes this instance the session's owner.
+`openAtLaunch` during a restore holds the command-line files until
+`restoreFinished`, then opens them, so the
 last one that opens is the active tab and a restored file keeps its tab and
 session marks. Marks and comments are added before indexing starts, as a reload
 adds them.
@@ -132,9 +151,11 @@ skips the writes, so the title names no tab before the launch's final one. Only
 the `LAUNCH` open (`DocumentOpener.Source`) ends the hold, whether its last file
 opens or fails; a File > Open, drop, paste or handoff that ends first does not.
 
-While a window's tabs are being restored, `WindowSet` writes no session part: a
-quit or an error exit then would replace the saved session with the tabs open so
-far. The end of the restore schedules a save.
+A save writes each entry whose file has not opened yet as it was, in its place
+among the open tabs (`UnrestoredTabs`), with the filter tabs that wait for it. A
+quit or an error exit during the restore, or with a file that never answers,
+therefore loses no tab and no mark. An entry whose file fails to open leaves the
+session at the next save. The end of the restore schedules a save.
 
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the
@@ -492,9 +513,9 @@ window stops before its next file.
 2. On a `qlogg-lifecycle-` worker: write the save, then run the quit listeners
    (`Gui` releases the session lock, and the handoff listener closes and
    releases the instance lock).
-3. Close every document at once (`LogDocument.closeAll`, one worker each,
-   bounded at 5 s each).
-4. Close `Workers` (5 s, naming survivors in a WARN), then any document an open
-   finished after quit began.
+3. Close every document at once (`LogDocument.closeAll`, one worker each), then
+   `Workers`, naming survivors in a WARN. Both share 5 s; a file that does not
+   answer can add up to 1.5 s.
+4. Close any document an open finished after quit began.
 5. Run the finish listeners (the shutdown hook waits on one) and post the
    windows' disposal, which ends the event loop.

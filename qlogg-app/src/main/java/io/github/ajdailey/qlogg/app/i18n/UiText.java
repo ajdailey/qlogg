@@ -654,7 +654,11 @@ public enum UiText {
   NOTICE_EDITOR_REFUSED,
   /** Notice. */
   NOTICE_LAUNCH_FAILED,
-  /** Notice: a reload kept only part of the marks. */
+  /** Notice: the name of a file that has not answered an open. */
+  NOTICE_OPEN_WAITING,
+  /** Notice: the first such name and the count of the others. */
+  NOTICE_OPEN_WAITING_MORE,
+  /** Notice: a reload or a restore kept only part of the marks. */
   NOTICE_MARKS_NOT_KEPT,
   /** View submenu listing the open files. */
   MENU_OPENED_FILES,
@@ -837,6 +841,8 @@ public enum UiText {
   MULTI_STOPPED,
   /** Results group; arguments: file title and the message. */
   MULTI_FAILED,
+  /** A file whose tab ran another search since; its title. */
+  MULTI_CHANGED,
   /** Summary line; arguments: search text, matches and files. */
   MULTI_SUMMARY,
   /** Notice: search across files with an empty field. */

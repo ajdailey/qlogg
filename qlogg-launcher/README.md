@@ -255,8 +255,8 @@ The quit, on the UI thread and in order:
 2. `ErrorExitMarker` writes `qlogg_error.flag` in the settings directory,
    holding the crash file's name.
 3. `WindowSet.quit` runs once and `Gui.run` returns 4. That quit saves the
-   session, unless a window's tabs are still being restored, and shows no
-   dialog. A failure during the quit is logged and starts no second one.
+   session and shows no dialog. A failure during the quit is logged and starts
+   no second one.
 4. Once the windows have closed, `Gui` shows the `ExitNotice`, by default
    `ErrorExitBox`: a native message box with the error on one line and the
    crash file (`ERROR_EXIT_BOX`), over a hidden shell from
