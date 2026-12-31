@@ -779,7 +779,12 @@ public final class ApplicationController
       }
     }
     // A burst builds the views for its last tab only, and for its first in an empty window.
-    present(shown, line, follow, active == null || opening.last());
+    present(
+        shown,
+        line,
+        follow,
+        active == null || opening.last(),
+        opening.source() == DocumentOpener.Source.SESSION);
     if (opening.last() && opening.source() == DocumentOpener.Source.LAUNCH) {
       endLaunchHold();
     }
@@ -893,18 +898,23 @@ public final class ApplicationController
 
   /**
    * Shows a tab, at a line when given, following when asked or by {@code follow.onLoad}; with
-   * {@code show} false the tab takes the line, position and follow state without being shown.
+   * {@code show} false the tab takes the line, position and follow state without being shown. A
+   * rotated set opens at its end and follows; a {@code restored} one follows only when asked.
    */
-  private void present(DocumentController shown, long line, boolean follow, boolean show) {
+  private void present(
+      DocumentController shown, long line, boolean follow, boolean show, boolean restored) {
     LogDocument document = shown.document();
     if (show) {
       activate(shown);
     }
     boolean following = follow || preferences.get().follow().onLoad();
     // A set has no remembered position: its line numbers move at every roll-over.
-    following |= line <= 0 && document.files() != null;
+    boolean atEnd = line <= 0 && document.files() != null;
+    following |= atEnd && !restored;
     if (line > 0) {
       shown.jumpToLine(line);
+    } else if (!following && atEnd) {
+      shown.restorePosition(Long.MAX_VALUE, Long.MAX_VALUE, 0);
     } else if (!following && !document.inMemory()) {
       PositionStore.Entry position = config.positions().get(document.path());
       if (!position.equals(PositionStore.Entry.NONE)) {
@@ -2711,7 +2721,7 @@ public final class ApplicationController
     if (shuttingDown || shown == null) {
       return;
     }
-    present(shown, line, follow, true);
+    present(shown, line, follow, true, false);
     view.toFront();
   }
 

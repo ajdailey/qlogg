@@ -485,6 +485,32 @@ class RotatedSetTest {
     assertEquals("mock note", restored.markComment(1));
   }
 
+  /** Regression: a restored set followed whatever the session said. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aRestoredSetOpensAtItsEndAndFollowsOnlyWhenItDid(final boolean follow) throws Exception {
+    StringBuilder lines = new StringBuilder();
+    for (int i = 0; i < 100; i++) {
+      lines.append("line ").append(i).append('\n');
+    }
+    write("app.log.1", lines.toString(), 100);
+    Path base = write("app.log", lines.toString(), 0);
+    fixture = new ControllerFixture(temp, Preferences.DEFAULTS);
+    Session.Tab tab =
+        new Session.Tab(base.toString(), "", follow, new long[0], List.of(), 0, 0, true, List.of());
+    fixture.application.restoreSession(new Session(List.of(tab), 0));
+    final DocumentController restored = shown("app.log +1");
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return restored.viewport().lineCount() == 200 && restored.viewport().atBottom();
+          }
+        });
+    assertEquals(follow, restored.following());
+    assertEquals(follow, restored.state().following());
+  }
+
   @Test
   void recentlyClosedReopensTheSet() throws Exception {
     Path base = series();

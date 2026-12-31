@@ -898,7 +898,8 @@ The set follows its log through rotation:
   **Auto-refresh** on runs again, and filter tabs follow. A notice names the
   files that left and counts the marks that left with them.
 
-A set opens at its end and remembers no position. Its session marks are kept
+A set opens at its end and follows; it remembers no position. When QLogg
+restores a session, a set follows only if it did when you quit. Its session marks are kept
 per file and find the file again after a rotation between sessions; marks on a
 file that left the set are counted in a notice. **Recently Closed** and
 **Reopen Closed Tab** reopen a set as a set.
