@@ -33,9 +33,10 @@ import org.slf4j.LoggerFactory;
  * {@link Palette#LIGHT} or {@link Palette#DARK} by {@code dark}, as does one that does not parse,
  * with one WARN naming it. A file that is not a regular file, is over {@link #MAX_BYTES}, does not
  * parse, lacks a value or has a {@link ColorSchemes#reserved} or malformed id is skipped with one
- * WARN naming it. At most {@link #MAX_FILES} files are read, in name order. Values are never
- * logged. Thread-safe: {@link #load} blocks and runs before the Display or on a worker; {@link
- * #schemes} touches memory only.
+ * WARN naming it. A folder that {@link SafePaths#settingsDirectory} refuses, because another
+ * account owns it or can write it, is not read, with one WARN. At most {@link #MAX_FILES} files are
+ * read, in name order. Values are never logged. Thread-safe: {@link #load} blocks and runs before
+ * the Display or on a worker; {@link #schemes} touches memory only.
  */
 public final class SchemeStore {
   /** The folder in the settings directory. */
@@ -97,6 +98,13 @@ public final class SchemeStore {
       return;
     }
     if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+      schemes = ColorSchemes.NONE;
+      return;
+    }
+    try {
+      dir = SafePaths.settingsDirectory(dir);
+    } catch (IOException e) {
+      LOG.warn("Color schemes not read: {}", LogText.oneLine(e.getMessage()));
       schemes = ColorSchemes.NONE;
       return;
     }

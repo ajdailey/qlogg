@@ -55,16 +55,16 @@ package needs GTK 3 already installed for that.
 
 Each release offers these files. `<arch>` is `x86_64` or `aarch64`.
 
-| File | Platform | Install type | Works offline |
-|---|---|---|---|
-| `qlogg-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable | Yes |
-| `qlogg-<version>-windows-<arch>-portable.zip` | Windows | Portable copy | Yes |
-| `qlogg-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package | Yes, when GTK 3 is installed |
-| `qlogg-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package | Yes, when GTK 3 is installed |
-| `qlogg-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy | Yes |
-| `qlogg-<version>-macos-<arch>.dmg` | macOS | Disk image | Yes |
-| `qlogg-<version>-macos-<arch>.zip` | macOS | App without install | Yes |
-| `qlogg-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qlogg.jar` with the `bin/qlogg` and `qlogg.cmd` scripts | Yes |
+| File | Platform | Install type |
+|---|---|---|
+| `qlogg-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable |
+| `qlogg-<version>-windows-<arch>-portable.zip` | Windows | Portable copy |
+| `qlogg-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package |
+| `qlogg-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package |
+| `qlogg-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy |
+| `qlogg-<version>-macos-<arch>.dmg` | macOS | Disk image |
+| `qlogg-<version>-macos-<arch>.zip` | macOS | App without install |
+| `qlogg-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qlogg.jar` with the `bin/qlogg` and `qlogg.cmd` scripts |
 
 On Linux, QLogg needs glibc 2.34 or later: Ubuntu 22.04, Debian 12, RHEL 9,
 Fedora 35 or newer. On an older system it shows the glibc it needs and the
@@ -1329,8 +1329,8 @@ That start keeps the earlier session, with its tabs, marks and mark comments, as
 file. QLogg keeps the newest 10. If the copy fails, a notice says so, and QLogg
 saves no tabs in that run, so the earlier ones stay.
 
-**Caution:** Going back to the earlier session drops the tabs, marks and mark
-comments you have now, also those made since the error.
+**Caution:** Going back to the earlier session drops the open tabs with their
+marks and mark comments, those made since the error included.
 
 1. Select **Help > Open Settings Folder**.
 2. Quit QLogg. Otherwise it saves its own tabs over the session when it closes.
@@ -1651,11 +1651,10 @@ folder and logs a warning naming that folder and the account.
 - To clear the warning, have the folder's owner remove write permission for
   other accounts, or move the settings folder to a folder of your own.
 
-In the per-user folder, a folder inside it, such as `cache` or `logs`, that
+In the per-user folder, a folder inside it, such as `cache`, `logs` or `colors`, that
 another account owns or can write to is not used, and QLogg logs a warning or
 shows a message naming the reason. A portable copy or `--settings` folder uses
-its folders either way. The `colors` folder, which QLogg only reads, is not
-checked.
+its folders either way.
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
 kept in a dotfiles folder. QLogg reads and saves through the link only when

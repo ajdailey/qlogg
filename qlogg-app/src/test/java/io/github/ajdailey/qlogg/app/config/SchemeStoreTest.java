@@ -2,8 +2,11 @@ package io.github.ajdailey.qlogg.app.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.theme.ColorScheme;
 import io.github.ajdailey.qlogg.app.theme.ColorSchemes;
@@ -15,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
@@ -110,6 +114,21 @@ class SchemeStoreTest {
   private void write(String name, String text) throws IOException {
     Path dir = Files.createDirectories(temp.resolve(SchemeStore.FOLDER));
     Files.writeString(dir.resolve(name), text, StandardCharsets.ISO_8859_1);
+  }
+
+  @Test
+  void aFolderAnotherAccountCanWriteIsNotRead() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"));
+    Path folder = Files.createDirectories(temp.resolve(SchemeStore.FOLDER));
+    Files.writeString(folder.resolve("mine.properties"), complete(""));
+    SchemeStore store = new SchemeStore(location());
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxrwxrwx"));
+    store.load();
+    assertNull(store.schemes().find("mine"));
+    assertEquals(1, warnings.size(), warnings.toString());
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+    store.load();
+    assertNotNull(store.schemes().find("mine"));
   }
 
   @Test
