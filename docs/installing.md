@@ -73,8 +73,8 @@ qlogg-<version>-windows-x86_64-setup.exe /S /MACHINE /DESKTOP
 - `/S` alone installs for the current user, or upgrades the all-users install
   when run with administrator rights and one exists.
 - Silent setup never starts QLogg.
-- `"<folder>\uninstall.exe" /S` uninstalls silently, with the same rule for an
-  all-users install.
+- `"<folder>\uninstall.exe" /S` uninstalls silently. For an all-users install,
+  run it from an administrator command prompt.
 
 Silent setup and the silent uninstaller show no UAC prompt. They exit with a
 status and write the reason to standard error:
@@ -89,8 +89,9 @@ status and write the reason to standard error:
 | 7 | QLogg runs from the folder; nothing changed |
 | 8 | Another program holds open a file that setup or the uninstaller would change; nothing changed |
 
-`uninstall.exe` returns 7 or 8 only when run as
-`"<folder>\uninstall.exe" /S _?=<folder>`.
+`uninstall.exe` returns 5, 7 or 8 only when run as
+`"<folder>\uninstall.exe" /S _?=<folder>`, which leaves `uninstall.exe` and the
+folder in place.
 
 ## Package repository channels
 

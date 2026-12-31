@@ -1351,6 +1351,7 @@ comments of the current one.
   tab (the arrow, which shows the number of tabs the row cannot show) and close
   the current tab (**x**). The list marks the current tab and shows each tab's
   dot; choosing a tab shows it. The result tabs have the same list button.
+- Dragging a tab along the row moves it to another position.
 - The mouse wheel over the tab row shows the previous or next tab.
 - **Window > Opened Files** and **Window > Switch to File...**
   (`Ctrl+Shift+O`, macOS: `Cmd+Shift+O`) list the tabs.
@@ -1363,19 +1364,20 @@ shows the tab you used before it instead.
 
 Closing the last tab leaves an empty window, unless
 **Close the window with its last tab** is on in Preferences; in the last window
-that quits QLogg. Moving a window's last tab to another window acts the same
-way ([Move a tab to another window](#move-a-tab-to-another-window)).
+that quits QLogg.
 
 ### Open another window
 
 **Window > New Window** opens another main window. Settings, the theme, key
 bindings and **Recent Files** are shared; each window has its own tabs.
 
-On macOS the **Window** menu starts with **Minimize** (`Cmd+M`) and **Zoom**,
-which switches the window between its size and filling the screen. While a tool
-window such as Preferences, Marks or Scratchpad is in front, the menu bar keeps
-the main window's menus, which act on the window that opened it;
-**File > Close** (`Cmd+W`), **Minimize** and **Zoom** act on the tool window.
+On macOS:
+
+- The **Window** menu starts with **Minimize** (`Cmd+M`) and **Zoom**, which
+  switches the window between its size and filling the screen.
+- While a tool window such as Preferences, Marks or Scratchpad is in front, the
+  menus act on the main window that opened it, except **File > Close**
+  (`Cmd+W`), **Minimize** and **Zoom**, which act on the tool window.
 
 ### Move a tab to another window
 
@@ -1431,31 +1433,37 @@ table says otherwise.
 | General | Search at once after add, exclude and replace | On | `Shift+A`, `Shift+E` and `Shift+R` run the search |
 | General | Quick find searches while typing | On | Quick find moves as you type |
 | General | Quick find uses regular expressions | Off | Quick find patterns are regular expressions, else plain text |
-| General | Follow files when they open | Off | **View > Follow New Files** |
-| General | Follow when scrolling down past the last line | On | **View > Follow on Overscroll** |
+| General | Follow files when they open | Off | Same setting as **View > Follow New Files** |
+| General | Follow when scrolling down past the last line | On | Same setting as **View > Follow on Overscroll** |
 | General | Close the window with its last tab | Off | Closing the last tab, or moving it to another window, closes the window; in the last window, QLogg quits |
 | General | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab you used before it, not the next tab |
 | View | Font, Size | Platform monospace font and size | [Change the log view font](#change-the-log-view-font) |
 | View | Bold, Force anti-aliasing | Off | How text is drawn |
 | View | View colors | Follow theme | [Choose view colors](#choose-view-colors) |
 | View | Open a file in a detected column format in column view | On | [Column formats](#column-formats) |
-| File | Default encoding | windows-1252 | Used when detection finds no other encoding |
+| File | Default encoding | windows-1252 | Used when detection finds no other encoding; applies to files opened or reloaded afterward |
 | File | Use folder change notifications | On (Windows, Linux), Off (macOS) | Notices file changes from system events between checks; on macOS it adds nothing to the check interval |
 | File | Check interval (milliseconds) | 1000 | How often open files are checked for changes, 100 to 60,000 |
 | Shortcuts | The command list | Built-in keys | [Change key bindings](#change-key-bindings) |
 | Advanced | Stop a search after this many matches (0 for no limit) | 0 | Takes effect at the next start |
-| Advanced | Keep file closed: open a log only while reading it | On (Windows), Off (Linux, macOS) | [Keep file closed](#keep-file-closed) |
+| Advanced | Keep file closed: open a log only while reading it | On (Windows), Off (Linux, macOS) | [Keep file closed](#keep-file-closed); applies to files opened or reloaded afterward |
 | Folding | Entry start pattern, Continuation patterns | The built-in rules | [Change the fold rules](#change-the-fold-rules) |
 
 ### Change key bindings
 
 1. Select **Tools > Preferences...**, then the **Shortcuts** tab.
 2. Select a command. The filter narrows the list.
-3. Click the key field and press the keys. While the field has the focus it
-   takes every key, including a menu key such as `Ctrl+S`.
-4. Click **Add**. **Clear**, **Remove**, **Default Keys** and
-   **Restore All Defaults** change or reset the keys.
+3. Click the key field and press one key, or two for a two-stroke command.
+   While the field has the focus it takes every key except `Tab` and
+   `Shift+Tab`, including a menu key such as `Ctrl+S`. **Clear** empties it.
+4. Click **Add**.
 5. Click **OK** or **Apply**.
+
+To take keys away, use these buttons before **OK** or **Apply**:
+
+- **Remove** removes the selected key of the command.
+- **Default Keys** gives the command its default keys again.
+- **Restore All Defaults** gives every command its default keys again.
 
 **Add** refuses keys another command holds and names that command. A command
 holds at most eight keys. A changed command reads `(changed)`.
@@ -1525,10 +1533,15 @@ scheme file you add.
    settings folder ([Find the settings folder](#find-the-settings-folder)).
    `<id>` is 1 to 64 letters, digits, `-` and `_`, and is not `follow`,
    `light`, `dark` or a bundled scheme's id.
-2. In the file, set `dark=true` or `dark=false`, which picks the color label
-   variants, an optional `name=` shown in the list, and each key in the first
-   table below as `#rrggbb`. The keys in the second table are optional.
-3. Restart QLogg, then choose the scheme in **View colors**.
+2. In the file, set:
+   - `dark=true` or `dark=false`, which picks the color label variants.
+   - `name=`, the name shown in the list. It is optional; without it the list
+     shows `<id>`.
+   - Each key in the first table below, as `#rrggbb`. The keys in the second
+     table are optional.
+3. Restart QLogg.
+4. On the **View** tab of **Tools > Preferences...**, choose the scheme in
+   **View colors**.
 
 QLogg reads the folder at start, at most 64 files in name order, and lists the
 schemes after the bundled ones.
@@ -1569,7 +1582,7 @@ applies:
 |---|---|---|
 | Explicit | QLogg started with `--settings <dir>` | `<dir>` |
 | Portable | `portable.txt` or `qlogg.conf` is in the QLogg folder, the parent of `lib` | The QLogg folder |
-| Portable (Linux) | `portable.txt` or `qlogg.conf` is in `bin`, beside the `qlogg` script, and in neither place in the QLogg folder | `bin` |
+| Portable (Linux) | `portable.txt` or `qlogg.conf` is in `bin`, beside the `qlogg` script, and neither file is in the QLogg folder | `bin` |
 | Per user | Otherwise | Windows: `%APPDATA%\QLogg`. Linux: `$XDG_CONFIG_HOME/qlogg`, by default `~/.config/qlogg`. macOS: `~/Library/Application Support/QLogg` |
 
 Either file selects portable mode whatever it holds, so an empty `qlogg.conf`
@@ -1581,7 +1594,7 @@ does too. On macOS the app bundle is signed and cannot hold settings; use
 | File or folder | Contents |
 |---|---|
 | `qlogg.conf` | Settings, written the first time a setting is saved |
-| `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and **Always on Top** |
+| `qlogg_session.conf` | The session: each window's tabs with their marks and mark comments, position, size, maximized state and **Always on Top** |
 | `positions.conf` | Position, forced encoding, timestamp and column choices of the last 500 files |
 | `logs` | Debug log files, crash files and the sessions kept after an internal error ([Logs and troubleshooting](#logs-and-troubleshooting)) |
 | `colors` | Color scheme files ([Create a color scheme file](#create-a-color-scheme-file)) |
@@ -1595,15 +1608,7 @@ lock files, `instance.endpoint` and, after an internal error,
 ### Fix a settings folder that QLogg refuses
 
 QLogg expects a settings folder that your account owns and no other account
-can write to. On Linux and macOS, a group named like your account counts as
-yours: Ubuntu and other systems give each account such a group, and folders
-you create there are writable by it. QLogg trusts the group by its name and
-does not check who belongs to it. On Linux and macOS, the check reads the
-folder's owner and permission bits, not its access control lists (ACLs), so it
-can miss an account that an ACL lets write to the folder. To see them, run
-`getfacl <folder>` on Linux or `ls -led <folder>` on macOS.
-
-When the check refuses the folder:
+can write to. When the check refuses the folder:
 
 - The per-user folder: QLogg does not start, and prints `qlogg: <reason>`
   naming the account that owns the folder or who can write to it. Started
@@ -1612,22 +1617,6 @@ When the check refuses the folder:
 - A portable copy's folder or a `--settings` folder: QLogg starts and logs a
   warning with the same reason.
 
-QLogg also checks the folders above the settings folder. When another account
-can rename or replace one of them, QLogg starts with any kind of settings
-folder and logs a warning naming that folder and the account. Folders and links
-that your account or the administrator (root on Linux and macOS; `SYSTEM`,
-`Administrators` or `TrustedInstaller` on Windows) owns pass, as does a shared
-folder such as `/tmp` with the sticky bit set. The warning names only the
-first folder that fails, counting from the top, so fixing it can bring up a
-warning for the next one. To clear the warning, have the folder's owner remove
-write permission for other accounts, or move the settings folder to a folder of
-your own.
-
-In the per-user folder, a folder inside it, such as `cache` or `logs`, that
-another account owns or can write to is not used, and QLogg logs a warning or
-shows a message naming the reason. A portable copy or `--settings` folder uses
-its folders either way.
-
 To fix the folder:
 
 - Linux and macOS: run `chmod go-w <folder>`. If another account owns the
@@ -1635,6 +1624,35 @@ To fix the folder:
 - Windows: open the folder's **Properties > Security** and remove write
   permission for every account other than yours, `SYSTEM` and
   `Administrators`.
+
+On Linux and macOS, the check has two limits:
+
+- A group named like your account counts as yours: Ubuntu and other systems
+  give each account such a group, and folders you create there are writable by
+  it. QLogg trusts the group by its name and does not check who belongs to it.
+- The check reads the folder's owner and permission bits, not its access
+  control lists (ACLs), so it can miss an account that an ACL lets write to the
+  folder. To see them, run `getfacl <folder>` on Linux or `ls -led <folder>` on
+  macOS.
+
+QLogg also checks the folders above the settings folder. When another account
+can rename or replace one of them, QLogg starts with any kind of settings
+folder and logs a warning naming that folder and the account.
+
+- A folder passes when your account or the administrator (root on Linux and
+  macOS; `SYSTEM`, `Administrators` or `TrustedInstaller` on Windows) owns it
+  and no other account can rename or replace what it holds. A shared folder
+  such as `/tmp` with the sticky bit set passes too.
+- A link passes when one of those accounts owns it.
+- The warning names only the first folder that fails, counting from the top, so
+  fixing it can bring up a warning for the next one.
+- To clear the warning, have the folder's owner remove write permission for
+  other accounts, or move the settings folder to a folder of your own.
+
+In the per-user folder, a folder inside it, such as `cache` or `logs`, that
+another account owns or can write to is not used, and QLogg logs a warning or
+shows a message naming the reason. A portable copy or `--settings` folder uses
+its folders either way.
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
 kept in a dotfiles folder. QLogg reads and saves through the link only when
@@ -1660,13 +1678,16 @@ qlogg [options] [[+line:N] file]...
 java -jar qlogg.jar [options] [[+line:N] file]...
 ```
 
-On Windows, `qlogg` is `qlogg.exe`. Options combine, as in `-mf`,
-`--option=value` and `-d2`. A command-line error prints a message to standard
-error. For example:
+For example:
 
 ```text
 qlogg -f +line:120 app.log server.log
 ```
+
+Options combine, as in `-mf`, `--option=value` and `-d2`. A command-line error
+prints a message to standard error. On Windows, `qlogg` is `qlogg.exe`, and it
+prints `-h`, `-v` and error messages only when the output is redirected or
+piped, as in `qlogg.exe -v | more`.
 
 **Help > Command-Line Options** shows the `--help` text. Exit statuses, the
 Windows launchers and the JVM options file are in `docs/command-line.md` in the
@@ -1748,9 +1769,14 @@ writes `logs/qlogg-<pid>.log`. The running QLogg deletes those files older than
 folder. **Copy Details** copies them, and **Licenses** shows the license
 notices.
 
-Select **Help > Report an Issue...**. QLogg copies the About details to the
-clipboard and opens the project's issue page in the browser. Paste the details
-into the report, and attach the debug log or crash file if there is one.
+**Caution:** The issue page is public. The details name your settings folder,
+and the debug log and crash file can name files you opened. Remove what you do
+not want to publish.
+
+1. Select **Help > Report an Issue...**. QLogg copies the About details to the
+   clipboard and opens the project's issue page in the browser.
+2. Paste the details into the report.
+3. Attach the debug log or crash file if there is one.
 
 ### Troubleshooting
 
@@ -1794,7 +1820,7 @@ into the report, and attach the debug log or crash file if there is one.
 | Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qlogg`. Fedora and RHEL: `sudo dnf remove qlogg` |
 | macOS disk image or zip | Delete `QLogg.app` from Applications, and the `/usr/local/bin/qlogg` link if you made one |
 | Homebrew | `brew uninstall --cask qlogg` (or `qlogg@beta`). `brew uninstall --zap --cask qlogg` also deletes the settings |
-| Portable copy | If you ran `register-associations.cmd`, run `register-associations /u`. Then delete the folder |
+| Portable copy | If you ran `register-associations.cmd`, run `register-associations /u` in the folder. Then delete the folder, which also deletes its settings |
 
 Uninstalling keeps the per-user settings folder. To delete your settings, delete
 the folder after uninstalling:
@@ -1829,11 +1855,12 @@ On macOS, About QLogg, Preferences and Exit (as Quit) are in the QLogg menu.
 
 | Context menu | Items |
 |---|---|
-| Log view | Copy, Copy This Line, Copy with Line Numbers; Locate Source Line; Mark or Unmark, Edit Mark Comment; Find Selection Forward, Find Selection Backward; Add Selection to Search, Exclude Selection from Search, Replace Search with Selection, Search Limits (Set Search Start, Set Search End, Clear Search Limits); Set Selection Start, Set Selection End; Save Selection to File, Send Selection to Scratchpad, Replace Scratchpad with Selection; Columns; Open Path at Caret, Toggle Fold, Wrap Line, Scroll All Tabs to This Time; Time Sync; Highlighters, Color Label |
+| Log view | Copy, Copy This Line, Copy with Line Numbers; Locate Source Line; Mark or Unmark, Edit Mark Comment; Find Selection Forward, Find Selection Backward; Add Selection to Search, Exclude Selection from Search, Replace Search with Selection, Search Limits (Set Search Start, Set Search End, Clear Search Limits); Set Selection Start, Set Selection End; Save Selection to File, Send Selection to Scratchpad, Replace Scratchpad with Selection; Columns; Open Path at Caret, Toggle Fold, Wrap Line, Scroll All Tabs to This Time, Time Sync; Highlighters, Color Label |
 | Tab | Close, Close Others, Close to the Left, Close to the Right, Close All; Copy Full Path, Copy File Name, Open Containing Folder; Rename Tab, Reset Tab Name; Time Sync, Move to New Window |
 | Path field | Copy Full Path, Copy File Name, Open Containing Folder; Copy; Select All |
 | Search field | Save as Filter, Edit Search History, Clear Search History |
 | Result tab | Close, Close Others, Close All; Keep Results, Filter to Tab |
+| Column header | The columns; Hide Column, Freeze Columns Up To Here, Unfreeze; Fit Columns, Reset Columns; Search in Column |
 
 Find Selection Forward, Find Selection Backward, Send Selection to Scratchpad
 and Replace Scratchpad with Selection are only in the log view's context menu

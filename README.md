@@ -53,7 +53,7 @@ plugins.
 | Multiple files and windows | Movable, renamable tabs with a dot for new lines or matches, a tab menu, Open, tab list (with the hidden count) and Close buttons beside the tabs, Switch to File, options to close the window with its last tab and to show the last used tab after a close; several main windows, tabs moved between them as they are, Always on Top and Full Screen per window | [Tabs and windows](docs/user-guide.md#tabs-and-windows) |
 | Sessions and settings | Session restore of tabs, filter tabs, marks, offsets and sync groups; remembered position, encoding and time format per file; remembered window state; **Tools > Preferences...** with a shortcut editor | [Sessions](docs/user-guide.md#sessions-and-recent-files), [Customize QLogg](docs/user-guide.md#customize-qlogg) |
 | Portable settings | Settings beside the installation, or on Linux beside `bin/qlogg`, when `portable.txt` or `qlogg.conf` is there, or in `--settings <dir>` | [Settings folder](#settings-folder) |
-| Single instance | A second launch hands its files to the running QLogg over an authenticated connection that stays on the computer; if that fails, it opens a window of its own. Ending the process saves settings and the session | [Launch QLogg again](docs/user-guide.md#launch-qlogg-again-while-it-runs) |
+| Single instance | A second launch hands its files to the running QLogg over an authenticated connection that stays on the computer; if that fails, it opens a window of its own. Signing out or ending the process with `SIGTERM` saves settings and the session; a forced end does not | [Launch QLogg again](docs/user-guide.md#launch-qlogg-again-while-it-runs) |
 | Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system's HTML application); macOS application menu | [Command palette](docs/user-guide.md#find-a-command-or-key), [Scratchpad](docs/user-guide.md#scratchpad), [Logs and troubleshooting](docs/user-guide.md#logs-and-troubleshooting) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
@@ -224,9 +224,9 @@ QLogg keeps its settings, session, logs and cache in one folder:
 - The folder given with `--settings <dir>`.
 
 QLogg does not start when another account owns the per-user folder or can
-write to it; a portable or `--settings` folder in that state starts with a
-warning. When another account can rename or replace a folder above the
-settings folder, QLogg starts with a warning for every kind of folder.
+write to it. With a portable or `--settings` folder in that state, or when
+another account can rename or replace a folder above the settings folder, QLogg
+starts and logs a warning.
 
 **Help > Open Settings Folder** opens it. The user guide's
 [Settings folder](docs/user-guide.md#settings-folder) has the rules and the
