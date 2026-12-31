@@ -653,15 +653,19 @@ window.
 ### Mark lines
 
 `M` marks or unmarks the selected lines (**Go > Mark or Unmark**), and a click
-in the bullet column marks one line. `]` and `[` go to the next and previous
-mark. Marks show in the gutter, the overview bar and the filtered view.
+in the bullet column marks or unmarks one line. `]` and `[` go to the next and
+previous mark. Marks show in the gutter, the overview bar and the filtered view.
+
+**Caution:** Closing a file's tab drops its marks and mark comments. They are
+also dropped when the file is truncated or replaced on disk. A reload and the
+saved session keep them.
 
 ### Comment on a mark
 
-1. Select **Go > Edit Mark Comment...** (`Shift+M`). It asks for a comment on
-   the current line.
-2. Type the comment and click **OK**. A line without a mark is marked. An empty
-   comment keeps the mark without one.
+1. Click the line.
+2. Select **Go > Edit Mark Comment...** (`Shift+M`).
+3. Type the comment. An empty comment keeps the mark without one.
+4. Click **OK**. A line without a mark is marked.
 
 A commented mark has a square bullet, and the pointer over it shows the
 comment. Unmarking a line drops its comment. A comment is one line of at most
@@ -679,14 +683,15 @@ and the start of the line, and follows the tab you show. It lists the first
 
 ### Find text with quick find
 
-Quick find searches the shown view from the current line without changing the
-filtered view.
+Quick find searches the main or the filtered view, whichever had the focus last,
+from the current line. The filtered view keeps its lines.
 
 1. Open the quick find bar: **Search > Find...** (`Ctrl+F`, macOS: `Cmd+F`),
    `'` to search forward or `"` to search backward. A selection within one
    line goes into the field.
-2. Type the text. With **Search while typing** on, the bar moves as you type.
-   `Enter` finds the next occurrence in the direction the bar opened with.
+2. Type the text. With **Search while typing** on, the view moves to the first
+   match from the current position as you type. `Enter` finds the next occurrence
+   in the direction the bar opened with.
 3. Press `Esc` to close the bar.
 
 **Match case** is off by default. `*` and `/` find the selected text forward
@@ -699,21 +704,28 @@ and backward.
 ![Highlighters dialog](images/guide/highlighters.png)
 
 A highlighter set is a list of rules. Each rule has a pattern, plain text or a
-regular expression, that colors the whole line or only the matched text, with
-optional capture groups, opacity and color variance. The higher rule in the
-list wins.
+regular expression, that colors the whole line or only the matched text. A
+pattern with capture groups colors only the groups' text, or the whole line. The
+higher rule in the list wins.
 
 1. Select **Highlighters > Configure Highlighters...**.
-2. On the **Highlighter Sets** tab, select or add a set under **Sets**, then
-   add rules under **Highlighters (the higher one wins)**.
-3. Set the rule's pattern, **Ignore case**, **Color the whole line**,
-   **Text color**, **Background**, **Opacity (0-255)** and
-   **Color variance (%)**, and click **OK**.
+2. On the **Highlighter Sets** tab, select a set under **Sets**, or click
+   **Add** there for a new one.
+3. Under **Highlighters (the higher one wins)**, select a rule, or click
+   **Add** there for a new one.
+4. Set the rule's **Pattern**, **Regex** (off, the pattern is plain text),
+   **Ignore case**, **Color the whole line**, **Text color**, **Background**,
+   **Opacity (0-255)** and **Color variance (%)**, which gives different
+   matched texts different shades of the color.
+5. Click **OK**.
+6. Check the set in the **Highlighters** menu. A new set is not active until
+   you do.
 
-- Several sets can be active at once from the **Highlighters** menu.
-- **Highlighters > Automatic Highlighters...** picks a set when a file opens.
-  The first matching rule wins: **File name** patterns use `*` and `?`
-  wildcards, and **First line** patterns are regular expressions.
+- Several sets can be active at once.
+- **Highlighters > Automatic Highlighters...** picks a set when a file opens,
+  in place of the active sets. The first matching rule wins: **File name**
+  patterns use `*` and `?` wildcards, and **First line** patterns are regular
+  expressions.
 - **Import...** and **Export...** in the dialog read and write sets.
 - **Highlighters > Highlight Search Matches** colors the last search's
   matches; the **Match Highlight** tab sets the color.
@@ -799,7 +811,9 @@ Showing the tab clears the dot.
 ### Rotation and deletion
 
 A file that is truncated, replaced or rotated reopens by name with its results
-cleared, and a notice names it. A search with **Auto-refresh** on runs again.
+cleared, and a notice names it. Its marks, mark comments and color labels are
+dropped. A search with **Auto-refresh** on runs again. To keep marks through a
+rotation, [open the log with its rotated files](#open-a-log-with-its-rotated-files).
 
 A deleted file keeps its content on screen until a file with that name appears
 again, and the status bar shows `File missing`. With
@@ -818,13 +832,15 @@ or dated names such as `app.log-20261125` and `app-2026-11-25.log`.
 
 - Opening `app.log.1` this way opens the whole set.
 - The files run oldest first by modification time, with the active file last.
-- Choosing the item again shows the newest file alone. Marks, mark comments and
-  the caret move with their lines either way.
+- Marks, mark comments and the current line stay with their text when the tab
+  becomes a set.
+- **Caution:** Choosing the item again shows the newest file alone and drops
+  the marks and mark comments of the older files, without a notice.
 - The tab reads `app.log +2`, counting the files before the active one, and its
   tool tip lists each file with its size and modification time.
 - Line numbers run through the whole set, and **Go to Line** and `+line:N` use
   them. The position field adds the current line's file and its line in that
-  file, such as `app.log.1:1,204`, and a rule marks where each file starts.
+  file, such as `app.log.1:1,204`, and a divider marks where each file starts.
 - A set shows at most 100 files. Older files, files in another encoding and
   compressed files (`.gz`, `.zip` and the like) are not shown. A notice counts
   each kind, the tool tip names them, and the status bar counts compressed
@@ -838,10 +854,10 @@ The set follows its log through rotation:
 - When the rotator renames the files, or copies and truncates the active one,
   line numbers stay.
 - When a file leaves the set or the order changes, the tab reloads with its
-  lines renumbered. Marks, comments, color labels, the caret and **Go Back**
-  move with their lines, a following tab keeps following, a search with
-  **Auto-refresh** on runs again, and filter tabs follow. A notice names the
-  files that left and counts the marks that left with them.
+  lines renumbered. Marks, comments, color labels, the current line and
+  **Go Back** stay with their text, a following tab keeps following, a search
+  with **Auto-refresh** on runs again, and filter tabs follow. A notice names
+  the files that left and counts the marks that left with them.
 
 A set opens at its end and follows; it remembers no position. When QLogg
 restores a session, a set follows only if it did when you quit. The session keeps
@@ -865,9 +881,9 @@ notice. A rename that lands during a read is still refused, and a retry
 succeeds.
 
 To change it, select **Tools > Preferences...**, then the **Advanced** tab, and
-set **Keep file closed: open a log only while reading it**, or set
-`follow.keepClosed=false` in `qlogg.conf`. A change applies to files opened or
-reloaded afterward.
+set **Keep file closed: open a log only while reading it**. The change applies
+to files opened or reloaded afterward. The setting is `follow.keepClosed`,
+`true` or `false`, in `qlogg.conf`, which QLogg reads when it starts.
 
 ## Timestamps
 
@@ -909,18 +925,24 @@ remembers the format for each file.
 To define your own format:
 
 1. Select **View > Timestamps > Edit Formats...**.
-2. Fill in **Name**; **Find (regular expression with a group named ts)**,
-   whose `ts` group finds the time in the first 256 characters; and
-   **Pattern**, such as `yyyy-MM-dd HH:mm:ss.SSS`.
-3. Check the value the dialog reads from the current line, shown as
-   `Caret line: <time>`, and click **OK**.
+2. Click **Add**.
+3. Fill in the fields:
+   - **Name**: the name the **Format** menu shows.
+   - **Find (regular expression with a group named ts)**: the `ts` group finds
+     the time in the first 256 characters.
+   - **Pattern**: the form of the time, such as `yyyy-MM-dd HH:mm:ss.SSS`.
+4. Check the value the dialog reads from the current line, shown as
+   `Caret line: <time>`.
+5. Click **OK**.
+6. Choose the format in **View > Timestamps > Format**.
 
 ### Set the time zone
 
 Times without a zone are read in the zone set in
 **View > Timestamps > Time Zone...** for the file, else `time.zone` in
 `qlogg.conf`, else the system zone. Times show in `time.displayZone`, else the
-system zone, so files written in different zones compare on one clock.
+system zone, so files written in different zones compare on one clock. QLogg
+reads `qlogg.conf` when it starts.
 
 ### Shift the times of a tab
 
@@ -934,7 +956,8 @@ keep the offset.
 1. Select **Go > Go to Time...** (`Ctrl+Shift+L`, macOS: `Cmd+Shift+L`), or
    click the time field.
 2. Enter `yyyy-MM-dd HH:mm:ss`, or `HH:mm:ss` on the current line's date, with
-   an optional fraction, and click **OK**.
+   an optional fraction.
+3. Click **OK**.
 
 QLogg goes to the first line with that time, else the last line before it, and
 stops following. A time before the first line goes to the first line, with the
@@ -957,9 +980,13 @@ line's time and stops its following. Each tab applies its own time offset.
 ### Keep tabs on one time
 
 **Time Sync**, in the tab and log view context menus, keeps tabs on one time.
-Check another tab to join it: that tab moves to this tab's time, or, when it is
-in a group already (its number shows beside it), this tab joins and moves to
-its time.
+Check another tab to join the two in a group:
+
+- A tab in no group joins this tab and moves to its time.
+- When the other tab is in a group already (its number shows beside it), this
+  tab joins that group and moves to its time.
+
+In a group:
 
 - Moving the current line in one tab moves the others and stops their following.
   Lines that arrive in a followed tab do not move the others.
@@ -1044,8 +1071,8 @@ QLogg detects these formats when a file opens:
 
 A file in a detected format opens in column view while
 **Open a file in a detected column format in column view** is on, on the
-**View** tab of **Tools > Preferences...**; it is on by default. Text files
-match no format and open as text.
+**View** tab of **Tools > Preferences...**; it is on by default. Any other file
+opens as text.
 
 ### Choose the view of a file
 
@@ -1053,9 +1080,9 @@ match no format and open as text.
 choice for the file:
 
 - **Text**, **CSV**, **TSV**, **Apache Access Log**, **Serilog CLEF**,
-  **log4j XML** and **Timestamp** are radio items; the checked one is the tab's
-  view. **Timestamp** splits each line into its timestamp and the rest, and
-  needs a timestamp format; QLogg never detects it.
+  **log4j XML** and **Timestamp** set the view. **Timestamp** splits each line
+  into its timestamp and the rest, and needs a timestamp format; QLogg never
+  detects it.
 - **Toggle Columns** (`Ctrl+E Ctrl+K`, macOS: `Cmd+E Cmd+K`) switches between
   text view and the detected or last chosen format.
 - **First Line Is Header**, for CSV and TSV: on, the first line names the
@@ -1082,15 +1109,16 @@ choice for the file:
 
 ### Change the column layout
 
-The header sets the cells for every file of the format:
+Change the layout in the header:
 
-- Drag the rule after a name to resize the column. Double-click it to fit the
+- Drag the divider after a name to resize the column. Double-click it to fit the
   column to the shown rows.
 - The header's context menu shows or hides each column, and holds
   **Hide Column**, **Freeze Columns Up To Here**, **Unfreeze**,
   **Fit Columns**, **Reset Columns** and **Search in Column**. Frozen columns
   stay at the left while the rest scroll.
-- QLogg stores widths, hidden columns and the frozen count per format.
+- QLogg stores widths, hidden columns and the frozen count per format. A file
+  of the format that is open in another tab takes them at its next reload.
 
 ### Search columns
 
@@ -1111,9 +1139,10 @@ or number: `level:"ERROR" and message:"timeout"`.
 - **Save as Filter** from a drop-down search saves the text with the column as
   a prefix, `level:"ERROR"`.
 
-On a multi-line format the record is the unit: a match anywhere in an event
-lists the event. A range search there cannot use column terms, and context
-lines are off.
+In a CSV, TSV or log4j XML file, a match anywhere in a record lists the record.
+A range search there cannot use column terms. When records span lines, set the
+context lines to 0: they count lines of the file, so one record can fill several
+rows.
 
 ### Highlighters in columns
 
@@ -1210,6 +1239,9 @@ show names this way.
 
 **Tools > Scratchpad...** holds text tabs.
 
+**Caution:** QLogg does not save the scratchpad. Closing one of its tabs or its
+window, or quitting QLogg, discards the text without asking.
+
 - `Ctrl+Z` in a log view (macOS: `Cmd+Z`) appends the selection to the
   scratchpad, and `Ctrl+Shift+Z` (macOS: `Cmd+Shift+Z`) replaces its text.
 - The **Transform** menu acts on the selection, or on the whole tab without
@@ -1294,11 +1326,16 @@ report the error, see [Report an issue](#report-an-issue).
 
 That start keeps the earlier session, with its tabs, marks and mark comments, as
 `logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
-file. QLogg keeps the newest 10. To go back to the earlier session:
+file. QLogg keeps the newest 10.
 
-1. Quit QLogg. Otherwise it saves its own tabs over the session when it closes.
-2. Copy the file over `qlogg_session.conf` in the settings folder.
-3. Start QLogg.
+**Caution:** Going back to the earlier session replaces the tabs, marks and mark
+comments of the current one.
+
+1. Select **Help > Open Settings Folder**.
+2. Quit QLogg. Otherwise it saves its own tabs over the session when it closes.
+3. Copy the kept file from `logs` to the settings folder as
+   `qlogg_session.conf`, replacing the file there.
+4. Start QLogg without naming a file. The earlier tabs open.
 
 ## Tabs and windows
 
