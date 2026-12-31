@@ -89,15 +89,11 @@ close cleanly.
 
 After each completed or canceled indexing operation `FileCheck.record` takes
 the modification time, the CRC32C of the indexed tail, and extends the head
-digest over the indexed bytes up to 4 KiB. It keeps the previous record when:
-
-- the file holds fewer than the indexed bytes before or after the digests;
-- the recorded head reads with another digest (a truncated file regrown past
-  the indexed bytes);
-- a digest read fails (a `keepClosed` read of a truncated file).
-
-A rotated set matches a copy-truncate's copy by these digests. A file opened
-empty has no recorded head, so its first record checks the size only.
+digest over the indexed bytes up to 4 KiB. It keeps the previous record when
+the file has shrunk below the indexed bytes, its recorded head has changed or a
+digest read fails: digests of a file truncated after indexing describe neither
+the indexed bytes nor a copy of them. A rotated set matches a copy-truncate's
+copy by these digests.
 
 ### Failed reopen
 
@@ -115,8 +111,7 @@ nothing holds the file between reads and a writer on Windows can rename over
 the path.
 
 - `open` reads the head through a held channel, so a rotation during an open
-  fails the first indexing pass, which the next check reports, and not the
-  open.
+  fails the first indexing pass and not the open.
 - Each `read` validates the real path captured at open through
   `SafePaths.logFile`, opens it, and compares, with the channel open, the file
   key (without one, the creation time), the head digest, and the tail digest
@@ -124,16 +119,15 @@ the path.
   channel, so old offsets never read a new file.
 - A rotated set's member is checked first by `MemberLinks`
   ([Member links](rotated-sets.md#member-links)); a refusal reads as a mismatch.
-- A mismatch throws `FileChangedException` and sets `changed()`; a missing
-  file throws `NoSuchFileException`. A failed read takes the normal error path
-  of its caller.
+- A mismatch throws `FileChangedException` and sets `changed()`; a missing file
+  throws `NoSuchFileException`.
 - A symbolic link is not followed again: the source stays on the real path
   until the watch reports the retarget.
 - The next check reports `REPLACED` when `changed()` is set and
   `ChangeDetector` saw `UNCHANGED` or `APPENDED`. Until the owner reopens,
   reads fail and blocks already in `BlockCache` stay readable.
-- A read or a check holds a handle for its length, so a rename that lands
-  inside one is refused and succeeds on a retry.
+- A read or a check holds a handle for its length, so a writer must retry a
+  rename refused in that moment.
 
 ## LineReader
 
@@ -156,12 +150,10 @@ MiB.
 
 - Display columns: one per char, a tab advances to the next multiple of 8, a
   control char (`ControlChars.boxed`: C0 except tab, DEL, C1) takes two, and
-  the low half of a surrogate pair takes none. A window or selection edge
-  keeps or drops a surrogate pair whole.
-- Whitespace markers mark a tab start, a trailing space and a lone CR, which
-  shows as two spaces with its marker in the first and no box. The terminator
-  is `LF`, `CRLF` (`LineDecoder.droppedCarriageReturn()`), or `NONE` for a
-  last line without LF.
+  the low half of a surrogate pair takes none.
+- Whitespace markers mark a tab start, a trailing space and a lone CR. The
+  terminator is `LF`, `CRLF` (`LineDecoder.droppedCarriageReturn()`), or `NONE`
+  for a last line without LF.
 - A lookup in a sparse index reads the file and can throw
   `UncheckedIOException`.
 - After `LogDocument.setHideAnsi(true)` every reader of the document removes
@@ -180,9 +172,8 @@ its scroll bar mapping; the UI thread owns it. With
 | One unit per line | `maxTop <= 2^30` | `rows` | `maxTop + rows` | `top` |
 | Scaled | `maxTop > 2^30` | `max(1, rows * 2^30 / maxTop)` | `2^30 + thumb` | `round(top / maxTop * 2^30)` |
 
-The scaled mapping and its inverse run in `double`, exact at both ends for
-`maxTop < 2^53`. Keys, the wheel and go to line set the top line directly;
-only a thumb drag goes through `setScrollbarSelection`.
+Keys, the wheel and go to line set the top line directly; only a thumb drag
+goes through `setScrollbarSelection`.
 
 `Selection` (anchor, caret), `TextPosition` (line, display column), `Rgb` and
 `DocumentId` are value records.

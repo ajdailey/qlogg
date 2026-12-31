@@ -53,7 +53,7 @@ plugins.
 | Multiple files and windows | Movable, renamable tabs with a dot for new lines or matches, a tab menu, Open, tab list (with the hidden count) and Close buttons beside the tabs, Switch to File, options to close the window with its last tab and to show the last used tab after a close; several main windows, tabs moved between them as they are, Always on Top and Full Screen per window | [Tabs and windows](docs/user-guide.md#tabs-and-windows) |
 | Sessions and settings | Session restore of tabs, filter tabs, marks, offsets and sync groups; remembered position, encoding and time format per file; remembered window state; **Tools > Preferences...** with a shortcut editor | [Sessions](docs/user-guide.md#sessions-and-recent-files), [Customize QLogg](docs/user-guide.md#customize-qlogg) |
 | Portable settings | Settings beside the installation, or on Linux beside `bin/qlogg`, when `portable.txt` or `qlogg.conf` is there, or in `--settings <dir>` | [Settings folder](#settings-folder) |
-| Single instance | A second launch hands its files to the running QLogg over an authenticated loopback connection, or to the next one while it quits; any other failure opens a window of its own, which keeps the session only when no other QLogg does. Ending the process saves settings and the session | [Launch QLogg again](docs/user-guide.md#launch-qlogg-again-while-it-runs) |
+| Single instance | A second launch hands its files to the running QLogg over an authenticated connection that stays on the computer; if that fails, it opens a window of its own. Ending the process saves settings and the session | [Launch QLogg again](docs/user-guide.md#launch-qlogg-again-while-it-runs) |
 | Tools and Help | Command palette; scratchpad transforms; path commands, Open in Editor and Open Path at Caret; Keyboard Shortcuts, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), and the user guide in its own browser window (on Linux in portable and `--settings` mode, the system's HTML application); macOS application menu | [Command palette](docs/user-guide.md#find-a-command-or-key), [Scratchpad](docs/user-guide.md#scratchpad), [Logs and troubleshooting](docs/user-guide.md#logs-and-troubleshooting) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
@@ -134,8 +134,9 @@ prompts at first launch:
 A local or container build is not signed. On Windows, choose **More info**,
 then **Run anyway** at SmartScreen; on macOS, choose **Open Anyway** in
 **System Settings > Privacy & Security**, or run
-`xattr -dr com.apple.quarantine QLogg.app` before the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
-lists the SHA-256 of every archive in `SHA256SUMS`.
+`xattr -dr com.apple.quarantine QLogg.app` before the first launch. Signing
+detail is in [docs/ci.md](docs/ci.md); each release lists the SHA-256 of every
+archive in `SHA256SUMS`.
 
 ## Building
 
@@ -163,8 +164,8 @@ the split gate, coverage, archives and the container build;
 
 - `qlogg-<version>.zip` holds the universal `lib/qlogg.jar`, which runs on all
   six targets under an installed Java 21, their SWT libraries in `lib/swt`, and
-  the scripts `bin/qlogg` and `qlogg.cmd`. On Windows the native installs are the setup and the portable
-  zip.
+  the scripts `bin/qlogg` and `qlogg.cmd`. On Windows the native installs are
+  the setup and the portable zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
   [portable mode](#settings-folder); the universal zip and the macOS
@@ -175,10 +176,8 @@ the split gate, coverage, archives and the container build;
   warning. Open SWT GTK 4 defects affect scrolling and painting in the log
   view. Under GTK 4 Help > User Guide shows no guide window; a notice names the
   guide's file instead.
-- On Windows, `qlogg.exe` runs QLogg in its own process, one build per
-  architecture, and passes file names as given, also names outside the
-  Windows code page for non-Unicode programs. `qlogg.cmd` beside it does the
-  same where Windows blocks the `.exe`; rules and limits are in
+- On Windows, start QLogg with `qlogg.exe`, or with `qlogg.cmd` beside it
+  where Windows blocks the `.exe`; rules and limits are in
   [Windows launchers](docs/command-line.md#windows-launchers).
 - Releases, release candidates and `continuous` sign `qlogg.exe` and the
   setups with Authenticode; `qlogg.cmd` and local builds carry no signature.
@@ -210,7 +209,7 @@ java -jar qlogg.jar [options] [[+line:N] file]...
   [Command line](docs/user-guide.md#command-line) has the full table.
 - [docs/command-line.md](docs/command-line.md) has the exit statuses, the
   Windows launchers' rules and the JVM options file.
-- To raise the maximum heap on Windows or Linux, put an option such as
+- To give QLogg more memory on Windows or Linux, put an option such as
   `-Xmx8g` in `qlogg.vmoptions` beside `qlogg.exe` or in the install folder
   ([JVM options file](docs/command-line.md#jvm-options-file)).
 

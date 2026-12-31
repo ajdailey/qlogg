@@ -117,9 +117,8 @@ stays.
 - `edit(ADD | EXCLUDE | REPLACE, selection)` rewrites the field text with
   `SearchEdits` and runs it when `search.runOnAdd` is on.
 - `findNext()` and `findPrevious()` move the caret to the nearest match of the
-  shown set after or before the caret's line. With none, a notice shows and
-  the caret stays. They read the set on the UI thread, whose read lock a merge
-  holds for one chunk.
+  shown set after or before the caret's line. With none, a notice shows and the
+  caret stays.
 
 ### History and saved toggles
 
@@ -197,8 +196,7 @@ over a folder's files without opening tabs; core detail is in
 - Progress and the end reach the UI thread through the `UiDispatcher`; events
   of a dropped set are ignored.
 - The window's `ActivityIndicator` (the busy cursor) is active while a run
-  searches: from `run` until the run ends, is stopped or its set is dropped. A
-  run that replaces a running one keeps one count.
+  searches: from `run` until the run ends, is stopped or its set is dropped.
 
 `open(file, hit)` goes to a listed line:
 
@@ -256,8 +254,7 @@ past `FilterFile.MAX_FILTERS` (1,000).
 In column view with a search bar column, the saved pattern is the text as one
 prefixed term (`ColumnController.filterPattern`, `FilterPatterns.saved`):
 `level:"ERROR"`, or the column's number when its name is outside the prefix
-grammar. Combining text holding a quote, and a pattern ending in a backslash or
-holding one before a quote, are saved as typed.
+grammar.
 
 ## Search text helpers
 

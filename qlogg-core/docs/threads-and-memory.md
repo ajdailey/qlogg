@@ -31,8 +31,6 @@ one instance and closes it at shutdown.
   `close` returns true on a thread `Workers` did not start. A worker that
   calls `close` is excluded from it and leaves the count only as it ends.
   `liveThreadNames()` names them for a log line.
-- `queuedCpuTasks()` counts the CPU tasks queued and not yet started; a test
-  reads it to see a task waiting on a held pool.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
   alive.
 - Code that catches `InterruptedException` restores the interrupt flag, then
@@ -42,9 +40,8 @@ one instance and closes it at shutdown.
 
 A task on a virtual thread runs CPU-bound work through `CpuSteps`, never
 inline. A virtual thread that computes without parking holds a carrier, so
-`availableProcessors()` such tasks stall every other kind: with eight spinning
-`qlogg-search-` tasks on eight cores, a `qlogg-lifecycle-` task did not start
-within 5 s (measured, Linux amd64).
+`availableProcessors()` such tasks stall every other kind, closing a document
+included.
 
 - `call(workers, step)` runs one step on the pool and parks the caller until
   it ends. It rethrows `IOException`, `Error`, `CancellationException`,

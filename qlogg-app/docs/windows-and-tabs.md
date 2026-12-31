@@ -22,9 +22,7 @@ shared services through `services()`.
 
 `WindowSet` holds the windows and what they share: the settings and their
 saves, the theme, the key bindings, the file monitor, the document services,
-the recent log lines and the debug log file. `ApplicationController`'s six- and
-seven-argument constructors create a set with one window; `new
-ApplicationController(set, view)` adds a window to a set.
+the recent log lines and the debug log file.
 
 New Window (`WindowSet.newWindow`) opens an empty window through the set's
 `Factory`. `windowActivated` records the window the user activated last.
@@ -35,15 +33,17 @@ New Window (`WindowSet.newWindow`) opens an empty window through the set's
 in a running instance (`AppMenu`). `HandoffGroups` collects them until
 `QUIET_MILLIS` (200 ms) pass with no new one and opens them as one request,
 their files in arrival order, so the request selects only the last arrival's
-last file. A launch whose `-f` or target window (`WindowSet.target` at arrival)
-differs from the group's closes the group; each group opens in the window that
-is the target when it opens. `+line:N` and `--rotated` stay with their file. A
-closed request waits in the hold `Gui` sets
-([`ModalShells.whenClear`](../../qlogg-ui-swt/docs/dialogs.md#modal-shells))
-while a modal dialog shows, one at a time in arrival order. A quit drops the
-launches still grouping or held with one WARN each, though each client got
-`OK`; so does a launch reaching the UI thread after the quit began. DEBUG logs
-each handoff and each grouped request with its file count.
+last file.
+
+- A launch whose `-f` or target window (`WindowSet.target` at arrival) differs
+  from the group's closes the group; each group opens in the window that is the
+  target when it opens.
+- `+line:N` and `--rotated` stay with their file.
+- While a modal dialog shows, a closed request waits in the hold `Gui` sets
+  ([`ModalShells.whenClear`](../../qlogg-ui-swt/docs/dialogs.md#modal-shells)),
+  and the requests then open one at a time in arrival order.
+- A quit drops the launches still grouping or held with one WARN each, though
+  each client got `OK`.
 
 `WindowSet.openHandoff` opens a request in the target window and raises it
 (`MainView.toFront`). A handed file that a tab in any window already shows,
@@ -62,11 +62,9 @@ or by `closeUnclaimed`, never delivered.
 `open(files, follow)` runs `LogDocument.open` for each file on one
 `qlogg-index-` worker, in the order given. Each file opens a tab after the
 others, and the last one ends shown, at its `+line:N`. A delivered tab is shown
-only when the window shows none or it is the last file of the request; when the
-last file fails, the last one delivered is shown. For a handoff, a last file
-that another window shows is not a failure: that window shows it and comes to
-the front, and this window keeps its selection. A burst of opens therefore
-builds the views at most twice. File > Open and `openDropped` (files dropped on
+only when the window shows none or it is the last file of the request, so a
+burst of opens builds the views at most twice; when the last file fails, the
+last one delivered is shown. File > Open and `openDropped` (files dropped on
 the window) use the same path; `openDropped` skips folders on the worker and
 then shows the notice "Folders are not opened".
 
@@ -78,14 +76,10 @@ then shows the notice "Folders are not opened".
 - Where names ignore case (`ConfigStore.pathCase()`, Windows and macOS), every
   open, reload and restore first passes the path through `PathCase.onDisk`:
   each name takes its directory entry's spelling, so `APP.LOG` opens as
-  `app.log` and finds the tab of `app.log`. A name with no entry keeps its
-  spelling.
-- Stored paths match apart from case there (`PathCase.same`). A
-  `PositionStore` lookup with no entry in the path's own spelling takes the
-  most recently used entry in another case, and an update keeps that entry's
-  key. Adding to Recent Files or Recently Closed drops every entry in another
-  case. A session entry in another case finds its file tab for its filter tabs,
-  and a Search in Folder result finds the tab whose path differs only in case.
+  `app.log` and finds the tab of `app.log`.
+- Stored paths match apart from case there (`PathCase.same`): the
+  `PositionStore`, Recent Files, Recently Closed, a session's filter tabs and
+  Search in Folder results.
 - Indexing and the `FileMonitor` watch start with the tab. `follow` (`-f`) or
   `follow.onLoad` start it following. Otherwise, without `+line:N`, the
   `PositionStore` entry restores the caret and the top line once indexing
@@ -95,18 +89,17 @@ then shows the notice "Folders are not opened".
   and the encoding is detected.
 - Each file goes first in the recent list.
 - A failure is logged at WARN as the shown text followed by the full path, and
-  shown as `Cannot open <name>: <reason>`
-  (`OpenFailure`): in an error dialog for a command in the window (File > Open,
-  a recent file, a drop, Open Path at Caret, Search in Folder), in a status bar
-  notice for the command line, a handoff and a session restore
-  (`DocumentOpener.Source`). A path `SafePaths` rejects by its text throws
-  `PathFormException`; `PathFormText` maps its reason (empty, NUL character,
-  Windows device, not valid) to a fixed wording before any check on disk,
-  since a Windows device name also reads as missing. Open Path at Caret, folder
-  search, save, and filter and highlighter import and export show the same
-  wording. A denied, missing or folder path gets a fixed reason, because
-  `AccessDeniedException` and `NoSuchFileException` carry only the path; any
-  other failure shows its message, or its class name when it has none.
+  shown as `Cannot open <name>: <reason>` (`OpenFailure`): in an error dialog
+  for a command in the window (File > Open, a recent file, a drop, Open Path at
+  Caret, Search in Folder), in a status bar notice for the command line, a
+  handoff and a session restore (`DocumentOpener.Source`).
+- `SafePaths` rejects a path by its text with `PathFormException`, before any
+  check on disk, since a Windows device name also reads as missing.
+  `PathFormText` maps its reason (empty, NUL character, Windows device, not
+  valid) to the wording that open, Open Path at Caret, folder search, save, and
+  filter and highlighter import and export show. A denied, missing or folder
+  path gets a fixed reason too, because `AccessDeniedException` and
+  `NoSuchFileException` carry only the path.
 - The end of the first indexing pass (`DocumentController`) and of every search
   (`SearchController`) is logged at INFO with its duration and counts.
 
@@ -126,10 +119,9 @@ their names, follow state, marks and mark comments, then shows its active tab
 and makes this instance the session's owner. `openAtLaunch` during a restore
 holds the command-line files until `restoreFinished`, then opens them, so the
 last one that opens is the active tab and a restored file keeps its tab and
-session marks. Marks and comments are added before indexing starts, as a
-reload adds them; a comment on an unmarked line is dropped. Only the owner
-writes the tab list. The launcher makes an instance the owner when it restored
-the session and has no `-m`.
+session marks. Marks and comments are added before indexing starts, as a reload
+adds them. Only the owner writes the tab list. The launcher makes an instance
+the owner when it restored the session and has no `-m`.
 
 The window title names the shown tab. `WindowTitle.show` writes it when a tab is
 shown and when a reopen replaces the shown tab. It also listens to the shown
@@ -137,16 +129,10 @@ tab's state and writes the title again when the tab's own title changes: a set
 that takes in a rotation without a reopen counts one more file.
 
 From the hold until the launch open ends, `WindowTitle` skips title writes, so
-the title names no tab before the launch's final one. The open ends at:
-
-- the last file's `opened`;
-- `openEnded` when the last file fails, with a null path when no file opened;
-- `restoreFinished` when no worker starts.
-
-Only the `LAUNCH` open, one per window, ends the hold: `Opening.source` and the
-`source` argument of `openEnded` mark its end events. A File > Open, drop,
-paste or handoff that ends first leaves the hold on and its title write
-skipped; when the hold ends, `catchUp` names the tab shown then.
+the title names no tab before the launch's final one. Only the `LAUNCH` open
+(`DocumentOpener.Source`), one per window, ends the hold, whether its last file
+opens or fails; a File > Open, drop, paste or handoff that ends first does not.
+`catchUp` then names the tab shown.
 
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the
@@ -158,9 +144,8 @@ point; otherwise the window system chooses the position.
 
 `AlwaysOnTop` holds a window's View > Always on Top flag; `restoreSession`
 restores it and the session saves it per window. Where
-`MainView.onTopSupported` is false the item is disabled and a restored flag is
-kept for the next save without reaching the view. A new window, including one a
-tab moves to, starts with it off; handed files do not change it.
+`MainView.onTopSupported` is false the item is disabled. A new window,
+including one a tab moves to, starts with it off.
 
 View > Full Screen runs `MainView.setFullScreen(!fullScreen())` on the window's
 view. Nothing saves it, and `windowBounds` and `windowMaximized` keep the state
@@ -178,17 +163,12 @@ names. Listeners get `documentOpened` (with the tab's index), `documentClosed`,
   the parent is in another window.
 - Closing the shown tab shows the one after it, else the one before. With
   `tabs.closeShowsLastUsed` on, `TabUse` shows the open tab shown most recently
-  instead; a tab opened and never shown does not count, and when no open tab
-  counts (after a session restore or a burst of opens) the default rule
-  applies. `TabUse` drops a closed or moved-out tab and keeps a reloaded tab's
-  place.
+  instead.
 - `closeAll`, `closeOthers` and `closeSide` close the shown tab last, so no
-  other tab is shown, and its views built, on the way. `closeOthers` and
-  `closeSide` show their kept tab before that close, under either setting.
+  other tab is shown, and its views built, on the way.
 - Closing the last tab, Close All, or moving the last tab out leaves an empty
   window. With `tabs.closeWindowWithLastTab` on, the window closes through
-  `closeWindow`, so the last window quits. Close All in an empty window does
-  nothing.
+  `closeWindow`, so the last window quits.
 - Closing a file tab closes its filter tabs; closing a filter tab moves its
   children under its parent
   ([Filter tabs](filter-tabs.md#chains-and-closing)).
@@ -239,7 +219,7 @@ No path, a URL, a relative path without a folder, a missing or non-regular
 file, or a file `SafePaths` rejects shows a notice; a URL is never opened. A
 newer run drops an older result. In column view the text is the current cell's
 full value instead, and the path its first run holding `/` or `\`, else its
-first run; a record that did not parse reads as a line.
+first run.
 
 ### Moving a tab between windows
 
@@ -258,8 +238,7 @@ move as they are; nothing is reopened.
 - A source left with no tab follows the last-tab rule as a close of that tab
   (`EmptiedWindow`): open and empty, or closed with
   `tabs.closeWindowWithLastTab` on. The rule is posted to the UI thread, so it
-  runs after the move returns and the target shows the tab; it is skipped when
-  the source has left the set or a tab moved back first.
+  runs after the move returns and the target shows the tab.
 - Move to New Window, which has no drop point, opens the new window at the
   source's bounds and maximized state when the move closes the source; with
   tabs left in the source, the window system places it.
@@ -284,15 +263,13 @@ over the new document.
 
 Where marks are kept, the worker copies them into the new document, and its
 first completed indexing drops marks and comments past the last line. The
-caret's line is kept (`keepLine`); in a following tab only the caret moves
-there and the view stays at the end. After `ROLLED`, the caret and the
-navigation history move through the `LineMap` too, marks on a dropped member
-go, and one notice names the dropped members and counts the marks.
+caret's line is kept (`keepLine`). After `ROLLED`, the caret and the navigation
+history move through the `LineMap` too, marks on a dropped member go, and one
+notice names the dropped members and counts the marks.
 
 A rerun runs the search that ran, with its text and toggles, unless it was
 canceled or never ran; the search field and toggles stay as the user left them.
-A change on disk shows a notice: the file truncated, modified or replaced, or,
-after a rerun, that the search ran again.
+A change on disk shows a notice.
 
 ### Rotated sets
 
@@ -300,12 +277,12 @@ A tab shows a rotated set when its `FileRequest` is `rotated` (`--rotated`, the
 handoff's `ROTATED 1`, a Recently Closed or session entry closed as a set) or
 after Include Rotated Files. `DocumentOpener` then calls
 `LogDocument.openRotated` with the case rule and the base file's
-`PositionStore` entry. The on-disk spelling applies first as for any open, so
-`APP.LOG.1` opens the set as `app.log`. A set's `path()` is its base path, so
-`find` matches a plain open of the active file, and a rotated open typed in
-another case, to the set's tab; a rotated open that finds the file shown alone
-turns that tab into the set. A reopen of a set opens `SetFiles.given`, the path
-the set was opened by.
+`PositionStore` entry.
+
+- A set's `path()` is its base path, so `find` matches a plain open of the
+  active file to the set's tab.
+- A rotated open that finds the file shown alone turns that tab into the set.
+- A reopen of a set opens `SetFiles.given`, the path the set was opened by.
 
 `LineCarry` moves marks and comments into the reopened document on the worker:
 
@@ -313,7 +290,7 @@ the set was opened by.
   roll-over fired.
 - Turned on: the old file lands at its member's first line, from
   `LogDocument.memberBases`, which counts the lines of the members before the
-  last. The count reads those members once before indexing does.
+  last.
 - Turned off: the tab reopens the set's newest file alone; the lines of that
   member keep their member line numbers and the other members' marks go.
 
@@ -324,15 +301,16 @@ status bar member text (`DocumentController.caretMember`).
 `DocumentController.startsGroup` returns true at each member's first line after
 the first, where the log view draws its group rule.
 
-`FolderSearchController.open` shows a listed line of a set's member in the
-set's tab at the member's first line plus the line. While indexing has not
-reached that line, `SetJump` waits on the tab's state changes and goes there
-once the index holds it; it never applies a member line as a set line. A later
-jump or the tab closing drops the wait. A set records no position and opens at
-its end, following. A set a session restore opens follows only when its entry
-says so; otherwise `DocumentController.openAtEnd` keeps the view at the end
-until indexing ends or the user moves. The session keeps its marks per member
-([settings](settings.md#position-and-session-stores)).
+- `FolderSearchController.open` shows a listed line of a set's member in the
+  set's tab at the member's first line plus the line. While indexing has not
+  reached that line, `SetJump` waits on the tab's state changes and goes there
+  once the index holds it; it never applies a member line as a set line.
+- A set records no position and opens at its end, following. A set a session
+  restore opens follows only when its entry says so; otherwise
+  `DocumentController.openAtEnd` keeps the view at the end until indexing ends
+  or the user moves.
+- The session keeps a set's marks per member
+  ([settings](settings.md#position-and-session-stores)).
 
 ### Failed reopen
 
@@ -346,15 +324,12 @@ interval and following resumes when the file opens.
 - A run of failures shows one notice; each failed `F5` shows its own notice.
   The status note reads Waiting to reopen in place of Following until the run
   ends.
-- A failed reopen that a check started logs `Cannot reload <path> yet,
-  retrying at the next check` at DEBUG. A failed `F5`, or a reopen whose tab
-  closed or whose window is closing, logs `Cannot reload` at WARN: no retry
+- A failed reopen that a check started logs at DEBUG. A failed `F5`, or a
+  reopen whose tab closed or whose window is closing, logs at WARN: no retry
   follows it.
-- `Esc` leaves the retries running, as it leaves a first reopen.
+- `Esc` leaves the retries running.
 - Closing the tab ends them: the watch stops, and `reopened` or `reopenFailed`
   drops the result of a worker still running.
-- A change reported during a reload is dropped. If that reload fails, the next
-  check reports the change again.
 
 ### Encoding menu
 
@@ -365,7 +340,7 @@ reload does, indexed again with the forced charset.
 `EncodingChoices.available()` computes the menu's lists once: the supported
 entries of `COMMON_NAMES` in order, then every other charset of
 `Charsets.available()` that can encode (`Options.supported`). Listing every
-charset loads each provider, 130 to 230 ms cold, so it runs on a worker:
+charset loads each provider, so it runs on a worker:
 `ApplicationController.loadEncodingChoices` delivers the lists on the UI
 thread, at once when computed, else from a `qlogg-lifecycle-` worker.
 `commonCharsets()` looks up the common names only. `COMMON_NAMES` matches
@@ -375,9 +350,7 @@ of a document with a file, else empty for Auto.
 
 The index and search encode, so a decode-only charset (`x-JISAutoDetect`,
 `ISO-2022-CN`) is not listed, and `Options.charset` reads its name as
-unsupported: a remembered override logs a WARN and opens with detection, and
-an `encoding.default` naming one is invalid. `LogDocument.open` throws an
-`IOException` naming a forced or fallback charset that has no encoder.
+unsupported, for a remembered override and `encoding.default` alike.
 `setEncoding` refuses such a charset with a notice and stores nothing.
 
 ## Command dispatch
@@ -455,30 +428,36 @@ favorite path. File > Recent Files > Clean Up checks the paths on a
 `qlogg-lifecycle-` worker and drops those that are not regular files; Clear
 Recent Files (`RecentFiles.clearRecent`) empties the list on the UI thread.
 
-`RecentFiles` keeps File > Recently Closed in `UiState.closedFiles`, at most 20,
-newest first, and the entries closed as rotated sets in `UiState.closedSets`,
-which Reopen Closed Tab, Open All and the list's items open as sets. Closing a
-tab lists its file; closing a window or quitting does not. Opening the file in
-any tab drops it. A reopened file opens through the normal path, at its
-remembered position unless Follow New Files is on. Open All on either list
-checks the paths on a `qlogg-lifecycle-` worker, opens the regular, readable
-ones in list order (a file open already shows its tab) and names the others in
-one notice. File > Reopen Closed Tab (`Ctrl+Shift+T`) takes the newest entry
-off the list, then opens it through `openListed`, so a missing file leaves the
-list too.
+`RecentFiles` keeps File > Recently Closed in `UiState.closedFiles`, at most
+20, newest first, and the entries closed as rotated sets in
+`UiState.closedSets`, which Reopen Closed Tab, Open All and the list's items
+open as sets.
+
+- Closing a tab lists its file; closing a window or quitting does not. Opening
+  the file in any tab drops it.
+- A reopened file opens through the normal path, at its remembered position
+  unless Follow New Files is on.
+- Open All on either list checks the paths on a `qlogg-lifecycle-` worker,
+  opens the regular, readable ones in list order (a file open already shows its
+  tab) and names the others in one notice.
+- File > Reopen Closed Tab (`Ctrl+Shift+T`) takes the newest entry off the
+  list, then opens it through `openListed`, so a missing file leaves the list
+  too.
 
 `RememberedState` writes each window's remembered state: tab positions to the
 `PositionStore`, and to `UiState` the recent files, search toggles, line number
 toggles, the Open dialog's directory and dialog sizes (`rememberDialogSize`).
-When a window closes, and at quit for the window activated last,
-`rememberWindow` records the normal bounds, maximized state and split.
-`PlacementMemory` skips it for every window of a `-m` process or one without
-the session lock (`WindowSet.rememberNoWindow`) and for the first window when
-`--window-*` placed it (`WindowSet.keepPlacement`); the session then saves the
-bounds that window started from, so command-line placement is never saved back.
-`RememberedState` reads and replaces the settings and schedules saves through
-`RememberedStateHost`, which `WindowSet` implements. The view reaches dialog
-sizes through `ApplicationController.rememberedState()`.
+
+- When a window closes, and at quit for the window activated last,
+  `rememberWindow` records the normal bounds, maximized state and split.
+- `PlacementMemory` skips it for every window of a `-m` process or one without
+  the session lock (`WindowSet.rememberNoWindow`) and for the first window when
+  `--window-*` placed it (`WindowSet.keepPlacement`); the session then saves
+  the bounds that window started from, so command-line placement is never saved
+  back.
+- `RememberedState` reads and replaces the settings and schedules saves through
+  `RememberedStateHost`, which `WindowSet` implements. The view reaches dialog
+  sizes through `ApplicationController.rememberedState()`.
 
 ### Settings saves
 
@@ -497,8 +476,7 @@ Each capture takes a sequence number, and a writer skips a part a later capture
 has written. When the `qlogg.conf` or `qlogg_session.conf` write fails, the
 worker posts a retry: on the UI thread it marks failed settings changed again
 and arms the save timer at a delay that starts at 1 s and doubles per failed
-save up to 60 s (`SaveBackoff`); a timer already waiting covers it, and quit
-arms none. A save without a failed write ends the run. A write that returns
+save up to 60 s (`SaveBackoff`). Quit arms none. A write that returns
 `SaveResult.REFUSED` (a read-only settings directory, or content over the size
 cap) arms no retry.
 
@@ -508,8 +486,7 @@ cap) arms no retry.
 detaches its tabs, hides it, saves the session without it, closes its documents
 on a `qlogg-lifecycle-` worker and posts its disposal. The last open window
 quits instead. An open, paste, reload or session restore still running for the
-window stops before its next file; the worker closes a document it opened after
-the close began.
+window stops before its next file.
 
 `shutdown()` (File > Exit) runs `WindowSet.quit`. A second call does nothing.
 

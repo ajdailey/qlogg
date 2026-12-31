@@ -23,22 +23,19 @@ extension and rotation token removed; a token is `\d+([._-]\d+)*`.
 | Compressed | `app.log.2.gz`, `app.1.log.zip` | either form plus `.gz`, `.bz2`, `.xz`, `.zst`, `.zip` or `.Z` |
 
 `app.log.bak`, `app.logger`, `app2.log` and `app.log.1.tmp` are not members.
-Names compare without regard to case when `ignoreCase` is true, as
-`OsTraits.fileNamesIgnoreCase` answers on Windows and macOS. A token at the end
-is removed before one in front of the extension, so `my-app-1.0.log` opened
-alone has the base `my-app.log`.
+Names compare without regard to case when `ignoreCase` is true
+(`OsTraits.fileNamesIgnoreCase`). A token at the end is removed before one in
+front of the extension.
 
-Members are regular files that pass `SafePaths.logPath`; a file that vanishes
-during the listing is skipped. A link to another computer is left out
-([Member links](#member-links)). The base file need not exist: with only dated
-files, the newest is last.
+Members are regular files that pass `SafePaths.logPath`. A link to another
+computer is left out ([Member links](#member-links)). The base file need not
+exist: with only dated files, the newest is last.
 
 - Order: the base file last; the others by modification time, oldest first;
   equal times by token compared as numbers, higher first.
 - Encoding: the forced charset, or the detection of the newest member that has
-  bytes. The set's encoding has byte order mark length 0; each `Member` keeps
-  the set's charset with its own mark length. A member whose bytes are not
-  valid in the set's charset decodes to U+FFFD.
+  bytes. Each `Member` keeps the set's charset with its own byte order mark
+  length.
 
 | `LeftOut.Reason` | Files |
 |---|---|
@@ -79,15 +76,13 @@ of the set. One instance, made from the path the user opened, serves the set.
   just-renamed name the old creation time.
 - An empty region matches every file, so an empty member is `AMBIGUOUS`
   whenever another member exists.
-- `byContent()` drops the file key, so `find` compares digests: a copy of the
-  member matches, and the member itself only while it holds the indexed
-  bytes.
-- `FileCheck` records the digests after each indexing pass, so they extend
-  with the member; when a record keeps the previous digests is in
-  [Watching](documents.md#watching). Right after a rename, the digests of a
-  member whose files all start with the same line (a CSV header, a banner) can
-  cover that line alone and match the new file as well; `RollOver` settles
-  that case.
+- `byContent()` drops the file key, so `find` compares digests and a copy of
+  the member matches.
+- `FileCheck` records the digests after each indexing pass
+  ([Watching](documents.md#watching)), so they extend with the member. When all
+  files of a set start with the same line (a CSV header, a banner), the digests
+  of a short member can match the new file as well; `RollOver` settles that
+  case.
 
 ## RotatedBytes
 
@@ -119,10 +114,6 @@ change while it grows.
 - Lookups binary-search the members, then look up the member's snapshot and
   add the member's line and byte base. A sparse member's lookups read its
   file.
-- `lastLineComplete` is true when the last given member is complete and not
-  the last member, otherwise that member's value.
-- `maxLineBytes` is the largest member's; `generation` is the sum of the
-  members' generations.
 - `memberOf(line)` and `memberLine(line)` give a line's member and its line
   in that member.
 
@@ -136,8 +127,7 @@ need not exist.
 
 - Each member is a `SetMember`: a `FileByteSource`, or a `ReopeningByteSource`
   with `keepClosed`, under the member's current name, and its own
-  `GrowableLineIndex` with its own byte order mark. A member before the last
-  shows the size it had when it stopped being last.
+  `GrowableLineIndex` with its own byte order mark.
 - `SetBytes` is the one `ByteSource` the document hands out. It holds the
   members and the `RotatedBytes` over them and replaces both when members join;
   a join changes no byte the published index covers.
@@ -180,13 +170,10 @@ match several files.
   size, and the last holds at least its indexed bytes. Until a newer file has
   bytes, growth of the renamed last member is an append.
 - Last member short: the file at its name holds fewer than its indexed bytes
-  and another unmatched file holds them. This is a copy-truncate, or a rename
-  where the new file at the name matched the same digests.
+  and another unmatched file holds them, as after a copy-truncate.
 - Last member repeated: without file keys, the file at the last member's name
   holds exactly its indexed bytes and another unmatched file matches and holds
-  more, as after a rename where the new file repeats the indexed bytes. When
-  both hold only the indexed bytes, content cannot tell them apart and the
-  member stays at the file found.
+  more, as after a rename where the new file repeats the indexed bytes.
 - Copy in progress: an unmatched file listed before the last member whose
   bytes are the start of the last member's, while the last member has not
   truncated.

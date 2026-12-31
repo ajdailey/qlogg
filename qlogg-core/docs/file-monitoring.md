@@ -15,10 +15,8 @@ directory events off on macOS, where the JDK 21 `WatchService` is
 
 - The poll stays on with directory events, because a `WatchService` misses
   events on network mounts and polls on macOS.
-- One `WatchService` serves every directory. Its dispatcher thread ends when
-  no directory is registered or the workers close.
-- Registration runs on the watch's own thread; a directory that cannot be
-  registered is polled only.
+- One `WatchService` serves every directory. Registration runs on the watch's
+  own thread; a directory that cannot be registered is polled only.
 - `cancel` ends the watch within one check.
 - An exception from the listener goes to the thread's uncaught-exception
   handler, once per run of failing checks, and the watch continues.
@@ -65,24 +63,19 @@ The rows apply in order; the first match decides:
   not report the indexed file as appended.
 - `FileCheck` passes the tail digest only when it ends at the covered bytes;
   otherwise both tail rows are skipped. An indexing pass publishes its last
-  snapshot before it records the new tail.
-- A completed or canceled pass records the tail, so after Stop Loading, growth
-  whose last 4 KiB before the indexed end changed is `REPLACED`, not
-  `APPENDED`.
+  snapshot before it records the new tail, and a check in between would report
+  `MODIFIED`.
 - The growth row with the tail digest catches a copy-truncate rotation that
   regrows past the covered bytes between two checks: the file key stays the
   same, and the head digest of a file opened short covers only the bytes
-  recorded so far. It costs one 4 KiB read per growth check.
+  recorded so far.
 
 ### Platforms without a file key
 
 - Creation time decides only without a file key, because JDK 21 on Linux
   reports the modification time as the creation time.
-- On Windows a file recreated under the same name within 15 s can inherit the
-  old creation time (NTFS tunneling; assumed from the Windows documentation,
-  not measured), so the head digest decides there. A check that sees the new
-  file before its first write lands reports `TRUNCATED`, which reopens the
-  path as `REPLACED` does.
+- On Windows a file recreated under the same name can inherit the old creation
+  time (NTFS tunneling), so the head digest decides there.
 - The real path is resolved only without a file key, on the watch's thread; a
   path that does not resolve reads as `MISSING`. A retargeted link reads as
   `REPLACED` even when the new target has the old creation time and starts

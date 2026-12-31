@@ -63,12 +63,11 @@ The runtime is linked by the build JDK's `jlink` from the target JDK's jmods
 jlink on a POSIX host writes the `legal/<module>/` notices as links into
 `legal/java.base/`; the `runtime` macro replaces them with copies for every
 target before signing, because Ant's `zip` stores a link as a regular file and
-the macOS seal must match what unzips. The copies also keep the notices for an
-extractor that drops links.
-`jdk.charsets` carries the Encoding menu's CJK charsets, which `java.base`
-lacks on Windows and macOS. `java.management` lets `LauncherProbe` read the JVM
-options `qlogg.cmd` passes to the bundle's runtime. `jdeps` reports
-`java.desktop` too, used only by `SWT_AWT`, so it is left out. `--strip-debug` is not used: it runs the host
+the macOS seal must match what unzips. `jdk.charsets` carries the Encoding
+menu's CJK charsets, which `java.base` lacks on Windows and macOS.
+`java.management` lets `LauncherProbe` read the JVM options `qlogg.cmd` passes
+to the bundle's runtime. `jdeps` reports `java.desktop` too, used only by
+`SWT_AWT`, so it is left out. `--strip-debug` is not used: it runs the host
 `objcopy` on target binaries and fails across targets.
 
 The `runtime` macro deletes `bin/keytool` (`keytool.exe` on Windows), which
@@ -110,13 +109,13 @@ setup](docs/windows-setup.md).
 
 The package version is the project version with `-` replaced by `~`
 (`0.2.0-rc1` as `0.2.0~rc1`, release `1`), so a release candidate sorts before
-its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0` and
-`libc6 (>= 2.34)`, the `.rpm` on `gtk3` and `glibc >= 2.34`: the SWT 3.136
-natives need glibc 2.34. The desktop entry sets `StartupWMClass=QLogg`, the main window's
-`WM_CLASS` under GTK 3 (measured with `xprop`, and checked by CI), so the
-GNOME dock shows the QLogg icon. Its `MimeType` lists `text/plain` and
-`text/x-log` for Open With. The package scripts are empty: the icon cache and
-desktop database update through the distributions' file triggers.
+its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0` and `libc6 (>=
+2.34)`, the `.rpm` on `gtk3` and `glibc >= 2.34`: the SWT 3.136 natives need
+glibc 2.34. The desktop entry sets `StartupWMClass=QLogg`, the main window's
+`WM_CLASS` under GTK 3 (checked by CI), so the GNOME dock shows the QLogg icon.
+Its `MimeType` lists `text/plain` and `text/x-log` for Open With. The package
+scripts are empty: the icon cache and desktop database update through the
+distributions' file triggers.
 
 ### macOS disk images
 
@@ -142,13 +141,10 @@ Finder opens it with its default window.
 The unit tests are in `src/test/java/io/github/ajdailey/qlogg/dist/dmg/`;
 `build-helper` adds `src/build/java` to the test sources, and the module's
 `verify` runs them on every host, untagged, so the headless gate half takes
-them. `HfsPlusVolumeTest` checks the volume header fields, the allocation
-bitmap, the catalog's key order, thread records, node and index record layout,
-file and link records and the volume icon flags; `UdifTest` the `koly` fields
-and checksums and the chunk table, with a zlib and a raw chunk inflated or
-compared against the device; `DmgImageTest` that the same tree, listed in any
-order, gives the same bytes. `HfsReader` is their parser. On macOS CI,
-`check-dmg.sh` checks the mounted image ([CI bundle check](TESTING.md#ci-bundle-check)).
+them. `HfsPlusVolumeTest` checks the HFS+ structures, `UdifTest` the disk
+image's fields, checksums and chunks, and `DmgImageTest` that the same tree,
+listed in any order, gives the same bytes. On macOS CI, `check-dmg.sh` checks
+the mounted image ([CI bundle check](TESTING.md#ci-bundle-check)).
 
 ## Reproducible output
 
@@ -181,12 +177,9 @@ release date):
   PE checksum. The objects carry no source path, so the build directory does
   not change the bytes.
 
-The jlink runtimes and the ad-hoc rcodesign signature hold no build time.
-jlink runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8 locale,
-or with another CDS archive in the build JDK, it writes a different
-`lib/modules`. The CDS archive decides whether the classes jlink generates
-carry a `SourceFile` attribute, and the Temurin container image's
-`classes.jsa` differs from the release archive's.
+The jlink runtimes and the ad-hoc rcodesign signature hold no build time. jlink
+runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8 locale, or
+with another CDS archive in the build JDK, it writes a different `lib/modules`.
 `.github/scripts/check-reproducible.sh` builds twice, the second time under
 another time zone, umask and locale, and compares the SHA-256 of every file in
 `dist/` (archives, disk images, installers and packages), both `qlogg.exe`
@@ -241,7 +234,7 @@ drops out of the report without an error. Running the profile is in
 | `bin/qlogg` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1`, plus `-XstartOnFirstThread` on Darwin, elsewhere the [JVM options file](docs/launchers.md#jvm-options-file). Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` exports `SWT_GTK4=1` and is dropped; after `--` it is a file name. In explicit and portable mode (`--settings` before `--`, the portable markers, as `SettingsLocation` reads them) exports `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` as `<settings>/cache/shaders` unless already set, and creates that folder owner-only in an existing settings directory the user owns. Off Darwin, below glibc 2.34 (`getconf GNU_LIBC_VERSION`; no `getconf` or other output skips the check) prints the message, starts the first of `zenity`, `kdialog` and `xmessage` installed in the background when `DISPLAY` or `WAYLAND_DISPLAY` is set, and exits 5, as `LinuxSystemRequirements` in the bootstrap does. Runs only `uname`, `readlink`, `mkdir`, `getconf` and those dialog tools besides Java |
 | `qlogg.exe` (C, GUI subsystem) | Runs Java in its own process through `jvm.dll` ([qlogg.exe](docs/launchers.md#qloggexe)) |
 | `qlogg.cmd` (cmd.exe) | Runs `lib\qlogg.jar` with `javaw.exe` ([qlogg.cmd](docs/launchers.md#qloggcmd)) |
-| `register-associations.cmd` (cmd.exe) | `HKCU` only: the `QLogg.File` ProgID in the `OpenWithProgids` of `.log` and `.txt`, `Applications\qlogg.exe` and the `QLogg.Open` verb, all for the `qlogg.exe` beside it; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them (`reg` has no `/ifempty`). The path expands after cmd splits the line, so a folder name holding `&`, `(` or `^` stays literal |
+| `register-associations.cmd` (cmd.exe) | `HKCU` only: the `QLogg.File` ProgID in the `OpenWithProgids` of `.log` and `.txt`, `Applications\qlogg.exe` and the `QLogg.Open` verb, all for the `qlogg.exe` beside it; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them. The path expands after cmd splits the line, so a folder name holding `&`, `(` or `^` stays literal |
 | `QLogg.app/Contents/MacOS/QLogg` | The `jpackageapplauncher` binary from the target JDK's `jdk.jpackage` module. It reads `Contents/app/QLogg.cfg` and starts `Contents/runtime` with `-XstartOnFirstThread`, `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`, `-Xms64m` and `-XX:GCTimeRatio=1`; the layout copies jpackage's |
 | `QLogg.app/Contents/Resources/bin/qlogg` (POSIX sh, from `src/macos/qlogg`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QLogg` by its path in the bundle with the arguments unchanged, so a process started through a link (the Homebrew cask's `qlogg`) has the bundle's identity and preferences domain; a launcher started through a symlink has neither. Same bytes in both macOS bundles |
 

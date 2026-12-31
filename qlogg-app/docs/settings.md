@@ -34,14 +34,11 @@ without `qlogg.home` (tests, an IDE) uses the settings directory.
 | Per-user | As given |
 
 `read` resolves a value without a root against the base's real path, never the
-working directory. It normalizes an absolute value (`C:/logs/a.log` reads as
-`C:\logs\a.log` on Windows) and keeps a value with a root but no drive
-(`\mock`) as stored.
+working directory.
 
 Real paths make a path reached through a link into the installation relative
-and keep `..` from leaving the base; a missing file compares through its
-nearest existing parent. The keys are `recent.N`, `closed.N`, `favorite.N`,
-`open.directory` and `folderSearch.folder` in `qlogg.conf`,
+and keep `..` from leaving the base. The keys are `recent.N`, `closed.N`,
+`favorite.N`, `open.directory` and `folderSearch.folder` in `qlogg.conf`,
 `window.W.tab.N.path` in `qlogg_session.conf` and `pos.N.path` in
 `positions.conf`. `Preferences`, `Session` and `PositionStore` hold resolved
 absolute paths, so a relative and an absolute entry for one file match.
@@ -50,9 +47,8 @@ In explicit and portable mode, a load that finds a path key written differently
 from what `InstallPaths.write` gives (an absolute path under the base) marks
 the store changed. `ConfigStore.pathsStale` makes `WindowSet` save
 `qlogg.conf`, and that save rewrites the stale keys; `PositionStore` marks
-itself changed, so its first save rewrites the file. The session needs no mark:
-every save writes it whole. Per-user mode and a read-only directory rewrite
-nothing.
+itself changed, so its first save rewrites the file. Per-user mode and a
+read-only directory rewrite nothing.
 
 ## Settings file
 
@@ -63,21 +59,48 @@ the UI thread; the launcher loads before the Display exists.
 | Case | Result |
 |---|---|
 | File missing, or empty | Defaults, no warning |
-| No `version` key | Read as version 1 |
-| Unreadable, not a regular file (a FIFO is refused without blocking), over 1 MiB, unparsable, or another `version` | Malformed: defaults, one WARN; the first save copies the file to `qlogg.conf.invalid`, read through `SettingsLinks.open`, then replaces it. A file that copy refuses (a FIFO, a device) fails the save and stays |
+| Unreadable, not a regular file (a FIFO is refused without blocking), over 1 MiB, unparsable, or another `version` | Malformed: defaults, one WARN; the first save copies the file to `qlogg.conf.invalid`, read through `SettingsLinks.open`, then replaces it |
 | Encoding | Read through `PropertiesFiles`: a leading UTF-8 BOM dropped, UTF-8 unless a sequence is malformed, then ISO-8859-1 |
 | A value that does not parse (`ui.theme=purple`) | That setting's default, one WARN; the file is not malformed |
 | Directory read-only at load or at a failed save | Saving disabled, one WARN |
 | A save whose content is over 1 MiB | Refused: `write` returns `REFUSED`, one WARN; the file stays |
 | A save fails in a writable directory | `write` returns `FAILED`; one WARN per run of failures, then DEBUG. `WindowSet` retries `qlogg.conf` and `qlogg_session.conf` ([settings saves](windows-and-tabs.md#settings-saves)) |
-| `qlogg.conf` is a symbolic link | `SettingsLinks.resolve` follows it when the user owns each link and no other account owns or can write the folder holding each link or the final file (`FolderTrust`); the file it names is then read (`SettingsLinks.open`, which refuses a link swapped in at the resolved path) and replaced (`AtomicFiles.writeReplacingLink`), and the link stays. Otherwise the read is malformed and the save returns `FAILED`, with nothing written. A secret (`instance.endpoint`) replaces the link instead |
-| Settings folder another account owns or can write | Per-user: exit 1 with `qlogg: <reason>` (launcher `SettingsFolderCheck`), and the reason in a message box when not started from a terminal, unless `CI` is set (`LaunchTerminal`). Portable and `--settings`: one WARN, then `SafePaths.acceptUntrusted` exempts that folder and every folder under it, which inherit its access (a Windows ACL in particular). Outside that tree, every subfolder QLogg writes into (`cache/`, `logs/`) is checked as `settingsDirectory` creates or opens it. `SettingsLinks` does not consult the exemption, so a link in the tree is still refused |
-| A folder or link above the settings folder another account can rename or replace | Every mode, per-user included: one WARN naming the first refused parent from the root, then `SafePaths.acceptUntrusted` as above; a missing per-user folder is created (launcher `SettingsFolderCheck`, [parent folders](../../qlogg-core/docs/files-and-text.md#settings-parent-folders)). A folder group-writable by a group named like the user passes, here and in the folder check |
-| User name or, on Windows, `USERPROFILE` does not resolve | One WARN at launch (`FolderTrust.userLookupFailure`); the checks then skip the owner and keep the write check |
+| `qlogg.conf` is a symbolic link, or another account can change the settings folder | [Links and folder access](#links-and-folder-access) |
 | `PER_USER` directory missing at save | Created owner-only through `SafePaths.settingsDirectory` |
 
-A failed save in a writable directory is typically Windows refusing a move over
-a file open in another process; the next save can succeed.
+### Links and folder access
+
+When `qlogg.conf` is a symbolic link:
+
+- `SettingsLinks.resolve` follows it when the user owns each link and no other
+  account owns or can write the folder holding each link or the final file
+  (`FolderTrust`). The file it names is then read (`SettingsLinks.open`, which
+  refuses a link swapped in at the resolved path) and replaced
+  (`AtomicFiles.writeReplacingLink`), and the link stays.
+- Otherwise the read is malformed and the save returns `FAILED`, with nothing
+  written.
+- A secret (`instance.endpoint`) replaces the link instead.
+
+The launcher's `SettingsFolderCheck` checks the folder:
+
+| Another account | Mode | Result |
+|---|---|---|
+| Owns or can write the settings folder | Per-user | Exit 1 with `qlogg: <reason>`, and the reason in a message box when not started from a terminal, unless `CI` is set (`LaunchTerminal`) |
+| Owns or can write the settings folder | Portable, `--settings` | One WARN, then `SafePaths.acceptUntrusted` |
+| Can rename or replace a folder or link above it | Every mode, per-user included | One WARN naming the first refused parent from the root, then `SafePaths.acceptUntrusted`; a missing per-user folder is created ([parent folders](../../qlogg-core/docs/files-and-text.md#settings-parent-folders)) |
+
+- `acceptUntrusted` exempts that folder and every folder under it, which
+  inherit its access (a Windows ACL in particular). Outside that tree, every
+  subfolder QLogg writes into (`cache/`, `logs/`) is checked as
+  `settingsDirectory` creates or opens it.
+- `SettingsLinks` does not consult the exemption, so a link in the tree is
+  still refused.
+- A folder group-writable by a group named like the user passes both checks.
+- When the user name or, on Windows, `USERPROFILE` does not resolve, one WARN
+  shows at launch (`FolderTrust.userLookupFailure`); the checks then skip the
+  owner and keep the write check.
+
+### Saving and lists
 
 `save(before, after)` re-reads the file and writes only the keys that differ
 between the two settings; a key whose value goes is removed. Another process's
@@ -125,10 +148,9 @@ same header names share widths ([layout](column-view.md#layout)).
   recently shown, and a tab that shows a format moves its names first.
 - `.width` is 3 to 4096 grid columns, the gap included; absent, the column fits
   the first rows read. `.hidden` is `true` or `false`; absent, the format's
-  default. A name with neither is not written.
-- A load reads names from `n = 0` to the first missing one and skips a name
-  over 256 chars or seen before; an invalid width, `.hidden` or `.frozen`
-  reads as absent with one WARN naming the key.
+  default.
+- An invalid width, `.hidden` or `.frozen` reads as absent with one WARN naming
+  the key.
 
 `FoldRulesText.parse` checks the Preferences Folding tab's text. Blank lines are
 dropped and other lines kept as typed. Every pattern must compile; at most 64
@@ -227,7 +249,7 @@ At most 64 files are read, in name order. Values are never logged.
 through `SettingsFile`, which applies the settings-file cases above to their
 own file: `<name>.invalid`, atomic owner-only writes, read-only directory. A
 save whose content is over the file's limit is refused with one WARN and the
-last saved file stays, so a load never finds a file over its cap.
+last saved file stays.
 
 | Store | File | Limits |
 |---|---|---|
@@ -252,7 +274,7 @@ block.
 |---|---|
 | `window.W.active` | The shown tab |
 | `window.W.onTop` | View > Always on Top, when on |
-| `window.W.x`, `.y`, `.width`, `.height` | Normal position and client size, each when known, kept from before View > Full Screen; malformed reads as unknown |
+| `window.W.x`, `.y`, `.width`, `.height` | Normal position and client size, each when known, kept from before View > Full Screen |
 | `window.W.maximized` | When on, or on before full screen |
 | `window.W.tab.N.path` | The file ([saved paths](#saved-paths)) |
 | `window.W.tab.N.name`, `.follow` | Tab name and follow state |
@@ -274,23 +296,21 @@ because a rotation between sessions renames every member. `.rmarks.K` holds the
 digest, a space and the member's ranges in member lines; `.rcomment.K` the
 digest, the member line and the text. A restore counts the members' lines
 before indexing and adds each key's marks at its member's first line; a key no
-member has is dropped, and one notice counts its marks. Both caps count these
-entries. `PositionStore` keeps no position for a set, whose line numbers move
-at every roll-over; the forced charset and timestamp format stay in the base
-file's entry.
+member has is dropped, and one notice counts its marks. `PositionStore` keeps
+no position for a set, whose line numbers move at every roll-over; the forced
+charset and timestamp format stay in the base file's entry.
 
 A filter tab's entry has its root's `.path`, its `.name` and `.follow`, no
 marks, and its definition under `.derived.`: `parent` (`W.N` of the parent's
 entry), `text`, the toggles under the `searchOption.*` names, `scope` (first
 and end root line, when the search had one) and `column`, the search bar column
-it ran with (when set). A malformed `parent` or `scope`, or an empty `text`,
-leaves the entry a tab of the root's file
-([filter tab sessions](filter-tabs.md#filter-tab-sessions)).
+it ran with (when set). Restore is in [Filter tab
+sessions](filter-tabs.md#filter-tab-sessions).
 
-`ErrorExitMarker` is the file `qlogg_error.flag` in the same directory,
-written through `AtomicFiles` on the UI thread when `UiFailures` quits, holding
-the name of the crash file it wrote in `logs/` (`crashFile`), or empty when that
+`ErrorExitMarker` is the file `qlogg_error.flag` in the same directory, written
+through `AtomicFiles` on the UI thread when `UiFailures` quits, holding the
+name of the crash file it wrote in `logs/` (`crashFile`), or empty when that
 write failed, and rewritten as the line `noticeShown` once a launch shows the
-notice. Other content reads as not shown; the launcher takes it as a crash file
-only when it has a crash file's name. `SettingsFile` does not handle it, so it is written
-even after a session or position store disabled saving.
+notice. The launcher takes the content as a crash file only when it has a crash
+file's name. `SettingsFile` does not handle it, so it is written even after a
+session or position store disabled saving.

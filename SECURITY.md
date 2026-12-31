@@ -2,7 +2,10 @@
 
 ## Report a vulnerability
 
-Report a security problem privately, not in a public issue:
+Report a security problem privately, not in a public issue.
+
+Leave log contents and the names of your own hosts out of the report. Where a
+log file shows the problem, attach a copy with mock text in place of your own.
 
 1. Open the [Security tab](https://github.com/ajdailey/qlogg/security) of the
    repository.
@@ -11,9 +14,6 @@ Report a security problem privately, not in a public issue:
    show it. **Help > About QLogg** (macOS: **QLogg > About QLogg**), then
    **Copy Details**, copies the version, the Java runtime and the settings
    folder.
-
-Leave log contents and the names of your own hosts out of the report. Where a
-log file shows the problem, attach a copy with mock text in place of your own.
 
 Only the maintainer and the people added to the report can read it. The report
 is published as an advisory after a fix is available.

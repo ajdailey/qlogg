@@ -14,7 +14,7 @@ and type-checked, not contained to a directory.
 |---|---|
 | `logPath`, `logFile` | A log file; rules below |
 | `logDirectory` | A folder to search: the form checks, made absolute and normalized, must be an existing directory, resolved to its real path |
-| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory, then refused when another account owns or can write it (`FolderTrust.refusal`: POSIX owner not the user, an other write bit, or a group write bit unless the group is named `user.name`; Windows owner or a write-right allow entry outside the user and `AclTrust.profileAccounts`, on a default profile `SYSTEM` and `Administrators`), then refused with `ParentFolderException` when another account can rename or replace a folder or link above it ([parent folders](#settings-parent-folders)); skipped under a folder named to `acceptUntrusted` (the launcher's portable or `--settings` folder, or a folder with a refused parent) |
+| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory that `FolderTrust.refusal` accepts under parents that `FolderTrust.ancestorRefusal` accepts (`ParentFolderException` otherwise), or one named to `acceptUntrusted` or under it ([parent folders](#settings-parent-folders)) |
 | `parentRefusal` | The parent check alone, for a settings folder that need not exist yet |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
 
@@ -50,40 +50,46 @@ Windows a read of a UNC path sends the user's credentials to its host.
 
 `HeldLock.of` names a lock file the process holds (the instance or session
 lock), compared by real path and file key, so a hard link matches;
-`HeldLock.both` joins two. A replace of the name leaves the lock on the old
-file. It
-reaches `logPath` through `DocumentServices.heldLock`, null when the process
-holds no lock.
+`HeldLock.both` joins two. The file is refused because a replace of its name
+leaves the lock on the old file. The lock reaches `logPath` through
+`DocumentServices.heldLock`, null when the process holds no lock.
 
 `FileByteSource.open` validates through `logPath` on every open and opens the
 real path, and `ReopeningByteSource` validates with the same `HeldLock` on
 every read; `path()` is the path as given and `realPath()` the file opened.
 
 `PathCase` holds the platform's file name case rule. Where names ignore case,
-`onDisk` replaces each name of a path with its directory entry's spelling, an
-exact match first; a name with no entry keeps its spelling, and symbolic links
-stay as given. It lists each directory of the path, so it runs on a worker.
-`same` compares two path texts apart from case there. Elsewhere both are exact.
+`onDisk` replaces each name of a path with its directory entry's spelling and
+keeps symbolic links as given. It lists each directory of the path, so it runs
+on a worker. `same` compares two path texts apart from case there. Elsewhere
+both are exact.
 
 ### Settings parent folders
 
-`FolderTrust.ancestorRefusal` walks a settings folder's parents on the path as
-given and on its real path: one name at a time from the root, reading
-each entry's own attributes (`NOFOLLOW_LINKS`) and following each link (40 at
-most), each folder checked as the parent of the next entry and each link by
-its owner. It returns
+Another account that can write the settings folder can plant a symbolic link
+there, and one that can rename an entry in a folder above it can swap the whole
+folder for its own. `FolderTrust.refusal` checks the folder itself;
+`acceptUntrusted` makes `settingsDirectory` skip both checks for a folder and
+the folders under it (the launcher names the portable or `--settings` folder, or
+a folder with a refused parent); `SettingsLinks` still checks each link there.
+
+`FolderTrust.ancestorRefusal` walks the parents on the path as given and on its
+real path: one name at a time from the root, reading each entry's own
+attributes (`NOFOLLOW_LINKS`) and following each link (40 at most), each folder
+checked as the parent of the next entry and each link by its owner. It returns
 the first refusal from the root. `SafePaths` does not walk a path again once
 its parents passed. Link targets in `SettingsLinks.resolve` get no parent walk.
 
-| System | Parent folder accepted | Link accepted |
-|---|---|---|
-| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name` or uid 0, with no group or other write; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 | Owner is `user.name` or uid 0 |
-| Windows (`WindowsFolderTrust`) | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name the user, an `AclTrust.profileAccounts` account or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders. Not yet run on a Windows host | Owner as for a parent folder |
+| System | Settings folder accepted | Parent folder accepted | Link accepted |
+|---|---|---|---|
+| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no other write; no group write unless the group is named `user.name` | Owner is `user.name` or uid 0, with no group or other write; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 | Owner is `user.name`; above the settings folder, also uid 0 |
+| Windows (`WindowsFolderTrust`) | Owner and each write-right allow entry name the user or an `AclTrust.profileAccounts` account (`SYSTEM` and `Administrators` on a default profile); a file store without ACLs is accepted | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name those accounts or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders | Owner as for the settings folder; above it, also `TrustedInstaller` |
 
 A group named like the user is the per-user private group that Ubuntu and
 other Linux systems create under a default umask of 002. `PosixFolderTrust`
 trusts it by name, in `refusal` and in the walk, and does not check its
-members; when `user.name` does not resolve, no group is trusted.
+members; when `user.name` does not resolve, no group is trusted and the owner is
+not checked.
 
 ## Process lock
 
@@ -126,16 +132,15 @@ A read after `close` throws `ClosedChannelException` on every `ByteSource`.
   can rename, truncate or delete it while it is open.
 - `BlockCache.fromBudget` creates the process's cache: 64 KiB blocks, the
   smaller of the `BLOCK_CACHE` share and 64 MiB, charged for the life of the
-  process. A miss loads into an evicted block's array, so a full cache
-  allocates nothing. Bytes are copied out under the lock, which is never held
-  during I/O. A block read short at end of file is read again when a request
-  reaches past it. A document's close calls `invalidate(source)`.
-- `ReadBuffers` charges its first two buffers to `IO_BUFFERS` without the
-  limit check; past the share, `tryAcquire` returns null and `acquire` waits.
-  `trim` drops free buffers past the first two and releases their
-  reservation. An `Indexer` trims when an operation ends (unless created to
-  keep its pool); `SearchEngine` trims when a search ends with the share
-  short of a full pool, and before it refuses a long line's buffer.
+  process. Bytes are copied out under the lock, because a miss reuses an
+  evicted block's array; the lock is never held during I/O. A document's close
+  calls `invalidate(source)`.
+- `ReadBuffers` charges its first two buffers to `IO_BUFFERS` without the limit
+  check; past the share, `tryAcquire` returns null and `acquire` waits. `trim`
+  drops free buffers past the first two and releases their reservation. An
+  `Indexer` trims when an operation ends (unless created to keep its pool);
+  when `SearchEngine` trims is in [Buffers and long
+  lines](search.md#buffers-and-long-lines).
 
 Nothing is memory mapped: Java 21 releases a mapping only through garbage
 collection, and on Windows a live mapping blocks the writer's truncation.
@@ -159,15 +164,13 @@ Any other `IOException` throws at once. `AtomicFiles.deleteIfExists` retries a
 delete the same way.
 
 - `writeReplacingLink(Path, InputStream)` streams the content through a 64 KiB buffer.
-- `writeOwnerOnly`, for a secret, where there are ACLs but no POSIX
-  permissions (Windows), creates the temporary file in a new `.qlogg-`
-  directory beside the target whose ACL is first set to one inheritable entry
-  for the current user. The file has that entry from creation, so no other
-  account opens it before the content is written. Its ACL is then set to the
-  entry explicitly and its owner to the user, which an elevated process does
-  not get by default; the move keeps both, and the directory is deleted. The
-  user's name is qualified with `USERDOMAIN` first (`Accounts.user`); the
-  owner is the fallback when no name resolves.
+- `writeOwnerOnly`, for a secret, where there are ACLs but no POSIX permissions
+  (Windows), creates the temporary file in a new `.qlogg-` directory beside the
+  target whose ACL is first set to one inheritable entry for the current user.
+  The file has that entry from creation, so no other account opens it before
+  the content is written. Its ACL is then set to the entry explicitly and its
+  owner to the user (`Accounts.user`), which an elevated process does not get
+  by default; the move keeps both, and the directory is deleted.
 
 `writeReplacingLink` and `writeOwnerOnly` are for QLogg's own files. `writeUserFile` writes
 a file the user names (Save Selection, Save Filtered Results, filter and
@@ -182,8 +185,7 @@ highlighter exports) and keeps its group and mode:
 
 `PropertiesFiles.read` reads every properties file QLogg loads, its own and
 imported ones: at most a given size, one leading UTF-8 BOM dropped, then UTF-8,
-or ISO-8859-1 when the bytes hold a malformed UTF-8 sequence. QLogg writes
-ASCII with Unicode escapes, which reads the same either way.
+or ISO-8859-1 when the bytes hold a malformed UTF-8 sequence.
 
 ## Encoding detection
 
@@ -192,23 +194,21 @@ that matches:
 
 | Rule | Result |
 |---|---|
-| BOM `EF BB BF`, `FF FE 00 00`, `00 00 FE FF`, `FF FE`, `FE FF`, checked in that order | UTF-8, UTF-32LE, UTF-32BE, UTF-16LE, UTF-16BE; the first line starts after the BOM. A UTF-16LE file whose first char is U+0000 reads as UTF-32LE |
+| BOM `EF BB BF`, `FF FE 00 00`, `00 00 FE FF`, `FF FE`, `FE FF`, checked in that order | UTF-8, UTF-32LE, UTF-32BE, UTF-16LE, UTF-16BE; the first line starts after the BOM. |
 | At least 30% zero bytes at odd offsets and under 5% at even ones (or the reverse) | UTF-16LE (or UTF-16BE) |
 | Valid UTF-8; a sequence cut off by the end of the sample counts as valid | UTF-8 |
 | None | The fallback charset the caller passes |
 
 `EncodingDetector.forced` applies a charset the user chose and skips that
-charset's own BOM. A BOM-sensing `UTF-16` or `UTF-32` follows the BOM's byte
-order; for a forced UTF-16 charset only the 2-byte BOMs count.
+charset's own BOM.
 
 `TextEncoding` derives the LF unit width (1, 2 for UTF-16, 4 for UTF-32) from
 the charset and reads `UTF-16` and `UTF-32` as big-endian. It replaces any
 charset named `windows-1252` with `Windows1252`, as `Charsets.forName` and
 `Charsets.available`, the only charset lookups, do for that name and each of
-its aliases. `Windows1252` decodes the five bytes the JDK leaves undefined
-(0x81, 0x8D, 0x8F, 0x90, 0x9D) as the C1 code point of the same value, as the
-WHATWG Encoding Standard does, and encodes them back, so every byte decodes to
-one char and search patterns encode to the file's bytes.
+its aliases. `Windows1252` decodes the five bytes the JDK leaves undefined as
+the C1 code point of the same value and encodes them back, so every byte
+decodes to one char and search patterns encode to the file's bytes.
 
 ## Line decoding
 
@@ -235,10 +235,9 @@ backtracking pattern ends at the bound instead of stalling the reading thread.
 
 - `find(matcher, line)` runs `find` at the line limit and returns false when
   the limit is reached or the regex stack overflows; an overload returns a
-  given `unfinished` value instead. `FoldRules`, `FoldClassifier`, `Triggers`,
-  `UserParser` and the app's `HighlightSelector` use it.
+  given `unfinished` value instead.
 - `Highlighter` and `LogTokens` call `reset` with a per-line budget shared by
-  their rules; `CommentTemplate` calls it to report a failure message.
+  their rules.
 
 ## Path at the caret
 
@@ -251,8 +250,6 @@ optional line and column, and marks a URL; nothing is read from disk.
   whitespace, quotes and `< > | ( ) [ ] { } , ; = * ?`; trailing `.` and `:`
   are dropped. A Java frame `(Foo.java:42)` gives `Foo.java`, a file name the
   caller resolves beside the log.
-- A trailing `:line` or `:line:column`, from 1, is split off. A single letter
-  and a colon is a drive, so `C:\a.txt` keeps its drive; a number past `int`
-  stays in the path.
-- A run starting with a scheme of two or more chars and `://`, or with
-  `mailto:`, `data:`, `javascript:`, `tel:` or `urn:`, is a URL.
+- A trailing `:line` or `:line:column`, from 1, is split off; a drive letter's
+  colon is not.
+- A run starting with a URL scheme, such as `https://` or `mailto:`, is a URL.

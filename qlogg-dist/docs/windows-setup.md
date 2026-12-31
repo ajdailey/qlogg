@@ -19,9 +19,8 @@ Setup and its uninstaller run unelevated (`RequestExecutionLevel user`,
 manifest `asInvoker`); per-user and portable installs never raise UAC.
 
 - Elevation: when setup is not elevated, Next on the type page with All users
-  selected starts setup again through `ExecShell` with the `runas` verb,
-  which raises UAC, and exits. `ExecShell` is stock NSIS, so setup needs no
-  UAC plugin.
+  selected starts setup again through `ExecShell` with the `runas` verb, which
+  raises UAC, and exits.
   - The new instance gets `/MACHINE /ELEVATED`, plus `/DESKTOP`,
     `/NOEXPLORERMENU` and `/D=<folder>` when given or chosen. `/ELEVATED`
     skips the welcome, license and type pages: setup opens on the components
@@ -43,9 +42,8 @@ manifest `asInvoker`); per-user and portable installs never raise UAC.
 | Current user (`/USER`) | `$LOCALAPPDATA\Programs\QLogg` | The same under `HKCU` and the user's Start menu, except the Installed apps entry: `...\Uninstall\QLogg.User`, DisplayName "QLogg (current user)" (the `UserEntryName` string) |
 | Portable (`/PORTABLE`) | `$DOCUMENTS\QLogg` by default | `portable.txt`, the archives' marker, unless one exists; nothing else |
 
-- The license page shows `LICENSE` (Apache-2.0) with a Next button and asks
-  for no acceptance; the line above the text reads "Press Page Down to see
-  the rest of the license."
+- The license page shows `LICENSE` (Apache-2.0) with a Next button and asks for
+  no acceptance.
 - Finish page:
   - Run QLogg, checked, executes `explorer.exe <folder>\qlogg.exe`. Explorer
     hands the file to the running shell, which starts it with the signed-in
@@ -179,12 +177,12 @@ an install it replaces, and the uninstaller its own folder:
 
 - The file properties carry the version, `QLogg` as company and the
   copyright. The installer and uninstaller use `qlogg.ico`.
-- Setup is DPI-aware (`ManifestDPIAware`), so the image controls grow with
-  the display scale, and MUI stretches its 100% bitmap to fit, which blurs
-  it. `SetWelcomeArt` and `SetHeaderArt` (`SCALED_ART`) replace it with the
-  scale whose bitmap width is nearest the control's client width, a tie
-  taking the larger, extracted to `$PLUGINSDIR` and loaded at its own size.
-  They run from the welcome and finish show functions and from
-  `HeaderArtGuiInit` (setup's and the uninstaller's GUI init).
+- Setup is DPI-aware (`ManifestDPIAware`), so the image controls grow with the
+  display scale, and MUI stretches its 100% bitmap to fit, which blurs it.
+  `SetWelcomeArt` and `SetHeaderArt` (`SCALED_ART`) replace it with the scale
+  whose bitmap width is nearest the control's client width, extracted to
+  `$PLUGINSDIR` and loaded at its own size. They run from the welcome and
+  finish show functions and from `HeaderArtGuiInit` (setup's and the
+  uninstaller's GUI init).
 - `SS_CENTERIMAGE` and the bitmap's background color on the control center a
   smaller or clip a larger bitmap without resizing the control.

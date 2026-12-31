@@ -11,12 +11,10 @@ Each main window is one `MainWindow`; the launcher creates more for New Window
 and a restored session.
 
 - `place` applies `WindowGeometry.place` over every monitor's bounds and work
-  area, with the trim the platform's `WindowPlacement` supplies: the
-  `computeTrim` trim, and on win32 a second pass with the trim measured from
-  the sized shell, then a fit into the monitor's work area, so a window with no
-  saved position or a maximized start's restore bounds stays above the taskbar.
-  Under the GDK backend `wayland` (`org.eclipse.swt.internal.gdk.backend`, a
-  system property that fails safe when absent) it sets no position.
+  area, with the trim the platform's `WindowPlacement` supplies. On win32 it
+  places again with the trim measured from the sized shell, then fits the window
+  into the monitor's work area. Under the GDK backend `wayland` it sets no
+  position.
 - `open` reads `getMaximized` and `getSize`, shows the shell, maximized when
   `setMaximized(true)` came last, and passes both to
   `WindowPlacement.afterOpen`. Callers must place the shell before
@@ -25,20 +23,16 @@ and a restored session.
   - GTK 4, and GTK 3 under an X11 GNOME Shell, drop a maximize requested
     before the shell maps, so `Gtk4WindowPlacement` and `GtkWindowPlacement`
     maximize the shell again.
-  - GTK 3 under Wayland unmaximizes a shell maximized before it mapped 52 px
-    larger each way (the client-side shadow under Yaru), so
-    `GtkWindowPlacement` sets the size read before `open` at the first
-    unmaximize (`UnmaximizedSize`). Without it each session grows the saved
+  - GTK 3 under Wayland unmaximizes a shell maximized before it mapped at a
+    larger size, so `GtkWindowPlacement` sets the size read before `open` at the
+    first unmaximize (`UnmaximizedSize`). Without it each session grows the saved
     window.
   - win32 and cocoa do nothing.
 - `windowBounds` and `windowMaximized` report the normal bounds from the last
   unmaximized move or resize, and the maximized state; both keep the state
-  before [Full Screen](#full-screen). On GTK 4, SWT 3.136 reads the surface
-  state with GTK 3's bit values: a maximized shell reads `getMinimized()` true,
-  fires `SWT.Iconify` and reads `getMaximized()` false. Tracking skips it as
-  minimized, so the normal bounds stay right, but `windowMaximized` reports
-  false and the next session opens unmaximized (SWT issue
-  eclipse-platform/eclipse.platform.swt#4001).
+  before [Full Screen](#full-screen). On GTK 4 SWT misreads the surface state, so
+  `windowMaximized` reports false for a maximized shell and the next session
+  opens unmaximized (SWT issue eclipse-platform/eclipse.platform.swt#4001).
 - `SWT.Activate` reports the window to `ApplicationController.windowActivated`.
   `toFront` unminimizes the shell and raises it through `WindowRaise`
   ([Raise](#raise)).
@@ -59,19 +53,19 @@ chooser shows in any window (`MainWindowSlot.toFront`, through
 [`ModalShells.whenClear`](dialogs.md#modal-shells)), then calls
 `WindowRaise.PLATFORM.raise`, which `PlatformTraits.windowRaise` chooses on
 first use. `NativeRaise` calls `Shell.forceActive`. On GTK 3 under X11 SWT's
-`forceActive` sends `gdk_window_focus` with the time of QLogg's own last input,
-and a window manager with focus-stealing prevention (Marco, Metacity) refuses a
-request older than the user's last input elsewhere: a launch from a terminal
-handed its files over and left the window behind the terminal. `GtkX11Raise`
-focuses with a current X server time instead, read from the `PropertyNotify` of
-a title rewrite: `Shell.setText` with a space added and then with the title,
-since GTK 3.24.50 and later skip an unchanged title, under `XSynchronize`, taken
-with `XCheckIfEvent`. A member that does not resolve or a call that fails
-logs one WARN, and later raises use `forceActive`. `GtkX11RaiseTest` fails when
-an SWT upgrade removes a reflected member.
+`forceActive` sends the time of QLogg's own last input, and a window manager
+with focus-stealing prevention refuses a request older than the user's last
+input elsewhere, so a launch from a terminal would leave the window behind it.
+
+`GtkX11Raise` focuses with a current X server time instead, read from the
+`PropertyNotify` events of a title rewrite. The rewrite sets the title with a
+space added and then the title, since GTK skips an unchanged title. A member
+that does not resolve or a call that fails logs one WARN, and later raises use
+`forceActive`. `GtkX11RaiseTest` fails when an SWT upgrade removes a reflected
+member.
 
 After the raise, `toFront` calls `ViewFocus.raised`, so the raised window's
-view takes the focus at once without waiting for its `SWT.Activate`, which a
+view takes the focus without waiting for its `SWT.Activate`, which a
 window manager may send late or not at all ([Focus regions](#focus-regions)).
 
 ## Top row
@@ -83,13 +77,11 @@ caret time, each after a separator.
 - Tool items carry `ToolIcons` images and a tooltip naming the command and its
   keys. Follow is a check item set from the shown document's follow state.
   Reload and Follow are disabled without a file, Stop without a tab.
-- The position field (`PositionText`) is at least `POSITION_WIDTH` (100 px)
-  wide and grows for a longer text; the path field gives up the difference
-  down to `MIN_PATH_WIDTH` (160 px), then the time field is cut. It describes
-  the filtered view's selection while that view has focus and a selection over
-  more than one row, else the main view's. A rotated set adds the caret line's
-  member and line (`DocumentController.caretMember`), such as
-  `app.log.1:1,204`.
+- The position field (`PositionText`) grows for a longer text; the path field
+  gives up the difference down to `MIN_PATH_WIDTH`, then the time field is cut.
+  It describes the filtered view's selection while that view has focus and a
+  selection over more than one row, else the main view's. A rotated set adds the
+  caret line's member and line (`DocumentController.caretMember`).
 - The time field (`TimeText`) shows the main view's caret time in the display
   zone with the offset; its tooltip names the format, zone and offset, and a
   click runs Go to Time. Position and time update on the views' `timeChanged`.
@@ -151,22 +143,19 @@ from `UiText.TAB_LIST`; the buttons take no focus.
 - The list button shows the count of hidden tabs (`CTabItem.isShowing`), read
   on each strip `Paint` and capped at `99+`.
 - `TabList.show` refills one pop-up menu per show: every tab in strip order as
-  a radio item with its text and dot image, the selected one checked, a
-  separator on each side of the shown run, and a repeated name followed by its
-  folder. Choosing an item calls `TabList.choose`, which selects the tab and
-  sends `SWT.Selection` as a click does. GTK 4 SWT shows no image on a radio
-  menu item.
+  a radio item, the selected one checked, a separator on each side of the shown
+  run, and a repeated name followed by its folder. Choosing an item calls
+  `TabList.choose`, which selects the tab and sends `SWT.Selection` as a click
+  does.
 - `CTabFolder` has no public way to hide its chevron. A `CTabFolderRenderer`
   subclass draws nothing for `PART_CHEVRON_BUTTON` and the chevron's `ToolBar`
-  is held at zero width; the strip still reserves its width. A chevron request
-  (`CTabFolder2Listener.showList`) opens `TabList`.
+  is held at zero width. A chevron request (`CTabFolder2Listener.showList`)
+  opens `TabList`.
 - A `SWT.MouseVerticalWheel` Display filter takes and cancels a wheel event
-  over the tab row in the folder's shell, whatever control receives it, so
-  hover alone works where the platform delivers the wheel to the focus
-  control. `TabWheel` sums the counts: each `UNITS` (3) selects the next or
-  previous tab through `TabList.choose`, a reversal restarts the sum, and a
-  step past either end clears it without wrapping. A win32 or GTK notch sends
-  about 3; a cocoa trackpad sends many counts of 1 or 2.
+  over the tab row in the folder's shell, whatever control receives it, because
+  some platforms deliver the wheel to the focus control. `TabWheel` sums the
+  counts, since a cocoa trackpad sends many small ones; each `UNITS` selects the
+  next or previous tab through `TabList.choose`, without wrapping.
 - `TabList.showSelection` works around an SWT 3.136 defect: a selected new
   last tab that fits beside the shown run keeps no width and stays hidden.
   Turning MRU mode on and off rebuilds the show order.
@@ -182,13 +171,10 @@ request opens it below the selected tab.
 ### Tab strip height
 
 `TabStripHeight` lays the parent out again when a strip's height differs from
-`computeSize` at its width and height hint. `CTabFolder` measures its top-right
-control on a later UI turn (`updateFolder`, through `asyncExec`); until then a
-control at least as tall as the tab height counts as a wrapped row under the
-tabs. A strip filled and laid out in one turn (a rebuilt window, a results
-strip created with its document) takes that row as trim, and once the folder
-measures the control the row shows as an empty band under the tabs until the
-parent lays out again.
+`computeSize`. `CTabFolder` measures its top-right control on a later UI turn;
+until then a tall control counts as a wrapped row under the tabs. Without the
+second layout, a strip filled and laid out in one turn (a rebuilt window, a
+results strip created with its document) shows an empty band under the tabs.
 
 ### Ampersands in tab text
 
@@ -232,16 +218,14 @@ the old ones. The folder shows images on unselected tabs
 
 The body is a vertical `SashForm`: the main log view, with the `OverviewBar`
 between its text and its vertical scroll bar, over the bottom pane, split by
-`view.splitPercent`. The sash is `SASH_WIDTH` (7 px) and paints a dotted grip.
+`view.splitPercent`. The sash paints a dotted grip.
 `+` and `-` move the split by 5 points within `Preferences.MIN_SPLIT` (10%) and
 `MAX_SPLIT` (90%).
 
 `MainWindow.fitSplit` gives the filtered view at least `MIN_FILTERED_ROWS` (3)
 rows while the main view keeps one, on open, on resize, after a sash drag and
 after a split change. A window too short for that gives the main view one row
-and the filtered view the rest. The minimum is computed from the search row,
-the result strip and each view's line height and scroll bar trim, and is
-applied as pixel weights. `splitPercent` returns the split as set (by
+and the filtered view the rest. `splitPercent` returns the split as set (by
 preference, the saved split, `+`, `-` or a drag), not the applied one, so a
 saved split applies again once the window has room.
 
@@ -254,7 +238,7 @@ binds the `SearchBar` to its document.
 case, Regex, Whole word, Inverse, Combine, In selection, Auto-refresh and
 Range; the Predefined filters button; the Column drop-down (`ColumnChooser`,
 shown only while the bound tab shows columns); the pattern field (a `Combo`
-over the search history, at least `MIN_PATTERN_WIDTH`, 160 px); the range end
+over the search history); the range end
 field, shown only while Range is on; the context line fields (0 to
 `SearchToggles.MAX_CONTEXT`, 1,000); Clear, Search, the Keep results toggle and
 Stop; and the search status. With no document the row is disabled.
@@ -267,7 +251,7 @@ Stop; and the search status. With no document the row is disabled.
   text, compared under the Match case rule. Backspace and Delete do not
   complete.
 - Predefined filters is a push item whose icon carries the down arrow in the
-  toolbar ink, because win32 draws an `SWT.DROP_DOWN` item's arrow `#010101`
+  toolbar ink, because win32 draws an `SWT.DROP_DOWN` item's arrow near-black
   whatever the toolbar's colors. A click opens a menu of the filters, each
   checked when its pattern stands in the field; toggling one rewrites the field
   from the checked filters, switches to regex and searches.
@@ -319,12 +303,11 @@ activates it.
 - While a log view's two-stroke sequence is pending (the prefix listener has
   text), `AcceleratorHold` sets every accelerator of the menu bar and of
   `MenuBehavior.applicationMenuItems` to 0 and keeps each value; empty prefix
-  text restores them, skipping disposed items. The menu takes a key before the
-  focused control, so without the hold `Ctrl+E Ctrl+,` opens Preferences on
-  GTK 3 and `Cmd+E Cmd+M` minimizes the window on macOS. Every accelerator is
-  cleared, not only the default collisions, because a shortcut override can
-  give any key to a command and any stroke after the prefix belongs to the
-  sequence. A menu bar built or given a new keymap while held is cleared too
+  text restores them. The menu takes a key before the focused control, so
+  without the hold `Ctrl+E Ctrl+,` opens Preferences on GTK 3 and
+  `Cmd+E Cmd+M` minimizes the window on macOS. Clear every accelerator, not only
+  the default collisions, because a shortcut override can give any key to a
+  command. A menu bar built or given a new keymap while held is cleared too
   (`menuBarChanged`), and its new accelerators are the ones restored.
 - `keymapChanged` rebuilds from a later UI task, because the event that changed
   the bindings may come from a menu item or a view the rebuild disposes: it
@@ -338,29 +321,33 @@ activates it.
 - `MainWindow.acceptDroppedFiles` registers `ElevatedDrop` and, when that
   returns false, makes the shell a `DropTarget` for `FileTransfer`; each dropped
   path opens a tab through `ApplicationController.openDropped`, on a worker.
-  `dragEnter`, `dragOver` and `dragOperationChanged` all set Copy, so a modifier
-  pressed during the drag never returns Move, after which a file manager deletes
-  the source. Where `FileTransfer.nativeToJava` returns the paths during the
-  drag (win32 and cocoa, where SWT reads the drag data on demand), `dragEnter`
-  starts `ApplicationController.checkDragged` on a worker and a drag of folders
-  only gets no-drop. SWT GTK receives the data only at the drop, so there a
-  folder drag shows Copy and the drop shows the notice.
-- UIPI blocks an OLE drop from unelevated Explorer into an elevated QLogg.
-  `ElevatedDrop.register` gives each main window the classic drop in place of
-  the `DropTarget`: on win32, when the process token is elevated,
-  `Win32ElevatedDrop` subclasses the shell's window, lets `WM_DROPFILES`,
-  `WM_COPYDATA` and `WM_COPYGLOBALDATA` through the message filter, calls
-  `DragAcceptFiles`, passes the names of a `WM_DROPFILES` to
-  `MainWindow.dropped`, the path an OLE drop takes, logs one INFO line naming
-  the window's handle, and returns true. The shell must then have no
-  `DropTarget`: ole32 delivers a drop to a registered OLE target, which UIPI
-  blocks, and posts `WM_DROPFILES` only to a window with none. An elevated
-  window has no drag feedback, so a folder drag shows Copy and the drop shows
-  the notice, as on GTK. An unelevated window gets none of this. A failure logs
-  one WARN, restores SWT's window procedure and returns false, and the shell
-  gets its `DropTarget`. On the elevated Windows CI runners `TabsTest` checks
-  the shell has no `DropTarget` and posts a `WM_DROPFILES`; a drop from Explorer
-  is unverified in QLogg.
+  - `dragEnter`, `dragOver` and `dragOperationChanged` must all set Copy: a
+    modifier pressed during the drag otherwise returns Move, after which a file
+    manager deletes the source.
+  - On win32 and cocoa SWT reads the drag data during the drag, so `dragEnter`
+    starts `ApplicationController.checkDragged` on a worker and a drag of
+    folders only gets no-drop. GTK receives the data only at the drop, so a
+    folder drag shows Copy and the drop shows the notice.
+
+### Elevated drop
+
+Windows blocks an OLE drop from unelevated Explorer into an elevated QLogg
+(UIPI). `ElevatedDrop.register` gives each main window the classic drop in place
+of the `DropTarget`. On win32, when the process token is elevated,
+`Win32ElevatedDrop`:
+
+1. Subclasses the shell's window and lets `WM_DROPFILES`, `WM_COPYDATA` and
+   `WM_COPYGLOBALDATA` through the message filter.
+2. Calls `DragAcceptFiles`, logs one INFO line and returns true.
+3. Passes the names of a `WM_DROPFILES` to `MainWindow.dropped`, the path an OLE
+   drop takes.
+
+After a true return the shell must have no `DropTarget`: Windows delivers a drop
+to a registered OLE target, which UIPI blocks, and posts `WM_DROPFILES` only to
+a window with none. An elevated window has no drag feedback, as on GTK. An
+unelevated window gets none of this. A failure logs one WARN, restores SWT's
+window procedure and returns false, and the shell gets its `DropTarget`. A drop
+from Explorer is unverified in QLogg.
 
 ### Keyboard context menus
 
@@ -378,43 +365,32 @@ so each site calls `KeyBehavior.hookMenuKey`, which on GTK 4 turns Shift+F10
 into that event and shows the control's menu. `ColumnHeader` takes no focus,
 so its menu opens from the pointer only.
 
-cocoa has no menu key; VoiceOver's show-menu action (`AXShowMenu`,
-VO+Shift+M) sends a keyboard `MenuDetect`. `AccessibleLabels.openMenuOnAction`
-gives the log views' canvases an accessible action answering `AXShowMenu`,
-described as "show menu", that opens the menu through `KeyboardMenu.open`: a
-keyboard `MenuDetect`, then the control's menu at the event's point. On macOS
-27 SWT's own action opens the log views' menu only on some calls with the
-pointer off the window. On a canvas SWT adds its own `AXShowMenu` after
-QLogg's, so the action list names it twice.
+cocoa has no menu key. VoiceOver's show-menu action (`AXShowMenu`, VO+Shift+M)
+sends a keyboard `MenuDetect`, but SWT's own action does not open the menu
+reliably. `AccessibleLabels.openMenuOnAction` gives the log views' canvases an
+accessible action answering `AXShowMenu`, described as "show menu", through
+`KeyboardMenu.open`: a keyboard `MenuDetect`, then the control's menu at the
+event's point.
 
 `AccessibleLabels.openTabMenuOnAction` gives the `TabStrip` and `ResultTabMenu`
-folders that action, and each tab an action of its own: on an unselected tab
-it focuses the folder and selects the tab with the `Selection` event a click
-sends, so neither row's `Selection` listener moves the focus to a view, then
-opens the tab's menu below it.
-Without it VoiceOver names a tab's only action, an undescribed `AXPress`,
-"action 1" (macOS 27). SWT's `AccessibleActionEvent` carries no child id, so a
-listener on the folder cannot tell which tab element VoiceOver acted on. On
-cocoa `CocoaTabElements` puts one lightweight `Accessible` per tab in the
-folder's `AXChildren` and hit test, answering what `CTabFolder` answers for the
-tab's child id: role, name, tool tip, bounds, state and selection. `AXTabs` and
-the focused element stay SWT's child-id elements, whose action is the folder's
-and opens the selected tab's menu: SWT 3.136 `Accessible` answers a lightweight
-`Accessible` in `AXTabs` and as the focused element with its control's view,
-the folder.
+folders that action, and each tab an action of its own. On an unselected tab it
+focuses the folder and selects the tab with the `Selection` event a click sends,
+so the focus stays on the row, then opens the tab's menu below it.
+
+SWT's `AccessibleActionEvent` carries no child id, so a listener on the folder
+cannot tell which tab element VoiceOver acted on. On cocoa `CocoaTabElements`
+therefore puts one lightweight `Accessible` per tab in the folder's `AXChildren`
+and hit test, answering what `CTabFolder` answers for the tab's child id.
+`AXTabs` and the focused element stay SWT's child-id elements, whose action
+opens the selected tab's menu: SWT answers a lightweight `Accessible` there with
+the folder's own view.
 
 `KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
-Each reads the row after `MenuBehavior.showMenuRow`, which on cocoa and win32
-scrolls a partly hidden row whole into view within the call. GTK applies that
-scroll over later frames and not always to the nearest place, so there the row
-stays and the point is the bottom of its visible part. The point is clamped to
-the visible rows, since a cocoa table reports rows in document coordinates.
 
-`KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point,
-because AppKit shows a pop-up menu's top 6 pt above the requested point,
-measured from the menu's window frame on the macOS 15 runners and on macOS
-27.3. `CocoaMenuBehavior` moves the point down by `POPUP_RISE`, 6 pt on every
-macOS version; the other platforms return the point unchanged.
+`KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point, because
+AppKit shows a pop-up menu's top 6 pt above the requested point.
+`CocoaMenuBehavior` moves the point down by `POPUP_RISE`; the other platforms
+return the point unchanged.
 
 ### Focus regions
 
@@ -440,20 +416,16 @@ outside every region it goes to the first or the last.
   listener.
 - `showViews` focuses the main view through `ViewFocus`: at once in the active
   window and in a window raised since its last activation change
-  ([Raise](#raise)), otherwise at the window's next `SWT.Activate` or raise,
-  the newest request only, and not while the file tab row has focus;
-  `focusView`, `focusSearch`, `focusQuickFind`, `cycleFocus` and a tab click's
-  focus drop a waiting request. SWT
-  GTK activates the window of a control that takes focus, so a file that
-  finishes opening in another window would pull that window to the front and
-  make it the handoff target.
-- Each window keeps one `PendingFocus` across cycles: the areas that moves
-  focused and whose FocusIn has not arrived. The next move counts from the
-  newest of them, so two F6 presses handled before the first FocusIn move
-  focus two regions. A FocusIn inside a pending area drops it and the older
-  ones; a FocusIn anywhere else in the window, such as a click or Tab, drops
-  them all. Where pending areas nest, a FocusIn counts as arriving in the
-  innermost area that holds it.
+  ([Raise](#raise)), otherwise at the window's next `SWT.Activate` or raise. SWT
+  GTK activates the window of a control that takes focus, so focusing at once
+  would pull a background window to the front and make it the handoff target.
+- A waiting request does nothing while the file tab row has focus. A focus the
+  user asks for (`focusView`, `focusSearch`, `focusQuickFind`, `cycleFocus`, a
+  tab click) drops it.
+- `PendingFocus` holds the areas that moves focused and whose FocusIn has not
+  arrived. The next move counts from the newest of them, so two F6 presses
+  handled before the first FocusIn move focus two regions. A FocusIn anywhere
+  else in the window drops them all.
 - The search field region is the whole search row; a move into it focuses the
   pattern field.
 - `move` does nothing while focus is in another shell: on macOS a tool window
@@ -463,45 +435,32 @@ outside every region it goes to the first or the last.
 
 `MainWindow.onTopSupported` and `setOnTop` pass to `WindowStacking.PLATFORM`,
 the `PlatformTraits.stacking` implementation chosen on first use, after the
-Display exists (GTK reads the backend the Display records). SWT has no public
-call, so each implementation reaches SWT internals by reflection and the
-product compiles against every platform's SWT jar.
-`ArchitectureTest.reflectionOnlyInExceptionClasses` allows reflection only in
-these three classes, `Gtk4ToolItemSizing`, `Win32ListBox` (window themes,
-frames and bounds), `Win32FieldTheme` (field, combo and button themes),
-`Gtk3NativeNames` ([tool item names](#tool-item-names)), `GtkX11Raise`
-([Raise](#raise)), `Win32ElevatedDrop` ([input and
-commands](#input-and-commands)), and the foreign-function callers
-`Win32MenuThemes` and `WindowsForegroundRights` (`qlogg-core`);
-`noSwtInternals` still rejects a compile-time dependency.
+Display exists. SWT has no public call, so each implementation reaches SWT
+internals by reflection and the product compiles against every platform's SWT
+jar. `ArchitectureTest.reflectionOnlyInExceptionClasses` allows reflection in
+this module only in the classes the [module README](../README.md#public-swt-api)
+names; `noSwtInternals` still rejects a compile-time dependency.
 
-| Platform | Class | Call | Test |
-|---|---|---|---|
-| win32 | `Win32Stacking` | `OS.SetWindowPos` on `Control.handle` with `HWND_TOPMOST` or `HWND_NOTOPMOST`, no move, size or activation | CI: `WS_EX_TOPMOST` each way |
-| cocoa | `CocoaStacking` | `NSWindow.setLevel` on `Shell.window`, floating (3) or normal (0), also on the window's dialogs; child window calls for [Minimize](#minimize) | CI: the window's and a dialog's level each way; a tool window minimized without its owner |
-| GTK 3 on X11 | `GtkX11Stacking` | `GTK3.gtk_window_set_keep_above` on `Shell.shellHandle` | Xvfb: `_NET_WM_STATE_ABOVE` set and cleared as the window maps |
-| GTK 3 on Wayland, GTK 4 | `WindowManagerStacking` | None | Item disabled |
+| Platform | Class | Call |
+|---|---|---|
+| win32 | `Win32Stacking` | `OS.SetWindowPos` on `Control.handle` with `HWND_TOPMOST` or `HWND_NOTOPMOST`, no move, size or activation |
+| cocoa | `CocoaStacking` | `NSWindow.setLevel` on `Shell.window`, floating (3) or normal (0), also on the window's dialogs; child window calls for [Minimize](#minimize) |
+| GTK 3 on X11 | `GtkX11Stacking` | `GTK3.gtk_window_set_keep_above` on `Shell.shellHandle`: a request to the window manager |
+| GTK 3 on Wayland, GTK 4 | `WindowManagerStacking` | None; the item is disabled |
 
 - A member that does not resolve, or a call that fails, logs one WARN and
   leaves the stacking unsupported (`PlatformStacking`); nothing throws to the
-  caller, the item is disabled at the next menu sync, and on cocoa Window >
-  Minimize too. `WindowStackingTest` fails on its platform when an SWT upgrade
-  removes a reflected member.
-- On a mapped GTK window the toggle is a request to the window manager. Xvfb
-  has none, so a live toggle is unverified.
-- Dialogs stay above the window. On GTK a `Dialogs.shell` dialog is transient
-  for the window (`WM_TRANSIENT_FOR`) and the search history list is an
-  override-redirect popup. Windows keeps a topmost window's owned windows above
-  it. On cocoa a Display `SWT.Show` filter in `CocoaStacking` raises each shell
-  opened under a floating window, at any depth, to the floating level and
-  returns it to normal with the window; an `SWT.ON_TOP` shell keeps its level.
-  Native file and message dialogs are sheets or modal panels, which AppKit
-  stacks itself.
-- When the item is disabled at menu creation, `MainMenuBar` calls
-  `WindowStacking.explainUnsupported`: on GTK (`WindowManagerStacking`, and a
-  `GtkX11Stacking` whose members did not resolve) the item's tool tip names the
-  window manager's window menu; win32 and cocoa do nothing. SWT keeps no menu
-  item tool tip on GTK 4.
+  caller. Always on Top, and Window > Minimize on cocoa, are disabled at the
+  next menu sync.
+- `WindowStackingTest` fails on its platform when an SWT upgrade removes a
+  reflected member.
+- Dialogs stay above the window. GTK and win32 do this themselves. On cocoa a
+  Display `SWT.Show` filter in `CocoaStacking` raises each shell opened under a
+  floating window, at any depth, to the floating level, and returns it to normal
+  with the window; an `SWT.ON_TOP` shell keeps its level.
+- When unsupported on GTK 3 the item's tool tip names the window manager's
+  window menu (`WindowStacking.explainUnsupported`, a no-op on win32 and
+  cocoa). SWT keeps no menu item tool tip on GTK 4.
 
 ### Minimize
 
@@ -513,18 +472,16 @@ outside cocoa that is `Shell.setMinimized(true)`. Menu sync enables it from
 `WindowStacking.minimizeSupported`, false only on cocoa while the stacking is
 unsupported.
 
-SWT makes a shell with a parent an AppKit child window of it
-(`Shell.updateParent`), and AppKit takes the parent off screen while a child
-window is miniaturized. `CocoaStacking.minimize` therefore removes a tool window
-from its owner's children (`NSWindow.removeChildWindow`) before it
-miniaturizes, and adds it back above the owner (`addChildWindow`) on
-`SWT.Deiconify` unless the owner is hidden or minimized. The title bar's button
-bypasses `WindowStacking`: a Display `SWT.Iconify` filter in `CocoaStacking`
-removes such a tool window from the children and brings the owner back
-(`NSWindow.orderFront`); it rejoins on restore the same way. While the
-stacking is unsupported the filter does nothing and AppKit takes the owner off
-screen with the tool window. `isVisible` stays true for the hidden owner;
-`occlusionState` shows it.
+SWT makes a shell with a parent an AppKit child window of it, and AppKit takes
+the parent off screen while a child window is miniaturized.
+
+- `CocoaStacking.minimize` removes a tool window from its owner's children
+  (`NSWindow.removeChildWindow`) before it miniaturizes, and adds it back above
+  the owner (`addChildWindow`) on `SWT.Deiconify` unless the owner is hidden or
+  minimized.
+- The title bar's button minimizes without `WindowStacking`: a Display
+  `SWT.Iconify` filter in `CocoaStacking` removes such a tool window from the
+  children and brings the owner back (`NSWindow.orderFront`).
 
 ## Full Screen
 
@@ -541,9 +498,9 @@ which `qlogg.conf` `window.*` and the session's `window.W.*` save.
 | Menu bar | Stays in the window | The system menu bar, shown when the pointer reaches the top edge |
 
 AppKit ignores a change requested during the animation, so `CocoaFullScreen`
-holds a request made within `SETTLE_MS` (1 s) of the previous change, then
-repeats it while the shell does not show it, at most `RETRIES` (5) times,
-through the UI dispatcher's timer. The check item shows the held request.
+holds a request made within `SETTLE_MS` of the previous change, then repeats it
+while the shell does not show it, at most `RETRIES` times. The check item shows
+the held request.
 
 SWT's `Shell.setBounds` and `setSize` leave full screen on cocoa and GTK, so
 QLogg calls neither on a main shell after it opens: `place`, the command-line
@@ -567,7 +524,7 @@ request; no name-change event is sent.
 | `OverviewBar` | Overview | group |
 | `ColumnHeader` | Columns; each header cell is a child named `<name> column`, in the column header role ([column view](log-view.md#column-view)) | group |
 | `TabStripButtons` open, tab list, close | The tool tip, with the keys | push button |
-| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab; the folder itself, the selected tab's text. No "n of m" position: `AXTabs` keeps SWT's child-id elements, because SWT 3.136 maps a lightweight `Accessible` there to the folder's view | tab |
+| File and results tabs (`CTabFolder`) | The tab's text, and on cocoa "selected" on the selected tab; the folder itself, the selected tab's text. | tab |
 | Icon tool items of the top row and the search row | The title without keys: the command title, or the search row's label, such as `Match case` | - |
 
 ### Tab names
@@ -577,10 +534,7 @@ name with its text and a tab's help with its tool tip, all mnemonic-escaped, so
 a screen reader reads `x&&y.csv` on every platform. `TabTexts`, added to
 the `TabStrip` and `ResultTabMenu` folders after `CTabFolder`'s own listener,
 answers the same texts through `Mnemonics.plain`; `CocoaTabElements` does the
-same for its per-tab elements. AT-SPI reads the names; GTK asks no listener
-for help, and the tab description is empty. win32 MSAA (and UIA through it)
-reads the name and help as `accName` and `accHelp`; VoiceOver as `AXTitle` and
-`AXHelp`.
+same for its per-tab elements.
 
 ### Tool item names
 
@@ -606,14 +560,16 @@ package `ui.swt.platform`; the traits classes and the per-platform classes are
 package-private.
 
 `LoadedToolkit` chooses `PlatformTraits.PLATFORM` when the interface is first
-used, from `SWT.getPlatform()` and, on GTK, the major version of the GTK that
-SWT loaded: it initializes the `Display` class, which loads SWT's GTK library,
-then reads `org.eclipse.swt.internal.gtk.version`. SWT loads GTK 3 when
-`SWT_GTK4=1` is set and GTK 4 fails to load; QLogg then uses the GTK 3 traits
-and logs one WARN. Without `SWT_GTK4`, SWT loads GTK 4 when GTK 3 fails to
-load, and QLogg uses the GTK 4 traits with no WARN. When neither loads,
-`LoadedToolkit` logs the failure at DEBUG and chooses the GTK 3 traits, and
-`Gui` exits 3 (`Launcher.EXIT_SWT`).
+used: from `SWT.getPlatform()`, and on GTK from the version SWT records in
+`org.eclipse.swt.internal.gtk.version`. It initializes the `Display` class
+first, which loads SWT's GTK library and records the version. SWT falls back in
+both directions:
+
+| Requested | Fails to load | SWT loads | `LoadedToolkit` |
+|---|---|---|---|
+| GTK 4 (`SWT_GTK4=1`) | GTK 4 | GTK 3 | `Gtk3Traits` and a WARN |
+| GTK 3 | GTK 3 | GTK 4 | `Gtk4Traits`, no WARN |
+| Either | Both | Nothing | `Gtk3Traits`, the failure logged at DEBUG; `Gui` then exits 3 (`Launcher.EXIT_SWT`) |
 
 `AccessibleLabels`, `ElevatedDrop`, `KeyBehavior`, `LaunchDocuments`,
 `MenuBehavior`, `NativeNames`, `ToolItemSizing`, `WindowPlacement` and
@@ -661,7 +617,7 @@ choose platform code calls a seam instead.
 | `MenuBehavior` (`menuBehavior`) | `Win32MenuBehavior`: icons, fixed ink of the start side | `CocoaMenuBehavior`: no icons; the application menu; the owner's menus on tool windows | `Gtk3MenuBehavior`: icons, blank images, live ink, faded disabled copy | `Gtk4MenuBehavior`: no icons | `MenuIcons`, `ToolIcons`, `MainMenuBar`, `AppMenu`, `Dialogs.shell` ([menus.md](menus.md)) |
 | `KeyBehavior` (`keyBehavior`) | `Win32KeyBehavior`: nothing | `CocoaKeyBehavior`: nothing | `Gtk3KeyBehavior`: nothing | `Gtk4KeyBehavior`: Shift+F10 to a keyboard `MenuDetect` | `LogCanvas`, `TabStrip`, `ResultTabMenu` ([Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` (`launchDocuments`) | `NativeLaunchDocuments`: no wait | `CocoaLaunchDocuments`: the `OpenDocument` wait | no wait | no wait | `OpenDocuments.await` |
-| `ElevatedDrop` (`elevatedDrop`) | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([Input and commands](#input-and-commands)) |
+| `ElevatedDrop` (`elevatedDrop`) | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([Elevated drop](#elevated-drop)) |
 | `AccessibleLabels` (`accessibleLabels`) | `NativeAccessibleLabels`: nothing | `CocoaAccessibleLabels`: description, group role, show-menu action; `CocoaTabElements` per tab | nothing | nothing | `AccessibleName.attach`; `LogCanvas`, `TabStrip`, `ResultTabMenu` |
 | `WindowPlacement` (`windowPlacement`) | `Win32WindowPlacement`: see below | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland; `afterOpen` maximizes again and sets the placed size at the first unmaximize | `Gtk4WindowPlacement`: the GTK 3 `place`; `afterOpen` maximizes again | `MainWindow`, `RebuildState`, `PreferencesDialog`, `WindowDialogs` |
 | `GuideDisplay` (`guideDisplay`) | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: names the guide's file | `MainWindow.showGuide` |
@@ -682,11 +638,9 @@ replacement shown above the shell it replaces), `restack` through `moveAbove`,
 and `redrawFrame` through `SWP_FRAMECHANGED`.
 
 `Win32CellImages` draws the image instead of setting it, because on win32 an
-item image gives column 0 an empty image slot in every row. Its first opaque
-column sits `INSET` (3 pt) into the cell, centered in the pixel rows above the
-rule or grid line, on a whole-pixel row pitch that is the same with and without
-grid lines. GTK keeps `TableItem.setImage`: owner drawing would draw the cell
-text in the list color GTK reported at startup.
+item image gives column 0 an empty image slot in every row. GTK keeps
+`TableItem.setImage`: owner drawing would draw the cell text in the list color
+GTK reported at startup.
 
 `GuideDisplay` on GTK 4 shows a notice and creates no `Browser`, because
 WebKitGTK 6.0 aborts the JVM when the browser starts.

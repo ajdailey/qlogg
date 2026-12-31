@@ -9,13 +9,12 @@ Tests run without a display. Controller tests run over `FakeView` and
   own thread. `runUntil` drains to a condition within a bound and rechecks the
   condition at least every 10 ms, so a condition a worker sets ends the wait
   without a UI task; no test sleeps. `runPending` also runs what workers queue
-  while it drains; `runQueued` runs only the tasks queued at the call.
-  `holdTimers` holds `timerExec` waits of one delay, or of every delay
-  (`EVERY_DELAY`), until the test releases them; `cancelTimer` removes a held
-  or queued timer task. `timerExec` off the test
-  thread throws, as SWT does, and fails the next drain; draining from another
-  thread throws. `confined(type, listener)` records a listener call made off
-  the UI thread and the next drain throws it.
+  while it drains; `runQueued` does not. `holdTimers` holds `timerExec` waits
+  of one delay, or of every delay (`EVERY_DELAY`), until the test releases
+  them; `cancelTimer` removes a held or queued timer task. `timerExec` off the
+  test thread throws, as SWT does, and fails the next drain; draining from
+  another thread throws. `confined(type, listener)` records a listener call
+  made off the UI thread and the next drain throws it.
 - `FakeView` records any `MainView` call other than `setActive` and `setIdle`
   made off the test thread or after its `dispose`, and the teardown throws it,
   so a worker path that touches the view, or a result that reaches a closed
@@ -37,9 +36,9 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `ShutdownLifecycleTest` | 12 shutdowns at random points during search, quick find, indexing and the watches: no thread survives `Workers.close()`, every file, reservation and activity is returned, each within the document close bound. It polls `Workers.liveThreads()`, since threads end without posting a UI task |
+| `ShutdownLifecycleTest` | 12 shutdowns at random points during search, quick find, indexing and the watches: no thread survives `Workers.close()`, and every file, reservation and activity is returned within the document close bound. It polls `Workers.liveThreads()`, since threads end without posting a UI task |
 | `CloseLifecycleTest` | 40 rounds of random operations over several windows, drained at random points, then quit: every file closed, no thread left, every reservation and activity counter 0. One case per long operation started right before a tab, window or last-tab close. The seed is named in the failure; `-Dqlogg.closeLifecycle.seed=N` replays it |
-| `DocumentOpenerTest` | Open order and `Opening` values, open failures with their reason (regression: an unreadable file or folder showed the path with no reason), each `Source` reporting a failure as requested or not, `openEnded` after a failed last file with the open's `Source` (null path when none opened), Windows device names, and a close during an open, reload or restore leaving nothing delivered or reserved |
+| `DocumentOpenerTest` | Open order and `Opening` values, open failures with their reason (regression: an unreadable file or folder showed the path with no reason), each `Source` reporting a failure as requested or not, `openEnded`, Windows device names, and a close during an open, reload or restore leaving nothing delivered or reserved |
 | `PathFormTextTest` | The Windows device-name reason for `CON` and `logs\nul.txt` on any host, the wording of each `PathFormException` reason, and a failure without a message |
 | `CommandDispatchTest` | Every `CommandId` with no document, on a document and in its filtered view: no exception, no activity left running |
 | `BusyWorkTest` | The activity indicator over `BusyWork`: idle after `finished`, a throwing `work` or `finished`, closed workers, a second start |
@@ -50,15 +49,15 @@ Tests run without a display. Controller tests run over `FakeView` and
 | Class | Guards |
 |---|---|
 | `ApplicationControllerTest` | Opening files into tabs, a burst of opens showing only its last tab (regression: a reload delivered after the burst left its tabs unshown), a launch or handed file that does not open and the unopened names and the error exit queued as notices (regression: a modal dialog with no user action behind it), a command's notice shown at once, Help commands, settings saves on a worker, shutdown order |
-| `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order (the session written before the quit listeners release the instance lock) and per-window session entries, window bounds, `tabs.closeWindowWithLastTab` after a close and a move, closing a window during opens, a theme switch, each Help menu item, and a debug log file failure without a message |
-| `HandoffGroupsTest` | `HandoffGroups` over a recorded timer: one request per quiet time, a different `-f` or target window closing the group, `+line:N` and `--rotated` kept per file, the hold one request at a time, a quit during the wait dropping each handoff with a WARN |
-| `HandoffGroupingTest` | Handoffs through `WindowSet.receiveHandoff`: six opening in arrival order and selecting once, on the last; a handoff after the quiet time; a target window change splitting the group, both opening in the new target; a quit during the wait opening nothing, with a WARN per handoff |
+| `WindowSetTest` | Several windows over one set: saves refused over a file open in another window, handed files, quit order (the session written before the quit listeners release the instance lock) and per-window session entries, window bounds, `tabs.closeWindowWithLastTab`, closing a window during opens, a theme switch, each Help menu item |
+| `HandoffGroupsTest` | `HandoffGroups` over a recorded timer: one request per quiet time, a different `-f` or target window closing the group, `+line:N` and `--rotated` kept per file, the hold, a quit during the wait |
+| `HandoffGroupingTest` | Handoffs through `WindowSet.receiveHandoff`: six opening in arrival order and selecting once, on the last; a target window change splitting the group; a quit during the wait opening nothing |
 | `FileNameCaseTest` | A file opened or handed in another case showing its tab with the on-disk path, through the Mac `OsTraits` stub and, on a case-insensitive file system, the host's rule |
 | `SaveRetryTest` | A failed session or settings save retrying at 1 s, 2 s and 4 s and landing once the blocking folder goes; no retry timer after quit |
 | `SaveBackoffTest` | The retry delay doubling from 1 s to the 60 s cap |
 | `AlwaysOnTopTest` | View > Always on Top toggling, saved and restored per window, and disabled on a view that does not support it |
 | `TabMoveTest` | A moved tab keeping its document and view state, its time offset and sync; drop placement; refusal into a window showing the file or during a reload; the moved document closing once; a quick find result posted before the move dropped |
-| `EmptiedWindowTest` | A move that takes a window's last tab, with `tabs.closeWindowWithLastTab` off and on: the rule in each window a tab left, run after the move returns, skipped when a tab moved back or the move was refused; Move to New Window on the only tab at the source's bounds; the session saved with one window |
+| `EmptiedWindowTest` | A move that takes a window's last tab, with `tabs.closeWindowWithLastTab` off and on: the rule applied only after the move returns, and not when the move was refused; Move to New Window on the only tab at the source's bounds; the session saved with one window |
 | `TabHostTest` | An activity reported before a move ending in its first window |
 | `OpenPathAtCaretTest` | Open Path at Caret: relative, absolute and `:line:column` paths, Java frames, the clipboard, each notice, and a newer run dropping an older result |
 | `TabCommandsTest` | The tab menu, Close Multiple Tabs, the path commands and Open in Editor (no fallback for a runnable type), dropped files and folders, open from clipboard |
@@ -109,16 +108,16 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `FollowControllerTest` | Follow and its release, overscroll engaging follow while lines arrive between scrolls and an upward scroll resetting the count, `-f`, a growing file painting its last rows until the new ones are read, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
+| `FollowControllerTest` | Follow and its release, overscroll engaging follow, `-f`, a growing file painting its last rows until the new ones are read, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
 | `ReopenRetryTest` | A failing reopen retrying until the file opens, with one queued notice, a failed reload's notice shown at once, `F5`, `Esc` and tab close during the wait. Regressions: one failed reopen ended following while the status read Following; a rotation gap's first failure logged WARN instead of DEBUG |
 | `ReloadTest` | `F5` keeping marks, comments and labels inside the file; a change on disk clearing them |
-| `StopLoadingTest` | Stop Loading during a pass showing its notice only after the pass ends, with the count the position field shows, and a completed reload ending it. The stop waits until the growth pass has queued its block on the held CPU pool: a pass stopped earlier ends without the pool and shows the notice at once. Regressions: the notice showed a count up to one publish interval below the final index; it stayed after a reload finished |
-| `RotatedSetTest` | `--rotated` sets over real files: tab and window title, notices, Include Rotated Files, roll-over renumbering, files in another case, session marks, a restored set following only when it did, Search in Folder, CSV sets, a reopen opening the file the user opened. Rotations every 400 ms during reload (regression: on Windows the set dropped the active file when every new file started with the same line) |
-| `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, the comment cap notice, relative paths, a file named at a launch that restores the session ending as the active tab whether the session has it or not, the window title naming no restored tab before it (also when it is the restored front tab or does not open) and, for two named files with either or both missing, naming only the final tab. Regressions: a missing first file wrote the restored front tab's title; a File > Open or handoff delivered before the launch's file ended the hold and wrote its own title |
-| `StateStoresTest` | Session and position keys round-tripping (time offset, sync group, columns, rotated and filter tabs, Search in Folder fields, window bounds), malformed values as defaults, the 4 MiB session load cap, file-name case rules; mark ranges cut at the line limit (regression: a range to the last long walked every line until the budget refused) |
-| `ErrorExitMarkerTest` | The error-exit marker's write, `markShown`, `clear`, and a write that fails; the crash file name a pending marker holds; a marker link into a folder others can write neither read nor written through, and the user's own link read and written through and kept |
+| `StopLoadingTest` | Stop Loading during a pass showing its notice only after the pass ends, with the count the position field shows, and a completed reload ending it. The stop waits until the growth pass has queued its block on the held CPU pool, because a pass stopped earlier shows the notice at once. Regressions: the notice showed a count below the final index; it stayed after a reload finished |
+| `RotatedSetTest` | `--rotated` sets over real files: tab and window title, notices, Include Rotated Files, roll-over renumbering, session marks, a restored set following only when it did, Search in Folder, CSV sets, and rotations during reload (regression: on Windows the set dropped the active file when every new file started with the same line) |
+| `RememberedStateTest` | Two runs over one settings directory: what the session and `qlogg.conf` bring back, `+line:N` over the remembered position, encoding overrides (regression: a decode-only charset was stored and then ignored), Recent Files and Recently Closed, relative paths, a file named at a launch that restores the session ending as the active tab, and the window title naming no restored tab before it. Regressions: a missing first file wrote the restored front tab's title; a File > Open or handoff delivered before the launch's file wrote its own title |
+| `StateStoresTest` | Session and position keys round-tripping, malformed values as defaults, the 4 MiB session load cap, file-name case rules; mark ranges cut at the line limit (regression: a range to the last long walked every line until the budget refused) |
+| `ErrorExitMarkerTest` | The error-exit marker's write, `markShown` and `clear`; the crash file name a pending marker holds; no read or write through a link into a folder others can write, and the user's own link followed and kept |
 | `ColumnFileTest` | `columns.*` keys round-tripping, 256 names per format with the least recently shown dropped, invalid entries skipped on load |
-| `ConfigStoreTest` | `qlogg.conf` per-OS defaults (`follow.keepClosed`, `monitor.watchService`, `windows-1252`), view and timestamp settings round-tripping, invalid values falling back, a refused save leaving saving on, a save over 1 MiB refused with the file kept; the user's own link read and saved through and kept; a link into a folder others can write neither read nor saved through, with no `.invalid` copy (regression: the save overwrote the linked file and the copy took it into the folder); a FIFO as `qlogg.conf` refused by the load and the `.invalid` copy within 30 s, the save failing and the FIFO left in place |
+| `ConfigStoreTest` | `qlogg.conf` per-OS defaults, settings round-tripping, invalid values falling back, a refused save leaving saving on, a save over 1 MiB refused with the file kept; the user's own link read and saved through and kept; a link into a folder others can write neither read nor saved through, with no `.invalid` copy (regression: the save overwrote the linked file and the copy took it into the folder); a FIFO as `qlogg.conf` refused without blocking the load |
 | `SettingsLocationTest` | Settings directory choice: `--settings`, the portable markers, the per-user directory per OS, `qlogg.home` |
 | `InstallPathsTest` | Paths written relative under a portable or explicit installation and absolute otherwise, through links and `..`; `stale` |
 | `SavedPathsTest` | Every path key read back after a portable installation moves; absolute keys from an earlier version rewritten once |
@@ -186,7 +185,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `CommandLineParserTest` | Every option and its conflicts, `+line:N`, `--rotated`, the usage text, unexpanded wildcards on Windows |
 | `LaunchTerminalTest` | The `qlogg.terminal` property deciding when set, else the console; a non-empty `CI` variable marking CI |
 | `WildcardExpansionTest` | Detecting arguments the Windows launcher expanded, against the measured `-jar` and log-monitor launch script command lines |
-| `KeymapTest` | Default keymaps on every platform: no collisions or prefix conflicts, every command labeled and bound, platform-specific keys, the `CONTROL` fold off macOS dropping every repeat, the shortcuts reference, `KeySequencer` |
+| `KeymapTest` | Default keymaps on every platform: no collisions or prefix conflicts, every command labeled and bound, platform-specific keys, the `CONTROL` fold off macOS, the shortcuts reference, `KeySequencer` |
 | `ShortcutOverridesTest` | Binding text round trips, window bindings, overrides and conflicts |
 | `ShortcutAddTest` | The Preferences Shortcuts tab's Add and its messages |
 | `UiTextTest` | `UiText` constants and bundle entries matching one to one; each pattern formatting |
@@ -196,10 +195,10 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `AboutInfoTest` | The About OS line |
 | `UserGuidePageTest` | The rendered guide: in-page anchors, the policy meta, `data:` images, the embedded guide on Linux only in per-user mode, and on no system without the browser's data folder |
 | `RecentLogTest` | The recent-log buffer's capacity and line cut; `linesSince` after the buffer drops lines |
-| `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery; a stall before `windowOpened` reported as a startup stall and one after it not; `LOGGING` writing a startup stall and a native dialog's own at INFO, and a later one at WARN, a QLogg task blocking inside a dialog included |
+| `EventLoopWatchdogTest` | A stall reported with the UI thread's stack, then the recovery; which stalls `LOGGING` writes at INFO (startup, a native dialog's own) and which at WARN, a QLogg task blocking inside a dialog included |
 | `BusyCounterTest` | Overlapping operations holding the indicator; calls from a worker applied on the UI thread |
 | `UiUpdateQueueTest` | Coalesced posts, the flush timer, `close` |
-| `NoticeQueueTest` | Order, 8 s each, repeats, the bound, `showNow` and the notice it puts back, `end`, `clear`, a move to another line |
+| `NoticeQueueTest` | Order, 8 s each, repeats, the bound, `showNow` and the notice it puts back, `end`, `clear` |
 | `ManualUiDispatcherTest` | The harness dispatcher itself |
 | `PositionTextTest` | Caret, selection and time-difference status text |
 | `StatusTextTest` | Status bar size, tip, encoding and notes |
@@ -225,13 +224,13 @@ java -Duser.language=en -Duser.country=XA \
 
 | Class | Guards |
 |---|---|
-| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints (the 2 s wait) and the endpoint `HandoffFailedException` names, concurrent launches up to `MAX_CONNECTIONS`, held launches, one retry of an exchange dropped before `END` taken once and none after `END`, close, the `rw-------` endpoint, a killed child JVM (`ClaimMain`) releasing the lock |
-| `EndpointFileTest` | Endpoint file checks: owner-only permissions, links, directories, other owners, a missing endpoint, a FIFO swapped in before the open refused within 30 s (regression: a plain open blocked until a writer came); Windows ACL entries (skipped where group names are localized) |
-| `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`), then a launch served; a peer that has not proved the token taking no slot; with every unproven place taken, a launch taking the oldest unproven peer's place, while an authenticated peer waiting for a slot keeps its own and is taken when a slot comes free; a request without `END` not taken. The closed connection is the refusal, not the 20 s deadline. A peer stalled 6 s after `PROOF` is still taken (regression: a paged-out launch broke the exchange at a 5 s bound) |
+| `HandoffTest` | Client and server in one JVM over loopback: what a handoff carries, token checks, stale and missing endpoints and the endpoint `HandoffFailedException` names, concurrent launches up to `MAX_CONNECTIONS`, held launches, one retry of an exchange dropped before `END` and none after it, the `rw-------` endpoint, a killed child JVM (`ClaimMain`) releasing the lock |
+| `EndpointFileTest` | Endpoint file checks: owner-only permissions, links, directories, other owners, a missing endpoint, a FIFO swapped in before the open (regression: a plain open blocked until a writer came); Windows ACL entries (skipped where group names are localized) |
+| `HandoffLimitsTest` | A raw `Socket` peer breaking each server limit (`MAX_LINE`, non-ASCII, `MAX_REQUEST`, `MAX_OPEN`, a malformed `FOLLOW`), then a launch served; a peer that has not proved the token taking no slot, and giving up its place to a launch when every unproven place is taken; a request without `END` not taken. A peer stalled 6 s after `PROOF` is still taken (regression: a paged-out launch broke the exchange at a 5 s bound) |
 | `RefusalLogTest` | One WARN a minute for failed proofs and closed connections, the next one counting each kind between |
-| `ConnectionLimitsTest` | A new connection taking the place of the oldest unproven one once its grace has passed, never of a proven one; the closed one freeing nothing; the wait while every place is proven; a freed place, `stop` or an interrupt ending a wait |
-| `HandoffBurstTest` | 100 launches started before the server all taken; an interrupt ending a read at once, its flag kept |
+| `ConnectionLimitsTest` | A new connection taking the place of the oldest unproven one once its grace has passed, never of a proven one |
+| `HandoffBurstTest` | 100 launches started before the server all taken |
 | `AcceptRetryTest` | A handoff taken after three failed accepts (regression: one failure ended the listener); `close`, `stop` and an interrupt ending the pause |
 | `InstanceServerInterruptTest` | An interrupt ending the accept loop and refusing a held handoff, with the flag still set |
 | `HeldLockTest` | Closing one of two `InstanceServer`s leaving the other's lock file rejected by `SafePaths.logPath` |
-| `SessionLockTest` | `SessionLock` held by a child JVM (`SessionLockMain`) refused here until the child ends, and refused to a child while held here; a second acquire in the JVM null until close, a second close harmless; the lock file rejected by `SafePaths.logPath`; a missing per-user directory created, a missing explicit one failing |
+| `SessionLockTest` | `SessionLock` held by a child JVM (`SessionLockMain`) refused here until the child ends, and refused to a child while held here; a second acquire in the JVM null until close; the lock file rejected by `SafePaths.logPath`; a missing per-user directory created, a missing explicit one failing |

@@ -50,13 +50,13 @@ cannot be renamed while open. On POSIX the file key and `ctime` must match, and
 a rename sets `ctime`.
 
 `InstanceClient` waits on an endpoint that is untrusted, cannot be opened or is
-replaced while it is read (`EndpointFile.EndpointRefusal`), as on a missing one: a new primary can
-replace the file during the read. A user name that does not resolve, a
-`USERPROFILE` that is not absolute, or a profile directory ACL that cannot be
-read throws `HandoffConfigurationException`: every attempt fails the same way,
-so neither the client nor the launcher waits on it. That failure, or a refusal
-that outlasts the wait, fails the handoff, and the launcher's WARN names the
-step and the exception.
+replaced while it is read (`EndpointFile.EndpointRefusal`), as on a missing
+one. A user name that does not resolve, a `USERPROFILE` that is not absolute,
+or a profile directory ACL that cannot be read throws
+`HandoffConfigurationException`: every attempt fails the same way, so neither
+the client nor the launcher waits on it. That failure, or a refusal that
+outlasts the wait, fails the handoff, and the launcher's WARN names the step
+and the exception.
 
 `Launcher.handOff` checks the settings directory through
 `SafePaths.settingsDirectory`; a refused one turns the handoff off with a WARN.
@@ -73,18 +73,16 @@ it to `SafePaths.logPath`, which rejects the lock file with
 `INSTANCE_LOCK_REFUSED`. Each server's lock is its own value, so closing one
 `InstanceServer` leaves another in the same JVM protected. A write over the
 file replaces the name, which leaves the lock on the old file, so a second
-primary could claim the new one. A restored session holding the file shows the
-error once and saves without that tab.
+primary could claim the new one.
 
 ### Session lock
 
-`SessionLock` (`app.config`) takes a `ProcessLock` on `qlogg_session.lock`, polling for up to 1 s. Only its holder restores and writes
-`qlogg_session.conf` and the window placement in `qlogg.conf`. `Gui` takes it
-for every launch without `-m`, so while a primary holds it a launch that runs
-`ALONE` after a failed handoff runs without the session. The quit releases it
-after the session save and before closing `InstanceServer`, so a launch that
-becomes the primary during the quit takes it without waiting; a run that ends
-without a quit releases it when `run` returns. `heldLock()` names the file with
+`SessionLock` (`app.config`) takes a `ProcessLock` on `qlogg_session.lock`,
+polling for up to 1 s. Only its holder restores and writes `qlogg_session.conf`
+and the window placement in `qlogg.conf`. `Gui` takes it for every launch
+without `-m`, so while a primary holds it a launch that runs `ALONE` after a
+failed handoff runs without the session. The quit releases it after the session
+save and before closing `InstanceServer`. `heldLock()` names the file with
 `SESSION_LOCK_REFUSED`, and `Gui` joins it to the instance lock's
 (`HeldLock.both`) for `DocumentServices`.
 
@@ -106,12 +104,8 @@ without a quit releases it when `run` returns. `heldLock()` names the file with
   once its `END` is read.
 - `RefusalLog` writes at most one WARN a minute for failed proofs and closed
   connections, with the count of each since the last one; the rest are DEBUG.
-- `ConnectionLimits.admit` does not wait for the closed connection's thread:
-  `LineChannel.abort` fails that thread's wait, and the thread closes the
-  socket.
-- After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. `close`
-  or an interrupt ends the pause. It logs at most one WARN a minute, with the
-  count.
+- After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. It logs
+  at most one WARN a minute, with the count.
 
 Until `deliverTo` names the `Receiver`, an authenticated request stays on its
 open connection, unanswered. `deliverTo` does not block. The held requests go
@@ -124,9 +118,6 @@ that exits 0 knows the receiver has its files.
   `ERR`. A primary that dies closes the connections. Either way the launch
   hands off to the next primary, becomes it, or opens its own window, so a
   held file is not lost.
-- An interrupt of the accept thread ends it, during a held wait answers that
-  request `ERR`, and during the wait for a slot closes the connection. Each
-  leaves the interrupt flag set.
 
 `close` stops accepting, deletes the endpoint, then releases the lock. Call it
 before `Workers.close`, which waits for the accept thread.
@@ -134,11 +125,10 @@ before `Workers.close`, which waits for the accept thread.
 ## Handing off
 
 `InstanceClient.handOff` reads the endpoint, waiting up to 2 s while it is
-missing or refused, runs `Protocol.warm` (the first `SecureRandom` and HMAC
-use measured up to 1.6 s on a loaded host), connects within 1 s and runs the
-exchange within 35 s (`InstanceClient.EXCHANGE_BOUND`). That bound outlasts
-the 30 s hold and the server's 20 s exchange bound, so the client reads the
-`ERR`.
+missing or refused, runs `Protocol.warm` (the first `SecureRandom` and HMAC use
+can take over a second), connects within 1 s and runs the exchange within 35 s
+(`InstanceClient.EXCHANGE_BOUND`). That bound outlasts the 30 s hold and the
+server's 20 s exchange bound, so the client reads the `ERR`.
 
 ```text
 C: QLOGG 1 HELLO nonceC
@@ -157,9 +147,8 @@ S: OK | ERR
   without the token. The server sends nothing after a wrong `AUTH`.
 - Lines are printable ASCII up to 16 KiB, at most 1 MiB per connection. Each
   path must be absolute.
-- `ROTATED 1` marks every file of the request `FileRequest.rotated`. A primary
-  that predates it reads it as a malformed line and answers `ERR`, so the
-  launch opens its own window.
+- `ROTATED 1` marks every file of the request `FileRequest.rotated`. An older
+  primary answers `ERR` to it, so the launch opens its own window.
 - A malformed request (a bad `FOLLOW` or `OPEN` line, more than 256 `OPEN`
   lines) gets `ERR` after the server reads its remaining lines up to `END`: a
   socket closed with unread bytes sends a reset, and on Windows the reset
@@ -175,14 +164,12 @@ S: OK | ERR
   endpoint the handoff read (null when it read none), or
   `HandoffConfigurationException`. The launcher then waits for a successor
   primary (an `InstanceClient.endpointId` other than the failed one) and opens
-  its own window when none comes, at once for a
-  `HandoffConfigurationException`
+  its own window when none comes, at once for a `HandoffConfigurationException`
   ([qlogg-launcher](../../qlogg-launcher/README.md#single-instance-handoff)).
   `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
   endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is. The wait
-  ends only at a poll that reads the same endpoint and file presence as the
-  poll before, since a successor can replace the endpoint between the two
-  reads of one poll.
+  ends only when two polls in a row read the same endpoint, since a successor
+  can replace it between the two reads of one poll.
 
 `LineChannel` runs the socket non-blocking under a `Selector` against one
 deadline, because `ArchitectureTest` bans `java.net.Socket`, whose timeouts a

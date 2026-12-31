@@ -17,11 +17,14 @@ use the network.
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qlogg`, `/usr/bin/qlogg`, a desktop entry with the icon at every size, and **Open With** for text and log files. Requires glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9, Fedora 35 or newer) and GTK 3: `libc6 (>= 2.34)` and `libgtk-3-0t64` or `libgtk-3-0`, or `glibc >= 2.34` and `gtk3` |
 | `-setup.exe`, for all users | `C:\Program Files\QLogg`, or another folder under Program Files |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QLogg` |
-| `-setup.exe`, portable | A folder you choose outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it. Choose a folder only your account can write to; in any other folder QLogg logs a warning at each start |
+| `-setup.exe`, portable | A folder you choose outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows. Choose a folder only your account can write to; in any other folder QLogg logs a warning at each start |
 | `.dmg` (macOS) | `/Applications/QLogg.app`, dragged there from the disk image |
 
 Uninstalling keeps the settings: `%APPDATA%\QLogg` on Windows,
 `~/.config/qlogg` on Linux, `~/Library/Application Support/QLogg` on macOS.
+A portable folder holds its settings, so deleting it removes them too. If you
+ran `register-associations.cmd` in it, run `register-associations /u` before
+you delete the folder.
 
 ## Windows setup rules
 
@@ -48,8 +51,7 @@ Uninstalling keeps the settings: `%APPDATA%\QLogg` on Windows,
   it.
 - The Windows zips hold `register-associations.cmd`. It adds **Open With** for
   `.log` and `.txt` and **Open in QLogg** for the current user only (`HKCU`).
-  `register-associations /u` removes them, with the `*\shell` and `*` keys
-  when nothing else is under them.
+  `register-associations /u` removes them.
 
 ## Silent setup
 
@@ -131,5 +133,5 @@ brew install --cask ajdailey/tap/qlogg
 - Each cask links `qlogg` on the path to
   `QLogg.app/Contents/Resources/bin/qlogg`, a script that runs the app.
 - The two casks conflict; uninstall one before installing the other.
-- `brew uninstall --zap --cask qlogg` (or `qlogg@beta`) removes the app and
-  its settings.
+- To remove the app and its settings, run `brew uninstall --zap --cask qlogg`
+  (or `qlogg@beta`).

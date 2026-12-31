@@ -19,7 +19,7 @@ document's line count, the current line and the selection.
 - While the view keeps to the end, following or opening there, it paints from
   `LineViewController.paintTop`: the rows last read, until the ones at the new
   end are, or their read fails. Otherwise each flush of a file being indexed
-  blanked the view. Points map from the same row.
+  blanks the view. Points map from the same row.
 - The bullet column shows a mark bullet for a marked line (square when the mark
   has a comment), else a match bullet for a line in the shown results. Context
   rows carry no match bullet.
@@ -48,34 +48,37 @@ scaling).
 
 ### Row painting
 
-`RowPainter` paints each screen row, in the plain and the wrapped paint alike,
-in this order: the background (base, or the palette's `contextRow` for a
-context line, then the current line, then the whole-line highlight), the span
-backgrounds, the selection, the text in the line's color, the text again
-clipped to each token's columns outside every highlight span in the token's
-`PaletteColors.token` color, to each span with a text color and to the
-selection, then the control boxes and the whitespace markers. A row with a
-whole-line highlight color paints no token, and a span without a text color
-shows `text` over a token, because token colors meet 4.5:1 only on the
-palette's own grounds. A translucent color is blended over the color under it.
+`RowPainter` paints each screen row, plain and wrapped alike, in this order:
+
+1. The background: base, or the palette's `contextRow` for a context line, then
+   the current line, then the whole-line highlight.
+2. The span backgrounds, then the selection.
+3. The text in the line's color, then the text again clipped to each syntax
+   token outside every highlight span (`PaletteColors.token`), to each span
+   with a text color and to the selection.
+4. The control boxes and the whitespace markers.
+
+A row with a whole-line highlight color paints no token, and a span without a
+text color shows `text` over a token, because token colors are readable only on
+the palette's own grounds. A translucent color is blended over the color under
+it.
 
 ### Rows outside printable ASCII
 
 A row outside printable ASCII is laid out in a `TextLayout`, which draws it. A
 column table read from the layout (`getLocation`) places the spans, the
-selection and the markers on its glyphs. An entry is read when its column is
-first placed, since each `getLocation` call on GTK walks the line. The painter
-keeps a row's layout and table, keyed by the row's text, while each paint draws
-it; `LogCanvas` calls `endPaint` after a paint to release the rest, so a
-repaint of an unchanged screen lays out nothing. Do not measure a prefix
-alone: GTK draws spaces that lead CJK text in the CJK font of the run they
-join, so the prefix measures wider than in the row.
+selection and the markers on its glyphs. The painter reads an entry when its
+column is first placed, since each `getLocation` call on GTK walks the line, and
+keeps a row's layout and table while each paint draws the row. `LogCanvas` must
+call `endPaint` after a paint to release the rest.
 
+- Do not measure a prefix alone: GTK draws spaces that lead CJK text in the CJK
+  font of the run they join, so the prefix has another width than in the row.
 - Line and paragraph separators are laid out as spaces so the row stays one
   line.
-- The layout takes its line ascent and leading from the tallest font in the
-  line. The painter draws it shifted to put its baseline on the GC font's
-  (ascent plus leading); drawn at the row's top, a CJK row sits low.
+- The painter puts the layout's baseline on the GC font's. The layout takes its
+  ascent from the tallest font in the line, so a CJK row drawn at the row's top
+  sits low.
 - `GC.setTextAntialias` does not reach a `TextLayout` on GTK, so forced
   anti-aliasing applies to printable-ASCII rows only.
 
@@ -87,20 +90,14 @@ its two columns; the row text holds two spaces there and the char is in
 `LineBlock.controls`. The toolkit never draws a control char, because Windows
 and macOS draw none, with no width.
 
-- Outline: 1 px, from the left edge of the first column to the pixel before
-  the third column, 1 px below the row's top to 2 px above its bottom. A box
-  cut by the row's first or last shown column has no outline on that side.
-- Digits: at the first column's x on the text baseline. On a row drawn on the
-  grid, the digits of every box in the row's own color are one
-  `GC.drawString`: a call per box makes a screen of boxes paint 2.5 times as
-  long on GTK 3. A box in a span or the selection, or on a laid-out row, draws
+- A box cut by the row's first or last shown column has no outline on that side.
+- On a row drawn on the grid, the digits of every box in the row's own color are
+  one `GC.drawString`, because a call per box slows the paint of a screen of
+  boxes on GTK 3. A box in a span or the selection, or on a laid-out row, draws
   its own digits, clipped to its shown columns.
-- Color: the text color of the box's first shown column (selection text, a
-  span's text color, the line's text color or the palette's) blended over that
-  column's ground at `ControlBoxes.ALPHA` (`0xA6`, 65%): 4.6:1 on the light
-  palette's background, 5.6:1 on the dark (`ControlBoxesTest` pins both).
-  Where the blend is under 3:1 against the ground, box and digits take the
-  text color itself.
+- The color is the text color of the box's first shown column blended over that
+  column's ground at `ControlBoxes.ALPHA`. Where the blend is under 3:1 against
+  the ground, box and digits take the text color itself.
 - Copy, save, export and search use the char; a highlight or search span over
   it covers both columns. With Hide ANSI Colors on, a removed ESC has no box.
 
@@ -125,18 +122,15 @@ view (`LineBlock.cellView`) and each row paints through `ColumnRowPainter`;
 text wrap, the line wrapped in place, block selection and whitespace markers
 do not apply. `CellGrid` holds the geometry: composed column `c` of the
 frozen cells sits at `columnOffset(c)` right of the gutter, a scrolling
-column at `columnOffset(c - firstColumn)`, so the frozen cells stay while the
-rest scroll. `Viewport.columns()` is the width right of the frozen cells, and
+column at `columnOffset(c - firstColumn)`. `Viewport.columns()` is the width right of the frozen cells, and
 hit testing maps a point over them to their own columns.
 
 `ColumnRowPainter` paints, per row: the ground across the text area
 (selection, gutter color for a header row, current line or context shade),
 the cells through `RowPainter` with each cell's text at its grid x, then a
-one-pixel rule in the middle of each cell's last column, in
-`PaletteColors.cellRule` (`ruleColor`). `CellRule` (`qlogg-app`) blends the
-line-number color over the background from alpha `0x60` up until the rule
-reaches 3:1 on the background, the current line and the gutter, else takes
-the text color.
+one-pixel rule in each cell's last column, in `PaletteColors.cellRule`.
+`CellRule` (`qlogg-app`) strengthens the line-number color until it reaches 3:1
+on the background, the current line and the gutter, else takes the text color.
 
 - A row outside printable ASCII paints cell by cell, each clipped at its rule,
   so a wide or CJK glyph laid out in a `TextLayout` cannot push or cover the
@@ -148,10 +142,8 @@ the text color.
   which holds no wrap markers in column view.
 
 `ColumnHeader` is a `Canvas` above the canvas, in a column composite inside
-`frame()`, shown only in column view and as high as a row plus 5 px. It
-paints on the same `CellGrid` in the canvas's font and palette: gutter color
-ground, names in the text color as the format gives them, rules in the rule
-color, and repaints with each read and palette change.
+`frame()`, shown only in column view. It paints on the same `CellGrid` in the
+canvas's font and palette, and repaints with each read and palette change.
 
 | Input over the header | Effect (`ColumnSizing`) |
 |---|---|
@@ -219,9 +211,9 @@ open the menu at `LogCanvas.belowCaret` and leave the caret
 applies `CommandStates.enabled` to every command item and `checked` to the
 check and radio items (`CommandItems`), as the menu bar does.
 
-`LogCanvas.prepareMenu` builds the menu on the canvas's first `MenuDetect`,
-not with the canvas: it costs 35-60 ms per view under GTK 4, which every file
-open would otherwise pay twice on the UI thread.
+`LogCanvas.prepareMenu` builds the menu on the canvas's first `MenuDetect`, not
+with the canvas: under GTK 4 building it would delay every file open on the UI
+thread, once per view.
 
 ## Text wrap
 
@@ -234,15 +226,14 @@ the number and bullet on its first row, and hit testing walks the wrapped rows.
 - A segment's glyphs wider than the grid run past the right edge, clipped.
 - After each new snapshot the canvas counts the lines from the top that fit
   whole, a line not read yet counting one row, and reports it (`wrapFitted`).
-  When every line from the top fits, it counts up from the last line instead,
-  plus one per row left above the first line, so a view at the end keeps one
-  count whatever its top. Counting down from the top shrinks a following view
-  to one row; padding that count with the rows below the last line alternates
-  between two counts and re-measures without end.
+- When every line from the top fits, `TextGrid.wrapFit` counts up from the last
+  line instead, plus one per row left above the first line. Do not count down
+  from the top there: a following view shrinks to one row, and padding that
+  count with the rows below the last line alternates between two counts without
+  end.
 - The count up passes lines above the top, so the controller's read starts the
   screen rows above it (`LineViewController.firstRowMeasured`). Otherwise a
-  line outside the block counts one row, and a tall one just above the top
-  moves the top up and down a line on every read.
+  tall unread line just above the top moves the top up and down on every read.
 - The horizontal scroll bar has nothing to scroll.
 
 ### Line wrap

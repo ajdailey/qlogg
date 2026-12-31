@@ -39,9 +39,8 @@ runs whenever the parent's `settledBytes` passes the rows': a first level on
 the document's flush, a deeper level when its parent's growth ends. Growth
 ignores the auto-refresh toggle and shows no progress.
 
-- A growth removes the rows from its first line before it searches, so it
-  waits while a reader holds the rows: the tab's own search or a child's
-  growth. A reader that starts during a growth reads below its first line.
+- A growth removes the rows from its first line before it searches, so it waits
+  while a reader holds the rows: the tab's own search or a child's growth.
 - A growth stopped by the result or memory limit ends growth with a notice. A
   search scoped to end before the end of the file ends growth at that line.
 
@@ -80,8 +79,8 @@ parent is a controller in any window.
 
 `SessionFilterTabs` saves each filter tab as its parent's `W.N` and its search
 (`window.W.tab.N.derived.*`, [settings](settings.md)), and leaves out a filter
-tab whose parent is not saved. On restore it derives each tab in its own
-window once the window's file tabs are open, matched to their entries by path,
-a level after its parent, with empty rows its growth fills. A filter tab whose
-parent did not open is dropped; one whose search does not parse is dropped
-with a notice. `derived.column` is stored and restored only.
+tab whose parent is not saved. On restore it derives each tab in its own window
+once the window's file tabs are open, matched to their entries by path, a level
+after its parent, with empty rows its growth fills. A filter tab whose parent
+did not open is dropped; one whose search does not parse is dropped with a
+notice. `derived.column` gives the search its search bar column back.

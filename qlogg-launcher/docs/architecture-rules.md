@@ -10,9 +10,7 @@ recorded with the design's rule table.
 
 A rule with a fixture test is shown to fail: a fixture class in an
 `archfixture` package of the test sources breaks it, and the test asserts that
-the rule's report names the violation, and not the allowed call beside it where
-the fixture has one. Fixtures are test classes, so the rules over the main
-classes never see them.
+the rule's report names the violation.
 
 | Rule | Why |
 |---|---|

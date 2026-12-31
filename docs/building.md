@@ -84,10 +84,9 @@ no build step deletes.
 - The Temurin JDK archives, llvm-mingw, `rcodesign`, `nfpm` and the `nsis`
   packages are downloaded once into `~/.cache/qlogg-build/`
   (`-Dqlogg.cache.dir` overrides it) and checked against pinned SHA-256
-  digests. Each download gets up to 3 attempts, 10 s apart.
-- llvm-mingw (84 MB) is unpacked once, to 621 MB, into
-  `llvm-mingw-<version>-<sha256>/` in the same folder; later builds reuse it
-  while it holds `.complete`, the file the unpack writes last.
+  digests.
+- llvm-mingw is unpacked once in the same folder, to 621 MB, and later builds
+  reuse it.
 - With the same JDK (CI's Temurin 21.0.13.1+2), two builds of one commit write
   byte-identical jars, both `qlogg.exe` builds, archives, disk images,
   installers and packages. The container build writes the same 15 files as
@@ -134,22 +133,12 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 ```
 
 - Any other command runs verbatim in the image at the repository root.
-- `check` stops after 90 minutes with exit status 124. A browser that a GUI
-  test starts and that keeps the build's output open otherwise holds Maven
-  after the tests end.
 - Windows uses `scripts\container.bat` with the same arguments, from cmd or
-  PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
-  uses the Linux script. A double-clicked `container.bat` waits for a key
-  before its window closes; a run from cmd or PowerShell never waits.
-  `container.bat` turns `%Q` inside an argument into `1` and drops a `!` from
-  an `--out` path.
+  PowerShell. WSL uses the Linux script.
 - `QLOGG_CONTAINER_DRYRUN=1` prints the output directory and the
   `docker compose run` line, and runs nothing.
-- Both scripts stamp the image's `io.github.ajdailey.qlogg.dockerfile-sha256`
-  label with the SHA-256 of `docker/Dockerfile` when they build it, and print
-  a note when the label differs or is missing, as on an image a plain
-  `docker compose build` made. `--rebuild` refreshes it; nothing rebuilds on
-  its own.
+- Both scripts print a note when the build image was not built from the current
+  `docker/Dockerfile`. `--rebuild` refreshes it; nothing rebuilds on its own.
 - The output directory is bind-mounted over `dist/`, so `clean` empties it and
   never removes it.
 - The Maven repository and the wrapper's Maven live in the named volume
@@ -162,10 +151,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 - `check` passes its arguments to `mvnw`. The container builds the coverage
   report but publishes no badge; the `coverage-badge` job does
   ([ci.md](ci.md)).
+- `check` stops after 90 minutes with exit status 124.
 - On Linux the container runs as the calling user, so files in `dist/` and
-  `target/` belong to that user. `container.sh` first runs
-  `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
-  older image left root-owned stays writable.
+  `target/` belong to that user.
 - The service is `linux/amd64`, because packaging runs the x86-64 Linux
   llvm-mingw toolchain; an arm64 host runs it under its engine's emulation.
 

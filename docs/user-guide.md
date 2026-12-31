@@ -94,7 +94,8 @@ repository.
 
    ![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
 
-4. Choose the install folder.
+4. Choose the install folder. When **Next** refuses it, see the folder rules
+   below.
 
    ![Windows setup: install folder](images/guide/installer-folder.png)
 
@@ -213,11 +214,11 @@ The universal `qlogg-<version>.zip` runs on every platform with Java 21
 installed: run `qlogg/bin/qlogg`, or `qlogg\qlogg.cmd` on Windows. It holds no
 `portable.txt`, so it keeps its settings per user.
 
-Keep the `lib` folder together: `lib/swt` holds the system libraries of each
-platform. `qlogg.jar` without it, and the macOS app, unpack their libraries to
-your account's cache folder at the first start. That folder must allow running
-files: if it is on a file system mounted with `noexec`, QLogg does not start.
-On Linux, `XDG_CACHE_HOME` sets another folder.
+Keep the `lib` folder together, in the universal zip too: `lib/swt` holds the
+system libraries. `qlogg.jar` without it, and the macOS app, unpack their
+libraries to your account's cache folder at the first start. That folder must
+allow running files: if it is on a file system mounted with `noexec`, QLogg does
+not start. On Linux, `XDG_CACHE_HOME` sets another folder.
 
 ### Upgrade QLogg
 
@@ -246,8 +247,7 @@ Installing QLogg never makes it the default program for a file type.
 | Linux | Right-click the file and choose **Open With**, then QLogg |
 | macOS | Right-click the file and choose **Open With**, then QLogg, or drop the file on the QLogg icon in the Dock |
 
-**Open in QLogg** opens the file in the running QLogg. Where `.log` files have
-no default program, Windows asks which app to use the next time you open one.
+**Open in QLogg** opens the file in the running QLogg.
 
 A portable copy registers nothing. On Windows, run `register-associations.cmd`
 in the `qlogg` folder to add **Open With** for `.log` and `.txt` files and
@@ -291,46 +291,31 @@ The first lines of a file show at once while indexing continues in the
 background. `Esc` in the log view or **Stop** stops it, and the window stays
 usable throughout.
 
-Notices in the status bar:
-
-- Each notice shows for 8 seconds.
-- The result of a command you choose shows at once. Other notices, such as
-  several at startup, show one after another, and a notice that a command's
-  result interrupts shows again afterward.
-- A repeat of a notice that is showing or waiting is skipped.
+Each notice in the status bar shows for 8 seconds.
 
 `+` and `-` in the log view resize the main view;
-**View > Filtered View > Save Splitter Position** keeps the split. The filtered
-view keeps at least three rows while the window has room for them. With no file
-open, the log and results areas show the log views' background.
+**View > Filtered View > Save Splitter Position** keeps the split.
 
 ### Find a command or key
 
 - **View > Command Palette...** (`Ctrl+Shift+P`, macOS: `Cmd+Shift+P`) lists
   every menu command with its menu path and keys. Type letters of the command's
-  name in order, such as `gtl` for Go to Line. The first row is selected and
-  the arrow keys move the selection; `Enter` or a double click runs the
-  command. Commands that cannot run now are gray and list below the commands
-  that can run with an equally good match.
+  name in order, such as `gtl` for Go to Line. The arrow keys move the
+  selection, and `Enter` or a double click runs the command. Commands that
+  cannot run now are gray.
 
   ![Command palette filtered by gtl](images/guide/palette.png)
 
 - **Help > Keyboard Shortcuts** (`F1`) lists every key for your platform, with
-  a filter and **Copy**. It updates when Preferences changes a key, and a cell
-  cut off shows its full text as a tool tip. To change a key, see
+  a filter and **Copy**. To change a key, see
   [Change key bindings](#change-key-bindings).
 
   ![Keyboard Shortcuts](images/guide/shortcuts.png)
 
 - **Help > User Guide** opens this guide in its own window. On Linux with a
-  portable copy or `--settings`, and when the window cannot show the guide in
-  time, the guide opens in the application your system uses for web pages; if
-  none opens it, a notice names the file. On Linux with GTK 4, a notice names
-  the guide's file.
+  portable copy or `--settings`, it opens in the application your system opens
+  web pages with. When QLogg cannot show the guide, a notice names its file.
 - **Help > Command-Line Options** shows the `qlogg --help` text.
-
-On Linux, menus show modifiers in GTK's order, such as `Shift+Ctrl+T` for
-`Ctrl+Shift+T`.
 
 ### Use QLogg with the keyboard or a screen reader
 
@@ -340,14 +325,10 @@ On Linux, menus show modifiers in GTK's order, such as `Shift+Ctrl+T` for
 | `Shift+F10`, the Menu key | `VO+Shift+M` (VoiceOver) | Open the context menu: in the log view below the current line, on a tab row for the selected tab. On Linux with GTK 4 only `Shift+F10` works |
 | Arrow keys on the focused tab row | Arrow keys on the focused tab row | Select a tab and keep the focus on the tab row |
 
-Clicking another tab focuses its log view. With VoiceOver, `VO+Shift+M` on a
-tab selects that tab and opens its menu, and the focus stays on the tab row.
-
 A screen reader reads the log view as "Log", the filtered view as
 "Filtered results" with its match count, the overview bar as "Overview", the
 column header as "Columns", each toolbar and tab row button by its name, and
-each tab by its name, adding "selected" on the selected tab. VoiceOver reads no
-tab position.
+each tab by its name, adding "selected" on the selected tab.
 
 ## Open files
 
@@ -367,18 +348,12 @@ already open shows its tab.
 - **File > Open from Clipboard** (`Ctrl+V` in a log view, macOS: `Cmd+V`)
   opens the clipboard's text, up to 16 MiB, held in memory only.
 
-On macOS and Windows, a name typed in another case, such as `APP.LOG` for
-`app.log`, opens under its name on disk.
-
 A file that does not open is reported as `Cannot open <name>: <reason>`, such
 as `permission denied`, `its folder does not exist` or, on Windows,
 `the path names a Windows device` for a name such as `CON` or `nul.txt`. The
 message shows in a dialog when you opened the file, and in a status bar notice
 when the command line, another launch or the session named it.
 **Help > Show Log** keeps the message with the file's full path.
-
-A file handed over by another launch, and the window raise that goes with it,
-wait while a dialog is open.
 
 ### Reload a file
 
@@ -390,8 +365,7 @@ keeps its marks, mark comments and color labels.
 QLogg detects the encoding from the byte order mark and the content. A file
 with no byte order mark that is neither UTF-16 nor valid UTF-8 opens in the
 **Default encoding** on the **File** tab of **Tools > Preferences...**:
-windows-1252 unless changed, which shows bytes 0x80 to 0x9F as characters such
-as curly quotes and the euro sign.
+windows-1252 unless changed.
 
 To force another encoding, choose it from the **Encoding** menu, or
 **Encoding > Other** for one not listed. **Encoding > Auto** returns to
@@ -421,16 +395,14 @@ list.
 
 **File > Open Path at Caret**, also in the log view's context menu, opens the
 file whose path is at the caret, such as `logs/app.log` or
-`C:\work\notes.txt`, in a tab, and goes to a trailing `:line`; a column after
-it is ignored. A file already open shows its tab.
+`C:\work\notes.txt`, in a tab, and goes to a trailing `:line`.
 
 - A relative path is read from the folder of the shown file. Text from the
   clipboard takes absolute paths only.
 - A Java stack frame such as `(Foo.java:42)` opens `Foo.java` only when it is
   beside the log.
-- A path with spaces needs quotes around it. Otherwise the path ends at a
-  space, a quote or one of `< > | ( ) [ ] { } , ; = * ?`, and a period or colon
-  ending it is dropped.
+- Put quotes around a path that holds spaces, brackets or punctuation such as
+  `,`, `;` or `=`.
 - A web address is never opened, and a path naming no file shows a notice in
   the status bar.
 
@@ -459,12 +431,8 @@ command.
 
 Some commands use two keys in a row, starting with `Ctrl+E` (macOS: `Cmd+E`),
 such as `Ctrl+E Ctrl+T` (macOS: `Cmd+E Cmd+T`) for line numbers. The status bar
-shows `Ctrl+E -` (macOS: `Cmd+E -`) until the second key. The second key goes to
-the two-stroke command even when a menu uses it: `Ctrl+E Ctrl+,` (macOS:
-`Cmd+E Cmd+,`) goes to the previous mark and does not open Preferences.
-
-`Esc`, a key with no two-stroke command, moving the focus out of the log view,
-or 5 seconds without a key cancels it.
+shows `Ctrl+E -` (macOS: `Cmd+E -`) until the second key. `Esc`, or 5 seconds
+without a key, cancels it.
 
 ### Go back and forward
 
@@ -477,9 +445,7 @@ is one of these:
   **Marks List** row and a quick find match.
 - A click or `Enter` on a filtered view row.
 
-Scrolling and moving the current line are not jumps. A reload keeps the jumps,
-and a shorter file moves those past its end to its last line. **Go Back** and
-**Go Forward** are gray when there is no jump in that direction.
+Scrolling and moving the current line are not jumps. A reload keeps the jumps.
 
 ## Search and the filtered view
 
@@ -557,9 +523,9 @@ For column terms such as `level:"ERROR"`, see [Search columns](#search-columns).
 - **Search > Edit Search History...** edits the history, and
   **Search > Clear Search History** removes it.
 - **Tools > Predefined Filters...** stores named patterns, with **Import...**
-  and **Export...**. A click on a filter's **Regex** box, or `Space` on the
-  selected filter, switches it between a regular expression and plain text.
-  **Tools > Save as Filter** saves the current search.
+  and **Export...**. A filter's **Regex** box switches it between a
+  regular expression and plain text. **Tools > Save as Filter** saves the
+  current search.
 
 ### Keep and close result tabs
 
@@ -580,8 +546,6 @@ background, with a rule above each group.
   the margin use the results only.
 - A kept result tab keeps the counts its search ran with; a changed count
   applies to the next search.
-- The context lines after the last result fill in as the file grows, with or
-  without **Auto-refresh**.
 
 ### Search a range of lines
 
@@ -592,43 +556,33 @@ matching the end, both lines included.
 - A range still open at the end of the file runs to the end and, with
   **Auto-refresh**, extends as the file grows.
 - **Inverse** lists the lines outside the ranges.
-- The search start, end and **In selection** limits apply as for any search.
 - **Search > Select Range Around Line** (`Ctrl+R` in a log view, macOS:
-  `Cmd+R`) selects the range around the current line of the main view: the
-  nearest line at or above it that matches the pattern, through the next line
-  matching the end, or the last line when none does.
+  `Cmd+R`) selects the range around the current line of the main view.
 
 ### Open results in a filter tab
 
-**Search > Filter to Tab** opens the shown results as a tab of their own, to the
-right of the tab they came from, after that tab's other filter tabs. The search
-must have run to its end; otherwise the notice
+**Search > Filter to Tab** opens the shown results as a tab of their own. The
+search must have run to its end; otherwise the notice
 `Filter to Tab needs a search that ran to its end.` shows. The tab is named
-after the file and the search, such as `app.log: ERROR`. Its tool tip lists the
-searches from the file down, and the status bar shows its row count.
+after the file and the search, such as `app.log: ERROR`, and its tool tip lists
+the searches it was made from.
 
 - A filter tab lists the lines the search found, with their line numbers in
   the file. It grows as the file grows, whatever the **Auto-refresh** setting.
   A search stopped by the result or memory limit, or limited to end before the
   end of the file, does not grow, and the tool tip says `Does not grow`.
-- A search in a filter tab searches its lines only. **Filter to Tab** there
-  makes a filter tab of a filter tab; each searches the one it came from.
-- In column view on a multi-line format, a search in a filter tab tests the
-  records holding its lines, so a tab made from a text view search of
-  continuation lines finds their records.
+- A search in a filter tab searches its lines only, and **Filter to Tab** there
+  makes a further filter tab.
 - Marks belong to the file: a mark set in a filter tab marks that line in
   every tab of the file. Next and previous mark, the filtered view's **Marks**
   mode and the **Marks List** show the marks among the tab's lines.
 - **Go > Locate Source Line** (`Shift+L` in a log view, or `Ctrl+E Ctrl+L`,
   macOS: `Cmd+E Cmd+L`) shows the current line in the tab the filter tab came
-  from, raising its window if it is in another one. **Go Back** returns to
-  where that tab was.
-- **Go to Time** goes to the last line of the tab at or before the time.
-  Folding is off in a filter tab.
-- Closing the file's tab closes its filter tabs. Closing a filter tab keeps the
-  filter tabs made from it; they search the tab it came from instead.
-- **Reload**, and a file that is truncated, replaced or rolled over, rebuild
-  every filter tab from its search, with one notice.
+  from.
+- Folding is off in a filter tab.
+- Closing the file's tab closes its filter tabs.
+- **Reload**, and a file that is truncated, replaced or rotated, rebuild every
+  filter tab from its search.
 
 ### Search all open files
 
@@ -646,10 +600,7 @@ a tab for each.
 
 1. Select **Search > Search in Folder...** (`Ctrl+Shift+F` or
    `Ctrl+E Ctrl+D`; macOS: `Cmd+Shift+F` or `Cmd+E Cmd+D`). The window opens
-   with the last search of this run. Before the first one, it takes the folder,
-   **File names**, **Include subfolders** and **Exclude** of the last folder
-   search, kept between runs, and the shown tab's search text and toggles; with
-   no folder kept, the shown file's folder.
+   with the folder and file patterns of the last folder search.
 2. Set the fields:
    - **Folder**: the folder to search, or **Browse...**.
    - **File names**: patterns with `*` and `?` wildcards, separated by `;`.
@@ -659,17 +610,13 @@ a tab for each.
    - **Include subfolders**: also search the folders below it. Links to
      folders are not followed.
    - **Search**: the search text.
-3. Click **Search**. The busy cursor shows on the main window and the
-   **Search in Folder** window while the search runs, and **Stop** stops it.
+3. Click **Search**. **Stop** stops a running search.
 
 ![Search in Folder results, with a compressed file shown as Not text](images/guide/folder-search.png)
 
 The upper table lists each file with its matches. Selecting a file lists its
-matching lines below, with a control character shown as its code, such as
-`<1B>` for ESC. Double-click a line, or press `Enter`, to open the file at that
-line, or to go there in the tab that already shows it. A line of a file in an
-open rotated set goes to that line in the set's tab, once the set has loaded
-that far.
+matching lines below. Double-click a line, or press `Enter`, to open the file at
+that line.
 
 - Compressed or binary files show **Not text**. A file that cannot be read
   shows why, such as **Access denied** for a folder or file your account cannot
@@ -679,9 +626,9 @@ that far.
   the file itself to read it. In a folder that is itself on a share or under
   `/net/<host>`, links to that same share or host are searched, and links to
   others are not.
-- When the matching lines fill the memory set aside for results, the oldest
-  unpinned earlier result set is dropped first, with a notice. When none is
-  left, the search stops and says so; narrow the search or the file names.
+- When the matching lines fill the memory set aside for results, QLogg drops the
+  oldest unpinned earlier results, with a notice. When none are left, the search
+  stops and says so; narrow the search or the file names.
 - **Results** lists the last ten searches, newest first, while QLogg runs;
   choosing one shows its files. **Pin** keeps a search past the ten, **Clear**
   drops the shown one and **Clear All** drops every one.
@@ -689,10 +636,8 @@ that far.
 
 `F4` and `Shift+F4` (**Search > Next Folder Match** and
 **Previous Folder Match**) go to the next and previous matching line of the
-shown results, across files, opening the file as a double-click does. They work
-in the **Search in Folder** window and in the main window. Selecting a file
-starts the next step there. Passing the last or first line wraps around with a
-notice.
+shown results, across files, in the **Search in Folder** window and in the main
+window.
 
 ## Marks and quick find
 
@@ -730,9 +675,9 @@ filtered view.
 
 1. Open the quick find bar: **Search > Find...** (`Ctrl+F`, macOS: `Cmd+F`),
    `'` to search forward or `"` to search backward. A selection within one
-   line, up to 1,000 characters, goes into the field.
-2. Type the text. With **Search while typing** on, the bar moves as you type. `Enter`
-   finds the next occurrence in the direction the bar opened with.
+   line goes into the field.
+2. Type the text. With **Search while typing** on, the bar moves as you type.
+   `Enter` finds the next occurrence in the direction the bar opened with.
 3. Press `Esc` to close the bar.
 
 **Match case** is off by default. `*` and `/` find the selected text forward
@@ -786,12 +731,8 @@ QLogg colors the structure of every log line: timestamps, levels (error,
 warning, info, debug, trace), `[thread]` groups, stack frames and `Caused by`
 lines, exception and class names, web addresses, the names in `key=value`
 pairs, and quoted strings. **View > Syntax Colors** turns this on or off for
-every open file; it is on by default.
-
-- A row colored by a whole-line highlighter shows no syntax colors.
-- A highlighter span, a color label, a search match or the selection shows its
-  own text color, or the plain text color, over the text it covers.
-- Each view color scheme has its own syntax colors.
+every open file; it is on by default. A row colored by a whole-line highlighter
+shows no syntax colors.
 
 ### Act on appended lines
 
@@ -807,6 +748,9 @@ A highlighter rule can also act on lines appended to an open file. In
 Every matching rule of an active set acts, whatever its position in the list.
 Lines already in the file when it opens or reloads never trigger.
 
+**Caution:** The session file `qlogg_session.conf` saves these comments with the
+other mark comments, so a `{regex}{replacement}` template writes log text there.
+
 A comment template expands these placeholders:
 
 | Placeholder | Expands to |
@@ -819,12 +763,7 @@ A comment template expands these placeholders:
 | `%E` | Extension |
 | `{regex}{replacement}` | The line with every match of `regex` replaced; `$1` is the first group, so `{.*user=(\w+).*}{$1}` gives the user name |
 
-A template whose regular expression fails is kept as typed. A comment keeps its
-first 200 characters.
-
-**Note:** The session file `qlogg_session.conf` saves these comments with the
-other mark comments, so a `{regex}{replacement}` template writes log text
-there.
+A comment keeps its first 200 characters.
 
 ## Follow a growing file
 
@@ -857,11 +796,10 @@ A deleted file keeps its content on screen until a file with that name appears
 again, and the status bar shows `File missing`. With
 [Keep file closed](#keep-file-closed) on, only the lines already read stay.
 
-When the file cannot be opened at that moment, for example between a log
-rotator's rename and its create, the tab keeps its content, shows one notice,
-and the status bar shows `Waiting to reopen` in place of `Following`. QLogg
-tries again at each check of the file, once a second by default, and following
-resumes when the file opens.
+When the new file cannot be opened yet, the tab keeps its content and the
+status bar shows `Waiting to reopen` in place of `Following`. QLogg tries again
+at each check of the file, once a second by default, and following resumes when
+the file opens.
 
 ### Open a log with its rotated files
 
@@ -869,10 +807,8 @@ resumes when the file opens.
 log and its rotated files as one tab: `app.log` with `app.log.1`, `app.log.2`,
 or dated names such as `app.log-20261125` and `app-2026-11-25.log`.
 
-- Opening `app.log.1` this way opens the whole set. On macOS and Windows,
-  `APP.LOG.1` opens it too, and the tab uses the names as they are on disk.
+- Opening `app.log.1` this way opens the whole set.
 - The files run oldest first by modification time, with the active file last.
-  A plain open of the active file shows the set's tab.
 - Choosing the item again shows the newest file alone. Marks, mark comments and
   the caret move with their lines either way.
 - The tab reads `app.log +2`, counting the files before the active one, and its
@@ -899,10 +835,9 @@ The set follows its log through rotation:
   files that left and counts the marks that left with them.
 
 A set opens at its end and follows; it remembers no position. When QLogg
-restores a session, a set follows only if it did when you quit. Its session marks are kept
-per file and find the file again after a rotation between sessions; marks on a
-file that left the set are counted in a notice. **Recently Closed** and
-**Reopen Closed Tab** reopen a set as a set.
+restores a session, a set follows only if it did when you quit. The session keeps
+its marks through a rotation between sessions, and a notice counts the marks on
+files that left the set.
 
 ### Keep file closed
 
@@ -912,7 +847,7 @@ while the log is open in QLogg.
 
 | System | Default | Reason |
 |---|---|---|
-| Windows | On | A file held open can refuse a rename over it. Windows 11 build 26300 allows renaming and deleting a held file |
+| Windows | On | A file held open can refuse a rename over it |
 | Linux, macOS | Off | A rename over an open file succeeds |
 
 With it on, the earlier content of a rotated, moved or deleted file cannot be
@@ -952,12 +887,10 @@ tool tip names the format, the time zone and the offset, and a click opens
 
 ### Time across a selection
 
-Within one line the position field counts the selected characters, a tab or
-a control character being one, for example `Sel 3 characters`. With several lines
-selected, it adds the time from the first to the last selected line, for
-example `Sel 4 lines  +00:01:23.456`, or `+2d 03:00:00.000` past a day. A
-negative time means the lines are out of order. In the filtered view the lines
-are the selected rows' lines.
+Within one line the position field counts the selected characters, for example
+`Sel 3 characters`. With several lines selected, it adds the time from the first
+to the last selected line, for example `Sel 4 lines  +00:01:23.456`, or
+`+2d 03:00:00.000` past a day. A negative time means the lines are out of order.
 
 ### Choose a timestamp format
 
@@ -1004,8 +937,7 @@ searched line by line with progress in the status bar and the notice
 sampling it, so a short out-of-order stretch can go unnoticed, and
 **Go to Time** can then land beside that stretch instead of on the time.
 
-While a go to time runs, `Esc` stops it and any running mark, copy or save;
-loading goes on until a second `Esc`.
+`Esc` stops a running **Go to Time**, and any running mark, copy or save.
 
 ### Scroll all tabs to a time
 
@@ -1020,13 +952,10 @@ Check another tab to join it: that tab moves to this tab's time, or, when it is
 in a group already (its number shows beside it), this tab joins and moves to
 its time.
 
-- Moving the current line in a member moves the others shortly after; a
-  hidden tab moves too.
-- A move reaching a member stops its following, but following in a member
-  moves nobody.
+- Moving the current line in one tab moves the others and stops their following.
+  Lines that arrive in a followed tab do not move the others.
 - The tab's tool tip shows its group.
-- Uncheck a tab or choose **Leave Time Sync** to leave. A group left with one
-  tab ends.
+- Uncheck a tab or choose **Leave Time Sync** to leave.
 - Groups survive a reload and a move to another window, and the session keeps
   them.
 
@@ -1040,9 +969,8 @@ spread over time, for every open file with a format. **Off** is the default.
 | **Activity** | Where lines come at least twice as fast as the average |
 | **Pauses** | That span at least twice the average time |
 
-The color deepens at 4, 8 and 16 times. Purple rows are places where the time
-goes backward. A click still goes to the line under the pointer. A growing file
-updates at most every 2 seconds.
+The color deepens as the difference grows. Purple rows are places where the time
+goes backward.
 
 ![Time spread, Activity: the burst of lines shows dark in the overview bar](images/guide/time-spread-activity.png)
 
@@ -1064,7 +992,7 @@ first line.
 - Going to a line, a match or a mark inside a collapsed entry expands it.
 - Copy, mark and save skip hidden lines.
 - The overview bar shrinks a collapsed entry to one line and shows its hidden
-  matches and marks there; a click on it leaves the entry collapsed.
+  matches and marks there.
 
 ### Change the fold rules
 
@@ -1123,20 +1051,16 @@ choice for the file:
   text view and the detected or last chosen format.
 - **First Line Is Header**, for CSV and TSV: on, the first line names the
   columns and is not a row; off, the columns are numbered and the first line
-  is a row. The view keeps its top row, or shows the first line at the top
-  when it was at the top.
+  is a row.
 - A filter tab and a rotated set use the format of the file they show, and a
   choice in either applies to that file.
-
-The log view's context menu has the same **Columns** submenu.
 
 ### Rows and cells
 
 - A row is a record: a log4j event, or a CSV record whose quoted field holds a
   line break, is one row. Line numbers stay the file's.
 - A CSV or TSV header line is not a row; the header shows its names. Text
-  view shows it as line 1. In a rotated set each later file's header line
-  shows as a shaded row.
+  view shows it as line 1.
 - The Time cell shows the time in the display zone with the tab's time offset.
   Level cells take the level colors of [Syntax colors](#syntax-colors).
 - A line that does not parse spans the row.
@@ -1151,15 +1075,13 @@ The log view's context menu has the same **Columns** submenu.
 
 The header sets the cells for every file of the format:
 
-- Drag the rule after a name to resize the column, to at least 2 characters
-  of text. Double-click it to fit the column to the shown rows.
+- Drag the rule after a name to resize the column. Double-click it to fit the
+  column to the shown rows.
 - The header's context menu shows or hides each column, and holds
   **Hide Column**, **Freeze Columns Up To Here**, **Unfreeze**,
   **Fit Columns**, **Reset Columns** and **Search in Column**. Frozen columns
   stay at the left while the rest scroll.
-- QLogg stores widths, hidden columns and the frozen count per format, by
-  column name, for up to 256 names. A column without a stored width fits the
-  first rows read.
+- QLogg stores widths, hidden columns and the frozen count per format.
 
 ### Search columns
 
@@ -1178,8 +1100,7 @@ or number: `level:"ERROR" and message:"timeout"`.
   `No column level in this view`, in text view too. **Search All Open Files**
   reports it for each tab, and **Search in Folder** refuses column terms.
 - **Save as Filter** from a drop-down search saves the text with the column as
-  a prefix, `level:"ERROR"`. Such a filter turns **Combine** on when the
-  filters menu adds it.
+  a prefix, `level:"ERROR"`.
 
 On a multi-line format the record is the unit: a match anywhere in an event
 lists the event. A range search there cannot use column terms, and context
@@ -1207,8 +1128,7 @@ shown tab's names or typed.
 
 **Save Selection to File...** and **Save Filtered Results to File...** ask for
 the form as the file type: **Columns, tab-separated (.tsv)** or
-**Original lines (.txt)**. The proposed name is the file's with a `.tsv`
-extension in place of its own, such as `orders.tsv` for `orders.csv`.
+**Original lines (.txt)**.
 
 **View > Columns > Show Record** opens the current row as one `Name: value`
 line per column, full values included.
@@ -1264,14 +1184,12 @@ The **View** menu holds:
 With text wrap off, a line that runs past the right edge shows a chevron in a
 narrow strip there. Click it, or press `Shift+W` on the current line, to wrap
 that one line in place; the chevron on its first row, or `Shift+W` again,
-unwraps it. Each view wraps one line at a time. Text wrap and a reload unwrap
-it, and a new search unwraps the filtered view's line.
+unwraps it. Each view wraps one line at a time.
 
 ### Control characters
 
-Both views show a control character (any below a space except tab, DEL, and
-0x80 to 0x9F) as its hex code in a small box, such as `1B` for escape, two
-columns wide. Copy, save and search keep the character itself.
+Both views show a control character other than tab as its two hex digits in a
+small box, such as `1B`. Copy, save and search keep the character itself.
 
 A file name with a bidirectional control character, which can reverse how the
 rest of the name reads, shows each one as its code, such as `<U+202E>`. Tab
@@ -1299,9 +1217,8 @@ two spaces per level:
   stay as written; JSON `//` and `/* */` comments are kept.
 - Malformed or truncated input is left unchanged, and the line under the tabs
   names the first error with its line and column.
-- **Format XML** refuses an unterminated tag, quote, comment, CDATA section,
-  processing instruction or DOCTYPE, an end tag that does not match, and an
-  element left open. It does not validate the XML otherwise.
+- **Format XML** checks that tags, quotes and comments are closed and that end
+  tags match. It does not validate the XML otherwise.
 
 **JSON Unescape** reads the escapes of a JSON string's content (without its
 quotes) and refuses a malformed one. **XML Unescape** replaces the XML and
@@ -1326,8 +1243,7 @@ maximized state and **Always on Top**.
 - A start that does not restore the session, as with files on the command line
   or `-n`, does not save its tabs either, so the saved session stays as it was.
 - With `-s` and files on the command line, the files open after the session and
-  the last one that opens is the shown tab. A file the session already has
-  keeps its one tab. Until they open, the title bar shows only QLogg.
+  the last one that opens is the shown tab.
 - A filter tab is saved as the tab it came from and its search, and runs the
   search again at start.
 - A session keeps at most 1,000 mark comments over all tabs; a notice counts
@@ -1362,10 +1278,18 @@ When QLogg closes on an internal error, it writes the error to
 such files. Once its windows have closed, a message box names the error and
 that file.
 
-The next start shows a status bar notice naming the file, once. The next start
-that would restore the session opens without its tabs and windows; files named
-on the command line still open. Settings, window size and file positions are
-kept. To report the error, see [Report an issue](#report-an-issue).
+The next start shows a status bar notice naming the file. The next start that
+would restore the session opens without its tabs and windows; files named on the
+command line still open. Settings, window size and file positions are kept. To
+report the error, see [Report an issue](#report-an-issue).
+
+That start keeps the earlier session, with its tabs, marks and mark comments, as
+`logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
+file. QLogg keeps the newest 10. To go back to the earlier session:
+
+1. Quit QLogg. Otherwise it saves its own tabs over the session when it closes.
+2. Copy the file over `qlogg_session.conf` in the settings folder.
+3. Start QLogg.
 
 ## Tabs and windows
 
@@ -1381,8 +1305,7 @@ kept. To report the error, see [Report an issue](#report-an-issue).
   tab (the arrow, which shows the number of tabs the row cannot show) and close
   the current tab (**x**). The list marks the current tab and shows each tab's
   dot; choosing a tab shows it. The result tabs have the same list button.
-- The mouse wheel over the tab row shows the previous or next tab, one per
-  notch, and stops at the first and last tab.
+- The mouse wheel over the tab row shows the previous or next tab.
 - **Window > Opened Files** and **Window > Switch to File...**
   (`Ctrl+Shift+O`, macOS: `Cmd+Shift+O`) list the tabs.
 - **File > Close Multiple Tabs** closes the tabs around the shown one, and
@@ -1390,8 +1313,7 @@ kept. To report the error, see [Report an issue](#report-an-issue).
 
 Closing the shown tab shows the next tab, else the previous one. With
 **After closing the shown tab, show the last used tab** on in Preferences, it
-shows the tab you used before it instead, or the next tab when no other tab was
-shown since opening.
+shows the tab you used before it instead.
 
 Closing the last tab leaves an empty window, unless
 **Close the window with its last tab** is on in Preferences; in the last window
@@ -1403,43 +1325,27 @@ way ([Move a tab to another window](#move-a-tab-to-another-window)).
 **Window > New Window** opens another main window. Settings, the theme, key
 bindings and **Recent Files** are shared; each window has its own tabs.
 
-Dialogs and tool windows open centered over their window, inside the screen's
-work area clear of the taskbar or Dock, and shrunk to fit when the work area is
-smaller. Tool windows and the highlighter, filter and search history dialogs
-reopen at their last size.
-
 On macOS the **Window** menu starts with **Minimize** (`Cmd+M`) and **Zoom**,
-which switches the window between its size and filling the screen.
-
-- While a tool window such as Preferences, Marks or Scratchpad is in front, the
-  menu bar keeps the main window's menus and shortcuts, which act on the window
-  that opened it. **File > Close** (`Cmd+W`), **Minimize** and **Zoom** act on
-  the tool window.
-- Minimizing a tool window, from the menu or its title bar, leaves the main
-  window on screen.
-
-On Windows and Linux the title bar has Minimize and Zoom and the **Window** menu
-leaves them out; the command palette and the **Shortcuts** tab of Preferences
-still list them, and they act on the window in front.
+which switches the window between its size and filling the screen. While a tool
+window such as Preferences, Marks or Scratchpad is in front, the menu bar keeps
+the main window's menus, which act on the window that opened it;
+**File > Close** (`Cmd+W`), **Minimize** and **Zoom** act on the tool window.
 
 ### Move a tab to another window
 
 A tab moves between windows with everything it shows: its position, selection,
-marks, search results, filtered view, folds, follow state and name stay, and
-the file is not read again.
+marks, search results, filtered view, folds, follow state and name stay.
 
 - Drag a tab onto another QLogg window. Over its tab row, the tab lands where
   it is dropped; anywhere else in that window, after the last tab.
-- Drag a tab outside every QLogg window. A new window opens with its top-left
-  corner at the drop point, moved onto the screen where it does not fit there.
-  Under Wayland or GTK 4 the window system places it.
+- Drag a tab outside every QLogg window. A new window opens at the
+  drop point.
 - **Window > Move to New Window** or **Move to New Window** in the tab's
   context menu moves a tab to a new window.
 
 Moving a window's last tab out of it acts like closing that tab: the window
 stays open and empty, or, with **Close the window with its last tab** on, the
-window closes. When that window closes, **Move to New Window** opens the new
-window where the old one was.
+window closes.
 
 A tab does not move into a window that already shows the same file, or while
 its file is reloading.
@@ -1455,14 +1361,8 @@ above it.
   use the window manager's window menu (`Alt+Space` on most desktops).
 
 **View > Full Screen** (`F11`, macOS: `Ctrl+Cmd+F`) fills the screen with the
-window, and the same command returns it.
-
-- Each window has its own state, and none is saved. A restart opens each window
-  at its size before full screen.
-- On Windows and Linux the menu bar stays. On macOS the window moves to its own
-  space, the menu bar shows at the top edge, and the window's green button does
-  the same.
-- `Esc` does not leave full screen.
+window, and the same command returns it. On macOS, the window's green button
+does the same. `Esc` does not leave full screen.
 
 ## Customize QLogg
 
@@ -1471,7 +1371,7 @@ window, and the same command returns it.
 1. Select **Tools > Preferences...** (`Ctrl+,`; macOS: **QLogg > Preferences...**,
    `Cmd+,`).
 2. Select a tab. `Ctrl+PgDn` and `Ctrl+PgUp` from a field select the next and
-   previous tab; on macOS the focus moves into the new tab, so the keys repeat.
+   previous tab.
 3. Change the settings and click **OK** or **Apply**.
 
 Every setting applies to the running windows without a restart, unless the
@@ -1511,9 +1411,8 @@ table says otherwise.
    **Restore All Defaults** change or reset the keys.
 5. Click **OK** or **Apply**.
 
-**Add** refuses keys another command holds and names that command, and says why
-when it changes nothing otherwise. A command holds at most eight keys. A changed
-command reads `(changed)`.
+**Add** refuses keys another command holds and names that command. A command
+holds at most eight keys. A changed command reads `(changed)`.
 
 ### Change the theme
 
@@ -1522,14 +1421,11 @@ also apply to scroll bars, menus and other controls at once.
 
 | System | Theme |
 |---|---|
-| Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark. Each window is rebuilt for a switch, pausing it for a fraction of a second; tabs, searches, marks, tool windows and running work stay |
+| Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark. Each window is rebuilt for the new theme, keeping its tabs, searches, marks, tool windows and running work |
 | Linux | Native controls turn dark only when the GTK theme has a dark variant; QLogg's own views change either way. System takes the desktop setting at start, and a change applies at the next start |
 | macOS | Windows, dialogs and controls change at once, and System follows a change of the macOS setting. Menus from the menu bar follow the macOS setting |
 
-On Windows, a window with a dialog open is rebuilt when the dialog closes. Its
-title bar, text fields and log view scroll bars change at once, and open dialogs
-change in place. Preferences reopens in place with its settings and tab, and
-the menu bar changes once Preferences closes.
+On Windows, a window with an open dialog finishes the change once it closes.
 
 ### Change the log view font
 
@@ -1556,8 +1452,6 @@ theme. A change applies at once.
 - A named scheme keeps its colors through every theme change, including a
   system appearance change. Menus, dialogs and other controls keep following
   the theme.
-- On Windows under Dark, the toolbar, search row, quick find bar and status bar
-  are the gray of the title bar under every scheme.
 
 ![The Nightwater scheme in light chrome](images/guide/view-colors-nightwater.png)
 
@@ -1575,11 +1469,9 @@ theme. A change applies at once.
 | Phosphor | Green on black |
 | Graphite | Gray on black |
 
-In each scheme in the table, text reaches a contrast of 4.5:1 on each row
-color, the match highlight and the default color labels. Each syntax color
-reaches 4.5:1 on the view, the caret's line, context lines and filtered rows,
-and line numbers reach 4.5:1 on the gutter and the view. QLogg does not check
-the contrast of a scheme file you add.
+Every scheme in the table keeps text, syntax colors and line numbers at a
+contrast ratio of at least 4.5 to 1. QLogg does not check the contrast of a
+scheme file you add.
 
 ### Create a color scheme file
 
@@ -1645,7 +1537,7 @@ does too. On macOS the app bundle is signed and cannot hold settings; use
 | `qlogg.conf` | Settings, written the first time a setting is saved |
 | `qlogg_session.conf` | The session: each window's tabs, position, size, maximized state and **Always on Top** |
 | `positions.conf` | Position, forced encoding, timestamp and column choices of the last 500 files |
-| `logs` | Debug log files and crash files ([Logs and troubleshooting](#logs-and-troubleshooting)) |
+| `logs` | Debug log files, crash files and the sessions kept after an internal error ([Logs and troubleshooting](#logs-and-troubleshooting)) |
 | `colors` | Color scheme files ([Create a color scheme file](#create-a-color-scheme-file)) |
 | `cache` | Files QLogg recreates, such as this guide's copy |
 | `qlogg.conf.invalid` and the like | The last copy of a file that could not be read, kept at the next save |
@@ -1653,10 +1545,6 @@ does too. On macOS the app bundle is signed and cannot hold settings; use
 To back up your settings, copy `qlogg.conf` and `colors`. QLogg also keeps
 lock files, `instance.endpoint` and, after an internal error,
 `qlogg_error.flag` in the folder; do not delete them while QLogg runs.
-
-In a portable copy or with `--settings` on Linux, QLogg also writes the
-system's toolkit and graphics driver cache files into the settings folder.
-Outside it, QLogg then writes only an empty `~/.config/ibus/bus`.
 
 ### Fix a settings folder that QLogg refuses
 
@@ -1744,7 +1632,7 @@ QLogg source repository.
 |---|---|
 | `-h`, `--help`, `--help-all` | Print usage and exit |
 | `-v`, `--version` | Print `qlogg <version>` and exit |
-| `-d`, `--debug <level>` | Log level on standard error: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. **Show Log** (INFO) and the `-l` file (DEBUG) take a finer level too. It applies to QLogg's own messages; the Java runtime's stay at INFO |
+| `-d`, `--debug <level>` | Log level on standard error: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. **Show Log** (INFO) and the `-l` file (DEBUG) take a finer level too |
 | `-l`, `--log` | Also write the log at DEBUG to `logs/qlogg.log` in the settings folder for this run; a QLogg that is not the running one (`-m`, or a failed handoff) writes `logs/qlogg-<pid>.log` |
 | `-m`, `--multi` | Run as an independent QLogg: no handoff, and the saved session and window size stay as they are |
 | `-s`, `--load-session` | Restore the last session |
@@ -1755,7 +1643,7 @@ QLogg source repository.
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4 |
 | `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QLogg starts and logs a warning |
 | `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
-| `--gtk4` | Linux, `bin/qlogg` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QLogg starts on GTK 3 and logs a warning. `java -jar`, `qlogg.exe` and `qlogg.cmd` reject it; after `--` it is a file name |
+| `--gtk4` | Linux, `bin/qlogg` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QLogg starts on GTK 3 and logs a warning. `java -jar`, `qlogg.exe` and `qlogg.cmd` reject it |
 | `--` | End of options; the remaining arguments are files |
 | `file` | Files to open, a tab each; the last one is shown |
 
@@ -1771,17 +1659,11 @@ open in the window used last, which comes to the front.
 
 - A file a window already shows selects that tab, with `+line:N` and `-f`
   applied.
-- Launches within 0.2 seconds of each other, such as **Open in QLogg** on
-  several files or several files from the Finder, open together. Their tabs
-  follow arrival order and the last file's tab shows. A launch's files open
-  about 0.2 seconds after it arrives.
-- A launch with a different `-f` setting opens apart from the launches before
-  it.
+- Launches close together, such as **Open in QLogg** on several files, open
+  together; the last file's tab shows.
+- While a dialog is open in the running QLogg, the files wait until it closes.
 - On macOS, files opened from the Finder or dropped on the Dock icon arrive the
-  same way, also when **Open With** starts another copy of QLogg, such as one
-  installed at another path.
-- A running QLogg that has no rotated sets refuses `--rotated`, and the launch
-  opens its own window.
+  same way, also when another copy of QLogg is started.
 - `-m` runs an independent QLogg that saves no window placement or session.
 - One QLogg at a time keeps the session. A launch that cannot hand its files
   over while another QLogg keeps the session opens a window without the session
@@ -1855,8 +1737,6 @@ into the report, and attach the debug log or crash file if there is one.
   refused while the file is open.
 - macOS: menus and the menu bar follow the macOS appearance setting, not the
   QLogg theme.
-- macOS: dragging only folders over the window shows the copy cursor; the drop
-  opens nothing and the notice `Folders are not opened` shows.
 - Linux: GTK 4 is an experimental option on linux-x86_64
   (`bin/qlogg --gtk4`).
 
@@ -1868,7 +1748,7 @@ into the report, and attach the debug log or crash file if there is one.
 | Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qlogg`. Fedora and RHEL: `sudo dnf remove qlogg` |
 | macOS disk image or zip | Delete `QLogg.app` from Applications, and the `/usr/local/bin/qlogg` link if you made one |
 | Homebrew | `brew uninstall --cask qlogg` (or `qlogg@beta`). `brew uninstall --zap --cask qlogg` also deletes the settings |
-| Portable copy | Delete the folder. If you ran `register-associations.cmd`, run `register-associations /u` first |
+| Portable copy | If you ran `register-associations.cmd`, run `register-associations /u`. Then delete the folder |
 
 Uninstalling keeps the per-user settings folder. To delete your settings, delete
 the folder after uninstalling:

@@ -67,19 +67,19 @@ no other view class and the header line key in no class but
 | `Win32FieldTheme` | Field, combo and button themes of a window waiting for its rebuild | [text fields](docs/win32-dark.md#chrome-colors) |
 | `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` for dark dialog header dividers (no reflection) | [win32 dark](docs/win32-dark.md#dialog-colors) |
 | `Win32MenuThemes` | uxtheme `FlushMenuThemes` through `java.lang.foreign`, by reflection, after a live theme switch | [theme](docs/theme.md#window-rebuild) |
-| `Win32ElevatedDrop` | SWT internals, by reflection, and shell32, user32, advapi32 and kernel32 through `java.lang.foreign`, for the classic file drop on an elevated window | [main window](docs/main-window.md#input-and-commands) |
+| `Win32ElevatedDrop` | SWT internals, by reflection, and shell32, user32, advapi32 and kernel32 through `java.lang.foreign`, for the classic file drop on an elevated window | [main window](docs/main-window.md#elevated-drop) |
 
 ### GTK 4
 
 GTK 3 is the Linux default. GTK 4 is an experimental opt-in (`SWT_GTK4=1`),
-not yet run on linux-aarch64. When GTK 4 fails to
-load, SWT falls back to GTK 3, and `LoadedToolkit` logs a WARN and QLogg uses
-its GTK 3 behavior. Open SWT GTK 4 defects affect the log view: slow
-scrolling, custom painting and missing mouse events.
+unverified on linux-aarch64. When GTK 4 fails to load, SWT falls back to GTK 3,
+`LoadedToolkit` logs a WARN and QLogg uses its GTK 3 behavior. Open SWT GTK 4
+defects affect the log view: slow scrolling, custom painting and missing mouse
+events.
 
 Under GTK 4, Help > User Guide shows a notice naming the guide's copy and
 creates no `Browser`, because WebKitGTK 6.0 aborts the JVM when the browser
-starts (measured, Ubuntu 24.04).
+starts.
 
 ## UI text
 

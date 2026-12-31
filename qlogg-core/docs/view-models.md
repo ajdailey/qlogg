@@ -51,11 +51,11 @@ so it wins.
 | Whole line | Sets the line's colors (a null color keeps the earlier one) and drops the spans earlier rules added |
 | Matched text | Adds a span per match, or per captured group when the pattern has groups |
 
-- With variance, each matched string gets its own color from the CRC32 of its
-  UTF-8 bytes, up to that many percent darker or lighter, the same every time.
+- With variance, each matched string gets its own color, up to that many
+  percent darker or lighter, the same every time.
 - Spans are display columns clipped to the read's column window, sorted and
   without overlap (`HighlightSpans`, colors packed `0xAARRGGBB`, alpha 0 for
-  none). A line keeps at most 256 spans. Cost: 16 bytes per span plus 32.
+  none). A line keeps at most 256 spans.
 - Patterns compile on first use, on the reading thread; one that does not
   compile is skipped.
 - A rule that reads more than `8 * length + 65,536` chars of a line
@@ -76,15 +76,12 @@ rules assign.
   at the earliest position makes one token, and the scan resumes at its end.
   A `"` opens a `STRING` that ends at the next `"` or the line end, with
   `\` and the next char an `ESCAPE`.
-- A rule is tried only where it can match: first-char tables built from each
-  pattern with its lookarounds removed, a negative lookbehind that rejects
-  ASCII word chars, a leading `^`, and a leading positive lookbehind ending in
-  a literal char (`(?<=...level=)` needs a `=` before). `LogTokensTest`
-  compares the tables with a scan that tries every rule at every position.
+- A rule is tried only where it can match, by first-char tables built from the
+  patterns. `LogTokensTest` compares the tables with a scan that tries every
+  rule at every position.
 - The scan ends at the column window's right edge. Tokens are display columns
   clipped to the window, sorted and without overlap, adjacent tokens of one
-  kind merged (`TokenSpans`). A line keeps at most 256. Cost: 12 bytes per
-  token plus 40.
+  kind merged (`TokenSpans`). A line keeps at most 256.
 - Bounds are the highlighter's; the tokens found before a rule is abandoned
   stay.
 
@@ -123,11 +120,9 @@ batch itself:
 | `%M`, `%E` | The file name without the extension, the extension without the dot (empty without a file) |
 | `{regex}{replacement}` | The line with every match replaced (`Matcher.appendReplacement` syntax) |
 
-- Braces nest and `\` escapes, so `{a{2}}` is one regex; a brace that does not
-  open a complete pair is text.
-- `expand` throws `TemplateException` for a regex that does not compile,
-  reaches `8 * length + 65,536` reads, overflows the stack, or names a
-  missing group.
+- Braces nest and `\` escapes, so `{a{2}}` is one regex.
+- `expand` throws `TemplateException` for a regex that does not compile, passes
+  the read bound, overflows the stack or names a missing group.
 - Output stops at 1,024 chars; `MarkComments.clean` cuts it to 200.
 
 ## Marks
@@ -154,9 +149,9 @@ removes comments on a worker.
 - `clean` replaces control chars (C0, DEL, C1, U+2028, U+2029) with spaces,
   strips the ends and cuts to `MAX_LENGTH` (200) chars.
 - `put` with text that cleans to empty removes the comment.
-- Each comment reserves 96 bytes plus 2 per char from `RESULTS`. `put`
-  refuses a comment the share cannot hold or one past `MAX_COMMENTS` (1,000
-  per document) and changes nothing.
+- Each comment reserves from `RESULTS`. `put` refuses a comment the share
+  cannot hold or one past `MAX_COMMENTS` (1,000 per document) and changes
+  nothing.
 - The class does not check marks: the owner removes a comment with its mark,
   and `addAll` skips comments on unmarked lines.
 
@@ -165,8 +160,7 @@ removes comments on a worker.
 `OverviewBins.compute(matches, marks, lines, token)` counts the lines of each
 set per pixel row as differences of `rank` calls: a few lookups per row,
 whatever the set sizes. `lines` holds each pixel row's first line, then the
-line after the last row, so a row covers any span. Cost: 8 bytes per pixel row
-plus 64.
+line after the last row, so a row covers any span.
 
 `lineAt(y)` is `floor(y * lineCount / height)`, exact for every `long` line
 count; `rowOf(line)` is its inverse.
@@ -196,8 +190,7 @@ snapshot too.
   the previous one.
 - `extrasStale` reports a change of the marks' `version()`, the matches or the
   domain's size.
-- Until the next snapshot is installed, marks toggled meanwhile are not listed
-  and a mark the matches gained meanwhile counts twice.
+- Until the next snapshot is installed, marks toggled meanwhile are not listed.
 
 ### Rows, context and threads
 

@@ -16,7 +16,7 @@ module except the bootstrap, so it holds the architecture rules.
 | `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the user guide may use the embedded browser |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
-| `UiFailures`, `GuideFailures`, `CrashLog`, `ExitNotice` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the exit message box |
+| `UiFailures`, `GuideFailures`, `CrashLog`, `SessionCopy`, `ExitNotice` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the copy of a session a start skips, the exit message box |
 | `LogConfigurator`, `StderrHandler`, `RecentHandler`, `FileRelayHandler`, `LogFileHandler`, `LineFormatter`, `RetainingLogManager` | Logging |
 | `FileLog` | The debug log file (`LogFiles`) and pruning |
 | `UnopenedNames` | Command-line names a launch does not open, and the message |
@@ -72,7 +72,7 @@ it permits, brings a window to the front, and a launch from Explorer's Open
 With holds that right while the primary does not: without the grant, the
 primary's raise only flashes its taskbar button. `WindowsForegroundRights`
 calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
-the handoff goes ahead (measured in QCaret on Windows 11; unverified in QLogg).
+the handoff goes ahead.
 
 A handing launch that names no file first calls `LaunchDocuments.await`
 through `HandoffDocuments.beforeHandoff` and `OpenDocuments.await`
@@ -87,7 +87,7 @@ exists, so the wait creates a Display without a window, dispatches events until
 200 ms pass after the last file or 1 s passes with none, disposes the Display,
 and the launch hands off what came, possibly nothing. Those files also open in
 an `ALONE` or new-primary window. `NativeLaunchDocuments` returns none at once
-without a Display. The bounds are unmeasured on a Mac.
+without a Display.
 
 After a failed handoff `Launcher.awaitSuccessor` polls every 50 ms, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -222,9 +222,6 @@ once. `Gui` also closes the server on exit, including an exit before the first
 window (SWT failed to load), so held launches get `ERR` and go to a successor or
 their own windows (`awaitSuccessor`).
 
-Only the `FileLog` setup runs between `claim` and `InstanceServer.start`, and
-connections made in that gap wait in the socket backlog.
-
 ### Shutdown hook
 
 `Gui` registers a JVM shutdown hook (`ShutdownHook`, thread `qlogg-shutdown`
@@ -289,7 +286,10 @@ A marker holding `noticeShown` shows no notice. The `_FILE` notices name the
 crash file; a marker naming anything but a `CrashLog` name counts as none. A launch that skips the tabs
 loads no `qlogg_session.conf`: no tabs, further windows, Always on Top or
 dropped-comment notice. It opens the command-line files and owns the session
-as a restoring launch does, so its quit replaces the saved tabs. Settings,
+as a restoring launch does, so its quit replaces the saved tabs. `SessionCopy`
+first copies the session to `logs/session-<time>-<pid>.conf`, one copy per
+start and the newest 10 kept, and `NOTICE_SESSION_KEPT` names it. With `-m` the
+launch saves no session and makes no copy. Settings,
 window geometry and per-file positions in `qlogg.conf` and `positions.conf`
 load as usual, so a file the user opens again returns to its position. The
 runtime-exception burst writes the marker too: a restored tab that throws on
@@ -306,9 +306,7 @@ later does not start it. It posts a probe through the dispatcher every 250 ms.
   INFO with the whole delay.
 - A stall whose probe was posted before the "Main window open" line logs at
   INFO ("before the main window opened"), even when its 100 ms end after the
-  line: the first paint passes 100 ms on slow machines. `Gui` calls
-  `EventLoopWatchdog.windowOpened` from the task that logs that line, which
-  runs after the loop's first dispatch.
+  line: the first paint passes 100 ms on slow machines.
 - A stall inside a native dialog's own code logs at INFO ("in a native
   dialog"): Windows takes over 100 ms to open its folder dialog. The innermost
   QLogg frame of the stack is then `NativeDialogs`; a QLogg task that blocks
@@ -372,7 +370,7 @@ not change stderr or Show Log.
 | Event | Action |
 |---|---|
 | A write would take the file past 10 MiB | Moves the file to `<name>.1` and starts a new one |
-| The move fails | Reopens the file and keeps appending; the move is tried again once the file has grown another 10 MiB, or at the next start. The first failure after a successful move logs a WARN |
+| The move fails | Reopens the file, keeps appending and logs one WARN; the move is tried again after another 10 MiB or at the next start |
 | A write fails, or the open at a roll | Detaches the file and logs an ERROR |
 | The open at the start fails | Logs a WARN; the launch continues without the file |
 

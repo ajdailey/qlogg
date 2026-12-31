@@ -68,10 +68,9 @@ view's `Line` only shows it.
 | `NotificationService.endNotice` (`NoticeQueue.end`) | A notice whose subject ended: Stop Loading's notice once a reloaded tab's load completes | Removes it from the line, or from the waiting ones |
 | `NotificationService.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup (error exit, unopened names, dropped comments), a launch, handoff or session file that does not open, session marks and filter tabs not restored, a rotated set's left-out files, file changes and the reopen after one, follow stopped by a trigger, trigger, record and filter tab growth limits, a Search in Folder set dropped | After the notices before it, in arrival order |
 
-- A notice equal to the one showing or one waiting is not added again. When it
-  repeats the one showing and none waits, that one's time restarts.
+- A notice equal to the one showing or one waiting is not added again.
 - At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
-  oldest waiting one; a notice put back past it drops the newest.
+  oldest waiting one.
 - Progress notices (Go to Time, mark toggles, records) use `showNotice`: each
   replaces the one before, where a queued one would wait 8 s with a stale
   percentage.
@@ -85,8 +84,7 @@ view's `Line` only shows it.
 operation that calls `setActive` must call `setIdle` once when it ends,
 including on cancel and failure. `BusyCounter` posts each call through
 `UiDispatcher` and counts on the UI thread: the indicator turns on with the
-first active operation and off with the last. An idle call with nothing active
-is ignored.
+first active operation and off with the last.
 
 `BusyWork` pairs the calls for a user-started operation whose result applies in
 one UI task: `start` raises the indicator and runs `work` on a worker,
@@ -186,8 +184,7 @@ and Help > Keyboard Shortcuts all read it. `PRIMARY` is Ctrl, or Command on
 macOS. `CONTROL` is the macOS Control key. Outside macOS the `Keymap`
 constructor folds `CONTROL` into `PRIMARY` (`KeyStroke.forPlatform`), so a
 macOS binding read from `qlogg.conf` becomes the `Ctrl` binding. The
-constructor drops every binding that repeats an earlier one, so keys
-`Control+S` and `Ctrl+S` list `Ctrl+S` once.
+constructor drops every binding that repeats an earlier one.
 
 `Keymap.defaults()` passes `OsTraits.current()` to `defaults(os)`. Platform
 choices in the defaults, with the conflict each avoids:
@@ -302,10 +299,9 @@ over `commandPalette()`. `CommandPalette.filter` lists every menu command but
 itself, with its menu path (`Search > Search Options`) and
 `CommandStates.enabled`; Minimize and Zoom are listed on every platform. A
 query matches when its non-blank chars appear in order in the title, ignoring
-case, else in the menu path and title; a char scores 1, 3 more right after the
-previous match, 5 more at a word start. Rows sort by score, then enabled before
-disabled, then menu order. `run` passes an enabled command to `execute` and
-ignores a disabled one.
+case, else in the menu path and title; adjacent chars and word starts score
+higher. Rows sort by score, then enabled before disabled, then menu order.
+`run` passes an enabled command to `execute` and ignores a disabled one.
 
 ## UI text
 
@@ -314,17 +310,20 @@ ignores a disabled one.
 value and `format(args)` applies it as a `String.format` pattern in
 `Locale.ROOT`. Command and menu labels come from it through `CommandId` and
 `CommandGroup`. The usage text and key names (`Ctrl+`, `PgUp`) stay in code.
-A window or dialog title made from a label uses `title()` (`UiText.title`,
-`CommandId.title`), which `WindowTitles.plain` strips of mnemonic markers and a
-trailing ellipsis. Text from data (a path, file name, user-chosen name or
-message) set on a menu item, label, button, tab or tab tooltip goes through
-`Mnemonics.literal`, which doubles each `&`; SWT otherwise drops a single `&`
-and takes the next character as the mnemonic. It also writes each bidirectional
-control as `<U+XXXX>` (`BidiControls.visible`), so a name cannot reorder the
-text after it; a path set on any other widget (window title, table cell, text
-field) goes through `BidiControls.visible` directly. `Mnemonics.plain` reverses
-the doubling, for text read back from such a widget, such as an accessible
-name.
+
+- A window or dialog title made from a label uses `title()` (`UiText.title`,
+  `CommandId.title`), which `WindowTitles.plain` strips of mnemonic markers and
+  a trailing ellipsis.
+- Text from data (a path, file name, user-chosen name or message) set on a menu
+  item, label, button, tab or tab tooltip goes through `Mnemonics.literal`,
+  which doubles each `&`; SWT otherwise drops a single `&` and takes the next
+  character as the mnemonic. It also writes each bidirectional control as
+  `<U+XXXX>` (`BidiControls.visible`), so a name cannot reorder the text after
+  it.
+- A path set on any other widget (window title, table cell, text field) goes
+  through `BidiControls.visible` directly.
+- `Mnemonics.plain` reverses the doubling, for text read back from such a
+  widget, such as an accessible name.
 
 Text composed from a value and keys or menu names goes through a pattern
 (`TOOL_TIP_KEYS`, `MENU_PATH`, `SHORTCUTS_KEYS_SCOPE`,

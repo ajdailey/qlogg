@@ -131,11 +131,11 @@ prepared, with the launcher's line: `qlogg: --settings is not a valid path` and
 Every start checks the SHA-256 of every library against the jar's digest.
 Extraction creates the directory owner-only (POSIX `rwx------`) or sets an
 existing one owner-only, writes to a temp file in it, checks the digest, then
-moves it into place with `ATOMIC_MOVE`. When the move fails and the name already holds a matching
-library, extraction succeeds: on Windows, two first starts both extract, and
-the second's replace fails while the first has the library loaded. A library
-that still mismatches after one extraction, or any mismatch in a bundle, prints
-`SWT native <name> in <dir> does not match this QLogg build.` and exits 3.
+moves it into place with `ATOMIC_MOVE`. A failed move over a matching library
+counts as success, because on Windows a second first start cannot replace a
+library the first has loaded. A library that still mismatches after one
+extraction, or any mismatch in a bundle, prints `SWT native <name> in <dir>
+does not match this QLogg build.` and exits 3.
 
 ## macOS relaunch
 
@@ -154,7 +154,7 @@ The child ends with the parent:
 
 | Parent ends by | Child |
 |---|---|
-| SIGTERM or SIGINT | The parent's shutdown hook, registered before the child starts, sends the child SIGTERM and waits up to 5 s for it. A signal during the child's start stops the child once it has started; a signal before the start means no child starts |
+| SIGTERM or SIGINT | The parent's shutdown hook, registered before the child starts, sends the child SIGTERM and waits up to 5 s for it |
 | SIGKILL or a crash | The child's standard input, a pipe the parent holds and never writes, reaches end of file; a daemon thread in the child then exits 143, running the shutdown hooks |
 
 The child's standard input is never the terminal, so the parent passes its own
@@ -169,11 +169,11 @@ failure also shows a message box. Standard output and error are inherited.
 | `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS checks pass; the macOS report on standard error; the Windows report also in a box, except from a terminal or under `CI`; why a box cannot show; the box text as UTF-16; on Windows, `MessageBoxW` linked and not called |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
-| `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, a file or empty `--settings` value printing the launcher's line, the path and a plain reason when the natives folder cannot be created, the natives location precedence (`lib/swt/<target>`, a flat `lib/swt`, the per-user cache), no natives in a portable folder, a relative `XDG_CACHE_HOME` ignored, the relaunch decision, each argument kept as one and `qlogg.terminal` passed |
+| `BootTest` | `--settings` found before `--` and its errors, `qlogg.home`, a created settings directory owner-only and an existing one keeping its permissions, the natives location precedence, no natives in a portable folder, the macOS relaunch decision and command |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |
-| `RelaunchTest` | A relaunch parent killed with `Process.destroy` (SIGTERM; the child gone when the parent has exited) and `destroyForcibly` (SIGKILL; the child gone within a bound). On macOS the parent runs the real relaunch with `-XstartOnFirstThread` over a generated jar; elsewhere it runs the child through `MacRelaunch.run`. On Windows both kills end the parent without hooks, so both take the standard input path |
-| `ChildStopTest` | A stop during a child's start, held until the stop waits on it, stops the child; a start after a stop starts nothing |
+| `RelaunchTest` | A relaunch parent ended by `Process.destroy` and `destroyForcibly`: the child is gone after it. On macOS the parent runs the real relaunch with `-XstartOnFirstThread`; elsewhere it runs the child through `MacRelaunch.run` |
+| `ChildStopTest` | A stop during a child's start stops the child; a start after a stop starts nothing |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with a message naming both, `current` matching this JVM |
-| `NativesTest` | Extraction into an owner-only directory, an existing cache directory set owner-only, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
+| `NativesTest` | Extraction into an owner-only directory, an existing cache directory set owner-only, a tampered library extracted again, a failed move over a matching and a mismatched library, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources from nested jars |
 | `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target` (the last two shown to fail on `archfixture.BootViolations`) |

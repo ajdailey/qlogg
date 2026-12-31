@@ -46,7 +46,8 @@ threads and CPU-bound work on a fixed platform pool.
 | `Viewport`, `FoldMap`, `FilteredView` | Confined to one thread (the UI thread in the app) |
 
 Given `Workers`, `LineFinder`, `MarkToggle`, `TimeSearch.locateLinear` and
-`RangeFinder` matching run in `CpuSteps` steps on the CPU pool. Listener calls from a coordinator must not block toward the UI thread.
+`RangeFinder` matching run in `CpuSteps` steps on the CPU pool. Listener calls
+from a coordinator must not block toward the UI thread.
 `OperationGate.enter` and `exit`, `MutableLineSet` reads and `MarkComments` are
 safe from the UI thread.
 
@@ -77,8 +78,9 @@ Every operation on a document's file holds a `LogDocument` entry
   `writeReplacingLink`, so a link swapped in after the check is refused on read
   and replaced on write.
 - Reads of a log, settings or endpoint file, and the debug log's append, open
-  through `OsTraits.regularOpen()`, so a FIFO is refused without blocking. `AtomicFiles.deleteIfExists` deletes a file another
-  process may hold open on Windows.
+  through `OsTraits.regularOpen()`, so a FIFO is refused without blocking.
+  `AtomicFiles.deleteIfExists` deletes a file another process may hold open on
+  Windows.
 - Nothing is memory mapped.
 - A value that did not originate in QLogg's code passes `LogText.oneLine`
   before it reaches a logger.
@@ -92,25 +94,21 @@ no cancel; the caller bounds the input.
 | Class | Contract |
 |---|---|
 | `PrettyPrint` | `json` and `xml` change only the whitespace between tokens: two spaces per level, LF breaks. Strings, comments, element text, mixed content, `xml:space="preserve"` content, CDATA, PIs and the DOCTYPE stay verbatim. Output past `maxChars` throws `TOO_LONG` |
-| `JsonStrings` | `unescape` reads RFC 8259 escapes in a string's content without its quotes; a malformed escape or a surrogate escape without its escaped pair throws. The range overload appends to a `StringBuilder` and copies such an escape as written |
+| `JsonStrings` | `unescape` reads RFC 8259 escapes in a string's content without its quotes and throws on a malformed one. The range overload, for the column parsers, copies a malformed escape as written |
 | `XmlEntities` | `unescape` replaces the five XML entities, the 252 HTML 4.01 names and decimal and hex references; anything else stays as written |
-| `XmlReferences` | `unescape` over a char range, as `XmlEntities.unescape`, appending to a `StringBuilder`; a reference cut by the range end stays as written. `codePoint` returns the code point a reference body names |
+| `XmlReferences` | `unescape` over a char range, as `XmlEntities.unescape`, appending to a `StringBuilder`. `codePoint` returns the code point a reference body names |
 
 Refusals throw `FormatException` with a `Reason`, the offset and its 1-based
 line and column (`\n`, `\r\n` and `\r` end a line; a column counts chars).
 
 - JSON is RFC 8259 plus `//` and `/* */` comments, which are kept. Trailing
-  commas, single quotes, unquoted names, NaN and Infinity are refused. A
-  check-only pass runs before the layout, so a malformed deep text reports its
-  error rather than `TOO_LONG`.
+  commas, single quotes, unquoted names, NaN and Infinity are refused.
 - XML is split into tags, comments, PIs, CDATA, the DOCTYPE and text, not
-  parsed: no entity, DTD or external reference is read. The split refuses an
-  unterminated construct, an end tag not matching the open element, an end tag
-  with nothing open and an element still open, reported at the end of the text.
-  Several top-level items format as a sequence; text at the top level leaves it
-  unchanged.
-- Both layouts keep their nesting on an explicit stack, so any depth that fits
-  the input is formatted without recursion.
+  parsed: no entity, DTD or external reference is read. An unterminated
+  construct and unbalanced tags are refused. Several top-level items format as
+  a sequence; text at the top level leaves the input unchanged.
+- Both layouts keep their nesting on an explicit stack: recursion would
+  overflow on deep input.
 
 ## Utilities
 
@@ -136,10 +134,10 @@ system's answers from `OsTraits.of(name)`.
 | Method | Windows | macOS | Linux | Caller |
 |---|---|---|---|---|
 | `deviceNames` | `WindowsDeviceNames` | `MacDeviceNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere. `LinkHops` ends at a name `DeviceNames.onNetwork` matches: a UNC path on another share on Windows; elsewhere `/net` itself and `/net/<host>` of another host than the file's. macOS ignores case there and drops a leading `/System/Volumes/Data` |
-| `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see the next table |
+| `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see [Browser data folder](#browser-data-folder) |
 | `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
 | `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no other write, no group write unless the group has the user's name | as macOS | `SafePaths.settingsDirectory` (with the [parent walk](docs/files-and-text.md#settings-parent-folders)), `SettingsLinks` |
-| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open` |
+| `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open`; `openNoFollowHeld` for `EndpointFile`; `openAppend` for `LogFileHandler` |
 | `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg`, else `~/.config/qlogg` | `SettingsLocation` per-user mode |
 | `launcherDirectory` | null | null | `<home>/bin` | `SettingsLocation` ([portable mode](../qlogg-app/docs/settings.md#settings-directory)) |
 | `macKeymap` | false | true | false | `Keymap.defaults()` |
@@ -157,32 +155,49 @@ by reflection and links the call at its first use.
 `PosixRegularOpen` links libc `open` and `close` the same way, once per
 process. The open returns at once for a FIFO; a regular file is then opened as
 a `FileChannel` through its descriptor entry, so the channel reads the file the
-type check saw. Where linking fails or the descriptor folder is missing, the
-type is checked before and after a plain open, and a FIFO swapped in between
-can block that open. The same applies to a non-ASCII path where
-`sun.jnu.encoding` is not UTF-8, which the C call cannot name.
+type check saw. The type is instead checked before and after a plain open,
+which a FIFO swapped in between can block:
+
+- when linking fails or the descriptor folder is missing;
+- for a non-ASCII path where `sun.jnu.encoding` is not UTF-8.
 
 `PathCase` uses `fileNamesIgnoreCase` for the on-disk spelling of opened paths
 and the case-blind match of stored ones; its `ignoreCase` is also the flag of
 `RotatedSet.discover`, `MemberNames.of` and `LogDocument.openRotated`. The value
 is true on macOS for its default case-insensitive volumes.
 
+`OsTraits.description()` is the About line: `os.name`, `os.version` and
+`os.arch`.
+
+### Browser data folder
+
 `PlatformSetup` calls `confineHome` and `placeBrowserData` on every system
-before the Display exists. `placeBrowserData` throws nothing: on a failure it
-calls `BrowserData.failed`, where `PlatformSetup` logs one WARN, and returns
-false. A delete of the folder's contents calls `BrowserData.cleared`, where
-`PlatformSetup` logs one INFO line; an empty folder, as on a first start, is not
-reported. Help > User Guide then opens the guide outside the embedded browser
-(`UserGuide.embedded`).
+before the Display exists.
 
 | `FileConfinement` | Windows | macOS | Linux |
 |---|---|---|---|
 | `confineHome` | nothing | nothing | sets `user.home` to the settings directory outside per-user mode |
-| `placeBrowserData` | sets the system property `org.eclipse.swt.browser.EdgeDataDir` to the WebView2 data folder `BrowserData.folder` creates, and adds one inheritable full-access ALLOW entry for the user (`Accounts.user`, never the folder's owner) unless one already lets the user write. When it adds the entry, or a directory directly inside lacks a user write entry, it first deletes the folder's contents without following links, since Windows does not pass a new inheritable entry to existing children. A DENY write entry naming the user fails it before any delete; a DENY entry for a group (Everyone, Users) is not checked, since Java cannot test the token's group membership. WebView2 writes the folder as the unelevated user even under an elevated QLogg | returns true | returns true |
+| `placeBrowserData` | as listed below the table | returns true | returns true |
 | `embedsGuide` | true | true | per-user mode only |
 
-`OsTraits.description()` is the About line: `os.name`, `os.version` and
-`os.arch`.
+`placeBrowserData` throws nothing: on a failure it calls `BrowserData.failed`,
+where `PlatformSetup` logs one WARN, and returns false; Help > User Guide then
+opens the guide outside the embedded browser. A delete of the folder's contents
+calls `BrowserData.cleared`, where `PlatformSetup` logs one INFO line.
+
+`WindowsFileConfinement`:
+
+- Sets `org.eclipse.swt.browser.EdgeDataDir` to the WebView2 data folder
+  `BrowserData.folder` creates. WebView2 writes the folder as the unelevated
+  user, even under an elevated QLogg.
+- Adds one inheritable full-access ALLOW entry for the user (`Accounts.user`,
+  never the folder's owner), unless one already lets the user write.
+- When it adds the entry, or a directory directly inside lacks a user write
+  entry, first deletes the folder's contents without following links: Windows
+  does not pass a new inheritable entry to existing children.
+- Fails on a DENY write entry naming the user, before any delete. A DENY entry
+  for a group (Everyone, Users) is not checked: Java cannot test the token's
+  group membership.
 
 ### Runnable types
 
@@ -193,7 +208,7 @@ another target, when asked to open the file with its default application.
 Windows does. `mac(name)` matches `RunnableTypes.MAC`: `.terminal`, `.command`
 and `.tool` run in Terminal, `.jar` in Jar Launcher, and `.fileloc`, `.webloc`
 and `.inetloc` open their target, none needing the execute bit. Both lists are
-denylists: a program installed later can register another extension to run.
+denylists: a program installed later can register another extension.
 
 ## Testing
 

@@ -27,8 +27,7 @@ publication.
 A sparse lookup reads at most 1 MiB before the target line starts. It starts
 from the snapshot's last found line start instead of the checkpoint when that
 lies between the two, so consecutive lookups read each line once. `lineAt`
-stops at the target offset, so an offset inside a long line reads only its
-distance from the checkpoint. A failed read throws `UncheckedIOException`.
+stops at the target offset. A failed read throws `UncheckedIOException`.
 
 ### Reservation and fallback
 
@@ -72,7 +71,6 @@ at most every 100 ms and once at the end.
 | A read on a closed source | `CANCELED` |
 | An I/O error or a refused index | `FAILED` |
 
-At its end an operation waits up to 5 s for scans still running. A scan that
-outlives the wait returns its buffer to the pool when it finishes; an atomic
-hand-off decides whether the coordinator or the scan returns it. A failed read
-also returns its buffer, so the next pass is never left waiting for one.
+At its end an operation waits up to 5 s for scans still running; a scan that
+outlives the wait returns its own buffer. Every path, a failed read included,
+must return its buffer: a lost one leaves the next pass waiting.

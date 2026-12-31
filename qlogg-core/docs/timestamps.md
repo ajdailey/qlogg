@@ -41,12 +41,10 @@ file's modification time, or `current(zone)` for a document without one.
 - `syslog` takes the reference year, or the year before for a month after the
   reference month.
 - A two-digit year (`dmy-dot`, or `yy` in a user pattern) takes the century
-  that puts the date nearest the reference month, the earlier on a tie
-  (`nearestYear`).
-- A local time takes `ZoneRules.getOffset`. In a DST gap and in an overlap
-  that is the offset before the transition, so the repeated hour of a
-  fall-back maps onto its first occurrence and reads as time going backward.
-  The offset is cached per local hour with no transition.
+  that puts the date nearest the reference month (`nearestYear`).
+- A local time takes `ZoneRules.getOffset`. In a DST gap and in an overlap that
+  is the offset before the transition, so the repeated hour of a fall-back maps
+  onto its first occurrence and reads as time going backward.
 
 ### User formats
 
@@ -61,15 +59,14 @@ pattern `DateTimeFormatter` refuses. Its `id()` is `user:` and the name.
 - The group's text resolves to an instant when it carries an offset or zone,
   else a local date and time, else a month and day with the `syslog` year
   rule. A time alone is no timestamp.
-- The formatter resolves `SMART`, so Feb 30 becomes Feb 28.
 
 ### Format detection
 
 `FormatDetector.detect` runs the built-ins over the first 200 non-empty lines
 of the encoding head and picks the one that parses the most, with at least 3
-lines and 20% of the sample. Ties go to table order, except that `mdy-slash`
-wins a tie with `dmy-slash`, which parses more only when a first field is
-over 12. It returns null when nothing qualifies.
+lines and 20% of the sample; null when nothing qualifies. A head that reads as
+both `dmy-slash` and `mdy-slash` takes `mdy-slash`: only a first field over 12
+selects day-first.
 
 ## Lookups
 
@@ -99,9 +96,8 @@ at the first stamp at or after the target.
   read elsewhere. With no stamp read, such a probe counts as at or after the
   target, so a region without stamps reports none without a scan.
 - The bracket starts as the first stamp and a stamp in the last 8 KiB, and
-  narrows to the nearest stamps read under and at or over the target.
-- A step back within 1 s counts as jitter and lands `locate` within the jitter
-  window.
+  narrows to the nearest stamps read under and at or over the target. A step
+  back within 1 s counts as jitter.
 - Disorder no probe touches goes unseen, so run `TimeSamples` first.
 
 ### Sampling
@@ -114,8 +110,7 @@ checkpoint in a sparse one, so sampling reads no line start.
 - `descents()` counts samples earlier than the stamped sample before them; any
   descent marks the document out of order.
 - The caller reserves `bytesFor(count)` (`8 * count + 64`) before sampling.
-- The overload taking `long[] lines` samples those lines. Lines that snap to
-  one start share one read, and a line past the last reads the last.
+- The overload taking `long[] lines` samples those lines.
 
 ### Time spread
 

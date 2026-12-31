@@ -17,10 +17,10 @@ Subclasses map rows to lines (`sourceLine`, `rowOf`, `rows()`).
 
 The UI thread maps the visible rows (rows plus one, columns plus a 16-column
 margin) to lines, and a `qlogg-read-` worker decodes them. With text wrap on,
-the read also takes the screen rows above the top (`firstRowMeasured`): the
-view's fit counts up past the top, and a line outside the block counts as one
-row. At most one read is in flight; a viewport change during a read starts one
-more when it returns. The view paints whatever block is present.
+the read also takes the screen rows above the top (`firstRowMeasured`), because
+the view's fit counts up past the top. At most one read is in flight; a
+viewport change during a read starts one more when it returns. The view paints
+whatever block is present.
 
 The same read colors the rows with the view's `Highlighter` (`qlogg-core`),
 from each row's whole decoded line, and, with syntax colors on
@@ -38,9 +38,8 @@ lookup per row.
 - Set Selection Start records the caret's row; Set Selection End selects whole
   rows from it to the caret's row.
 - `selectWordAt` (double click) selects the letters, digits and underscores
-  around a position, or around the char before it, within the decoded column
-  window. A row with a char outside printable ASCII selects nothing, because
-  the view's hit testing follows the grid.
+  around a position. A row with a char outside printable ASCII selects nothing,
+  because the view's hit testing follows the grid.
 - `selectedText` reads the selection of one row on a worker, cut at 4,096
   chars, for edits with selection and quick find. An empty or multi-row
   selection shows a notice.
@@ -60,17 +59,15 @@ With text wrap on (`setWrap`, both views of a document at once):
 - the viewport's rows follow the lines the view reports as fitting whole
   (`wrapFitted`), so the last lines can scroll into view, and a following view
   re-pins to the end when they change;
-- a block selection is refused with a notice;
-- a collapsed entry is still one line, wrapped.
+- a block selection is refused with a notice.
 
 With text wrap off, `toggleLineWrap` (Wrap Line, `W`, or the view's line
 marker) wraps one line in place per view, keyed by its source line; wrapping
 another line unwraps the first. Turning text wrap on unwraps it and disables
-the command, each `SearchController.run` unwraps the filtered view's, and a
-reload starts without one. While the line is in the visible rows or the
-screen rows above the top, the read also decodes it alone from column 0 into
-`wrappedLines`, up to the view's columns times its screen rows, and the
-viewport's rows follow `wrapFitted`. The other rows keep their column window.
+the command. While the line is in the visible rows or the screen rows above the
+top, the read also decodes it alone from column 0 into `wrappedLines`, up to
+the view's columns times its screen rows, and the viewport's rows follow
+`wrapFitted`. The other rows keep their column window.
 
 ## Copy and save
 
@@ -104,8 +101,8 @@ boolean)`.
 | Save | 7 bytes (the text plus its UTF-8 bytes) | Once the file is written, refused or canceled |
 
 A column-view copy is charged on `RecordText.bytes`: each row's record bytes,
-twice over for `COLUMNS` and `CELL` (escapes, the Time cell) plus 32 bytes per
-shown cell; text that outgrows that size is refused as too large.
+twice over for `COLUMNS` and `CELL`, plus a fixed cost per shown cell; text
+that outgrows that size is refused as too large.
 
 A selection the share cannot hold is refused with a notice naming both sizes.
 The builder is sized once, because a doubling builder peaks above the charge.
@@ -125,17 +122,16 @@ Copy holds the `ActivityIndicator` active until it ends.
 
 ### Saving to a file
 
-Save Selection writes the selected lines, or the block's columns; Save
-Filtered Results writes every filtered row. `SaveNames` proposes the tab title
-with the file's extension replaced by `.tsv` in column view or `.txt` in text
-view (`orders.csv` proposes `orders.tsv`); a title that does not end with the
-file's extension, such as a filter tab's, gets the extension appended.
+Save Selection writes the selected lines, or the block's columns; Save Filtered
+Results writes every filtered row. `SaveNames` proposes the tab title with the
+file's extension replaced by `.tsv` in column view or `.txt` in text view
+(`orders.csv` proposes `orders.tsv`).
 
-Both write UTF-8 through `AtomicFiles.writeUserFile` on a `qlogg-read-`
-worker, so a new file takes the default mode and a replaced one keeps its group
-and mode. The rows are decoded 4,096 at a time and the text encoded on the CPU
-pool (`CpuSteps`). A line over `LineReader.MAX_LINE_BYTES` is saved cut, and
-the saved notice counts those lines; a block save does not count them.
+Both write UTF-8 through `AtomicFiles.writeUserFile` on a `qlogg-read-` worker,
+so a new file takes the default mode and a replaced one keeps its group and
+mode. The rows are decoded 4,096 at a time and the text encoded on the CPU pool
+(`CpuSteps`). A line over `LineReader.MAX_LINE_BYTES` is saved cut, and the
+saved notice counts those lines.
 
 The chosen path passes `SafePaths.logFile` on a `qlogg-lifecycle-` worker. A
 path equal to the `realPath()` of a document open in any window is refused, so
@@ -178,16 +174,14 @@ first, so Go Forward returns to it.
 | A click or `Enter` (`GO_TO_RESULT`) on a filtered-view row | `FilteredController.rowChosen` |
 
 Scrolling and caret moves are not jumps. The filtered view moves the main view
-on every caret move; the first such move keeps the main view's line as the
-departure, the next click or `Enter` records it, and a main-view move of its
-own drops it. While typing in quick find with incremental find on, only the
-first match is a jump.
+on every caret move; the next click or `Enter` records the line the main view
+held before the first such move. While typing in quick find with incremental
+find on, only the first match is a jump.
 
 Entries are lines, so appends leave them in place. A reload or reopen copies
 them to the new controller (`takeOver`); a rotated set's roll-over or toggle
 then moves them through its line map (`map`), dropping entries on a dropped
-member. Once indexing ends, `clamp` moves entries past the last line onto it
-and merges neighbors that became equal.
+member. Once indexing ends, `clamp` moves entries past the last line onto it.
 
 Go Back and Go Forward are enabled while their direction has an entry
 (`canGoBack`, `canGoForward`). A disabled item's accelerator does not fire, so
@@ -199,17 +193,15 @@ its menu's enablement then.
 
 - `]` and `[` go to the next and previous mark among the rows; with none, a
   notice shows. `MarkStepper` runs the step on the UI thread in a file tab and
-  in a filter tab with at most 75,000 marks (`MarkSteps.WORKER_MARKS`; a step
-  skipping that many takes under 4 ms). Above that the step runs on the CPU
-  pool as a `BusyWork` with the `ActivityIndicator` active, holding the rows'
-  reader so a growth waits, and steps again while the marks' or rows'
-  `version` changed during it. A new `]` or `[` cancels a running step and
-  replaces it; `Esc` and tab close cancel it.
+  in a filter tab with at most 75,000 marks (`MarkSteps.WORKER_MARKS`). Above
+  that the step runs on the CPU pool as a `BusyWork` with the
+  `ActivityIndicator` active, holding the rows' reader so a growth waits. A new
+  `]` or `[` cancels a running step and replaces it; `Esc` and tab close cancel
+  it.
 - `toggleMarks` runs `MarkToggle` from a `qlogg-search-` worker, one batch of
   4,096 rows per CPU step, with the `ActivityIndicator` active. One toggle runs
   at a time (a second `M` shows a notice), with progress notices at most every
-  250 ms. A toggle over more than 4,096 rows reports the count when it ends.
-  Unmarking removes the lines' comments.
+  250 ms. Unmarking removes the lines' comments.
 - Marking reserves from `RESULTS` and stops with a notice at the share's limit.
 - Edit Mark Comment (`Shift+M`) calls `MainView.askMarkComment` for the focused
   view's caret line. `setMarkComment` then marks the line if unmarked and sets
@@ -227,11 +219,9 @@ runs, `STOP` cancels only that and leaves loading for the next press.
 
 A stop during an indexing pass shows `Loading stopped at <n> lines.`
 (`StopNotice`) at the first flush after the pass ends, so `<n>` is the line
-count of the final index, the count the position field shows. The pass
-publishes the lines it appended since its last snapshot when it ends, so a
-count read at the stop can be up to one publish interval short. The tab a
-reload or reopen puts in its place ends that notice (`endNotice`) once its own
-load completes.
+count of the final index, the count the position field shows; a count read at
+the stop can be short of it. The tab a reload or reopen puts in its place ends
+that notice (`endNotice`) once its own load completes.
 
 ### Follow
 
@@ -241,9 +231,7 @@ each viewport resize.
 - A user move that leaves the bottom (scroll, page, caret, go to line, scroll
   bar) releases follow.
 - With `follow.onOverscroll` (`DocumentHost.followOnOverscroll`), scrolling
-  down 5 rows past the bottom engages it. The count adds the rows each downward
-  scroll could not move; lines arriving between scrolls keep it, an upward
-  scroll resets it.
+  down 5 rows past the bottom engages it.
 - Indexed growth needs no action beyond the flush, which also calls
   `SearchController.appended`.
 
@@ -255,11 +243,10 @@ each viewport resize.
 | `TRUNCATED`, `REPLACED`, `MODIFIED`, `ROLLED` | `DocumentHost.reopenChanged` ([Reload and reopen](windows-and-tabs.md#reload-and-reopen)) |
 
 With `follow.keepClosed` the `MISSING` notice says the file cannot be read
-until it returns. The notice is left out while a failed reopen waits, because
-that run showed one. `DocumentOpener` reads `follow.keepClosed` at each open,
-so a change applies to files opened or reloaded afterwards. An indexing pass
-ended by `FileChangedException` shows no failure, because the check that
-follows reloads the tab.
+until it returns. `DocumentOpener` reads `follow.keepClosed` at each open, so a
+change applies to files opened or reloaded afterwards. An indexing pass ended
+by `FileChangedException` shows no failure, because the check that follows
+reloads the tab.
 
 ### Detach and close
 
@@ -309,9 +296,7 @@ only around the visible rows.
   click goes to a row and expands nothing.
 - Copy, mark toggles and save walk `rows()`, so they skip lines hidden in a
   fold. The filtered view lists lines regardless of folds.
-- A Toggle Fold pressed while a classification runs waits for it and then
-  runs. A later press replaces a waiting one; Fold All, Unfold All or new rules
-  drop it.
+- A Toggle Fold pressed while a classification runs waits for it and then runs.
 - An entry the `FOLDS` share refuses stays expanded, with one notice per
   document.
 
@@ -357,8 +342,8 @@ time.
 - It follows `activeDocumentChanged`, `documentReplaced` and `documentClosed`,
   and reads again when a content event finds the marks' or comments'
   `version()` changed.
-- Each row reserves 96 bytes plus 2 per char from `RESULTS` while listed; rows
-  past a refusal are left out.
+- Each row reserves its size from `RESULTS` while listed; rows past a refusal
+  are left out.
 - Listing another document, or `close`, cancels a read before its next row.
   `close` releases the rows and removes its listeners.
 
@@ -383,8 +368,7 @@ the listeners.
 While a quiet rule acts on a document (`TriggerController.defersDot`), its
 growth waits for the trigger scan. `NEW_LINES` needs a scanned line no quiet
 rule matched. `NEW_MATCHES` needs a new match on such a line, checked once the
-scan covers the last new match. At most 10,000 new matches are checked per
-growth; past that the growth counts as matching.
+scan covers the last new match.
 
 ## Tab and result text
 

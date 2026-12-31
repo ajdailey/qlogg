@@ -33,47 +33,41 @@ neutral grays of `Win32DialogColors`, whatever the `view.colors` scheme:
 | `Text`, editable `Combo` | `FIELD` `#2b2b2b`, `TEXT` | See below |
 | Read-only `Combo` | `FACE` `#333333`, `TEXT`: the dark native theme draws the closed field dark but leaves its drop-down list white unless the combo has colors | null |
 
-The grays match what win32 draws under the dark preference (measured,
-`windows-2025` at 100%): title bar `#202020`, push button face and closed
-read-only combo `#333333`, scroll bar track `#171717`, bordered field frame
-`#646464`. An uncolored `Text` or editable combo stays `#ffffff`: the dark
-preference leaves edit fields light. `FIELD` lies between the title bar and the
-button face.
-
 `Win32ChromeColors` reads `DialogColors.nativeDark` at its first `apply` and
 keeps it, one instance per window: the side the window's controls were created
-under, also while the window waits for a rebuild. SWT 3.136.0 gives a `Text`
-the `DarkMode_Explorer` theme when a color is set on it under the dark setting
-and never removes it, and that field draws `#212121` under light colors. So,
-until `Win32FieldTheme` changes a field's theme (below):
+under, also while the window waits for a rebuild.
+
+### Fields and buttons
+
+The first color set on a `Text` under the dark setting puts the field under the
+dark Explorer theme for the life of the control. Unfocused and holding text, it
+then draws near-black under light colors. So, until `Win32FieldTheme` changes a
+field's theme:
 
 - A dark-themed field holding text keeps the dark colors under light while the
   native setting is dark.
 - An empty `Text` takes the system list colors, set explicitly; an empty
   editable `Combo` takes null colors.
-- While a `Text` is empty and unfocused, `Win32EmptyField` fills it from
-  `SWT.Paint` in its background (the system one under light, `FIELD` under
-  dark) with any hint in `Win32DialogColors.HINT` (`#9a9a9a`, 5.03:1) under
-  dark, because the dark native field draws `#212121` there under any colors.
+- While a `Text` is empty and unfocused, the dark native field draws in its own
+  color under any colors, so `Win32EmptyField` fills it from `SWT.Paint` in its
+  background and draws its hint in a readable color (`Win32DialogColors.HINT`
+  under dark).
 - A field is colored again on the `SWT.Modify` that empties it or gives it
   text.
 
-A window built light takes the dark colors only while it waits for its rebuild,
-and SWT reads the setting when it creates a control, so its push buttons, check
-boxes, field borders and combos keep the light drawing. A bordered `Text`
-created under the dark setting has `WS_BORDER`, under the light one
-`WS_EX_CLIENTEDGE`; a `Combo` created under dark gets `SetWindowTheme` `CFD`
-(`Combo.createHandle`). `Win32ChromeColors.followTheme` handles both directions
-through `Win32ListBox`'s members:
+SWT sets a control's theme at creation, so a window that waits for its rebuild
+keeps the drawing of its creation side. `Win32ChromeColors.followTheme` changes
+it through `Win32ListBox`'s members:
 
 | Window | Native setting | `followTheme` calls | Effect |
 |---|---|---|---|
 | Built light, painted dark | Dark | `Win32FieldTheme.dark` on each `Text`, `Combo`, push button, check box and radio button | `AllowDarkModeForWindow` true, `SetWindowTheme` `Explorer` (`CFD` for a combo), `WS_BORDER` on a bordered `Text`, as SWT does at creation |
-| Built or themed dark, painted light | Light | `Win32FieldTheme.clear` | Theme removed, `WS_EX_CLIENTEDGE` restored, system colors; without it a field holding text stays `#2b2b2b` after Dark -> Light until the window is rebuilt |
+| Built or themed dark, painted light | Light | `Win32FieldTheme.clear` | Theme removed, `WS_EX_CLIENTEDGE` restored, system colors; without it a field holding text stays dark until the rebuild |
 
-Tool bar items read the current setting at each paint and need neither call. A
-combo's open list takes `DarkMode_Explorer` from SWT at each drop-down under
-the dark setting (`Combo.updateDropDownTheme`) whatever theme the combo has.
+Tool bar items and a combo's open list read the current setting themselves and
+need neither call.
+
+### Surfaces
 
 `MainWindow` registers the top row, the search row, the quick find bar, the
 status bar and each sash of the split. The fields are the path field
@@ -81,11 +75,9 @@ status bar and each sash of the split. The fields are the path field
 find field; the visibility combo is the read-only one. The walk does not enter
 push and arrow buttons, `List`, `Table`, `Tree`, `Spinner`, `ProgressBar`,
 `StyledText`, `Browser`, `CTabFolder` or a `ChromeColors.PALETTE_COLORED`
-control; `TabStripButtons` paints itself from the palette and is not
-registered. A check box (a `Button` with `SWT.CHECK`) is drawn by win32 by the
-native setting it was created under; `Win32ChromeColors` gives its label
-`#ffffff` under dark and the system widget text on the light side after a dark
-start.
+control. A check box (a `Button` with `SWT.CHECK`) is drawn by the native setting
+it was created under; `Win32ChromeColors` gives its label `TEXT` under dark and
+the system widget text on the light side after a dark start.
 
 `apply` colors the surfaces first, then re-inks the toolbar's and the search
 row's `ToolIcons`. The ink is read from a tool bar the walk colors, so a re-ink
@@ -93,36 +85,32 @@ before the walk keeps the light-row ink; `ChromeColorsTest` fails in that
 order.
 
 A checked tool item draws the checked background of the current native setting,
-not the painted row, because SWT reads the setting at each paint: after a dark
-start that fill is dark under dark and light (`#c0c0c0`) under light, and after
-a light start it stays light (`#cce8ff`). `apply` and `add(Icons)` therefore
-call `ToolIcons.lightChecked` with `DialogColors.nativeDark`: an enabled
-checked item takes the light ink only under the dark native setting; its faded
-disabled copy keeps the set's ink, because a disabled checked item draws the
-row. `ToolIcons` re-inks a check item on its `SWT.Selection`. Check or uncheck
-an inked item only through `ToolIcons.check`, because `setSelection` sends no
-event.
+not the painted row. `apply` and `add(Icons)` therefore call
+`ToolIcons.lightChecked` with `DialogColors.nativeDark`: an enabled checked item
+takes the light ink only under the dark native setting. Check or uncheck an
+inked item only through `ToolIcons.check`, because `setSelection` sends no
+event and leaves the ink.
 
 Limits on win32, drawn by SWT or the native control from colors no public API
 sets:
 
-- The 1 px `COLOR_WIDGET_NORMAL_SHADOW` line `CTabFolder` draws under its strip
-  and around the selected tab, and the 4 px `#6d6d6d` selection band on the
-  selected tab (2.97:1 on the row), both in package-private renderer code.
-- The top row's separators: a `Label` with `SWT.SEPARATOR` draws an etched
-  pair, 1 px `#a0a0a0` and 1 px `#ffffff`, whatever its colors.
-- A table header under dark dialog colors: once `setHeaderBackground` is set,
-  SWT 3.136.0 custom-draws the header with `DrawText`, no `DT_END_ELLIPSIS`, 6
-  px in from each column edge, and aligns column 0 by the column's style while
-  win32 draws column 0's cells left. Every QLogg table creates column 0
-  `SWT.LEFT` (`TableColumn.setAlignment` ignores column 0 on win32) and opens
-  each column at least as wide as its header text (`TableFit.headerMinima`).
-  `Win32DialogColors` calls `Win32HeaderText.follow`: at each column resize a
-  column narrower than its text shows the longest prefix that fits plus `...`,
-  with the whole text as the tool tip and under a data key `HeaderTexts.full`
-  reads; `TableFit` measures with it.
+- The line `CTabFolder` draws under its strip and around the selected tab, and
+  the selection band on the selected tab.
+- The top row's separators: a `Label` with `SWT.SEPARATOR` draws an etched light
+  pair whatever its colors.
 - A bordered field's 1 px frame, set when the field is created: after a light
-  start it stays `#ffffff` around the dark field under dark.
+  start it stays light around the dark field under dark.
+
+### Header text
+
+Once `setHeaderBackground` is set, SWT custom-draws the header without an
+ellipsis, so a column narrower than its text clips it, and it aligns column 0 by
+the column's style while win32 draws column 0's cells left. Create column 0
+`SWT.LEFT` and open each column at least as wide as its header text
+([Table columns](dialogs.md#table-columns)). `Win32HeaderText.follow` handles a
+column narrowed by hand: at each column resize it sets the column text shortened
+with `...`, and the whole text as the column's tool tip. Read the whole text
+through `HeaderTexts.full`, as `TableFit` does.
 
 ### List and combo selection
 
@@ -130,17 +118,12 @@ SWT 3.136.0 draws the selected row of a `List` and of a drop-down combo's open
 list; QLogg paints neither.
 
 - A `List` created under the dark native setting takes `DarkMode_Explorer` with
-  `AllowDarkModeForWindow` off (`List.maybeEnableDarkSystemTheme`). With it on,
-  Windows 11 draws the selected row solid `#ffffff` under white text.
-- A combo's list takes the same theme at each drop-down under the dark setting,
-  and loses it at the first drop-down after a switch to light
-  (`Combo.updateDropDownTheme`).
+  `AllowDarkModeForWindow` off. With it on, Windows 11 draws the selected row
+  solid white under white text. The `windows-2025` runner never draws the white
+  row, so only a Windows host check shows a regression.
 - SWT themes a `List` only at creation, so at a live switch
   `Win32FieldTheme.follow` gives it the new side's theme ([live
-  switch](theme.md#live-switch)).
-
-The `windows-2025` runner never draws the white row, so only a Windows host
-check shows a regression.
+  switch](theme.md#live-switch)). A combo's list follows at its next drop-down.
 
 ## Dialog colors
 
@@ -157,61 +140,51 @@ platform:
 | `NativeDialogColors` | GTK, cocoa | None set |
 
 A dark win32 start draws the title bar, push buttons and read-only combos dark
-and every other surface light (SWT 3.135.0, `windows-2025`). `apply` gives the
-shell `WINDOW` with `INHERIT_DEFAULT`; when the shell shows (`SWT.Show`) it
-sets each control's colors where they are still the defaults, so a color the
-dialog set stays. A control created after the dialog opens is colored at its
-`SWT.Skin` event.
+and every other surface light. `apply` gives the shell `WINDOW` with
+`INHERIT_DEFAULT`; when the shell shows (`SWT.Show`) it sets each control's
+colors where they are still the defaults, so a color the dialog set stays. A
+control created after the dialog opens is colored at its `SWT.Skin` event.
 
-- Push buttons keep the native dark drawing, except a disabled one's label:
-  native `#cccccc` on `#333333` (7.87:1) reads as enabled, so
-  `Win32DisabledButton` paints it `#808080` (3.20:1) from `SWT.Paint`, in
-  dialogs and, while the button has the dark theme, in main windows.
+- Push buttons keep the native dark drawing, except a disabled one's label,
+  which reads as enabled: `Win32DisabledButton` paints it `#808080` from
+  `SWT.Paint`, in dialogs and, while the button has the dark theme, in main
+  windows.
 - A read-only combo takes `FACE` for the reason in [Chrome
   colors](#chrome-colors).
-- A link takes `Contrast.readable` of `COLOR_LINK_FOREGROUND` on `#202020`
-  (`#3f8cd8`, 4.62:1, for `#0066cc`; computed, not measured).
-- A field's text draws white on `#2b2b2b` (14.16:1), read-only and multi-line
-  included. `Win32EmptyField` fills an empty, unfocused single-line `Text` with
-  the field color and draws its hint (`setMessage`) in `#9a9a9a` (5.03:1); the
-  native hint is `#6d6d6d` read-only (2.74:1) and `#575757` editable (1.96:1).
-  The field repaints on focus and modification.
+- `Win32EmptyField` fills an empty, unfocused single-line `Text` with the field
+  color and draws its hint (`setMessage`) in `HINT`, because the native hint is
+  unreadable on it.
 - A `ToolBar` takes the body as its own color, not only through
-  `INHERIT_DEFAULT`: under the dark native theme SWT fills a hot or checked
-  item with a shade of the bar's own color, `#d8d8d8` from the default
-  `#f0f0f0`.
+  `INHERIT_DEFAULT`: SWT fills a hot or checked item with a shade of the bar's
+  own color, which is light by default.
 
 A table with grid lines calls `Dialogs.gridLines` in place of
 `setLinesVisible(true)`; `ArchitectureTest.gridLinesOnlyThroughDialogColors`
 fails a `setLinesVisible` call outside `ui.swt.platform`. The win32 list view
-draws its native grid lines in `COLOR_3DFACE`, `#f0f0f0` under dark, and no
-public API colors them. While
+draws native grid lines light under dark, and no public API colors them. While
 `Win32DialogColors` colors the dialog, the native lines are off and
-`Win32GridLines`, an `SWT.Paint` listener, draws `#404040` rules one point
-above each shown item's top after the first (from `TableItem.getBounds`) and on
-the last pixel column of each column. Below the last item the rules step by the
-difference of the last two tops; a multiple of `getItemHeight` drifts, because
-at 150% a 29 px row is 19.33 pt, rounded to 19. Elsewhere the native lines
-show, a live switch included. Predefined Filters, the Preferences Shortcuts
-table and Keyboard Shortcuts show grid lines.
+`Win32GridLines`, an `SWT.Paint` listener, draws them. Rules below the last item
+step by the last two items' pitch: a multiple of `getItemHeight` drifts at a
+fractional zoom. Predefined Filters, the Preferences Shortcuts table and
+Keyboard Shortcuts show grid lines.
 
-SWT draws the header dividers of a table with header colors in `COLOR_3DFACE`
+SWT draws the header dividers of a table with header colors in a light color
 unless the Display data key
 `org.eclipse.swt.internal.win32.Table.headerLineColor` holds a color. `apply`
-sets it through `Win32HeaderLines`: `#404040` under dark, cleared under light
-once no dark dialog is open. The key is Display-wide, and only a dark dialog's
-tables have header colors. This is a listed Public SWT API exception; ArchUnit
-`headerLineKeyOnlyInWin32HeaderLines` keeps the key in that class. If an SWT
-upgrade drops the key, the dividers draw light and `DialogGridLinesTest` fails
-on win32.
+sets it through `Win32HeaderLines` under dark and clears it under light once no
+dark dialog is open. The key is Display-wide, and only a dark dialog's
+tables have header colors. This is a listed Public SWT API exception;
+`ArchitectureTest.headerLineKeyOnlyInWin32HeaderLines` keeps the key in that
+class. If an SWT upgrade drops the key, the dividers draw light and
+`DialogGridLinesTest` fails on win32.
 
 | Stays native | Drawn |
 |---|---|
 | `Spinner` arrows | Light buttons beside the dark field |
 | `Slider` track | Native: `style` sets no color on a slider and gives its parent `INHERIT_DEFAULT`, because SWT fills the track with any background it has or inherits |
-| Disabled text | The system gray, `#808080` on the body; `Dialogs.disabledText` (`#9a9a9a`) colors only the command palette's disabled rows |
+| Disabled text | The system gray; `Dialogs.disabledText` colors only the command palette's disabled rows |
 | `List` selection | Native, under SWT's `DarkMode_Explorer` ([List and combo selection](#list-and-combo-selection)) |
-| `Table` and `Tree` selection | Focused: native dark with white text. Unfocused: native `#252525` and `#333333`, 1.1:1 on the field, so `Win32UnfocusedSelection` draws `#747474` with white text |
+| `Table` and `Tree` selection | Focused: native dark with white text. Unfocused: the native row is almost the field color, so `Win32UnfocusedSelection` draws `#747474` with white text |
 | `Browser` (the user guide) | The page's own colors |
 | `FileDialog`, `ColorDialog` | The system dialogs |
 
@@ -227,21 +200,17 @@ fails a `TabFolder` created outside `ui.swt.platform`:
 | `NativeDialogTabs` | win32 under light, GTK | The native `TabFolder` |
 | `CocoaDialogTabs` | cocoa | The native `TabFolder`, keeping keyboard focus on a control across a tab change |
 
-On cocoa SWT hides the old page on a tab change, and when no ancestor of the
-focused control takes focus (`NSTabView` takes none with Full Keyboard Access
-off), AppKit's first responder becomes the window and the next Ctrl+PageDown
-reaches no control. `CocoaDialogTabs` runs on each tab change: when no visible
-control has focus, the new page's first focusable control gets it, else a
-childless 1x1 `Canvas` below the pages, whose page traversals reach the folder.
+On cocoa a tab change can leave the window as AppKit's first responder, so the
+next Ctrl+PageDown reaches no control. `CocoaDialogTabs` runs on each tab
+change: when no visible control has focus, the new page's first focusable
+control gets it, else a childless 1x1 `Canvas` below the pages, whose page
+traversals reach the folder.
 
-`CTabFolder` draws the selected tab `#2b2b2b` only while focus is in the
-folder, and `#202020` while a dialog button holds it; its outline, separators
-and selection bar use system colors in package-private renderer code.
-Ctrl+PageDown and Ctrl+PageUp from a page control reach either folder through
-SWT's traversal and wrap at the ends; Ctrl+Tab changes no tab in either, and a
-mnemonic reaches the shown page's buttons only. `DialogTabsTest` posts these
-keys to both folders on win32 and fails where they differ. No tab title carries
-a mnemonic.
+`CTabFolder` draws the selected tab in its own color only while focus is in the
+folder, and draws its outline, separators and selection bar in system colors.
+Ctrl+PageDown and Ctrl+PageUp from a page control must work the same in either
+folder; `DialogTabsTest` posts them to both on win32 and fails where they
+differ. No tab title carries a mnemonic.
 
 The colors follow `DialogColors.NATIVE_DARK`, which a switch sets: a dialog
 opened after a switch takes the new side, and an open one is recolored or

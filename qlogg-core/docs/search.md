@@ -41,12 +41,8 @@ non-matching members. The results are a subset of the set.
   positional read into the chunk's buffer.
 - A run takes the next member when it starts at most `SearchSettings.gapBytes`
   (default 16 KiB) after the previous member's `lineEnd`, with the lines
-  between them; a longer gap is not read. A chunk of consecutive members is
-  one run. Bytes read are at most a full search's. 16 KiB is the measured
-  best of 4, 16 and 64 KiB (`DerivedSetProbe`).
-- The worker walks each run's lines at LF and matches the members only.
-- Splitting a chunk into runs costs index lookups per run and per `gapBytes`
-  a run spans; on a sparse index each lookup reads from a checkpoint.
+  between them; a longer gap is not read. The worker walks each run's lines at
+  LF and matches the members only.
 - A change to the set below the searched end while the search runs leaves the
   result undefined.
 
@@ -66,14 +62,11 @@ lines (`SearchQuery.records()` is null).
   the lines of `ColumnSearch.headers`, which repeat the header, such as a
   rotated set's member starts.
 - `SearchedLines.cut` ends a chunk before a record start; a record longer than
-  the chunk bounds is a chunk of its own, read as a long line is. A restricted
-  chunk's runs cover whole records, and the gap rule measures from a record's
-  last line to the next tested record.
+  the chunk bounds is a chunk of its own, read as a long line is.
 - The thread that cuts or reads a chunk copies its record bounds
   (`RecordMarks`), so workers do not read the shared set.
-- The worker hands the matcher each record's span: its first line's first
-  byte to its last line's end, a CR before the last LF dropped, internal CRs
-  and LFs kept. `^` anchors at the record start; a byte literal matches across
+- The matcher gets each record's span without its last line end, internal line
+  ends kept. `^` anchors at the record start, and a byte literal matches across
   lines. A hit adds the record's first line.
 - A record that `IO_BUFFERS` refuses is skipped as a long line is and counts
   as one skipped line.
@@ -100,8 +93,7 @@ lines (`SearchQuery.records()` is null).
 - A search that ends with less of `IO_BUFFERS` free than a full pool
   (`maxChunksInFlight` x `chunkBytes`) trims the pool, so a pool grown by an
   earlier parallel search does not hold the share. With more free, the pool
-  stays for the next search, which saves reallocating its direct buffers
-  (`SearchTrimProbe`).
+  stays for the next search.
 - A long line that `IO_BUFFERS` refuses with nothing in flight, or that is
   longer than `SearchEngine.MAX_LINE_BYTES` (`Integer.MAX_VALUE - 8`), is
   skipped. It is not matched, not reported as a match under inverse, and the
@@ -115,10 +107,9 @@ every 4,096 `charAt` calls a regex makes on `LineText.chars()` or on a column
 value (`LineText.checked`), so a regex that backtracks without end stops on
 cancel.
 
-A worker catches a `StackOverflowError` from a regex (`(a|b)*c` raises one on
-a 400,000-char line) and the search ends with `PatternTooComplexException`.
-The pool thread survives and nothing reaches the workers' failure handler.
-`LineFinder` (quick find) throws the same exception.
+A worker catches a `StackOverflowError` from a regex, and the search ends with
+`PatternTooComplexException`; the pool thread survives. `LineFinder` (quick
+find) throws the same exception.
 
 ## Matching
 
@@ -133,19 +124,12 @@ term takes one of these forms:
 | Non-empty case-sensitive regex with no metacharacter (`\ ^ $ . \| ? * + ( ) [ ] { }`) and no U+FFFD | As a case-sensitive literal |
 | Any other regex | `java.util.regex.Pattern` on decoded text with `StandardMatchers.regexFlags`: `UNIX_LINES`, plus `CASE_INSENSITIVE \| UNICODE_CASE` when case folds |
 
-- A byte search finds candidates eight bytes per `getLong` (`ByteScan`) by the
-  pattern's first byte and its last nonzero byte together, then compares the
-  rest. Workers split chunks at LF the same way.
 - A case-sensitive regex whose first chars before any metacharacter form a
   literal of 3 or more encoded bytes (`worker-1` in `worker-1[0-5]`) runs that
-  literal as a byte search first and decodes only the lines that contain it.
-  A `|` anywhere gives no literal; a quantifier `?`, `*` or `{` drops the
-  literal's last char. Not with `hideAnsi`, and only in a byte-aligned
-  encoding.
+  literal as a byte search first and decodes only the lines that contain it
+  (`requiredPrefix`). Not with `hideAnsi`, and only in a byte-aligned encoding.
 - `LineText` decodes a line in a direct buffer through an 8 KiB heap window,
-  because the JDK decoders' fast loops run only on heap buffers. UTF-16LE and
-  UTF-16BE lines copy units to chars; a line with an odd byte count, a
-  surrogate or U+FFFE goes to the decoder.
+  because the JDK decoders' fast loops run only on heap buffers.
 
 Byte search and regex differ in what they see:
 
@@ -166,9 +150,8 @@ Line and option rules:
 - Whole word: a term matches only where the chars before and after it are not
   `[A-Za-z0-9_]`. A byte search checks the bytes around the match
   (ASCII-compatible encodings only); otherwise `StandardMatchers.wholeWord`
-  wraps the regex in `(?<!\w)(?:...)(?!\w)`. A pattern that ends inside `\Q`,
-  a `(?x)` comment, or a `\Q` inside such a comment (`Pattern` reads it as a
-  quote) gets `\E`, a line feed or both before the closing parenthesis.
+  wraps the regex in `(?<!\w)(?:...)(?!\w)` and first closes a `\Q` quote or
+  `(?x)` comment the pattern leaves open, which would swallow the parenthesis.
 - Inverse negates the whole expression.
 - With `SearchQuery.hideAnsi`, `LineText` removes ANSI SGR sequences from the
   decoded chars and every literal runs as a quoted regex, because the file's
@@ -211,11 +194,9 @@ parsed once (`FieldParser`), by the first column term that needs its values.
   `level:"ERROR"`. The name matches `[A-Za-z_@][A-Za-z0-9_@.-]*` or is a
   1-based number; any other word before a quote is `UNKNOWN_WORD`.
 - `ExpressionColumns.within(expression, name)` gives every term without a
-  column the column `name` (the search bar's Column drop-down), `first`
-  returns the first column a term names, and `prefixed(name, number,
-  pattern)` writes one term with its prefix, the number when the name is
-  outside the grammar, or null for a pattern the quoted form cannot carry (a
-  trailing backslash, or a backslash before a quote).
+  column the column `name` (the search bar's Column drop-down), `first` returns
+  the first column a term names, and `prefixed(name, number, pattern)` writes
+  one term with its prefix, or null for a pattern the quoted form cannot carry.
 - A syntax error throws `ExpressionException` with a `Reason` and a 1-based
   column; nesting deeper than 256 is an error.
 
@@ -243,10 +224,9 @@ closing line; a range still open at the end of the scope runs to it.
 `RangeFinder.around` finds the range around one line: the nearest line at or
 above it matching the start, through the first later line matching the end, or
 the last line. It returns null when no start precedes the line or that range
-closed above it. It reads blocks of whole lines (4,096 lines, 1 MiB) through
-one heap buffer and matches the first 1 MiB of a longer line. It looks back
-only to the nearest start, so where start lines repeat before an end, its
-range begins later than the range search's.
+closed above it. It matches the first 1 MiB of a longer line. It looks back
+only to the nearest start, so where start lines repeat before an end, its range
+begins later than the range search's.
 
 ## Result sets
 
@@ -255,10 +235,8 @@ range begins later than the range search's.
 bitmap returns to an array at 2,048 entries or fewer. Counts of the entries
 before each bucket make `rank` and `select` a binary search over buckets.
 
-- Cost (`retainedBytes()`): 40 B per bucket (object and array header), plus
-  2 B per array slot padded to 8 B or 8 KiB per bitmap, plus 20 B per slot of
-  the bucket directory, which doubles as it grows. These are HotSpot sizes
-  with compressed references (heaps under 32 GiB).
+- `retainedBytes()` is the heap cost: 2 B per array slot or 8 KiB per bitmap,
+  plus the bucket headers and directory.
 - With a budget, the set holds exactly `retainedBytes()` of `RESULTS`.
   `addSorted` reserves an upper bound of the batch's growth first and adds
   nothing when the share refuses; `add` and `toggle` charge without the limit
@@ -268,10 +246,8 @@ before each bucket make `rank` and `select` a binary search over buckets.
   chunk merge.
 - `version()` counts changes, so a reader detects a toggle that left the size
   unchanged.
-- `copy(budget)` copies the set under one read lock, with each array bucket
-  and the directory cut to their entry counts, so the copy costs at most the
-  source's `retainedBytes()`. It reserves the copy's whole cost from
-  `RESULTS` first and returns null when the share refuses.
+- `copy(budget)` copies the set under one read lock. It reserves the copy's
+  whole cost from `RESULTS` first and returns null when the share refuses.
 
 ## Search in a folder
 
@@ -304,8 +280,7 @@ runs a coordinator on a `qlogg-search-` virtual thread:
   to a folder is not entered.
 - A folder whose real path the walk has entered is skipped: Windows reports a
   directory junction as a folder, and one naming an ancestor would recur until
-  the path is too long. Each entered folder's real path holds `RESULTS` as a
-  walked file does until the walk ends.
+  the path is too long.
 - A regex that does not compile ends the search `FAILED` with the
   `PatternSyntaxException`.
 - `FolderListener.progressed` runs at most every 100 ms and once at the end,
@@ -316,25 +291,22 @@ runs a coordinator on a `qlogg-search-` virtual thread:
 
 ### Folder search memory
 
-Each walked file reserves 96 B plus 2 B per path char from `RESULTS`; each
-listed line reserves 80 B plus 2 B per char, its text cut at 512 chars.
-`FolderResults` holds these reservations until `close()`. A refused
-reservation, here or in a file's `SearchEngine` search, first calls
+Each walked file and each listed line reserves from `RESULTS`; a line's text is
+cut at 512 chars. `FolderResults` holds these reservations until `close()`. A
+refused reservation, here or in a file's `SearchEngine` search, first calls
 `FolderListener.resultsRefused` on the coordinator thread. A true return means
 the listener released `RESULTS` bytes, such as an older run's results: the
-reservation is retried, or the file searched again. Otherwise the search
-stops: the file in progress keeps the lines listed so far (`complete()`
-false), `limited()` turns true, and the search ends `COMPLETED` with
+reservation is retried, or the file searched again. Otherwise the search stops:
+the file in progress keeps the lines listed so far (`complete()` false),
+`limited()` turns true, and the search ends `COMPLETED` with
 `SearchLimit.MEMORY`.
 
 A run reads files through its own `Indexer` and its own line cache rather than
 the shared ones:
 
-- The run's `Indexer` uses 1 MiB blocks, 2 per CPU thread, and keeps its pool
-  until the run ends (`Indexer(workers, settings, false)`, then `trim()`). The
-  shared indexer trims its pool after every file, and a trimmed direct buffer
-  frees its native memory only at a later GC, so one pool per file would
-  accumulate.
-- `LogDocument.newReader(cache)` reads the listed lines through a 64 KiB cache
-  of 8 KiB blocks, so a listing neither fills nor evicts the shared
-  `BlockCache`.
+- The run's `Indexer` keeps its pool until the run ends (`Indexer(workers,
+  settings, false)`, then `trim()`). A trimmed direct buffer frees its native
+  memory only at a later GC, so the shared indexer, which trims after every
+  file, would accumulate one pool per file.
+- `LogDocument.newReader(cache)` reads the listed lines through a small cache
+  of its own, so a listing neither fills nor evicts the shared `BlockCache`.

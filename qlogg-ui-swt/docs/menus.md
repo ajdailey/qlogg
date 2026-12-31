@@ -15,9 +15,9 @@ order. Consecutive commands with the same `submenu()` form one cascade (File >
 Favorites, Search > Search Options, View > Folding).
 
 - Each item's text shows one key after the tab, `Keymap.menuKeyText`: the
-  command's first single-stroke binding, none when it has only sequences. GTK 3
-  and GTK 4 parse that text as one accelerator, so a list (`F3, N, Ctrl+G`)
-  would show another command's key and a sequence its second stroke alone.
+  command's first single-stroke binding, none when it has only sequences. GTK
+  parses that text as one accelerator, so a list of keys would show another
+  command's key and a sequence its second stroke alone.
   Tooltips, Keyboard Shortcuts and the Preferences Shortcuts tab list every
   key. The log view's context menu follows the same rule.
 - Only a `WINDOW` binding becomes an SWT accelerator (`Keymap.accelerator`),
@@ -28,11 +28,9 @@ Favorites, Search > Search Options, View > Folding).
   GTK 4 a replaced bar followed by a dialog closing crashes the JVM in
   `gtk_widget_has_focus`.
 - Every accelerator is 0 while a log view's key sequence is pending
-  (`AcceleratorHold`, [main-window.md](main-window.md#input-and-commands)).
-  The default second strokes that are also window keys: `Ctrl+,`
-  (Preferences) on every platform and `Cmd+M` (Minimize) on macOS.
-- Every accelerator is 0 while the Preferences key field has focus
-  (`KeyCapture`, [dialogs.md](dialogs.md#preferences)).
+  (`AcceleratorHold`, [main-window.md](main-window.md#input-and-commands)) and
+  while the Preferences key field has focus (`KeyCapture`,
+  [dialogs.md](dialogs.md#preferences)).
 - A `check()` command is a check item, or a radio item when `MenuTable.radio`
   holds it
   ([qlogg-app](../../qlogg-app/docs/views-and-commands.md#commands-and-menus)
@@ -84,8 +82,8 @@ view's context menu. `MenuIcons.icon` maps each command to a `ToolIcons` name:
 | `toolWindowMenus` | nothing | nothing | nothing | the owner's menus on a tool window |
 | `systemCommands` | Minimize, Zoom | Minimize, Zoom | Minimize, Zoom | About, Preferences, Quit; none without a system menu |
 | `hookAppMenu` | nothing | nothing | nothing | connects the system application menu |
-| `applicationMenuItems` | none | none | none | the system menu's items; on the first call Preferences, Hide, Hide Others and Quit take their native keys as accelerators, which SWT otherwise reads as 0, and a later call leaves them as a hold left them |
-| `popupLocation` | the point | the point | the point | moved down by `POPUP_RISE`, 6 pt |
+| `applicationMenuItems` | none | none | none | the system menu's items; the first call gives Preferences, Hide, Hide Others and Quit their native keys as accelerators, which SWT otherwise reads as 0 |
+| `popupLocation` | the point | the point | the point | moved down by `POPUP_RISE` |
 | `showMenuRow` | `showSelection` / `showItem` | nothing | nothing | `showSelection` / `showItem` |
 
 `Win32MenuBehavior` and `Gtk3MenuBehavior` extend `ImageMenuBehavior`, which
@@ -93,12 +91,13 @@ decorates the menus and leaves the cocoa-only methods empty; each subclass
 supplies the blank-image alignment, ink and disabled image.
 
 - On GTK 3 a label moves right when its item has an image, so every other item
-  of a menu with an icon holds `ToolIcons.blank`, a transparent 16 px image. A
+  of a menu with an icon holds `ToolIcons.blank`, a transparent image. A
   menu without an icon stays bare.
 - On GTK the ink follows the main toolbar's shown background
   (`PlatformTraits.shownBackground`, [theme.md](theme.md)) through a live theme
   switch: `MainWindow` calls `MenuIcons.reink` beside the toolbar's `reink`
-  after a palette change. win32 pop-up menus show the native side of the last
+  after a palette change.
+- win32 pop-up menus show the native side of the last
   menu theme flush, so their icons take that side's ink
   (`Win32MenuThemes.shownDark`, the start side until a flush), while the
   toolbar takes `ChromeColors` from the live theme.
@@ -128,11 +127,10 @@ The common items are created with the menu bar. Other stays empty and
 disabled until `ApplicationController.loadEncodingChoices` delivers the full
 list from a worker; `encodingsLoaded` then fills it once through
 `EncodingSlices`, `SLICE` (5) charsets per posted task, and Other stays
-disabled until the last: one task adding all 152 held the GTK 4 UI thread
-180 to 240 ms (measured under Xvfb). `build` stops a running fill. A show
+disabled until the last. One task adding every charset would hold the GTK 4 UI
+thread past the 100 ms bound. `build` stops a running fill. A show
 sets the items' enablement and checks the shown file's forced charset, else
-Auto. The items under Other stay enabled; the disabled Other item keeps them
-out of reach. Each show keeps the same item objects.
+Auto.
 
 ### Radio items
 

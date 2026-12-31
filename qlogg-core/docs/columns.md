@@ -21,9 +21,9 @@ entity declaration or an external reference. Module overview:
 
 `ColumnFormat` holds the id, the fixed columns and `multiLine()`.
 `ColumnSchema` adds what a file decides: CSV and TSV columns, delimiter and
-header flag, or the timestamp format for `time`. At most 1,024 columns, and a
-name is cut at 256 chars. `columnIndex(name)` finds a column by name, ignoring
-ASCII case, or by 1-based number, as a search term names it.
+header flag, or the timestamp format for `time`. A schema holds at most 1,024
+columns. `columnIndex(name)` finds a column by name, ignoring ASCII case, or by
+1-based number, as a search term names it.
 
 ## Field parsers
 
@@ -36,9 +36,6 @@ every view `FieldValues.value` returned.
 
 - A parser reads each record char a bounded number of times through `charAt`,
   so a cancelable `CharSequence` cancels it, and grows only its reused buffers.
-  The CSV and TSV parser reads an array-backed `CharBuffer` from its array,
-  and copies any other record into a reused array first; a search hands every
-  parser the decoded record as such a buffer (`LineText.charBuffer`).
 - Values stop at `FieldValues.MAX_CHARS` (1 Mi chars); `truncated()` reports
   the cut.
 - A newline inside a value stays in the value.
@@ -53,24 +50,19 @@ Per parser:
   `"referer" "user agent"`. Quoted values stay as written, backslash escapes
   included; `-` alone is empty. Trailing text or any other shape does not
   parse.
-- `clef`: the top-level members of one JSON object, at most 1,024; later
-  members are left out of Properties. Message is `@m`, else `@mt` with
-  `{Name}`, `{@Name}`, `{$Name}`, `{Name:format}` and `{Name,width}` replaced
-  by the property's value and `{{` `}}` unescaped; the first 1,024 tokens are
-  replaced, an unknown name stays as written. Level defaults to
-  `Information`. Properties lists the members not named with a single
-  leading `@` as `name=value`, a `@@` name with one `@`. Nested values stay
-  raw text, at most 64 deep; a deeper value, a malformed object or trailing
-  text does not parse. Strings unescape through `JsonStrings`, a malformed
-  escape kept as written.
+- `clef`: the top-level members of one JSON object, at most 1,024. Message is
+  `@m`, else `@mt` with each `{Name}` token, also with a `@` or `$` prefix, a
+  format or a width, replaced by the property's value. Level defaults to
+  `Information`. Properties lists the other members as `name=value`. Nested
+  values stay raw text, at most 64 deep; a deeper value, a malformed object or
+  trailing text does not parse.
 - `log4j-xml`: the record's first non-blank chars must be the `<log4j:event`
   start tag. Attributes `timestamp` (1 to 13 digits of epoch milliseconds),
   `level`, `logger`, `thread`; text of `log4j:message`, `log4j:throwable` and
   `log4j:NDC`, CDATA as written and other text through `XmlReferences`;
   `log4j:locationInfo` as `class.method(file:line)`; the first 1,024
-  `log4j:data` pairs as `name=value`. Other elements, comments and text
-  between elements are skipped; a record cut before `</log4j:event>` keeps
-  what it holds.
+  `log4j:data` pairs as `name=value`. A record cut before `</log4j:event>`
+  keeps what it holds.
 - `time`: Time is the line up to `TimestampParser.end()`, Text the rest after
   a `]` closing a leading `[` and the blanks after it. A line without a stamp
   does not parse.
@@ -96,8 +88,6 @@ user chose. The first rule that matches wins; text logs match none.
   the most common field count.
 - The first record is the header unless a field in it is empty, repeated
   (ignoring case), a number or a built-in timestamp.
-- A head of 64 KiB is cut from a longer file, so its unterminated last line
-  is left out.
 - `time` is never detected. `ColumnDetector.schema` builds the schema of a
   format the user chose, with the header guess or its override.
 
@@ -118,18 +108,13 @@ it from where it stopped as the index grows. Its `MutableLineSet` charges
   starts a new one, so a stray quote cannot make the rest of the file one
   record. `RecordBounds` applies these bounds and the forced starts below.
 - The scan reads blocks of whole lines into one buffer from the caller's
-  `ReadBuffers`. A CSV block with no quote byte, starting outside quotes, is
-  counted with `ByteScan` alone. In other one-byte CSV blocks, a line whose
-  last quote follows a byte other than a quote or the delimiter ends outside
-  quotes; only the other lines with quotes run the quote rules char by char.
-  A line whose leading blanks fill a block is not an event start.
+  `ReadBuffers`.
 - A line in the forced starts `scan` takes starts a record outside quotes.
   `LogDocument.scanRecords` passes a rotated set's member starts
   (`memberStarts`), so no record spans members, and reads through the
   indexing buffers (`Indexer.buffers()`).
-- A partial last line is left for the next pass. A `RESULTS` refusal stops the
-  scan for good (`refused()`); lines from the refused entry on stay
-  unclassified.
+- A `RESULTS` refusal stops the scan for good (`refused()`); lines from the
+  refused entry on stay unclassified.
 - The scan compares encoded units. In a charset where the quote, delimiter,
   space, tab or event tag does not encode to one unit per char, every line is
   a record.
@@ -163,11 +148,9 @@ bytes right before it:
 | `log4j-xml` | `<![CDATA[`, `]]>` or a reference `&...;` right after a proper prefix of the literal; a reference whose char starts the literal | Location, Properties |
 | `time` | Nothing else | None |
 
-The CSV and log4j tests find the literal and the markup in one pass, 8 bytes
-at a time, in a byte-aligned, ASCII-compatible encoding. In any other encoding
-a record is parsed when it holds the literal or any of
-`ColumnSchema.escapes()` (`"` for CSV and TSV; `&` and `<![CDATA[` for
-`log4j-xml`).
+These tests need a byte-aligned, ASCII-compatible encoding. In any other a
+record is parsed when it holds the literal or any of `ColumnSchema.escapes()`
+(`"` for CSV and TSV; `&` and `<![CDATA[` for `log4j-xml`).
 
 ## Column-view rows
 
@@ -183,41 +166,32 @@ a record is parsed when it holds the literal or any of
 | `headers` | A rotated set's repeated member headers |
 
 - `ColumnLayout.of` shows every column not hidden by default at its
-  `defaultWidth`: Time 24; Message, Text and Exception 100 outside CSV and
-  TSV; the others their name's length plus one, from 16 to 60. A cell may
-  wait for a fit (`unfitted`) at that width; `fitted(widths)` returns the
-  layout with those cells sized.
+  `defaultWidth`. A cell may wait for a fit (`unfitted`) at that width;
+  `fitted(widths)` returns the layout with those cells sized.
 - A row's line reads as the whole record holding it, from the record's first
   line (`RecordLines.startOf`), its lines joined by LF and cut at
   `LineReader.MAX_LINE_BYTES` chars, so a filter tab row on a continuation
   line shows its record. `record(index, line, view)` returns that parse as a
   `CellRecord`; copy, Show Record and quick find read through it.
-- A parsed record composes into cells: each value cut to its cell's width
-  less one column and padded, the last column left for the rule between
-  cells. A tab in a value shows as spaces to the cell's next tab stop and a
-  line feed as its control box. A record that does not parse shows its raw
-  text from column 0 across every cell, as wide as it is; CSV fields
-  past the last column are already joined into it by the parser.
+- A parsed record composes into cells: each value cut to its cell's width less
+  one column and padded, the last column left for the rule between cells. A
+  line feed in a value shows as its control box. A record that does not parse
+  shows its raw text from column 0 across every cell.
 - The Time cell shows the parsed instant plus the offset in the display zone
-  (`TimeCell`), `yyyy-MM-dd HH:mm:ss.SSS` with more digits when the stamp
-  has them; a stamp that did not parse shows as written.
+  (`TimeCell`); a stamp that did not parse shows as written.
 - Row text holds the frozen cells, then the window of the scrolled cells;
   `LineBlock.frozenColumns()` gives the split, `cellCount` and `cellStart` the
-  cells in composed columns (one array shared by every parsed row).
-  `unparsed`, `header` (line 0 of a file with a header line, and the repeated
-  headers) and `cut` flag a row. A record is cut, and shows the truncation
-  marker, when it reached `MAX_RECORD_LINES` lines or `MAX_RECORD_BYTES` bytes,
-  where the scan starts a new record whatever the content, or when its text
-  was cut.
+  cells in composed columns (one array shared by every parsed row). `unparsed`,
+  `header` (line 0 of a file with a header line, and the repeated headers) and
+  `cut` flag a row. A record cut at a `RecordScan` or line read bound shows the
+  truncation marker.
 - Highlights: a whole-line rule tests the raw record, or the value of the
   column it names; a match-only rule colors matches inside each shown cell's
-  value, or only in its column's cells. A rule naming a column the format
-  lacks colors nothing in column view. Syntax tokens run over each cell's
-  value, except that a Level cell (`ColumnSchema.levelColumn`, CLEF and log4j
-  XML) whose whole value is a level name, ASCII case ignored, takes that
-  level's kind over its shown chars (`LevelNames`): Serilog's Verbose to
-  Fatal and log4j's TRACE to FATAL color as the text levels do. Spans are in
-  composed columns, clipped to each cell's shown chars.
+  value, or only in its column's cells. A rule naming a column the format lacks
+  colors nothing in column view. Syntax tokens run over each cell's value,
+  except that a Level cell whose whole value is a level name takes that level's
+  kind (`LevelNames`), so Serilog's and log4j's names color as the text levels
+  do. Spans are in composed columns, clipped to each cell's shown chars.
 - `LineFinder.find` with a `ColumnRead` searches each shown cell's full value
   in cell order and reports the match in composed columns, cut to the cell's
   shown columns.
@@ -226,11 +200,9 @@ a record is parsed when it holds the literal or any of
   reused while its record has the same lines and byte range and the read has
   the same `ColumnRead`, window, highlighter, syntax-color and ANSI settings;
   any other read empties the cache.
-- `ColumnFit.widths` reads the records of listed lines through a
-  `CellReader` and returns each cell's widest shown value or column name,
-  plus the gap, from 3 to `ColumnLayout.fitLimit` (60, or 200 for Message,
-  Text and Exception, capitalized or lower case); header records and records
-  that do not parse are left out, and the result is empty when none parsed.
+- `ColumnFit.widths` reads the records of listed lines through a `CellReader`
+  and returns each cell's widest shown value or column name plus the gap,
+  within `ColumnLayout.fitLimit`; the result is empty when no record parsed.
 - Cost, measured with `ColumnProbe` (`compose`): see
   [qlogg-bench](../../qlogg-bench/README.md).
 

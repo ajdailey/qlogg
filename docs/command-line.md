@@ -38,7 +38,6 @@ redirected or piped, as in `qlogg.cmd -v | more`.
 `qlogg.cmd`:
 
 - Exits 0 once Java starts.
-- A batch file that runs `call qlogg.cmd` keeps its echo setting.
 - Passes a file name dropped on it or typed after it as given, including `&`,
   `^`, `%` and `!`, and runs nothing in it.
 - Started from a command prompt opened with `cmd /q`, it cannot read its
@@ -46,9 +45,8 @@ redirected or piped, as in `qlogg.cmd -v | more`.
   `qlogg.cmd could not read its arguments through "<file>".` and starts
   nothing.
 - A program reading its output through a pipe reaches the end once the QLogg
-  window opens; QLogg's later output is discarded. When the batch line that
-  runs `qlogg.cmd` has a redirect, such as `>nul`, the pipe ends only when
-  QLogg exits. Remove the redirect to get the end while QLogg runs.
+  window opens. When the batch line that runs `qlogg.cmd` has a redirect, such
+  as `>nul`, the pipe ends only when QLogg exits.
 - Does not start from a folder whose path holds `;`.
 
 Neither launcher starts from a folder outside the Windows code page for
@@ -68,8 +66,7 @@ programs, such as a Japanese name on an English system:
 | `java -jar qlogg.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
 A launch with that notice does not restore the previous session unless `-s`
-is given. While QLogg runs, it opens its own window beside the running one.
-Open such files from **File > Open...**.
+is given. Open such files from **File > Open...**.
 
 ## JVM options file
 
@@ -94,10 +91,9 @@ the maximum heap:
 - No launcher reads the file from the current folder.
 - `qlogg.cmd`, `java -jar` and the macOS app read no options file. QLogg
   0.1.0's `qlogg.l4j.ini` is not read; move its options to `qlogg.vmoptions`.
-- On macOS QLogg keeps `-XX:MaxRAMPercentage=50`. Start QLogg from a terminal
-  through `qlogg` with the options in the `JAVA_TOOL_OPTIONS` variable, as in
-  `JAVA_TOOL_OPTIONS=-Xmx8g qlogg`. Java then prints
-  `Picked up JAVA_TOOL_OPTIONS` on standard error.
+- On macOS, start QLogg from a terminal through `qlogg` with the options in
+  the `JAVA_TOOL_OPTIONS` variable, as in `JAVA_TOOL_OPTIONS=-Xmx8g qlogg`.
+  Java then prints `Picked up JAVA_TOOL_OPTIONS` on standard error.
 - The Windows uninstaller keeps a `qlogg.vmoptions` in the install folder. The
   `.deb` and `.rpm` do not own the file, so removing the package leaves it.
 
@@ -116,13 +112,12 @@ refused, not adjusted:
 | Option | Value | Allowed |
 |---|---|---|
 | `-Xmx` | Digits with an optional `k`, `m`, `g` or `t`, either case | 128m to the physical memory |
-| `-Xms` | The same | At most the physical memory, and the last one at most the maximum heap: the last `-Xmx`, else the last `-XX:MaxRAMPercentage`, else 50% of the physical memory |
+| `-Xms` | The same | At most the physical memory and the maximum heap |
 | `-XX:MaxDirectMemorySize=` | The same | At most the physical memory |
 | `-XX:MaxRAMPercentage=`, `-XX:InitialRAMPercentage=` | Digits with an optional fraction | 1 to 90 |
 
-The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
-on Linux; both are slightly below the installed amount. When it cannot be read,
-the limits that use it are not checked.
+The physical memory is what the system reports, slightly below the installed
+amount.
 
 Errors stop the launch:
 

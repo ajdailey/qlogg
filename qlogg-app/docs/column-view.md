@@ -68,11 +68,10 @@ past the scanned end are one row each. A schema with a header hides the first
 record (`RecordRows(records, true)`): row 0 is the first data record, a header
 line maps to row 0, and the cursor never returns a header line. Text view and
 the filter tabs keep line 0. Each flush takes the newest snapshot through
-`changeRows`, which keeps the top line and the selection on their lines; a
-view at row 0 stays at row 0, so turning the header off at the top shows the
-header line as the first row. Folding is off while records show; the fold
-rules and collapsed entries stay for text view. A filter tab keeps its
-`DerivedRows` and reads its parent's records for its searches.
+`changeRows`, which keeps the top line and the selection on their lines; a view
+at row 0 stays at row 0. Folding is off while records show; the fold rules and
+collapsed entries stay for text view. A filter tab keeps its `DerivedRows` and
+reads its parent's records for its searches.
 
 ## Rows and commands
 
@@ -127,12 +126,11 @@ applies the header's edits, storing each through `setColumnSettings`:
   Fitted widths are not stored. A fit takes the widest shown value or the
   column name, plus the gap: at least 3 and at most 60 grid columns, 200 for
   Message, Text and Exception in either case (`ColumnLayout.fitLimit`).
-- `resize`, `setShown`, `hide` and `freeze` (the cells up to one; -1
-  unfreezes) store and rebuild at once; the last shown column stays. `fit`
-  reads the visible rows' records on a `qlogg-read-` worker under the busy
-  cursor and stores the widths; a layout changed meanwhile drops them. `reset`
-  removes the format's stored entries for the tab's column names and the
-  frozen count, so the next read fits every column again.
+- `resize`, `setShown`, `hide` and `freeze` (the cells up to one; -1 unfreezes)
+  store and rebuild at once; the last shown column stays. `fit` reads the
+  visible rows' records on a `qlogg-read-` worker under the busy cursor and
+  stores the widths. `reset` removes the format's stored entries for the tab's
+  column names and the frozen count, so the next read fits every column again.
 - A new format moves its column names to the front of the stored entries
   (`ColumnSettings.Format.shown`). Edits change the tab they run in; another
   open tab of the format takes them when it next builds its layout.

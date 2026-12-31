@@ -18,7 +18,7 @@ document's labels.
 |---|---|
 | `HighlightSettings` | The sets (at most 256, distinct ids), the active ids (unknown ids dropped), 9 `ColorLabel`s and the `MatchHighlight`. `rulesInApplyOrder` puts the top rule of the first active set last, so it wins; `withImported` appends only sets with new ids |
 | `HighlightSetsEditor` | The Configure Highlighters model over a copy of the sets: add, remove, move and rename sets and rules, within `MAX_SETS` and `MAX_RULES`. Each edit returns the index to select next; an out-of-range index changes nothing. `setRule` keeps a rule that does not compile and returns `validate`'s message, which also covers the comment template's regex |
-| `LabelState` | One document's labeled texts. `apply(n, text)` moves a text to label n, or removes it when it has n; `next` steps the cycle (labels with `cycle`), and removes a labeled text's label while still advancing. At most 256 texts, charged 56 bytes per text plus 2 per char |
+| `LabelState` | One document's labeled texts. `apply(n, text)` moves a text to label n, or removes it when it has n; `next` steps the cycle (labels with `cycle`), and removes a labeled text's label while still advancing. At most 256 texts |
 
 `HighlightFile` reads and writes the keys listed in its Javadoc; a rule's
 column is `.column`, written only when set.
@@ -45,9 +45,7 @@ first:
 
 `matchRule` returns null when the match highlight is off, for empty text, for a
 combined or inverse search, and for a pattern over
-`HighlightRule.MAX_PATTERN_CHARS` (4,096). The length includes the whole-word
-wrap `(?<!\w)(?:...)(?!\w)` from `StandardMatchers.wholeWord` and the `(?i)`
-prefix below.
+`HighlightRule.MAX_PATTERN_CHARS` (4,096).
 
 The match rule folds case as the search did. A case-folded literal for which
 `StandardMatchers.foldsAsciiOnly` holds (an ASCII literal in a byte-aligned,
@@ -56,8 +54,7 @@ rule is a quoted regex behind `(?i)` and `k` does not color U+212A KELVIN SIGN.
 Every other case-folded search folds with `UNICODE_CASE`. `LastSearch` carries
 the encoding, the toggles and the Hide ANSI Colors state the search ran with,
 so `app.highlight` does not depend on `app.view`, which would form a package
-cycle. `DocumentController` reads the Hide ANSI Colors state on each search
-state change, because the toggle reruns no search.
+cycle.
 
 `triggerRules` returns the active or automatic set's rules, highest priority
 first, for `TriggerController`.
@@ -79,8 +76,7 @@ that document shows drops its automatic set.
 
 `TriggerController` (`DocumentController.triggers()`) applies the `Triggers` of
 the rules `HighlightComposer.triggerRules` returns. `refreshHighlights`
-rebuilds them when the rules change; a running scan keeps the rules it started
-with.
+rebuilds them when the rules change.
 
 ### Scope
 
@@ -98,8 +94,7 @@ Each flush with unscanned growth and no scan running starts a scan on a
 `qlogg-search-` worker under `LogDocument.enter`. The scan runs `Triggers.scan`
 in batches of 4,096 lines to the indexed end, each batch a CPU step
 (`CpuSteps`) over a fresh read of the index, and posts each batch. `detach`
-cancels its token. A scan that fails to read keeps its position; the next starts
-when the complete line count changes.
+cancels its token.
 
 On the UI thread, a batch:
 
@@ -119,8 +114,7 @@ rule (pattern cut to 60 chars) and line for the shown tab, or sets
   notice per scan, naming the tab.
 - Quiet lines stay in a `MutableLineSet` charged to `RESULTS` until the
   document closes. When the share refuses them, the set is cleared and a notice
-  shows; quiet lines then count toward the tab dot again for that document, and
-  later scans keep none.
+  shows; quiet lines then count toward the tab dot again for that document.
 
 ## Syntax colors and highlighters
 
@@ -193,10 +187,7 @@ takes `gutter` and `overviewFrame` takes `lineNumbers`. `tokens` holds QCaret's
 token foregrounds for the same scheme id, except the warning (`escape`) color
 of Sandstone and Nightwater, an orange kept apart from the error red. Error,
 warning and info are three distinct colors in every built-in scheme. To meet a
-floor, a color moves toward black or white only as far as the floor needs;
-`lineNumbers` changes lightness only, to 4.75 or more on `gutter` and
-`background`. The text moves against `background`, `currentLine` and `gutter`;
-the other row colors move against the text.
+floor, a color moves toward black or white only as far as the floor needs.
 
 A palette change recolors every tab's match highlight, whose default color is
 the palette's, and the color labels (`ColorLabel.forPalette`): on a dark

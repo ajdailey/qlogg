@@ -31,7 +31,7 @@ a tab move keep it, as they keep the follow state.
 `.timeFormat`. View > Timestamps > Format (`setTimeFormat`) and Time Zone apply
 at once and record the choice for the file; pasted text records nothing.
 
-Edit Formats replaces the user formats (`setUserTimeFormats`, saved as
+Edit Formats replaces the user formats (`TimeFeatures.setUserFormats`, saved as
 `time.format.N.*`). An open document's user format takes the edited format of
 its name, or none when it was removed. The editor's preview line is the caret
 line's first 256 chars, read on a `qlogg-read-` worker before the editor opens.
@@ -50,14 +50,11 @@ last read. The filtered view reads its rows' source lines.
 inside `LogDocument.enter`, holding the `ActivityIndicator` until its result
 posts. It searches the index snapshot taken at the start.
 
-- The order check (256 `TimeSamples`, 2,112 bytes charged to `HIGHLIGHT`) is
-  kept while the index generation and the format stand, and returned on
-  `detach`.
+- The order check (256 `TimeSamples`, charged to `HIGHLIGHT`) is kept while the
+  index generation and the format stand, and returned on `detach`.
 - A descent or an inconsistent `TimeSearch.locate` runs `locateLinear`, 4 MiB
   per CPU step (`CpuSteps`), with progress notices at most every 250 ms and the
   out-of-order notice.
-- A refused charge leaves the order unknown and runs `locateLinear` without
-  that notice.
 - A newer request, `Esc`, `detach` and a format or zone change cancel the
   running search. A result whose generation is not the newest is dropped.
 - The found line turns follow off and shows through `showLine`. The filtered
@@ -108,8 +105,7 @@ reports a move to another source line to the group's `SyncListener`.
   tooltips.
 - The session's `window.W.tab.N.syncGroup` is the group's place among the
   groups with a saved tab, from 1. A restored tab waits in `restored` until a
-  second tab of its number arrives, so a group restored with one open member
-  never forms.
+  second tab of its number arrives.
 
 ## Time spread
 
@@ -118,12 +114,10 @@ mode for every open document. With a mode and a format, `OverviewController`
 samples a stamp at each row boundary after the bins, in the same
 `qlogg-search-` computation, and keeps the `TimeSpread` levels (`spread()`).
 
-- The levels cost 1 B per row plus 64, charged to `HIGHLIGHT`. The samples are
-  charged only while they are read. A refusal or a read failure shows no
+- The levels are charged to `HIGHLIGHT`. A refusal or a read failure shows no
   spread.
 - A new height, mode, format or zone samples at the next computation. An offset
   changes nothing.
 - Growth, or any change of the row count, the collapsed entries or the index
   generation, samples no sooner than `GROWTH_MILLIS` (2 s) after the last
-  spread. A `UiDispatcher.timerExec` wait starts when a sampled computation
-  posts, and its end samples what grew meanwhile.
+  spread.

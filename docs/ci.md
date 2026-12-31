@@ -18,10 +18,8 @@ every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
   (`distribution: jdkfile`) under the version in the release tag.
 - Every `setup-java` step, here and in `dependency-check.yml`, is followed by
   `.github/scripts/check-jdk.sh` (`check-jdk.ps1` on Windows): the job fails
-  with "setup-java ended without installing Java 21; rerun the job" unless
-  `JAVA_HOME` is the step's `path` output and `java -version` reports 21.
-  `setup-java` can end in success without installing a JDK, and the job would
-  otherwise fail later with an unrelated error.
+  with "setup-java ended without installing Java 21; rerun the job" when
+  `setup-java` ends in success without installing the JDK.
 
 ```text
 test x6 ------------+----------------------> coverage-badge   push to main; needs test
@@ -44,40 +42,22 @@ test-gtk4 ----------+--> continuous           push to main; needs test, test-gtk
 
 - `test`: Linux installs `libwebkit2gtk-4.1-0` for the user guide's
   `Browser` tests.
-- `test` and `bundle` on `windows-11-arm` run
-  `.github/scripts/clear-privacy-screen.ps1` first. The runner image opens
-  Windows' first-run privacy screen over the desktop at logon, and a covered
-  window can print an earlier frame. The script sets the
-  `DisablePrivacyExperience` policy, stops the `wwahost.exe` that draws the
-  screen and presses Esc on the Start menu that opens next; it fails when
-  either stays up. `windows-2025` shows no such screen.
-- Both jobs on `windows-11-arm` then run
-  `.github/scripts/block-wsl-popup.ps1`. The runner's provisioning agent
-  (`provjobd.exe`) starts `wsl.exe` every 30 seconds, and about every third
-  start opens a Windows Terminal window that takes the foreground from the
-  test windows and covers them for up to a minute. The script:
-  - sets an Image File Execution Options `Debugger` for `wsl.exe`, so Windows
-    starts a windowless program that exits with 1 in its place, and the agent
-    opens no terminal for the rest of the job;
-  - ends a `wsl.exe` or Windows Terminal already running;
-  - hides the agent's console and the image's "System Properties" dialog, which
-    come to the front when a test window closes;
-  - fails when `wsl.exe` still runs or one of those windows stays up.
+- `test` and `bundle` on `windows-11-arm` first run
+  `.github/scripts/clear-privacy-screen.ps1` and
+  `.github/scripts/block-wsl-popup.ps1`, which clear the windows the runner
+  image and its agent open over the test windows. Each fails when such a
+  window stays up.
 - `coverage-badge`: `coverage.svg` holds the line coverage of
   `coverage-report` rounded down to one decimal and is the only file on
-  `badges`; the job creates the branch as an orphan when missing, and skips a
-  commit older than the one the branch measured unless it is the `main` head.
+  `badges`.
 - `package`: the 15 files are seven archives, two disk images, two setups and
   four packages. Both artifacts are kept 90 days for a tag, 14 otherwise.
 - `bundle`: each launch must open the main window with no
   `Unhandled failure`, `UI task failed` or native-access warning and take a
   handoff.
 - `bundle` runs `check-container-args.ps1` on the Windows runners and
-  `linux-x86_64`: under `QLOGG_CONTAINER_DRYRUN=1`, `container.bat` or
-  `container.sh` must print the `docker compose run` line with commas, `=`,
-  quoted spaces, `%`, `!` and `^` unchanged, and an `--out` directory with a
-  space. On Windows, `container.bat` must pause before exit only when
-  double-clicked.
+  `linux-x86_64`: `container.bat` and `container.sh` must pass their arguments
+  to the image unchanged.
 - `release` fails unless the tag is `v` plus `<revision>` without
   `-SNAPSHOT`, optionally followed by `-rc<N>`.
 
@@ -108,12 +88,9 @@ bundles ad-hoc signed. The `package` job's `environment` expression names
 `signing` only on those refs and no environment on any other run, so no other
 run can obtain the Azure token or the Apple secrets.
 
-`.github/scripts/sign.sh login` fetches jsign 7.6 and logs in; `sign.sh
-<file>` signs a file in place. The jar is cached in `~/.cache/jsign` under the
-key `sign.sh cache-key` prints, and on a miss is downloaded from Maven Central,
-or from jsign's GitHub release when Central fails (HTTP 429). Both sources
-serve the same bytes; `sign.sh` checks the pinned SHA-256 on every use, cache
-hit included.
+`.github/scripts/sign.sh login` fetches jsign 7.6 and logs in; `sign.sh <file>`
+signs a file in place. The jar comes from the job's cache, Maven Central or
+jsign's GitHub release, and `sign.sh` checks its pinned SHA-256 on every use.
 
 `-Dqlogg.sign=<command>` turns signing on in `qlogg-dist/src/build/dist.xml`:
 
@@ -182,18 +159,14 @@ certificate (team `66629G7K4U`):
   entitlements), then `rcodesign notary-submit --max-wait-seconds 3600
   --staple` on every file in parallel, each waiting up to an hour for Apple's
   verdict and stapling the ticket.
-- When a poll fails after the submission is created, `macsign.sh` resumes the
-  wait on the submission ID with `rcodesign notary-wait`, up to three times,
-  then staples.
-- A rejection, the hour passing, or a failure with no submission ID fails the
-  build.
-- The sign output passes through `sed`, so the log names the team ID and not
-  the certificate subject.
+- A failed or timed-out wait resumes on the same submission, up to three
+  times; after that the build fails. A failure before Apple returns a
+  submission ID fails it at once.
 - `dist.xml` notarizes in two rounds: both `QLogg.app` bundles, then both
   disk images.
 
-Apple took 32 to 55 minutes per submission (measured 2026-12-03); the
-`package` job allows 180 minutes.
+Apple can take close to an hour per submission; the `package` job allows 180
+minutes.
 
 | Secret | Holds |
 |---|---|
@@ -240,23 +213,22 @@ comparison on its reproducibility rebuild.
 The OIDC subject uses GitHub's immutable owner and repository IDs: the
 credential subject is the `sub_claim_prefix` that `gh api
 repos/ajdailey/qlogg/actions/oidc/customization/sub` shows, plus
-`:environment:signing`. On a mismatch Entra fails the login with "No matching federated identity record found for
-presented assertion subject", naming the subject the token carried.
+`:environment:signing`. On a mismatch Entra fails the login with "No matching
+federated identity record found for presented assertion subject", naming the
+subject the token carried.
 
 ## Releases
 
 The draft Release carries the archives, disk images, installers and packages
 the `bundle` jobs ran, `SHA256SUMS` and `qlogg-<version>-sbom.cdx.json`, with
-GitHub's generated release notes. A tag with a suffix (`v0.2.0-rc1`) drafts a pre-release, which
-never becomes the repository's latest release. Only the `release`,
-`continuous` and `coverage-badge` jobs have `contents: write`.
+GitHub's generated release notes. A tag with a suffix (`v0.2.0-rc1`) drafts a
+pre-release, which never becomes the repository's latest release. Only the
+`release`, `continuous` and `coverage-badge` jobs have `contents: write`.
 
 The [`continuous`](https://github.com/ajdailey/qlogg/releases/tag/continuous)
 pre-release holds the build of the newest `main` commit whose CI run passed,
-never marked Latest; its body names the commit, the run and the date.
-`publish-continuous.sh` skips a commit older than the one `continuous` holds
-unless it is the `main` head (a force push), so a re-run of an older run never
-replaces a newer build.
+never marked Latest; its body names the commit, the run and the date. A re-run
+of an older run never replaces a newer build.
 
 Every module's version is `${revision}`, set once in the parent POM
 (`<revision>0.2.6-SNAPSHOT</revision>`); flatten-maven-plugin writes the
@@ -269,8 +241,7 @@ build without `-Drevision` uses `<revision>`.
 To release:
 
 1. Set `project.build.outputTimestamp` to the release date and commit; the tag
-   goes on that commit, whose `<revision>` stays `<version>-SNAPSHOT`. After
-   the release, set `<revision>` to the next `-SNAPSHOT` version.
+   goes on that commit, whose `<revision>` stays `<version>-SNAPSHOT`.
 2. Check the bundled Temurin build (`jdk.*` in `qlogg-dist/src/build/dist.xml`)
    against the latest Oracle Critical Patch Update and the OpenJDK advisories;
    move the pins if a fixed build exists. The pins are CI's JDK too, version
@@ -296,8 +267,9 @@ To release:
    --draft=false`. Publishing starts the [package
    repository](distribution.md#package-repository) and [Homebrew
    tap](distribution.md#homebrew-tap) updates.
-7. Copy the user guide's Windows setup pages from the tag's CI run, whose
-   footer shows the version, and commit them with the next `-SNAPSHOT`:
+7. Set `<revision>` to the next `-SNAPSHOT` version. Copy the user guide's
+   Windows setup pages from the tag's CI run, whose footer shows the version,
+   and commit both:
 
    ```sh
    tools/screenshots.sh installer <run-id>
@@ -345,15 +317,12 @@ nothing, and `actions`, which checks the workflows.
   declares is never contacted. A settings mirror replaces `central` with its
   own id; a build through one adds
   `-Daether.remoteRepositoryFilter.groupId.noInputOutcome.<mirror-id>=true`.
-  It also retries an HTTP 429 or 503 from the repository 8 times, starting 10
-  seconds apart: Maven Central rate-limits GitHub runners.
 - The `bannedDependencies` enforcer rule fails the build when the SWT host
   artifact `org.eclipse.platform:org.eclipse.swt` reaches a module: its
   OS-activated profiles add the build host's fragment, a second SWT on the
   class path.
 - `.github/workflows/dependency-check.yml` scans the dependencies for known
   vulnerabilities weekly and on demand, failing on CVSS 7 or higher. It reads
-  the NVD API key from the optional `NVD_API_KEY` repository secret and reviewed false
-  positives from `config/dependency-check-suppressions.xml`.
+  the NVD API key from the optional `NVD_API_KEY` repository secret and
+  reviewed false positives from `config/dependency-check-suppressions.xml`.
 - Dependabot proposes Maven, Actions and build image updates.
-
