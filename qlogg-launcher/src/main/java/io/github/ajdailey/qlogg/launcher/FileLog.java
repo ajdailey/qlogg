@@ -48,6 +48,7 @@ final class FileLog implements LogFiles {
   private static final Logger LOG = LoggerFactory.getLogger(FileLog.class);
   private static final Pattern PID_FILE = Pattern.compile("qlogg-([0-9]{1,18})\\.log(\\.1)?");
 
+  private final Path settings;
   private final Path directory;
   private final String fileName;
   private final long rollBytes;
@@ -84,6 +85,7 @@ final class FileLog implements LogFiles {
    * @throws IOException when the names cannot be resolved inside the settings directory
    */
   FileLog(Path settings, String file, long rollBytes) throws IOException {
+    this.settings = settings;
     this.directory = SafePaths.child(settings, FOLDER);
     this.fileName = file;
     this.rollBytes = rollBytes;
@@ -105,8 +107,8 @@ final class FileLog implements LogFiles {
    * Deletes each regular file in the folder named {@code qlogg-<pid>.log} or its rolled {@code
    * qlogg-<pid>.log.1} that was last modified more than {@link #PRUNE_AGE} before {@code now} and
    * whose process is not running. A file this or another live process writes is kept: its process
-   * is running, and its writes keep it young. Nothing else in the folder is touched. Blocks; call
-   * on a worker.
+   * is running, and its writes keep it young. Nothing else in the folder is touched, and nothing in
+   * a folder that is a link. Blocks; call on a worker.
    *
    * @param now the current time
    * @param running reports whether a process id names a running process
@@ -115,6 +117,16 @@ final class FileLog implements LogFiles {
   int prune(Instant now, LongPredicate running) {
     Instant cutoff = now.minus(PRUNE_AGE);
     int deleted = 0;
+    try {
+      if (SafePaths.passesLink(settings, directory)) {
+        return 0;
+      }
+    } catch (NoSuchFileException e) {
+      return 0;
+    } catch (IOException e) {
+      LOG.warn("Cannot read {}: {}", LogText.oneLine(directory), LogText.oneLine(e.getMessage()));
+      return 0;
+    }
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
       for (Path entry : entries) {
         Path name = entry.getFileName();

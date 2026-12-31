@@ -201,6 +201,9 @@ calls `BrowserData.cleared`, where `PlatformSetup` logs one INFO line.
 - When it adds the entry, or a directory directly inside lacks a user write
   entry, first deletes the folder's contents without following links: Windows
   does not pass a new inheritable entry to existing children.
+- Refuses a folder that is a symbolic link or a junction, and `PlatformSetup`
+  one that leads through a link below the settings folder (`SafePaths.passesLink`):
+  whoever can write a portable settings folder could name any folder of the user.
 - Fails on a DENY write entry naming the user, before any delete. A DENY entry
   for a group (Everyone, Users) is not checked: Java cannot test the token's
   group membership.

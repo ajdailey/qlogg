@@ -251,6 +251,26 @@ public final class SafePaths {
   }
 
   /**
+   * Reports whether a name below a folder is a symbolic link or, on Windows, a junction. QLogg
+   * deletes nothing by itself behind one: whoever can write the settings folder can put it there.
+   *
+   * @param base the folder, which can be reached through links itself
+   * @param path a path below it
+   * @return true when a name of {@code path} after {@code base} leads elsewhere
+   * @throws IOException when a name does not exist or cannot be read
+   */
+  public static boolean passesLink(Path base, Path path) throws IOException {
+    Path at = base.toRealPath();
+    for (Path name : base.relativize(path)) {
+      at = at.resolve(name);
+      if (!at.toRealPath().equals(at.toRealPath(LinkOption.NOFOLLOW_LINKS))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Checks the parent folders and links of a settings directory that need not exist yet, as {@link
    * #settingsDirectory} does.
    *

@@ -1656,7 +1656,9 @@ folder and logs a warning naming that folder and the account.
 In the per-user folder, a folder inside it, such as `cache`, `logs` or
 `colors`, that another account owns or can write to is not used, and QLogg logs
 a warning or shows a message naming the reason. A portable copy or `--settings` folder uses
-its folders either way.
+its folders either way. QLogg does not delete old logs in a `logs` folder that is
+a link. On Windows, when `cache` or its `webview2` folder is a link, the user
+guide opens in your browser.
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
 kept in a dotfiles folder. QLogg reads and saves through the link only when

@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +32,20 @@ class CrashLogTest {
     assertNull(CrashLog.resolve(temp, null));
     assertNull(CrashLog.resolve(temp, "qlogg.log"));
     assertNull(CrashLog.resolve(temp, "../" + name));
+  }
+
+  @Test
+  void aLinkedLogsFolderTakesTheFileAndLosesNone() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    Path target = Files.createDirectory(temp.resolve("target"));
+    Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwx------"));
+    Files.createSymbolicLink(temp.resolve(FileLog.FOLDER), target);
+    CrashLog log = new CrashLog(temp);
+    Path first = log.write(new Error("mock error"), Instant.EPOCH, 7);
+    for (int i = 1; i <= CrashLog.KEEP; i++) {
+      log.write(new Error("mock error"), Instant.ofEpochSecond(i), 7);
+    }
+    assertTrue(Files.exists(first));
   }
 
   @Test

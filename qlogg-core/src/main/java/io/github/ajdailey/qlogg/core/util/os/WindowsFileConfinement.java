@@ -70,14 +70,16 @@ final class WindowsFileConfinement implements FileConfinement {
    *     Accounts#user}, never taken from the folder's owner, which is {@code
    *     BUILTIN\Administrators} for a folder an elevated process created
    * @return true when at least one entry inside the folder was deleted
-   * @throws IOException when the name does not resolve, a DENY entry names the user, an entry
-   *     inside cannot be deleted, or an ACL cannot be read or written
+   * @throws IOException when the folder is a link, the name does not resolve, a DENY entry names
+   *     the user, an entry inside cannot be deleted, or an ACL cannot be read or written
    */
   static boolean grant(Path folder, String name) throws IOException {
     AclFileAttributeView view = Files.getFileAttributeView(folder, AclFileAttributeView.class);
     if (view == null) {
       return false;
     }
+    refuseLink(
+        folder, Files.readAttributes(folder, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS));
     UserPrincipal user = Accounts.user(folder.getFileSystem(), name);
     List<AclEntry> acl = new ArrayList<AclEntry>(view.getAcl());
     for (AclEntry entry : acl) {
@@ -116,6 +118,13 @@ final class WindowsFileConfinement implements FileConfinement {
             .build());
     view.setAcl(acl);
     return cleared;
+  }
+
+  /** Fails for a symbolic link or a junction, whose target is not the browser's to change. */
+  private static void refuseLink(Path folder, BasicFileAttributes attributes) throws IOException {
+    if (attributes.isSymbolicLink() || attributes.isOther()) {
+      throw new IOException(folder + " is a link");
+    }
   }
 
   private static boolean allowsWrites(AclEntry entry, UserPrincipal user) {
@@ -157,11 +166,11 @@ final class WindowsFileConfinement implements FileConfinement {
   /**
    * Deletes everything inside a folder, children before parents, keeping the folder. Links are
    * deleted, never followed: a junction reports itself as a directory, so it is deleted before the
-   * walk would enter it.
+   * walk would enter it. A folder that is itself a link is refused.
    *
    * @param folder the folder
    * @return true when at least one entry was deleted
-   * @throws IOException when an entry cannot be read or deleted
+   * @throws IOException when the folder is a link, or an entry cannot be read or deleted
    */
   private static boolean clear(final Path folder) throws IOException {
     final boolean[] deleted = new boolean[1];
@@ -171,7 +180,11 @@ final class WindowsFileConfinement implements FileConfinement {
           @Override
           public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
               throws IOException {
-            if (!dir.equals(folder) && attrs.isOther()) {
+            if (dir.equals(folder)) {
+              refuseLink(folder, attrs);
+              return FileVisitResult.CONTINUE;
+            }
+            if (attrs.isOther()) {
               Files.delete(dir);
               deleted[0] = true;
               return FileVisitResult.SKIP_SUBTREE;
@@ -182,6 +195,9 @@ final class WindowsFileConfinement implements FileConfinement {
           @Override
           public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
               throws IOException {
+            if (file.equals(folder)) {
+              refuseLink(folder, attrs);
+            }
             Files.delete(file);
             deleted[0] = true;
             return FileVisitResult.CONTINUE;

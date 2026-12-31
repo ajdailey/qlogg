@@ -65,7 +65,7 @@ final class SessionCopy {
       Path folder = SafePaths.settingsDirectory(SafePaths.child(settings, FileLog.FOLDER));
       Path copy = SafePaths.child(folder, "session-" + CrashLog.stamp(time, pid) + ".conf");
       AtomicFiles.writeOwnerOnly(copy, content);
-      CrashLog.prune(folder, NAME, KEEP, copy);
+      CrashLog.prune(settings, NAME, KEEP, copy);
       return new Result(copy, false);
     } catch (IOException e) {
       LOG.warn("Cannot keep a copy of the session: {}", LogText.oneLine(LogText.message(e)));

@@ -101,20 +101,31 @@ final class CrashLog {
             + System.lineSeparator()
             + LineFormatter.stackTrace(failure);
     AtomicFiles.writeOwnerOnly(file, text.getBytes(StandardCharsets.UTF_8));
-    prune(folder, NAME, KEEP, file);
+    prune(settings, NAME, KEEP, file);
     return file;
   }
 
   /**
-   * Deletes the files past the newest ones; a failure logs at DEBUG.
+   * Deletes the files in the logs folder past the newest ones, unless that folder is a link; a
+   * failure logs at DEBUG.
    *
-   * @param folder the logs folder
+   * @param settings the settings directory
    * @param pattern the names counted, which sort by time
    * @param keep the files kept
    * @param written the file just written, kept also when the clock was set back
    */
-  static void prune(Path folder, Pattern pattern, int keep, Path written) {
+  static void prune(Path settings, Pattern pattern, int keep, Path written) {
     List<String> names = new ArrayList<String>();
+    Path folder;
+    try {
+      folder = SafePaths.child(settings, FileLog.FOLDER);
+      if (SafePaths.passesLink(settings, folder)) {
+        return;
+      }
+    } catch (IOException e) {
+      LOG.debug("Cannot resolve the logs folder: {}", LogText.oneLine(e.getMessage()));
+      return;
+    }
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
       for (Path entry : entries) {
         Path name = entry.getFileName();

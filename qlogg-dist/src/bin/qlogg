@@ -272,6 +272,80 @@ vmoptions_fail() {
     exit 1
 }
 
+# Succeeds when only this user and root can change file $1, and sets vm_path to
+# the file itself: every folder and link on the way is checked by the rules of
+# PosixFolderTrust as it is resolved, so nobody else can swap one before the
+# read. Else sets vm_reason. Java loads code an option names before QLogg checks
+# its folders.
+vmoptions_trusted() {
+    if ! vm_uid=$(id -u) || [ -z "$vm_uid" ]; then
+        vm_reason='the account cannot be read'
+        return 1
+    fi
+    vmoptions_owned / || return 1
+    vm_path=
+    vm_todo=$1
+    vm_hops=0
+    while [ -n "$vm_todo" ]; do
+        vm_name=${vm_todo%%/*}
+        case $vm_todo in
+            */*) vm_todo=${vm_todo#*/} ;;
+            *) vm_todo= ;;
+        esac
+        case $vm_name in
+            '' | .) continue ;;
+            ..) vm_path=${vm_path%/*}; continue ;;
+        esac
+        vmoptions_owned "$vm_path/$vm_name" || return 1
+        if [ ! -h "$vm_path/$vm_name" ]; then
+            vm_path=$vm_path/$vm_name
+            continue
+        fi
+        vm_hops=$((vm_hops + 1))
+        if [ "$vm_hops" -gt 40 ]; then
+            vm_reason='it has too many links'
+            return 1
+        fi
+        vm_link=$(readlink "$vm_path/$vm_name")
+        case $vm_link in
+            /*) vm_path= ;;
+        esac
+        vm_todo=$vm_link${vm_todo:+/$vm_todo}
+    done
+}
+
+# Checks the owner and mode of $1 itself. A link's mode says nothing, and in a
+# folder with the sticky bit only the owner can replace an entry.
+vmoptions_owned() {
+    vm_ls=$(ls -ldn "$1" 2>/dev/null) || vm_ls=
+    vm_mode=${vm_ls%% *}
+    read -r vm_x vm_x vm_owner vm_x <<EOF
+$vm_ls
+EOF
+    if [ -z "$vm_owner" ]; then
+        vm_reason="the owner of $1 cannot be read"
+        return 1
+    fi
+    if [ "$vm_owner" != "$vm_uid" ] && [ "$vm_owner" != 0 ]; then
+        vm_reason="$1 belongs to another account"
+        return 1
+    fi
+    case $vm_mode in
+        l* | d????????[tT]*) return 0 ;;
+        ????????w*) ;;
+        ?????w*)
+            # The private group many systems give each user has the user's name.
+            read -r vm_x vm_x vm_x vm_group vm_x <<EOF
+$(ls -ld "$1" 2>/dev/null)
+EOF
+            [ "$vm_group" != "$(id -un 2>/dev/null)" ] || return 0
+            ;;
+        *) return 0 ;;
+    esac
+    vm_reason="other accounts can write $1"
+    return 1
+}
+
 # qlogg.vmoptions in the installation folder, then in the per-user settings
 # folder ($XDG_CONFIG_HOME/qlogg, else ~/.config/qlogg), so a per-user -Xmx
 # wins. A portable folder, marked as SettingsLocation marks it, is its own
@@ -313,7 +387,14 @@ case ${XDG_CONFIG_HOME:-} in
     *) vm_config=${HOME:+$HOME/.config} ;;
 esac
 if [ -z "$portable" ] && [ -n "$vm_config" ]; then
-    read_vmoptions "$vm_config/qlogg/qlogg.vmoptions"
+    vm_file=$vm_config/qlogg/qlogg.vmoptions
+    if [ ! -e "$vm_file" ] && [ ! -h "$vm_file" ]; then
+        : # No file; one that appears from here on is not read.
+    elif vmoptions_trusted "$vm_file"; then
+        read_vmoptions "$vm_path"
+    else
+        printf 'QLogg does not use %s: %s.\n' "$vm_file" "$vm_reason" >&2
+    fi
 fi
 # The last -Xms against the last -Xmx, else the last -XX:MaxRAMPercentage= or
 # the built-in 50% of the physical memory.

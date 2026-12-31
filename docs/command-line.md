@@ -88,6 +88,8 @@ the maximum heap:
 
 - A later option wins, so on Linux the per-user file wins over the install
   folder's.
+- On Linux, QLogg does not use the per-user file when another account owns the
+  file or its folder, or can write to one of them. It says so on standard error.
 - No launcher reads the file from the current folder.
 - `qlogg.cmd`, `java -jar` and the macOS app read no options file. QLogg
   0.1.0's `qlogg.l4j.ini` is not read; move its options to `qlogg.vmoptions`.

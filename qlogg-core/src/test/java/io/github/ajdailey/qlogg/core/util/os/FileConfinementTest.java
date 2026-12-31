@@ -237,6 +237,39 @@ class FileConfinementTest {
     }
   }
 
+  /**
+   * Regression: with a junction in the folder's place, which another account can put into a
+   * settings folder it can write, the call emptied the folder the junction names.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void windowsLeavesTheTargetOfAJunctionAlone() throws Exception {
+    Path target = Files.createDirectories(temp.resolve("own"));
+    UserPrincipal user = Accounts.user(target.getFileSystem(), System.getProperty("user.name"));
+    Path file = Files.writeString(target.resolve("file.txt"), "mock");
+    // Windows gives the junction's own ACL for the folder, so this folder asks for the clearing.
+    Path sub = Files.createDirectory(target.resolve("sub"));
+    Path folder = Files.createDirectories(temp.resolve("settings")).resolve("webview2");
+    Process mklink =
+        new ProcessBuilder("cmd", "/c", "mklink", "/J", folder.toString(), target.toString())
+            .redirectErrorStream(true)
+            .redirectOutput(temp.resolve("mklink.txt").toFile())
+            .start();
+    assertEquals(0, mklink.waitFor());
+    try {
+      restrict(sub, user, readAndDeleteChild());
+      Recorder data = new Recorder(folder);
+      boolean placed = OsTraits.of("Windows 11").confinement().placeBrowserData(data);
+      assertTrue(Files.exists(file), "the target's file is gone");
+      assertFalse(placed);
+      assertEquals(List.of(), data.clears);
+      assertEquals(1, data.failures.size(), data.failures.toString());
+    } finally {
+      open(target, user);
+      Files.deleteIfExists(folder);
+    }
+  }
+
   /** Returns the folder and records each clear and failure. */
   private static final class Recorder implements FileConfinement.BrowserData {
     final List<String> failures = new ArrayList<String>();

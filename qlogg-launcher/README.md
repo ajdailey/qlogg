@@ -379,7 +379,8 @@ lock), or its rolled `qlogg-<pid>.log.1`, that was modified more than 7 days
 ago and whose process is not running. `FileLog.running` counts a process as
 running when `ProcessHandle.of` finds it and its reported command, if any, is
 `java`, `javaw` or `qlogg`: Windows ignores the low two bits of a process id.
-`qlogg.log` and other names are never deleted.
+`qlogg.log` and other names are never deleted. In a `logs` folder that is a link,
+neither this nor `CrashLog.prune` deletes anything.
 
 ## Architecture rules
 

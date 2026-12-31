@@ -343,6 +343,27 @@ class SafePathsTest {
   }
 
   @Test
+  void aLinkBelowTheBaseIsFoundAndOneAboveItIsNot() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    Path real = Files.createDirectories(temp.resolve("real").resolve("cache").resolve("data"));
+    Path base = Files.createSymbolicLink(temp.resolve("base"), temp.resolve("real"));
+    final Path cache = base.resolve("cache");
+    assertFalse(SafePaths.passesLink(base, cache.resolve("data")));
+    Files.createSymbolicLink(cache.resolve("last"), real);
+    assertTrue(SafePaths.passesLink(base, cache.resolve("last")));
+    Files.createSymbolicLink(temp.resolve("real").resolve("logs"), real.getParent());
+    assertTrue(SafePaths.passesLink(base, base.resolve("logs").resolve("data")));
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafePaths.passesLink(temp.resolve("base"), cache.resolve("missing"));
+          }
+        });
+  }
+
+  @Test
   void anAcceptedFolderAndItsTreeAreExemptAndALinkInItIsStillRefused() throws Exception {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
     Path portable = Files.createDirectory(temp.resolve("portable"));

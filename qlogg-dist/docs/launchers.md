@@ -84,10 +84,17 @@ message, pauses and exits 1.
 | | `qlogg.exe` | `bin/qlogg` |
 |---|---|---|
 | Files | `<exe folder>\qlogg.vmoptions` | `<home>/qlogg.vmoptions`, then `${XDG_CONFIG_HOME:-$HOME/.config}/qlogg/qlogg.vmoptions` (an `XDG_CONFIG_HOME` that is not absolute takes the default), skipped when `portable.txt` or `qlogg.conf` is in `<home>` or `<home>/bin`, as `SettingsLocation` marks portable mode |
-| Parser | `vmoptions_parse` and `vmoptions_check` in `src/windows/launcher/vmoptions.c`, plain C11 with no Windows header, so `VmOptionsTest` compiles it on the build host; `read_vmoptions` in `qlogg.c` reads the file and refuses an option outside the ANSI code page | Shell functions `read_vmoptions` and `vmoptions_memory`, builtins only. They follow the rules of `vmoptions.c`, except that UTF-8 is not validated and an option passes as its bytes: change both together |
+| Parser | `vmoptions_parse` and `vmoptions_check` in `src/windows/launcher/vmoptions.c`, plain C11 with no Windows header, so `VmOptionsTest` compiles it on the build host; `read_vmoptions` in `qlogg.c` reads the file and refuses an option outside the ANSI code page | Shell functions `read_vmoptions` and `vmoptions_memory`, builtins only; they follow the rules of `vmoptions.c`, except that UTF-8 is not validated and an option passes as its bytes: change both together |
 | Physical memory | `GlobalMemoryStatusEx` `ullTotalPhys` | `MemTotal` in `/proc/meminfo` |
 | Fault | Dialog `QLogg cannot read <file>[, line <n>]: <reason>.`, exit 1, Java not loaded | The same text on stderr, exit 1, Java not started |
 | Option Java rejects | `JNI_CreateJavaVM` fails: dialog `QLogg could not start Java with the options in <file>.`, exit 1 | Java's message and exit status |
+
+`vmoptions_trusted` checks the per-user file before `bin/qlogg` reads it, since
+an option such as `-javaagent` runs code before `SettingsFolderCheck` does. The
+file, each link on the way to it and each folder above must pass the rules of
+`PosixFolderTrust`: change both together. A refused file is skipped with a line on
+stderr. The file in the installation folder is not checked, because who can write
+it can replace the program.
 
 The options are passed to `JNI_CreateJavaVM` or `exec` only after the whole of
 each file is read and checked, so a fault passes none of them. An option

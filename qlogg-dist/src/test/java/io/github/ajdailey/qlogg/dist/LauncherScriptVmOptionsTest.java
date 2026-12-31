@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -62,6 +63,8 @@ class LauncherScriptVmOptionsTest {
     Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwx------"));
     Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
     config = Files.createDirectories(temp.resolve("config").resolve("qlogg"));
+    mode(config.getParent(), "rwxr-xr-x");
+    mode(config, "rwxr-xr-x");
   }
 
   @Test
@@ -89,6 +92,138 @@ class LauncherScriptVmOptionsTest {
           launch(shell, Map.of("HOME", temp.resolve("user").toString(), "XDG_CONFIG_HOME", "rel"));
       assertEquals(expected("unset", "-Xmx4g"), result.output, shell);
     }
+  }
+
+  /** Java loads the code an option names before QLogg checks its settings folder. */
+  @Test
+  void skipsAPerUserFileOtherAccountsCanChange() throws Exception {
+    Path file = Files.writeString(config.resolve("qlogg.vmoptions"), "-javaagent:/mock.jar\n");
+    mode(file, "rw-rw-rw-");
+    assertSkipped(file);
+    mode(file, "rw-r--r--");
+    mode(config, "rwxrwxrwx");
+    assertSkipped(config);
+    mode(config, "rwxr-xr-x");
+    mode(config.getParent(), "rwxrwxrwx");
+    assertSkipped(config.getParent());
+    mode(config.getParent(), "rwxr-xr-x");
+    for (String shell : shells()) {
+      assertEquals(
+          expected("unset", "-javaagent:/mock.jar"),
+          launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString())).output,
+          shell);
+    }
+  }
+
+  @Test
+  void trustsAGroupOnlyWhenItHasTheUsersName() throws Exception {
+    Path file = Files.writeString(config.resolve("qlogg.vmoptions"), "-Xmx4g\n");
+    mode(file, "rw-rw-r--");
+    PosixFileAttributes attributes = Files.readAttributes(file, PosixFileAttributes.class);
+    if (!attributes.group().getName().equals(attributes.owner().getName())) {
+      assertSkipped(file);
+      return;
+    }
+    for (String shell : shells()) {
+      assertEquals(
+          expected("unset", "-Xmx4g"),
+          launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString())).output,
+          shell);
+    }
+  }
+
+  /** The file and its folder can be links; the target and its folders count. */
+  @Test
+  void followsLinksAndChecksWhatTheyPointTo() throws Exception {
+    Path shared = Files.createDirectory(temp.resolve("shared"));
+    Path own = Files.createDirectory(shared.resolve("own"));
+    mode(own, "rwxr-xr-x");
+    Path target = Files.writeString(own.resolve("options"), "-Xmx4g\n");
+    mode(target, "rw-r--r--");
+    Files.createSymbolicLink(config.resolve("qlogg.vmoptions"), target);
+    Path links = Files.createDirectory(temp.resolve("links"));
+    mode(links, "rwxr-xr-x");
+    Files.createSymbolicLink(links.resolve("qlogg"), config);
+    Map<String, String> env = Map.of("XDG_CONFIG_HOME", links.toString());
+    // Sticky, as /tmp: others cannot rename the user's folder in it.
+    for (String mode : List.of("755", "1777")) {
+      chmod(mode, shared);
+      for (String shell : shells()) {
+        assertEquals(expected("unset", "-Xmx4g"), launch(shell, env).output, shell + mode);
+      }
+    }
+    chmod("777", shared);
+    assertSkipped(shared);
+  }
+
+  /** Regression: only the folders behind a link were checked, not the one that holds it. */
+  @Test
+  void aLinkInAFolderOthersCanWriteIsNotTrusted() throws Exception {
+    Files.writeString(config.resolve("qlogg.vmoptions"), "-Xmx4g\n");
+    mode(config.resolve("qlogg.vmoptions"), "rw-r--r--");
+    Path open = Files.createDirectory(temp.resolve("open"));
+    Files.createSymbolicLink(open.resolve("qlogg"), config);
+    mode(open, "rwxrwxrwx");
+    Path links = Files.createDirectory(temp.resolve("links"));
+    mode(links, "rwxr-xr-x");
+    // Relative, and through the open folder's link.
+    Files.createSymbolicLink(links.resolve("qlogg"), Path.of("../open/./qlogg"));
+    for (Path base : List.of(open, links)) {
+      for (String shell : shells()) {
+        Result result = launch(shell, Map.of("XDG_CONFIG_HOME", base.toString()));
+        List<String> lines = new ArrayList<>();
+        lines.add(skipped(base.resolve("qlogg"), "other accounts can write " + open.toRealPath()));
+        lines.addAll(expected("unset"));
+        assertEquals(lines, result.output, shell);
+      }
+    }
+    mode(open, "rwxr-xr-x");
+    for (String shell : shells()) {
+      assertEquals(
+          expected("unset", "-Xmx4g"),
+          launch(shell, Map.of("XDG_CONFIG_HOME", links.toString())).output,
+          shell);
+    }
+  }
+
+  @Test
+  void aLinkThatEndsInItselfIsNotFollowedForEver() throws Exception {
+    Files.createSymbolicLink(config.resolve("qlogg.vmoptions"), Path.of("qlogg.vmoptions"));
+    List<String> lines = new ArrayList<>();
+    lines.add(skipped(config, "it has too many links"));
+    lines.addAll(expected("unset"));
+    for (String shell : shells()) {
+      Result result = launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString()));
+      assertEquals(lines, result.output, shell);
+    }
+  }
+
+  private static String skipped(Path folder, String reason) {
+    return "QLogg does not use " + folder.resolve("qlogg.vmoptions") + ": " + reason + ".";
+  }
+
+  private void assertSkipped(Path writable) throws Exception {
+    List<String> lines = new ArrayList<>();
+    lines.add(
+        "QLogg does not use "
+            + config.resolve("qlogg.vmoptions")
+            + ": other accounts can write "
+            + writable.toRealPath()
+            + ".");
+    lines.addAll(expected("unset"));
+    for (String shell : shells()) {
+      Result result = launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString()));
+      assertEquals(0, result.status, shell);
+      assertEquals(lines, result.output, shell);
+    }
+  }
+
+  private static void mode(Path path, String permissions) throws IOException {
+    Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(permissions));
+  }
+
+  private static void chmod(String mode, Path path) throws Exception {
+    assertEquals(0, new ProcessBuilder("chmod", mode, path.toString()).start().waitFor());
   }
 
   @Test

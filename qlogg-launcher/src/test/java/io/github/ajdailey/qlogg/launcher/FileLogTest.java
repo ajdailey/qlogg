@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qlogg.app.cli.LogLevel;
 import io.github.ajdailey.qlogg.core.testkit.Poll;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -403,6 +404,29 @@ class FileLogTest {
       assertTrue(Files.exists(kept), kept.toString());
     }
     assertEquals(0, log.prune(now, running));
+  }
+
+  /** Another account can put the link into a settings folder it can write. */
+  @Test
+  void pruneDeletesNothingThroughALinkedLogsFolder() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    Path target = Files.createDirectory(temp.resolve("target"));
+    Path old = Files.writeString(target.resolve("qlogg-101.log"), "mock");
+    Files.setLastModifiedTime(old, FileTime.from(Instant.EPOCH));
+    Files.createSymbolicLink(temp.resolve("logs"), target);
+    log = new FileLog(temp);
+    LongPredicate none =
+        new LongPredicate() {
+          @Override
+          public boolean test(long pid) {
+            return false;
+          }
+        };
+    assertEquals(0, log.prune(Instant.now(), none));
+    assertTrue(Files.exists(old));
+    Files.delete(temp.resolve("logs"));
+    Files.move(target, temp.resolve("logs"));
+    assertEquals(1, log.prune(Instant.now(), none));
   }
 
   @Test

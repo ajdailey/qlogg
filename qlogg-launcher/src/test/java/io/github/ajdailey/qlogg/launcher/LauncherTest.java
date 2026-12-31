@@ -20,6 +20,8 @@ import io.github.ajdailey.qlogg.core.util.os.ForeignGroup;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.ui.swt.platform.LaunchDocuments;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -222,6 +224,40 @@ class LauncherTest {
     } finally {
       System.setProperty("user.home", home);
     }
+  }
+
+  /** Another account can put the link into a settings folder it can write. */
+  @Test
+  void aLinkedCacheFolderHoldsNoBrowserData() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path target = Files.createDirectories(temp.resolve("target").resolve("webview2")).getParent();
+    Files.createSymbolicLink(settings.resolve("cache"), target);
+    final List<String> reasons = new ArrayList<String>();
+    FileConfinement asking =
+        new FileConfinement() {
+          @Override
+          public void confineHome(boolean perUser, Path folder) {}
+
+          @Override
+          public boolean placeBrowserData(BrowserData data) {
+            try {
+              data.folder();
+              return true;
+            } catch (IOException e) {
+              reasons.add(e.getMessage());
+              return false;
+            }
+          }
+
+          @Override
+          public boolean embedsGuide(boolean perUser) {
+            return true;
+          }
+        };
+    assertFalse(PlatformSetup.apply(asking, new SettingsLocation(SettingsMode.EXPLICIT, settings)));
+    assertEquals(
+        List.of(settings.resolve("cache").resolve("webview2") + " leads through a link"), reasons);
   }
 
   @Test
