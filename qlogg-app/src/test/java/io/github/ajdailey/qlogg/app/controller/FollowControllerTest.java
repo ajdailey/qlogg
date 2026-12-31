@@ -22,6 +22,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -109,6 +110,40 @@ class FollowControllerTest {
     append(lines(150, 160));
     fixture.runUntil(lineCount(document, 160));
     assertEquals(139, document.viewport().topLine());
+  }
+
+  /** Regression: the view went blank from each flush of a growing file until its rows were read. */
+  @Test
+  void aFollowingViewPaintsTheRowsLastReadUntilTheNewOnesAre() throws Exception {
+    final DocumentController document = open(Preferences.DEFAULTS, 100);
+    fixture.application.execute(CommandId.FOLLOW);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.lines().contains(99);
+          }
+        });
+    assertEquals(90, document.paintTop());
+    append(lines(100, 5000));
+    final AtomicInteger waiting = new AtomicInteger();
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            long painted = document.paintTop();
+            for (long row = painted; row < painted + 10; row++) {
+              assertTrue(document.lines().contains(row), "row " + row + " is blank");
+            }
+            if (painted < document.viewport().topLine()) {
+              waiting.incrementAndGet();
+            }
+            return document.viewport().lineCount() == 5000 && painted == 4990;
+          }
+        });
+    assertTrue(waiting.get() > 0, "the view never waited for its rows");
+    document.scrollLines(-2000);
+    assertEquals(document.viewport().topLine(), document.paintTop());
   }
 
   @Test

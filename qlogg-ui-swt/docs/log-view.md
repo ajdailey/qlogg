@@ -16,6 +16,10 @@ document's line count, the current line and the selection.
 
 - Rows the block does not hold yet stay blank, numbers included, until the
   next read arrives, so painting never touches the file.
+- While the view keeps to the end, following or opening there, it paints from
+  `LineViewController.paintTop`: the rows last read, until the ones at the new
+  end are. Otherwise each flush of a file being indexed blanked the view. Points
+  map from the same row.
 - The bullet column shows a mark bullet for a marked line (square when the mark
   has a comment), else a match bullet for a line in the shown results. Context
   rows carry no match bullet.

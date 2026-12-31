@@ -109,7 +109,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 
 | Class | Guards |
 |---|---|
-| `FollowControllerTest` | Follow and its release, overscroll engaging follow while lines arrive between scrolls and an upward scroll resetting the count, `-f`, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
+| `FollowControllerTest` | Follow and its release, overscroll engaging follow while lines arrive between scrolls and an upward scroll resetting the count, `-f`, a growing file painting its last rows until the new ones are read, auto-refresh, `follow.keepClosed`, and reopening the tab after truncation, rotation, a retargeted link (POSIX) or delete-then-recreate |
 | `ReopenRetryTest` | A failing reopen retrying until the file opens, with one queued notice, a failed reload's notice shown at once, `F5`, `Esc` and tab close during the wait. Regressions: one failed reopen ended following while the status read Following; a rotation gap's first failure logged WARN instead of DEBUG |
 | `ReloadTest` | `F5` keeping marks, comments and labels inside the file; a change on disk clearing them |
 | `StopLoadingTest` | Stop Loading during a pass showing its notice only after the pass ends, with the count the position field shows, and a completed reload ending it. The stop waits until the growth pass has queued its block on the held CPU pool: a pass stopped earlier ends without the pool and shows the notice at once. Regressions: the notice showed a count up to one publish interval below the final index; it stayed after a reload finished |

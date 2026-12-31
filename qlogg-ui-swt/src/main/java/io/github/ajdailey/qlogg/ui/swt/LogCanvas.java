@@ -934,14 +934,13 @@ public final class LogCanvas {
    * @return the point, in display coordinates
    */
   Point belowCaret() {
-    Viewport viewport = document.viewport();
     TextPosition caret = document.selection().caret();
     TextGrid.WrappedRows rows = rowsPerLine();
     int lineHeight = grid.lineHeight();
     int height = canvas.getClientArea().height;
     int y = 0;
-    if (caret.line() >= viewport.topLine()) {
-      for (long line = viewport.topLine(); line < caret.line() && y < height; line++) {
+    if (caret.line() >= document.paintTop()) {
+      for (long line = document.paintTop(); line < caret.line() && y < height; line++) {
         y += rows.rows(line) * lineHeight;
       }
       int segment = 0;
@@ -959,12 +958,12 @@ public final class LogCanvas {
     int textX = x - gutterWidth();
     if (document.wrap()) {
       return grid.wrappedHit(
-          viewport.topLine(), viewport.lineCount(), rowsPerLine(), wrapColumns(), textX, y);
+          document.paintTop(), viewport.lineCount(), rowsPerLine(), wrapColumns(), textX, y);
     }
     long wrapped = wrappedRow();
     if (wrapped >= 0) {
       return grid.lineWrapHit(
-          viewport.topLine(),
+          document.paintTop(),
           viewport.lineCount(),
           rowsPerLine(),
           wrapped,
@@ -974,7 +973,7 @@ public final class LogCanvas {
           y);
     }
     TextPosition position =
-        grid.hit(viewport.topLine(), viewport.lineCount(), viewport.firstColumn(), textX, y);
+        grid.hit(document.paintTop(), viewport.lineCount(), viewport.firstColumn(), textX, y);
     long screen = grid.columnAt(textX);
     return screen < frozenWidth() ? new TextPosition(position.line(), screen) : position;
   }
@@ -988,12 +987,12 @@ public final class LogCanvas {
     int textX = x - gutterWidth();
     if (document.wrap()) {
       return grid.wrappedWordHit(
-          viewport.topLine(), viewport.lineCount(), rowsPerLine(), wrapColumns(), textX, y);
+          document.paintTop(), viewport.lineCount(), rowsPerLine(), wrapColumns(), textX, y);
     }
     long wrapped = wrappedRow();
     if (wrapped >= 0) {
       return grid.lineWrapWordHit(
-          viewport.topLine(),
+          document.paintTop(),
           viewport.lineCount(),
           rowsPerLine(),
           wrapped,
@@ -1082,7 +1081,7 @@ public final class LogCanvas {
   /** Returns the line and segment under a y, the line count below the last line. */
   private TextGrid.LineRow rowAt(int y) {
     Viewport viewport = document.viewport();
-    return grid.lineRow(viewport.topLine(), viewport.lineCount(), rowsPerLine(), y);
+    return grid.lineRow(document.paintTop(), viewport.lineCount(), rowsPerLine(), y);
   }
 
   /** Draws a line marker in the marker strip: a chevron right to wrap, left to unwrap. */
@@ -1221,7 +1220,7 @@ public final class LogCanvas {
             : null;
     List<Integer> cutMarkers = new ArrayList<Integer>();
     int y = 0;
-    for (long line = viewport.topLine(); line < viewport.lineCount() && y < area.height; line++) {
+    for (long line = document.paintTop(); line < viewport.lineCount() && y < area.height; line++) {
       long[] selected = selectedColumns(selection, line);
       boolean wrapped = wrap || line == wrappedRow;
       LineBlock held = line == wrappedRow ? document.wrappedLines() : block;
@@ -1298,7 +1297,7 @@ public final class LogCanvas {
     paintGutter(gc, viewport, rows, gutter, area);
     if (!TEXT_PAINTED.get()
         && y > 0
-        && block.contains(viewport.topLine())
+        && block.contains(document.paintTop())
         && TEXT_PAINTED.compareAndSet(false, true)) {
       LOG.debug(FIRST_TEXT_PAINT);
     }
@@ -1361,7 +1360,7 @@ public final class LogCanvas {
     int diameter = Math.max(4, Math.min(bullet, lineHeight) - 6);
     boolean numbers = document.lineNumbers();
     int y = 0;
-    for (long line = viewport.topLine(); line < viewport.lineCount() && y < area.height; line++) {
+    for (long line = document.paintTop(); line < viewport.lineCount() && y < area.height; line++) {
       int rows = lineRows.rows(line);
       if (block.contains(line)) {
         long source = block.sourceLine(line);

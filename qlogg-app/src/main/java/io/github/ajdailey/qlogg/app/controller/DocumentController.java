@@ -420,6 +420,11 @@ public final class DocumentController extends LineViewController {
   }
 
   @Override
+  boolean keepsEnd() {
+    return following || openingAtEnd;
+  }
+
+  @Override
   void resized() {
     if (following || openingAtEnd) {
       viewport().scrollToLine(viewport().maxTop());

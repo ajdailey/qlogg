@@ -104,6 +104,8 @@ public abstract class LineViewController {
   private Highlighter highlighter = Highlighter.NONE;
   private Selection selection = Selection.caretAt(new TextPosition(0, 0));
   private boolean lineNumbers = true;
+  private long linesTop;
+  private long readTop;
   private boolean readInFlight;
   private boolean readWanted;
   private boolean copyInFlight;
@@ -261,6 +263,25 @@ public abstract class LineViewController {
    */
   public LineBlock lines() {
     return lines;
+  }
+
+  /**
+   * Returns the first row to paint, and to map a point from: the viewport's top, except while the
+   * view keeps to the end ({@link #keepsEnd}) and the rows there are not read yet. Then it is the
+   * top the latest rows were read for, so a growing file shows its last text until the next.
+   *
+   * @return a 0-based row
+   */
+  public long paintTop() {
+    long top = viewport.topLine();
+    long last = Math.min(viewport.lineCount(), top + viewport.rows()) - 1;
+    boolean read = last < top || lines.contains(last);
+    return keepsEnd() && !read && linesTop < top && lines.contains(linesTop) ? linesTop : top;
+  }
+
+  /** Reports whether the view moves to each new last row by itself. False by default. */
+  boolean keepsEnd() {
+    return false;
   }
 
   /**
@@ -1352,6 +1373,7 @@ public abstract class LineViewController {
     final ColumnRead cells = owner().columns().read();
     final boolean wrapping = wrap && cells == null;
     final long top = viewport.topLine();
+    readTop = top;
     final long from = fitsLines() && cells == null ? firstRowMeasured(top, screenRows) : top;
     final int above = (int) (top - from);
     final long firstColumn = wrapping ? 0 : viewport.firstColumn();
@@ -1533,6 +1555,7 @@ public abstract class LineViewController {
       budget.release(MemoryShare.HIGHLIGHT, spanCharge);
       spanCharge = reserved;
       lines = block;
+      linesTop = readTop;
       // A read started before the line was wrapped or unwrapped holds another line, or none.
       wrappedLines =
           alone.count() == 1 && alone.sourceLine(alone.firstLine()) == wrappedLine
