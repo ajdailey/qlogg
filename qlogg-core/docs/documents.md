@@ -84,7 +84,7 @@ close cleanly.
 | `APPENDED` | Indexes from `GrowableLineIndex.resumeOffset()`, so a partial last line is scanned again. One indexing operation runs at a time; growth seen while one runs starts another when it ends |
 | `TRUNCATED`, `REPLACED`, `MODIFIED` | Reported once; the document stops checking and its owner reopens the path, which follows a renamed log by name |
 | `MISSING` | Reported once; the open file stays readable unless the document keeps its file closed. A file that reappears is reported as `REPLACED` |
-| `UNCHANGED` | Reported when only the size or modification time moved, for the status fields |
+| `UNCHANGED` | Reported when only the size or modification time moved, for the status fields, or when the check ends a [failed reopen](#failed-reopen) |
 | `ROLLED` | Rotated sets only: reported once with `lineMap()` when a roll-over changes line numbers; the document stops checking until its owner's reopen fails |
 
 After each completed or canceled indexing operation `FileCheck.record` takes
@@ -174,9 +174,6 @@ its scroll bar mapping; the UI thread owns it. With
 
 Keys, the wheel and go to line set the top line directly; only a thumb drag
 goes through `setScrollbarSelection`.
-
-`Selection` (anchor, caret), `TextPosition` (line, display column), `Rgb` and
-`DocumentId` are value records.
 
 ## Quick find
 

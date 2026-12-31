@@ -120,7 +120,7 @@ term takes one of these forms:
 |---|---|
 | Literal, case-sensitive, byte-aligned encoding, no `hideAnsi` | Byte search for the pattern encoded in the document charset |
 | Literal, case folded, ASCII pattern, byte-aligned ASCII-compatible encoding, no `hideAnsi` (`foldsAsciiOnly`) | Byte search folding `A`-`Z` |
-| Any other literal: one whose pattern does not encode, or whole word in an encoding that is not ASCII-compatible | `Pattern.quote` regex on decoded text |
+| Any other literal, such as one whose pattern does not encode, or whole word in an encoding that is not ASCII-compatible | `Pattern.quote` regex on decoded text |
 | Non-empty case-sensitive regex with no metacharacter (`\ ^ $ . \| ? * + ( ) [ ] { }`) and no U+FFFD | As a case-sensitive literal |
 | Any other regex | `java.util.regex.Pattern` on decoded text with `StandardMatchers.regexFlags`: `UNIX_LINES`, plus `CASE_INSENSITIVE \| UNICODE_CASE` when case folds |
 
@@ -128,8 +128,6 @@ term takes one of these forms:
   literal of 3 or more encoded bytes (`worker-1` in `worker-1[0-5]`) runs that
   literal as a byte search first and decodes only the lines that contain it
   (`requiredPrefix`). Not with `hideAnsi`, and only in a byte-aligned encoding.
-- `LineText` decodes a line in a direct buffer through an 8 KiB heap window,
-  because the JDK decoders' fast loops run only on heap buffers.
 
 Byte search and regex differ in what they see:
 

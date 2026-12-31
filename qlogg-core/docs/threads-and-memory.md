@@ -82,7 +82,7 @@ shares that all open documents draw from:
 | `LINE_INDEX` | 40 | `GrowableLineIndex` |
 | `RESULTS` | 20 | Search results, marks and mark comments, marks list rows, quiet trigger lines, filtered-view snapshots and `ContextRows`, folder search results, `RecordScan` record sets |
 | `BLOCK_CACHE` | 10 | `BlockCache`, at most 64 MiB |
-| `IO_BUFFERS` | 10 | `ReadBuffers` |
+| `IO_BUFFERS` | 10 | `ReadBuffers`, and a search's lines and records longer than a chunk |
 | `COPY` | 5 | Text being copied to the clipboard or saved |
 | `FOLDS` | 3 | Fold maps |
 | `HIGHLIGHT` | 2 | Highlight spans and syntax-color tokens of the shown rows, color labels, overview bins, time samples, the time spread |
@@ -91,7 +91,8 @@ shares that all open documents draw from:
 The remaining 8% is headroom.
 
 A structure calls `reserve` before it allocates and `release` when it closes.
-A refused reservation degrades the structure instead of failing with
-`OutOfMemoryError`. `charge` reserves without the limit check, for the minimum
-a structure needs to work at all, such as `BlockCache` and the first two
-`ReadBuffers`.
+A refused reservation degrades the structure (a sparse index, a search stopped
+at `MEMORY`, a skipped line, a partial snapshot, an uncolored row) instead of
+failing with `OutOfMemoryError`. `charge` reserves without the limit check, for
+the minimum a structure needs to work at all, such as `BlockCache` and the first
+two `ReadBuffers`.

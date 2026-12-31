@@ -53,7 +53,8 @@ Per parser:
 - `clef`: the top-level members of one JSON object, at most 1,024. Message is
   `@m`, else `@mt` with each `{Name}` token, also with a `@` or `$` prefix, a
   format or a width, replaced by the property's value. Level defaults to
-  `Information`. Properties lists the other members as `name=value`. Nested
+  `Information`. Properties lists the members whose name has no leading `@` as
+  `name=value`, and a `@@` name with one `@`. Nested
   values stay raw text, at most 64 deep; a deeper value, a malformed object or
   trailing text does not parse.
 - `log4j-xml`: the record's first non-blank chars must be the `<log4j:event`
@@ -203,6 +204,3 @@ record is parsed when it holds the literal or any of `ColumnSchema.escapes()`
 - `ColumnFit.widths` reads the records of listed lines through a `CellReader`
   and returns each cell's widest shown value or column name plus the gap,
   within `ColumnLayout.fitLimit`; the result is empty when no record parsed.
-- Cost, measured with `ColumnProbe` (`compose`): see
-  [qlogg-bench](../../qlogg-bench/README.md).
-

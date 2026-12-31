@@ -54,10 +54,8 @@ safe from the UI thread.
 ## Memory budget
 
 Every structure that grows with a file reserves from a `MemoryBudget` share
-before it allocates and releases on close. A refused reservation degrades the
-structure (a sparse index, a search stopped at `MEMORY`, a skipped line, a
-partial snapshot, an uncolored row) instead of failing with
-`OutOfMemoryError`. Shares and holders are in
+before it allocates and releases on close; a refused reservation degrades it.
+Shares and holders are in
 [Threads and memory budget](docs/threads-and-memory.md#memory-budget).
 
 ## Document lifecycle
@@ -159,7 +157,8 @@ type check saw. The type is instead checked before and after a plain open,
 which a FIFO swapped in between can block:
 
 - when linking fails or the descriptor folder is missing;
-- for a non-ASCII path where `sun.jnu.encoding` is not UTF-8.
+- for a non-ASCII path where `sun.jnu.encoding` is not UTF-8, or one whose bytes
+  are not valid UTF-8.
 
 `PathCase` uses `fileNamesIgnoreCase` for the on-disk spelling of opened paths
 and the case-blind match of stored ones; its `ignoreCase` is also the flag of

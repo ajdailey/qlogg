@@ -14,7 +14,7 @@ directory events off on macOS, where the JDK 21 `WatchService` is
 `PollingWatchService`, a scan of the directory every 2 s.
 
 - The poll stays on with directory events, because a `WatchService` misses
-  events on network mounts and polls on macOS.
+  events on network mounts.
 - One `WatchService` serves every directory. Registration runs on the watch's
   own thread; a directory that cannot be registered is polled only.
 - `cancel` ends the watch within one check.

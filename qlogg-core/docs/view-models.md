@@ -71,14 +71,8 @@ to the other project. `LogTokens.matcher()` gives a `LineMatcher` for one
 thread; the view creates one per read. `TokenKind` names the 12 kinds the
 rules assign.
 
-- The scan runs left to right. At each position the rules are tried in order
-  with `lookingAt`, lookarounds seeing the whole line; the first rule matching
-  at the earliest position makes one token, and the scan resumes at its end.
-  A `"` opens a `STRING` that ends at the next `"` or the line end, with
-  `\` and the next char an `ESCAPE`.
-- A rule is tried only where it can match, by first-char tables built from the
-  patterns. `LogTokensTest` compares the tables with a scan that tries every
-  rule at every position.
+- The first rule in grammar order that matches at the earliest position makes
+  one token, and the scan resumes at its end.
 - The scan ends at the column window's right edge. Tokens are display columns
   clipped to the window, sorted and without overlap, adjacent tokens of one
   kind merged (`TokenSpans`). A line keeps at most 256.
@@ -173,7 +167,7 @@ modes in table order:
 
 | Visibility | Rows |
 |---|---|
-| `MARKS_AND_MATCHES` | The matches plus an `Extras` snapshot of the marks that were not matches; a row's line is a binary search on the sum of the two ranks |
+| `MARKS_AND_MATCHES` | The matches plus an `Extras` snapshot of the marks they did not list; a row's line is a binary search on the sum of the two ranks |
 | `MARKS` | `select` and `rank` on the marks, or with a domain on a snapshot of the marks in it; no context lines |
 | `MATCHES` | `select` and `rank` on the matches |
 
@@ -185,9 +179,9 @@ rows) lists only the marks among the domain's lines, and its `MARKS` rows are a
 snapshot too.
 
 - `MarkSnapshots.build` walks the marks in batches (`MutableLineSet.fill`) on
-  a worker, leaving out `extrasBasis()` (the matches, none in `MARKS` mode) and
-  the marks outside the domain; `installExtras` puts it in place and releases
-  the previous one.
+  a worker, leaving out `extrasBasis()` (the matches with their context lines,
+  none in `MARKS` mode) and the marks outside the domain; `installExtras` puts
+  it in place and releases the previous one.
 - `extrasStale` reports a change of the marks' `version()`, the matches or the
   domain's size.
 - Until the next snapshot is installed, marks toggled meanwhile are not listed.

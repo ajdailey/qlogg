@@ -74,8 +74,8 @@ of the set. One instance, made from the path the user opened, serves the set.
   equal. Growth past the region keeps the match. Creation time only picks
   between several matches: NTFS tunneling gives a file created under a
   just-renamed name the old creation time.
-- An empty region matches every file, so an empty member is `AMBIGUOUS`
-  whenever another member exists.
+- An empty region matches every file, so without a file key an empty member is
+  `AMBIGUOUS` beside other files unless its creation time picks one.
 - `byContent()` drops the file key, so `find` compares digests and a copy of
   the member matches.
 - `FileCheck` records the digests after each indexing pass

@@ -71,10 +71,11 @@ there, and one that can rename an entry in a folder above it can swap the whole
 folder for its own. `FolderTrust.refusal` checks the folder itself;
 `acceptUntrusted` makes `settingsDirectory` skip both checks for a folder and
 the folders under it (the launcher names the portable or `--settings` folder, or
-a folder with a refused parent); `SettingsLinks` still checks each link there.
+a folder with a refused parent). `SettingsLinks` still checks each link there,
+the folder holding it and the folder of its final target.
 
-`FolderTrust.ancestorRefusal` walks the parents on the path as given and on its
-real path: one name at a time from the root, reading each entry's own
+`SafePaths` calls `FolderTrust.ancestorRefusal` for the path as given and for
+its real path. It walks one name at a time from the root, reading each entry's own
 attributes (`NOFOLLOW_LINKS`) and following each link (40 at most), each folder
 checked as the parent of the next entry and each link by its owner. It returns
 the first refusal from the root. `SafePaths` does not walk a path again once
@@ -89,7 +90,12 @@ A group named like the user is the per-user private group that Ubuntu and
 other Linux systems create under a default umask of 002. `PosixFolderTrust`
 trusts it by name, in `refusal` and in the walk, and does not check its
 members; when `user.name` does not resolve, no group is trusted and the owner is
-not checked.
+not checked. It does not read ACLs. On Linux, write access an ACL grants shows
+as group write in the mode, so it passes where the group is trusted; on macOS it
+goes undetected.
+
+When the user or the profile accounts do not resolve, `WindowsFolderTrust` does
+not check the owner and trusts it as a writer.
 
 ## Process lock
 
@@ -181,7 +187,7 @@ highlighter exports) and keeps its group and mode:
 | New | Temporary file with the default mode (umask), forced, then moved |
 | Existing | Temporary file owner-only while written, then given the target's group and POSIX permissions (Windows: hidden and system attributes), forced, then moved |
 | Not writable | `AccessDeniedException`; nothing written |
-| More than one hard link, another owner, a group the temporary file cannot take, a directory that is not writable, or a move still refused after its tries | Written in place: truncate, write, force. A failure partway leaves the target partly written |
+| More than one hard link (not detected on Windows), another owner, a group the temporary file cannot take, a directory that is not writable, or a move still refused after its tries | Written in place: truncate, write, force. A failure partway leaves the target partly written |
 
 `PropertiesFiles.read` reads every properties file QLogg loads, its own and
 imported ones: at most a given size, one leading UTF-8 BOM dropped, then UTF-8,

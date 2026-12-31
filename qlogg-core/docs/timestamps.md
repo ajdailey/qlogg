@@ -23,7 +23,8 @@ worker. Module overview: [qlogg-core](../README.md).
 
 `BuiltInFormat` scanners run at the line's first char and after one leading
 `[`, and allocate nothing per line. They accept a fraction of 1-9 digits after
-`.` or `,`; month names are English in any case. A field out of range (month
+`.` or `,`, except that `epoch` takes `.` only and `clf`, `jul` and `log4j-xml`
+take none; month names are English in any case. A field out of range (month
 13, hour 24, Feb 29 of a non-leap year) is no timestamp.
 
 ## Parsing
