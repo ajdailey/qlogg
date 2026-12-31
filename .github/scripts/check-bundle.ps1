@@ -270,8 +270,9 @@ function Test-CmdLauncher([string] $Exe, [string] $Javaw, [string] $Name) {
   $deadline = (Get-Date).AddSeconds(60)
   while (-not $child -and (Get-Date) -lt $deadline) {
     $child = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($launcher.Id) AND Name = 'javaw.exe'" |
-      # Under load WMI has listed the child with no ExecutablePath; poll until it has one.
-      Where-Object { $_.CommandLine -like '*qlogg.jar*' -and $_.ExecutablePath } |
+      # While the child starts, WMI lists it with no ExecutablePath or with ntdll.dll's; poll until
+      # it has its own.
+      Where-Object { $_.CommandLine -like '*qlogg.jar*' -and $_.ExecutablePath -like '*\javaw.exe' } |
       Select-Object -First 1
     if (-not $child) { Start-Sleep -Milliseconds 100 }
   }
@@ -532,7 +533,7 @@ function Wait-NewJavaw([int[]] $Before) {
   $deadline = (Get-Date).AddSeconds(60)
   while ((Get-Date) -lt $deadline) {
     $new = Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" |
-      Where-Object { $_.CommandLine -like '*qlogg.jar*' -and $_.ExecutablePath -and $Before -notcontains [int] $_.ProcessId } |
+      Where-Object { $_.CommandLine -like '*qlogg.jar*' -and $_.ExecutablePath -like '*\javaw.exe' -and $Before -notcontains [int] $_.ProcessId } |
       Select-Object -First 1
     if ($new) { return $new }
     Start-Sleep -Milliseconds 100
