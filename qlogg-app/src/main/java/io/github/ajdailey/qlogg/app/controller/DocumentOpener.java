@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SessionStore;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
+import io.github.ajdailey.qlogg.core.concurrent.OpenTurns;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.io.PathCase;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
@@ -109,12 +110,14 @@ final class DocumentOpener {
     default void restored(Session.Tab tab, Path path) {}
 
     /**
-     * A document the session restored took over an open tab of its file ({@link #adopt}), or that
-     * tab was closed; called on the UI thread.
+     * Ends {@link #adopt}; called on the UI thread.
      *
-     * @param path the document's path
+     * @param document the restored document
+     * @param taken true when the tab took it over or was closed; false when that failed, so the
+     *     session's entry has to stay
+     * @param complete false when marks were left out and no other call reported it
      */
-    default void adopted(Path path) {}
+    default void adopted(LogDocument document, boolean taken, boolean complete) {}
 
     /**
      * Returns the window's shown tab.
@@ -188,10 +191,10 @@ final class DocumentOpener {
       int index) {}
 
   /** A file's turn and its position in the order of its open. */
-  private record Place(OpenTurns.Turn turn, OpenOrder order, int index) {}
+  private record Place(OpenTurns.Turn<LogDocument> turn, OpenOrder order, int index) {}
 
   /** A file the user was told is waited for, with its session entry or null. */
-  private record Waiting(OpenTurns.Turn turn, Path path, Session.Tab entry) {}
+  private record Waiting(OpenTurns.Turn<LogDocument> turn, Path path, Session.Tab entry) {}
 
   private static final Logger LOG = LoggerFactory.getLogger(DocumentOpener.class);
 
@@ -296,18 +299,19 @@ final class DocumentOpener {
                 final AtomicBoolean skipped = new AtomicBoolean();
                 LogDocument delivered = null;
                 boolean lastDelivered = false;
-                OpenTurns turns = new OpenTurns(workers, waiting);
+                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, waiting);
                 final OpenOrder order = new OpenOrder(requests.size(), shownNow);
                 List<Waiting> late = new ArrayList<Waiting>();
                 for (int i = 0; i < requests.size() && !closed; i++) {
                   final FileRequest request = requests.get(i);
                   final int index = i;
                   final boolean last = i == requests.size() - 1;
-                  OpenTurns.Turn turn =
+                  OpenTurns.Turn<LogDocument> turn =
                       turns.next(
-                          new OpenTurns.OneFile() {
+                          new OpenTurns.OneFile<LogDocument>() {
                             @Override
-                            public LogDocument open(OpenTurns.Turn mine) {
+                            @WorkerThread
+                            public LogDocument open(OpenTurns.Turn<LogDocument> mine) {
                               if (dropped && Files.isDirectory(request.path())) {
                                 if (mine.arrive()) {
                                   skipped.set(true);
@@ -504,17 +508,18 @@ final class DocumentOpener {
               private void restoreTabs() {
                 LogDocument activeDocument = null;
                 LogDocument delivered = null;
-                OpenTurns turns = new OpenTurns(workers, waiting);
+                OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, waiting);
                 final OpenOrder order = new OpenOrder(tabs.size(), null);
                 List<Waiting> late = new ArrayList<Waiting>();
                 for (int i = 0; i < tabs.size() && !closed; i++) {
                   final Session.Tab tab = tabs.get(i);
                   final int index = i;
-                  OpenTurns.Turn turn =
+                  OpenTurns.Turn<LogDocument> turn =
                       turns.next(
-                          new OpenTurns.OneFile() {
+                          new OpenTurns.OneFile<LogDocument>() {
                             @Override
-                            public LogDocument open(OpenTurns.Turn mine) {
+                            @WorkerThread
+                            public LogDocument open(OpenTurns.Turn<LogDocument> mine) {
                               return restoreTab(
                                   paths.get(index), tab, services, new Place(mine, order, index));
                             }
@@ -569,7 +574,8 @@ final class DocumentOpener {
   }
 
   @WorkerThread
-  private void postRestored(final Session.Tab tab, final Path path, final OpenTurns.Turn turn) {
+  private void postRestored(
+      final Session.Tab tab, final Path path, final OpenTurns.Turn<LogDocument> turn) {
     post(
         new Runnable() {
           @Override
@@ -599,15 +605,17 @@ final class DocumentOpener {
   /**
    * Lets a document a session restored take over a tab of its file that another open showed first:
    * the tab's marks and comments join the session's, and the tab keeps its place, line and labels
-   * as at a reload. A set shown for a session's single file stays and takes the marks. Call on the
-   * UI thread; {@link OpenListener#adopted} follows unless the window closes.
+   * as at a reload. A set shown for a session's single file stays and takes the marks. When the tab
+   * is replaced meanwhile, its replacement is taken over instead. Call on the UI thread; {@link
+   * OpenListener#adopted} follows unless the window closes.
    *
    * @param shown the open tab
    * @param document the restored document, owned by this opener from here on
+   * @param complete false when the document lacks marks of its entry already
    * @return false when the workers are closed, and the caller keeps the document
    */
-  boolean adopt(final DocumentController shown, final LogDocument document) {
-    final Path path = document.path();
+  boolean adopt(
+      final DocumentController shown, final LogDocument document, final boolean complete) {
     return workers.tryStart(
         Workers.Kind.INDEX,
         new Runnable() {
@@ -616,46 +624,74 @@ final class DocumentOpener {
             if (!register(document)) {
               return;
             }
-            final LogDocument open = shown.document();
-            if (open.files() != null && document.files() == null) {
-              LineCarry.intoSet(document, open, closing);
-              deliver(
-                  document,
-                  new Runnable() {
-                    @Override
-                    public void run() {
-                      closeLater(document);
-                      if (!shown.isClosed()) {
-                        shown.marksAdded();
+            boolean ended = false;
+            try {
+              LogDocument open = shown.document();
+              boolean set = open.files() != null && document.files() == null;
+              LineCarry.Carried carried =
+                  set
+                      ? LineCarry.intoSet(document, open, closing)
+                      : LineCarry.carry(
+                          open,
+                          document,
+                          null,
+                          (open.files() == null) != (document.files() == null),
+                          closing);
+              ended = carried != null;
+              if (ended) {
+                deliverAdopted(shown, document, set, carried, complete);
+              }
+            } finally {
+              if (!ended) {
+                closeDropped(document);
+                post(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        listener.adopted(document, false, true);
                       }
-                      listener.adopted(path);
-                    }
-                  });
+                    });
+              }
+            }
+          }
+        });
+  }
+
+  @WorkerThread
+  private void deliverAdopted(
+      final DocumentController shown,
+      final LogDocument document,
+      final boolean set,
+      final LineCarry.Carried carried,
+      final boolean complete) {
+    deliver(
+        document,
+        new Runnable() {
+          @Override
+          public void run() {
+            DocumentController now = listener.tabOf(document.path());
+            if (now != null && now != shown) {
+              if (!adopt(now, document, complete)) {
+                closeLater(document);
+                listener.adopted(document, false, true);
+              }
               return;
             }
-            final LineCarry.Carried carried =
-                LineCarry.carry(
-                    open,
-                    document,
-                    null,
-                    (open.files() == null) != (document.files() == null),
-                    closing);
-            deliver(
-                document,
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    DocumentController now = listener.tabOf(path);
-                    if (now == shown) {
-                      listener.reopened(shown, document, null, carried);
-                    } else if (now == null || !adopt(now, document)) {
-                      closeLater(document);
-                    } else {
-                      return;
-                    }
-                    listener.adopted(path);
-                  }
-                });
+            boolean kept = complete && carried.marksComplete();
+            if (now == null || set) {
+              closeLater(document);
+            }
+            if (now != null && set) {
+              shown.marksAdded();
+            } else if (now != null) {
+              listener.reopened(
+                  shown,
+                  document,
+                  null,
+                  new LineCarry.Carried(carried.map(), kept, carried.droppedMarks()));
+              kept = true;
+            }
+            listener.adopted(document, true, kept || now == null);
           }
         });
   }
@@ -697,6 +733,16 @@ final class DocumentOpener {
             }
           }
         });
+  }
+
+  /** Reports whether a file {@link OpenListener#stillWaiting} named has not answered yet. */
+  boolean waitsForFiles() {
+    for (Waiting file : waitingFiles) {
+      if (!file.turn().answered()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -874,7 +920,8 @@ final class DocumentOpener {
   }
 
   @WorkerThread
-  private void failed(final Path path, IOException e, Source source, final OpenTurns.Turn turn) {
+  private void failed(
+      final Path path, IOException e, Source source, final OpenTurns.Turn<LogDocument> turn) {
     final String message = OpenFailure.text(path, e);
     if (LOG.isWarnEnabled()) {
       LOG.warn("{} ({})", message, LogText.oneLine(path));

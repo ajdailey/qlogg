@@ -801,6 +801,20 @@ class FilteredPaneTest {
     assertFalse(bar.rangeToggle().getSelection());
   }
 
+  /** Regression: without a tab the window took every Esc for Stop, and the bar stayed open. */
+  @Test
+  void escClosesTheFindBarInAWindowWithoutTabs() {
+    controller.closeAll();
+    controller.execute(CommandId.FIND);
+    QuickFindBar bar = window.quickFindBar();
+    assertTrue(bar.control().getVisible());
+    Event escape = new Event();
+    escape.keyCode = SWT.ESC;
+    escape.character = SWT.ESC;
+    bar.field().notifyListeners(SWT.KeyDown, escape);
+    assertFalse(bar.control().getVisible());
+  }
+
   @Test
   void theRangeTooltipNamesAnAssignedKey() {
     SearchBar bar = window.searchBar();

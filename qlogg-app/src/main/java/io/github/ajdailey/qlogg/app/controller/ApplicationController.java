@@ -55,9 +55,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -135,8 +133,7 @@ public final class ApplicationController
   /** The tab the restore showed first; another active tab before its end is the user's choice. */
   private DocumentController restoreShown;
 
-  /** By document path. */
-  private final Map<Path, Adoption> adopting = new HashMap<Path, Adoption>();
+  private final List<Adoption> adoptions = new ArrayList<Adoption>();
 
   private List<FileRequest> launchFiles = List.of();
   private boolean launchFollow;
@@ -492,6 +489,15 @@ public final class ApplicationController
     return active != null && active.busy();
   }
 
+  /**
+   * Reports whether the user was told of files that have not answered.
+   *
+   * @return true while Stop has files to give up
+   */
+  public boolean waitsForFiles() {
+    return opener.waitsForFiles();
+  }
+
   /** Stops waiting for the files that have not answered and drops them from the saved session. */
   private void giveUpWaiting() {
     List<Path> files = opener.giveUpWaiting();
@@ -801,8 +807,10 @@ public final class ApplicationController
       holder.showHanded(document.path(), line, follow, opening.late() == null);
       return;
     }
-    if (shown != null && adopts(opening) && opener.adopt(shown, document)) {
-      adopting.put(document.path(), new Adoption(opening));
+    if (shown != null
+        && adopts(opening)
+        && opener.adopt(shown, document, opening.marksComplete())) {
+      adoptions.add(new Adoption(document, opening));
       return;
     }
     if (shown != null) {
@@ -849,10 +857,12 @@ public final class ApplicationController
 
   /** An open tab taking over a restored document of its file; the entry stays saved until then. */
   private static final class Adoption {
+    private final LogDocument document;
     private final DocumentOpener.Opening opening;
     private Session.Tab entry;
 
-    Adoption(DocumentOpener.Opening opening) {
+    Adoption(LogDocument document, DocumentOpener.Opening opening) {
+      this.document = document;
       this.opening = opening;
     }
   }
@@ -944,9 +954,18 @@ public final class ApplicationController
 
     @Override
     public void restoredActive(Path path) {
-      if (active == null || active == restoreShown) {
+      // A filter tab the restore shows is the session's shown tab; the path is the last file's.
+      boolean filterTab = active != null && !active.ownsDocument();
+      if (active == null || active == restoreShown && !filterTab) {
         show(path);
         restoreShown = active;
+      }
+    }
+
+    private void show(Path path) {
+      DocumentController controller = find(path);
+      if (controller != null) {
+        activate(controller);
       }
     }
 
@@ -961,13 +980,23 @@ public final class ApplicationController
     }
 
     @Override
-    public void adopted(Path path) {
-      Adoption adoption = adopting.remove(path);
+    public void adopted(LogDocument document, boolean taken, boolean complete) {
+      Adoption adoption = null;
+      for (Adoption running : adoptions) {
+        if (running.document == document) {
+          adoption = running;
+        }
+      }
       if (adoption == null) {
         return;
       }
+      adoptions.remove(adoption);
+      if (!complete) {
+        view.queueNotice(UiText.NOTICE_MARKS_NOT_KEPT.text());
+      }
+      Path path = document.path();
       DocumentController tab = find(path);
-      if (tab != null) {
+      if (taken && tab != null) {
         if (tab.time().offset() == 0) {
           tab.time().setOffset(adoption.opening.timeOffset());
         }
@@ -975,24 +1004,20 @@ public final class ApplicationController
           set.timeSync().restore(adoption.opening.syncGroup(), tab);
         }
       }
-      if (adoption.entry != null) {
+      if (adoption.entry != null && taken) {
         entryRestored(adoption.entry, path);
-      }
-    }
-
-    private void show(Path path) {
-      DocumentController controller = find(path);
-      if (controller != null) {
-        activate(controller);
+      } else if (adoption.entry != null) {
+        set.unrestoredTabs().keep(adoption.entry);
       }
     }
 
     @Override
     public void restored(Session.Tab tab, Path path) {
-      Adoption adoption = path == null ? null : adopting.get(path);
-      if (adoption != null && adoption.entry == null) {
-        adoption.entry = tab;
-        return;
+      for (Adoption running : adoptions) {
+        if (running.entry == null && running.document.path().equals(path)) {
+          running.entry = tab;
+          return;
+        }
       }
       entryRestored(tab, path);
     }
@@ -1312,6 +1337,11 @@ public final class ApplicationController
 
   /** Reports whether a tab's reload or reopen is running, which a move waits out. */
   boolean isReopening(DocumentController document) {
+    for (Adoption running : adoptions) {
+      if (find(running.document.path()) == document) {
+        return true;
+      }
+    }
     return reopening.contains(document);
   }
 
@@ -1755,7 +1785,7 @@ public final class ApplicationController
    * @param command the command
    */
   public void execute(CommandId command) {
-    if (command == CommandId.STOP && !busy()) {
+    if (command == CommandId.STOP && !shuttingDown && !busy()) {
       giveUpWaiting();
     }
     if (shuttingDown

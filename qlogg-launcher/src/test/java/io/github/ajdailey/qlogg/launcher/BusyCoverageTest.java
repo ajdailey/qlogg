@@ -100,6 +100,9 @@ class BusyCoverageTest {
     }
     String[] upkeep = {
       "controller.ApplicationController#closeOnWorker",
+      "controller.DocumentOpener#adopt",
+      "controller.DocumentOpener#closeLater",
+      "controller.WindowSet#forgetHistory",
       "controller.ApplicationController#loadEncodingChoices",
       "controller.CaretTimes#request",
       "controller.OwnedDocument#close",

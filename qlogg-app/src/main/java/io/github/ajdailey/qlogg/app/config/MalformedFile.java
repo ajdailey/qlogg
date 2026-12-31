@@ -18,13 +18,13 @@ public final class MalformedFile {
   private MalformedFile() {}
 
   /**
-   * Rewrites a file atomically with only the lines a pattern accepts, byte for byte. Lines are
-   * physical: a continuation line is judged alone. A missing file, or one with nothing to remove,
-   * is left as it is. Blocking.
+   * Rewrites a file atomically with only the lines a pattern accepts, byte for byte. A line ending
+   * in a backslash and the lines that continue it are matched, kept and removed as one. A missing
+   * file, or one with nothing to remove, is left as it is. Blocking.
    *
    * @param file the file in the settings folder
    * @param limit the most bytes read
-   * @param kept matched from each line's start, its bytes as ISO-8859-1
+   * @param kept matched from the start of each line with its continuations, its bytes as ISO-8859-1
    * @throws IOException when the file is over the limit, holds UTF-16, or cannot be read or
    *     written; it is then unchanged
    */
@@ -43,6 +43,11 @@ public final class MalformedFile {
     int start = 0;
     while (start < text.length()) {
       int end = lineEnd(text, start);
+      int last = start;
+      while (end < text.length() && !comment(text, start) && continues(text, last, end)) {
+        last = end;
+        end = lineEnd(text, end);
+      }
       String line = text.substring(start, end);
       if (kept.matcher(line).lookingAt()) {
         rest.append(line);
@@ -53,6 +58,28 @@ public final class MalformedFile {
       AtomicFiles.writeReplacingLink(
           SettingsLinks.resolve(file), rest.toString().getBytes(StandardCharsets.ISO_8859_1));
     }
+  }
+
+  /** Reports whether a line is a comment, which no backslash continues. */
+  private static boolean comment(String text, int start) {
+    int at = start;
+    while (at < text.length() && " \t\f".indexOf(text.charAt(at)) >= 0) {
+      at++;
+    }
+    return at < text.length() && (text.charAt(at) == '#' || text.charAt(at) == '!');
+  }
+
+  /** Reports whether a physical line ends in an odd number of backslashes. */
+  private static boolean continues(String text, int start, int end) {
+    int at = end;
+    while (at > start && (text.charAt(at - 1) == '\n' || text.charAt(at - 1) == '\r')) {
+      at--;
+    }
+    int count = 0;
+    while (at - count > start && text.charAt(at - count - 1) == '\\') {
+      count++;
+    }
+    return count % 2 != 0;
   }
 
   /** Returns the index after the terminator, LF, CR or CRLF, of the line at {@code start}. */

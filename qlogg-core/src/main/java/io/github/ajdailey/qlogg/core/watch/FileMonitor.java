@@ -11,8 +11,10 @@ import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
@@ -28,10 +30,10 @@ import java.util.function.Predicate;
  * network mounts and polls on macOS.
  *
  * <p>One {@link WatchService} serves every watched directory; a {@code qlogg-follow-} thread
- * dispatches its events and ends when the last watch ends or the workers close. Each registration
- * runs on a thread of its own, so {@link #watch} does no I/O and a directory that hangs holds up no
- * watch. A directory that cannot be registered is polled only. Lock order: {@code lock} alone; it
- * is never held during a listener or predicate call, a registration or a cancel.
+ * dispatches its events and ends when the last watch ends or the workers close. One worker
+ * registers and cancels directories, so {@link #watch} does no I/O and a directory that hangs holds
+ * up no watch. A directory that cannot be registered is polled only. Lock order: {@code lock}
+ * alone; it is never held during a listener or predicate call, a registration or a cancel.
  *
  * <p>An exception from the listener does not end the watch: it goes to the thread's
  * uncaught-exception handler, once until a check completes, and the next check runs as usual.
@@ -42,8 +44,8 @@ public final class FileMonitor {
 
   private static final long DISPATCH_SLICE_MILLIS = 250;
 
-  /** The wait for a registration before a watch polls without it. */
-  private static final long REGISTER_WAIT_MILLIS = 250;
+  /** The wait of a watch for its directory's registration, and of its end for the release. */
+  private static final long DIRECTORY_WAIT_MILLIS = 250;
 
   private final Workers workers;
   private volatile MonitorSettings settings;
@@ -52,8 +54,11 @@ public final class FileMonitor {
   private final Map<Path, WatchKey> keys = new HashMap<Path, WatchKey>();
   private WatchService service;
 
-  /** Registrations running without the lock. */
-  private int registering;
+  /** Directories the service did not register, polled only until a new watch asks again. */
+  private final Set<Path> refused = new HashSet<Path>();
+
+  private final Map<Path, CountDownLatch> releases = new HashMap<Path, CountDownLatch>();
+  private boolean reconciling;
 
   /**
    * Creates the monitor.
@@ -121,103 +126,192 @@ public final class FileMonitor {
   public int watchedDirectories() {
     lock.lock();
     try {
-      return keys.size();
+      int count = 0;
+      for (Path directory : keys.keySet()) {
+        if (watches.containsKey(directory)) {
+          count++;
+        }
+      }
+      return count;
     } finally {
       lock.unlock();
     }
   }
 
   /**
-   * Registers a watch's directory on a thread of its own and waits a short time for it. A directory
-   * on a network share that hangs then holds up neither this watch, which polls, nor another one:
-   * the JDK's service runs every registration and cancel on one thread of its own.
+   * Adds a watch to its directory and waits a short time for the registration. One worker at a time
+   * registers and cancels directories ({@link #reconcile}), so a directory on a network share that
+   * hangs holds up no watch: each one polls.
    *
-   * @return true when the registration ended in time
+   * @return true when the directory reports events
    */
-  private boolean register(final Watch watch) throws InterruptedException {
-    final Path directory = watch.path.getParent();
+  private boolean register(Watch watch) throws InterruptedException {
+    Path directory = watch.path.getParent();
     if (!settings.useWatchService() || directory == null) {
       return false;
     }
-    final CountDownLatch registered = new CountDownLatch(1);
-    boolean started =
-        workers.tryStart(
-            Workers.Kind.FOLLOW,
-            new Runnable() {
-              @Override
-              public void run() {
-                try {
-                  registerDirectory(watch, directory);
-                } finally {
-                  registered.countDown();
-                }
-              }
-            });
-    return started && registered.await(REGISTER_WAIT_MILLIS, TimeUnit.MILLISECONDS);
-  }
-
-  /** Reads the directory without the lock held. */
-  private void registerDirectory(Watch watch, Path directory) {
-    WatchService using = begin(watch, directory);
-    if (using == null) {
-      return;
-    }
-    WatchKey key = null;
-    try {
-      key =
-          directory.register(
-              using,
-              StandardWatchEventKinds.ENTRY_CREATE,
-              StandardWatchEventKinds.ENTRY_DELETE,
-              StandardWatchEventKinds.ENTRY_MODIFY);
-    } catch (IOException | UnsupportedOperationException | ClosedWatchServiceException e) {
-      // Polled only.
-    } finally {
-      if (!end(watch, directory, using, key) && key != null) {
-        key.cancel();
-      }
-    }
-  }
-
-  /** Joins a registered directory; else returns the service to register it with, or null. */
-  private WatchService begin(Watch watch, Path directory) {
     lock.lock();
     try {
-      if (watch.ended) {
-        return null;
-      }
       List<Watch> list = watches.get(directory);
-      if (list != null) {
-        list.add(watch);
-        return null;
+      if (list == null) {
+        list = new ArrayList<Watch>();
+        watches.put(directory, list);
       }
-      WatchService using = startService(directory);
-      if (using != null) {
-        registering++;
+      list.add(watch);
+      if (keys.containsKey(directory)) {
+        return true;
       }
-      return using;
+      refused.remove(directory);
+      startReconcile();
+    } finally {
+      lock.unlock();
+    }
+    return watch.registered.await(DIRECTORY_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+  }
+
+  /** Removes a watch, and waits a short time for the release of a directory nobody watches. */
+  private void unregister(Watch watch) {
+    Path directory = watch.path.getParent();
+    CountDownLatch released;
+    lock.lock();
+    try {
+      List<Watch> list = watches.get(directory);
+      if (list == null || !list.remove(watch) || !list.isEmpty()) {
+        return;
+      }
+      watches.remove(directory);
+      refused.remove(directory);
+      if (!keys.containsKey(directory)) {
+        return;
+      }
+      released = releases.get(directory);
+      if (released == null) {
+        released = new CountDownLatch(1);
+        releases.put(directory, released);
+      }
+      startReconcile();
+    } finally {
+      lock.unlock();
+    }
+    boolean interrupted = Thread.interrupted();
+    try {
+      // On Windows a registered directory is open and cannot be deleted.
+      if (!released.await(DIRECTORY_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+        return;
+      }
+    } catch (InterruptedException e) {
+      interrupted = true;
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  /** Called with the lock held. */
+  private void startReconcile() {
+    if (!reconciling) {
+      reconciling =
+          workers.tryStart(
+              Workers.Kind.FOLLOW,
+              new Runnable() {
+                @Override
+                public void run() {
+                  reconcile();
+                }
+              });
+    }
+  }
+
+  /**
+   * Registers each watched directory without a key and cancels each key nobody watches, one after
+   * another and without the lock during the call: the JDK runs both on one thread of its own.
+   */
+  private void reconcile() {
+    while (true) {
+      Path directory = null;
+      WatchKey cancel = null;
+      WatchService using = null;
+      lock.lock();
+      try {
+        for (Map.Entry<Path, WatchKey> entry : keys.entrySet()) {
+          if (!watches.containsKey(entry.getKey())) {
+            directory = entry.getKey();
+            cancel = entry.getValue();
+            break;
+          }
+        }
+        if (cancel != null) {
+          keys.remove(directory);
+        } else {
+          for (Path wanted : watches.keySet()) {
+            if (!keys.containsKey(wanted) && !refused.contains(wanted)) {
+              directory = wanted;
+              break;
+            }
+          }
+          using = directory == null ? null : startService(directory);
+          if (using == null) {
+            reconciling = false;
+            return;
+          }
+        }
+      } finally {
+        lock.unlock();
+      }
+      if (cancel != null) {
+        cancel(cancel);
+        released(directory);
+      } else {
+        registered(directory, using, registerDirectory(directory, using));
+      }
+    }
+  }
+
+  private static void cancel(WatchKey key) {
+    try {
+      key.cancel();
+    } catch (ClosedWatchServiceException e) {
+      // The service closed, which canceled the key.
+    }
+  }
+
+  /** Reads the directory; null when it is polled only. */
+  private static WatchKey registerDirectory(Path directory, WatchService using) {
+    try {
+      return directory.register(
+          using,
+          StandardWatchEventKinds.ENTRY_CREATE,
+          StandardWatchEventKinds.ENTRY_DELETE,
+          StandardWatchEventKinds.ENTRY_MODIFY);
+    } catch (IOException | UnsupportedOperationException | ClosedWatchServiceException e) {
+      return null;
+    }
+  }
+
+  private void registered(Path directory, WatchService using, WatchKey key) {
+    lock.lock();
+    try {
+      if (key != null && service == using) {
+        keys.put(directory, key);
+      } else {
+        refused.add(directory);
+      }
+      for (Watch watch : watches.getOrDefault(directory, List.of())) {
+        watch.registered.countDown();
+      }
     } finally {
       lock.unlock();
     }
   }
 
-  /** Takes a registration's key, null when it failed; false when nobody needs the key. */
-  private boolean end(Watch watch, Path directory, WatchService using, WatchKey key) {
+  private void released(Path directory) {
     lock.lock();
     try {
-      registering--;
-      List<Watch> list = watches.get(directory);
-      if (key == null || watch.ended || service != using) {
-        // The service gives two registrations of one directory the same key.
-        return list != null;
+      CountDownLatch released = releases.remove(directory);
+      if (released != null) {
+        released.countDown();
       }
-      if (list == null) {
-        list = new ArrayList<Watch>();
-        watches.put(directory, list);
-      }
-      keys.put(directory, key);
-      list.add(watch);
-      return true;
     } finally {
       lock.unlock();
     }
@@ -250,26 +344,6 @@ public final class FileMonitor {
     }
   }
 
-  private void unregister(Watch watch) {
-    Path directory = watch.path.getParent();
-    WatchKey key;
-    lock.lock();
-    try {
-      watch.ended = true;
-      List<Watch> list = watches.get(directory);
-      if (list == null || !list.remove(watch) || !list.isEmpty()) {
-        return;
-      }
-      watches.remove(directory);
-      key = keys.remove(directory);
-    } finally {
-      lock.unlock();
-    }
-    if (key != null) {
-      key.cancel();
-    }
-  }
-
   /** Runs on the dispatcher thread until no directory is registered or the workers close. */
   private void dispatch(WatchService watching) {
     try {
@@ -297,7 +371,7 @@ public final class FileMonitor {
   private boolean finished(WatchService watching, boolean force) {
     lock.lock();
     try {
-      boolean idle = keys.isEmpty() && registering == 0;
+      boolean idle = watches.isEmpty() && keys.isEmpty() && !reconciling;
       if (!force && service == watching && !idle && !workers.isClosed()) {
         return false;
       }
@@ -305,6 +379,11 @@ public final class FileMonitor {
         service = null;
         keys.clear();
         watches.clear();
+        refused.clear();
+        for (CountDownLatch released : releases.values()) {
+          released.countDown();
+        }
+        releases.clear();
       }
     } finally {
       lock.unlock();
@@ -352,10 +431,8 @@ public final class FileMonitor {
     final MonitorListener listener;
     final Semaphore wake = new Semaphore(0);
     final CountDownLatch done = new CountDownLatch(1);
+    final CountDownLatch registered = new CountDownLatch(1);
     volatile boolean canceled;
-
-    /** Set with the lock held: a registration that ends later does not add this watch. */
-    boolean ended;
 
     Watch(Path path, Predicate<Path> names, MonitorListener listener) {
       this.path = path;
@@ -407,9 +484,8 @@ public final class FileMonitor {
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       } finally {
-        // First, so a cancel that hangs in the service holds up no close.
-        done.countDown();
         unregister(this);
+        done.countDown();
       }
     }
 

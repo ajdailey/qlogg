@@ -1,7 +1,5 @@
-package io.github.ajdailey.qlogg.app.controller;
+package io.github.ajdailey.qlogg.core.concurrent;
 
-import io.github.ajdailey.qlogg.core.concurrent.Workers;
-import io.github.ajdailey.qlogg.core.model.LogDocument;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -18,19 +16,25 @@ import java.util.concurrent.atomic.AtomicInteger;
  * threads with at most 256 platform threads, and the rest of the program needs some of them. {@link
  * Workers} owns every thread; its close waits a bounded time for them and interrupts the rest.
  * Confined to one worker.
+ *
+ * @param <T> what an open gives, such as a document
  */
-final class OpenTurns {
+public final class OpenTurns<T> {
   /** The wait for the first file that does not answer. */
-  static final Duration PATIENCE = Duration.ofSeconds(5);
+  public static final Duration PATIENCE = Duration.ofSeconds(5);
 
   /** The wait for each file after one that did not answer. */
-  static final Duration LATER_PATIENCE = Duration.ofMillis(250);
+  public static final Duration LATER_PATIENCE = Duration.ofMillis(250);
 
   /** Most files left unanswered at once, over all windows. */
-  static final int MAX_WAITING = 64;
+  public static final int MAX_WAITING = 64;
 
-  /** Opens one file. */
-  interface OneFile {
+  /**
+   * Opens one file.
+   *
+   * @param <T> what the open gives
+   */
+  public interface OneFile<T> {
     /**
      * Opens the file and posts its delivery; runs on the file's worker. Calls {@link Turn#arrive}
      * once, after the last read of the file and before the first post.
@@ -38,25 +42,28 @@ final class OpenTurns {
      * @param turn the file's turn
      * @return the document, or null when it did not open
      */
-    @WorkerThread
-    LogDocument open(Turn turn);
+    T open(Turn<T> turn);
   }
 
-  /** One file's turn: it arrives in time, or the sequence goes on and it is late. */
-  static final class Turn {
+  /**
+   * One file's turn: it arrives in time, or the sequence goes on and it is late.
+   *
+   * @param <T> what the open gives
+   */
+  public static final class Turn<T> {
     private final CountDownLatch ended = new CountDownLatch(1);
     private boolean arrived;
     private boolean late;
     private boolean over;
     private volatile boolean dropped;
-    private volatile LogDocument document;
+    private volatile T document;
 
     /**
      * Reports the file read. In time, the sequence waits for the rest of {@link OneFile#open}.
      *
      * @return false when the sequence went on without it
      */
-    synchronized boolean arrive() {
+    public synchronized boolean arrive() {
       arrived = true;
       return !late;
     }
@@ -86,7 +93,7 @@ final class OpenTurns {
      *
      * @return true when late
      */
-    synchronized boolean late() {
+    public synchronized boolean late() {
       return late;
     }
 
@@ -95,12 +102,12 @@ final class OpenTurns {
      *
      * @return true once its open ended
      */
-    synchronized boolean answered() {
+    public synchronized boolean answered() {
       return over;
     }
 
     /** Drops a file that has not answered: its late answer is closed and not reported. */
-    void drop() {
+    public void drop() {
       dropped = true;
     }
 
@@ -109,7 +116,7 @@ final class OpenTurns {
      *
      * @return true once dropped
      */
-    boolean dropped() {
+    public boolean dropped() {
       return dropped;
     }
 
@@ -118,7 +125,7 @@ final class OpenTurns {
      *
      * @return the document, or null when it did not open or is late
      */
-    LogDocument document() {
+    public T document() {
       return late() ? null : document;
     }
   }
@@ -133,7 +140,7 @@ final class OpenTurns {
    * @param workers the thread owner
    * @param waiting the count of unanswered files, shared by every open of the program
    */
-  OpenTurns(Workers workers, AtomicInteger waiting) {
+  public OpenTurns(Workers workers, AtomicInteger waiting) {
     this.workers = workers;
     this.waiting = waiting;
   }
@@ -144,9 +151,8 @@ final class OpenTurns {
    * @param file the file
    * @return its turn, or null when the workers are closed
    */
-  @WorkerThread
-  Turn next(final OneFile file) {
-    final Turn turn = new Turn();
+  public Turn<T> next(final OneFile<T> file) {
+    final Turn<T> turn = new Turn<T>();
     boolean started =
         workers.tryStart(
             Workers.Kind.INDEX,

@@ -15,9 +15,10 @@ directory events off on macOS, where the JDK 21 `WatchService` is
 
 - The poll stays on with directory events, because a `WatchService` misses
   events on network mounts.
-- One `WatchService` serves every directory. Each registration runs on a thread
-  of its own, without the monitor's lock, and the watch starts after at most
-  250 ms: a directory that hangs or cannot be registered is polled only.
+- One `WatchService` serves every directory. One worker registers and
+  releases directories in turn, without the monitor's lock, and a watch starts
+  after at most 250 ms: a directory that hangs or cannot be registered is polled
+  only. While one hangs, later directories are polled too.
 - `cancel` ends the watch within one check.
 - An exception from the listener goes to the thread's uncaught-exception
   handler, once per run of failing checks, and the watch continues.

@@ -21,6 +21,9 @@ final class UnrestoredTabs {
   private final Set<Session.Tab> restored =
       Collections.newSetFromMap(new IdentityHashMap<Session.Tab, Boolean>());
 
+  private final Set<Session.Tab> kept =
+      Collections.newSetFromMap(new IdentityHashMap<Session.Tab, Boolean>());
+
   UnrestoredTabs(SessionFilterTabs sessions) {
     this.sessions = sessions;
   }
@@ -36,6 +39,16 @@ final class UnrestoredTabs {
   }
 
   /**
+   * Keeps an entry in every save of this run although its file opened, since its marks reached no
+   * tab. No window waits for it.
+   *
+   * @param tab the entry
+   */
+  void keep(Session.Tab tab) {
+    kept.add(tab);
+  }
+
+  /**
    * Adds the waiting entries to the captured windows.
    *
    * @param linked the windows' open tabs, filter tabs with their parent's position
@@ -44,7 +57,7 @@ final class UnrestoredTabs {
    */
   List<WindowSet.WindowDraft> add(
       List<WindowSet.WindowDraft> linked, List<ApplicationController> windows) {
-    if (!waiting(windows)) {
+    if (!waiting(windows, true)) {
       return linked;
     }
     Merge merge = new Merge(linked);
@@ -80,10 +93,10 @@ final class UnrestoredTabs {
    * @return true while its restore runs or a file has not answered
    */
   boolean waiting(ApplicationController window) {
-    return waiting(List.of(window));
+    return waiting(List.of(window), false);
   }
 
-  private boolean waiting(List<ApplicationController> windows) {
+  private boolean waiting(List<ApplicationController> windows, boolean withKept) {
     for (SessionFilterTabs.Restoring started : sessions.started()) {
       if (!windows.contains(started.window())) {
         continue;
@@ -92,7 +105,7 @@ final class UnrestoredTabs {
         return true;
       }
       for (Session.Tab tab : started.session().tabs()) {
-        if (tab.derived() == null && !restored.contains(tab)) {
+        if (tab.derived() == null && !restored.contains(tab) && (withKept || !kept.contains(tab))) {
           return true;
         }
       }

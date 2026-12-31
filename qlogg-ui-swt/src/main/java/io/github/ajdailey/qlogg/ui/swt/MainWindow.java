@@ -71,6 +71,7 @@ import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Canvas;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -2228,6 +2229,8 @@ public final class MainWindow implements MainView, ApplicationListener {
             if (command == null
                 && stroke != null
                 && controller.activeDocument() == null
+                && controller.waitsForFiles()
+                && !(control instanceof Text || control instanceof Combo)
                 && keymap.binds(CommandId.STOP, stroke)) {
               // Without a tab no log view takes Stop, which gives up a file that does not answer.
               command = CommandId.STOP;

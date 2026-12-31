@@ -141,6 +141,38 @@ class FileMonitorTest {
     assertEquals(0, monitor.watchedDirectories());
   }
 
+  /** A reload ends one watch and starts the next at once: the release must not end the new one. */
+  @Test
+  void aWatchStartedWhileTheLastOneEndsStillGetsEvents() throws Exception {
+    String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+    Assumptions.assumeFalse(os.contains("mac"), "the macOS WatchService polls");
+    Path file = Files.writeString(dir.resolve("again.log"), "x\n");
+    final FileMonitor monitor = new FileMonitor(workers, new MonitorSettings(600_000, true));
+    OperationHandle last = monitor.watch(file, counting(new AtomicInteger()));
+    AtomicInteger calls = new AtomicInteger();
+    for (int i = 0; i < 300; i++) {
+      calls = new AtomicInteger();
+      last.cancel();
+      last = monitor.watch(file, counting(calls));
+    }
+    assertTrue(Poll.until(atLeast(calls, 1), BOUND));
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return monitor.watchedDirectories() == 1;
+              }
+            },
+            BOUND));
+    int before = calls.get();
+    Files.writeString(file, "y\n", StandardOpenOption.APPEND);
+    assertTrue(Poll.until(atLeast(calls, before + 1), BOUND));
+    last.cancel();
+    assertTrue(last.await(BOUND.toMillis()));
+    assertEquals(0, monitor.watchedDirectories());
+  }
+
   /** An event for another name the predicate accepts wakes the watch; the predicate sees names. */
   @Test
   void anEventForANameThePredicateAcceptsWakesTheWatch() throws Exception {

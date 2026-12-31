@@ -1,12 +1,10 @@
-package io.github.ajdailey.qlogg.app.controller;
+package io.github.ajdailey.qlogg.core.concurrent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.ajdailey.qlogg.core.concurrent.Workers;
-import io.github.ajdailey.qlogg.core.model.LogDocument;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -29,11 +27,11 @@ class OpenTurnsTest {
   private final CountDownLatch ended = new CountDownLatch(1);
 
   /** Does not answer until {@link #answer} opens; whether it was in time then. */
-  private final class Held implements OpenTurns.OneFile {
+  private final class Held implements OpenTurns.OneFile<String> {
     volatile boolean inTime = true;
 
     @Override
-    public LogDocument open(OpenTurns.Turn turn) {
+    public String open(OpenTurns.Turn<String> turn) {
       try {
         answer.await(60, TimeUnit.SECONDS);
       } catch (InterruptedException e) {
@@ -45,9 +43,9 @@ class OpenTurnsTest {
     }
   }
 
-  private static final class Quick implements OpenTurns.OneFile {
+  private static final class Quick implements OpenTurns.OneFile<String> {
     @Override
-    public LogDocument open(OpenTurns.Turn turn) {
+    public String open(OpenTurns.Turn<String> turn) {
       turn.arrive();
       return null;
     }
@@ -62,7 +60,7 @@ class OpenTurnsTest {
   @Test
   void aFileThatDoesNotAnswerIsLateAndTheNextOneOpens() throws Exception {
     AtomicInteger waiting = new AtomicInteger();
-    OpenTurns turns = new OpenTurns(workers, waiting);
+    OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
     Held held = new Held();
     assertTrue(turns.next(held).late());
     assertEquals(1, waiting.get());
@@ -78,7 +76,7 @@ class OpenTurnsTest {
   @Test
   void atTheLimitTheNextFileIsWaitedFor() throws Exception {
     AtomicInteger waiting = new AtomicInteger(OpenTurns.MAX_WAITING);
-    final OpenTurns turns = new OpenTurns(workers, waiting);
+    final OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
     assertFalse(turns.next(new Quick()).late(), "a file that answers opens at the limit too");
     final Held held = new Held();
     final AtomicInteger outcome = new AtomicInteger(-1);
@@ -105,6 +103,6 @@ class OpenTurnsTest {
   @Test
   void aClosedOwnerEndsTheOpen() {
     workers.close();
-    assertNull(new OpenTurns(workers, new AtomicInteger()).next(new Quick()));
+    assertNull(new OpenTurns<String>(workers, new AtomicInteger()).next(new Quick()));
   }
 }

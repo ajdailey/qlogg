@@ -330,6 +330,35 @@ class RememberedStateTest {
     assertTrue(Files.readString(saved).contains("mock note"));
   }
 
+  /** Regression: the second entry's marks arrived, but the first one waited for the whole run. */
+  @Test
+  void twoEntriesOfOneOpenFileJoinItsTab() throws Exception {
+    Path file = lines("svc-a.log", 20);
+    Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    try (final Run run = new Run()) {
+      run.application.open(List.of(new FileRequest(file, 0)));
+      run.untilOpen(1);
+      run.application.restoreSession(
+          new Session(
+              List.of(
+                  new Session.Tab(file.toString(), "", false, new long[] {1, 1}, List.of()),
+                  new Session.Tab(file.toString(), "", false, new long[] {3, 3}, List.of())),
+              0));
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return !run.application.restoring()
+                  && run.application.documents().size() == 1
+                  && run.application.documents().get(0).marks().size() == 2;
+            }
+          });
+      run.untilOpen(1);
+    }
+    String text = Files.readString(saved);
+    assertEquals(text.indexOf(".path="), text.lastIndexOf(".path="), text);
+  }
+
   /** The filter tab the session showed is a late file's: it opens without the focus. */
   @Test
   void aLateFilesFilterTabDoesNotTakeTheFocus() throws Exception {

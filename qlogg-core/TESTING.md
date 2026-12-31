@@ -197,6 +197,7 @@ from a parser.
 | `FileByteSourceTest` | Positional reads and identity; a read after close; a directory and a missing file refused |
 | `UtilTest` | `Checks` messages; `Streams.readLimited` at and past the limit |
 | `WorkersTest` | Thread names, failure routing, rejection after close, `tryStart` and `start` racing `close`. Regressions: `noTaskRunsAfterCloseReturns` (a task ran after `close` returned) and `rejectedStartIsNotCounted` (a rejected `start` was counted as live) |
+| `OpenTurnsTest` | A file that does not answer is late and the next one opens; at the limit the open holds until another file ends; closed workers end it |
 | `CpuStepsTest` | Where a step runs, exceptions reaching the caller, cancel, a call after `close`; long work in steps leaving the virtual kinds and the pool runnable |
 | `OperationGateTest` | Admission, refusal after close, the idle wait |
 | `ChangeDetectorTest` | Each result, a truncated and regrown file included; a FIFO swapped in during the attribute read (regression: the digest opened it and blocked the follow thread) |

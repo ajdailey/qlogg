@@ -104,7 +104,7 @@ then shows the notice "Folders are not opened".
 ### Files that do not answer
 
 A file on a network share that hangs blocks its system call, which Java cannot
-end. `OpenTurns` gives each file of an open or a restore a `qlogg-index-` worker
+end. Core `OpenTurns` gives each file of an open or a restore a `qlogg-index-` worker
 of its own and waits for it before it starts the next:
 
 - The first file without an answer is waited for 5 s, each later one 250 ms.

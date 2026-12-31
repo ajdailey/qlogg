@@ -66,7 +66,7 @@ Tests run without a display. Controller tests run over `FakeView` and
 | `TabTipsTest` | Tab tooltips for each state, a sync group and a rotated set |
 | `ResultTabsTest` | Result tab text and accessible names: counts, the empty label, the 32-char cut, `&` doubled |
 | `FolderSearchTextTest` | The Search in Folder summary, set lines and file statuses in each phase, a failure without a reason included |
-| `OpenTurnsTest` | A file that does not answer is late and the next one opens; at the limit the open holds until another file ends; closed workers end it |
+| `MalformedFileTest` | A damaged settings file without its saved searches: a line and its continuations stay or go as one |
 | `MultiSearchTextTest` | A Search All Open Files row in each phase, with failure, limit and skipped-line text |
 | `HelpControllerTest` | A late Help result dropped after window close; notices for a folder that cannot be created and a failed launch; the busy cursor |
 | `LaunchCursorTest` | The busy cursor held until its timer for a taken launch, and not raised for a refused one |

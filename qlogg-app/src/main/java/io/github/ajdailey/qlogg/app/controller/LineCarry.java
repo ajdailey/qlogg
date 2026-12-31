@@ -144,30 +144,33 @@ final class LineCarry {
 
   /**
    * Adds the marks and comments of a file opened alone to the same file in an open set; runs on a
-   * worker. A line count that fails logs a WARN and copies none.
+   * worker. A line count that fails logs a WARN.
    *
    * @param alone the file, not indexed yet
    * @param set the open set
    * @param closing true ends the count
+   * @return the outcome, or null when the count failed and nothing was copied
    */
   @WorkerThread
-  static void intoSet(LogDocument alone, LogDocument set, BooleanSupplier closing) {
+  static Carried intoSet(LogDocument alone, LogDocument set, BooleanSupplier closing) {
     if (!set.enter()) {
-      return;
+      // Closed meanwhile: the caller looks for the tab again.
+      return new Carried(null, true, 0);
     }
     try {
       long[] bases = set.memberBases(closing);
       int member = memberOf(set.files(), alone.path());
       long lines = member + 1 < bases.length ? bases[member + 1] - bases[member] : LAST_LINES;
-      copy(
+      return copy(
           alone,
           set,
           new LineMap(List.of(new LineMap.Entry(alone.path(), 0, lines, bases[member]))));
     } catch (IOException e) {
       LOG.warn(
-          "Marks of {} not kept: {}",
+          "Marks of {} not taken over: {}",
           LogText.oneLine(alone.path()),
           LogText.oneLine(e.getMessage()));
+      return null;
     } finally {
       set.exit();
     }

@@ -482,6 +482,35 @@ class WindowSetTest {
     assertEquals(0, saved.get(1).tabs().get(1).derived().parentWindow());
   }
 
+  /** Regression: the last file delivered replaced the filter tab the session showed. */
+  @Test
+  void aFilterTabOfAnotherWindowsFileStaysTheShownTab() throws Exception {
+    first.execute(CommandId.NEW_WINDOW);
+    final ApplicationController second = set.windows().get(1);
+    Path parent = log("a.log");
+    gate.arm();
+    first.restoreSession(new Session(List.of(entry(parent, null)), 0));
+    second.restoreSession(
+        new Session(
+            List.of(
+                entry(log("b.log"), null),
+                entry(latin1("held.log"), null),
+                entry(parent, derivedFrom(0, 0))),
+            2));
+    assertTrue(gate.awaitHeld());
+    runUntil(tabs(second, 2));
+    assertFalse(second.activeDocument().ownsDocument());
+    gate.release();
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !second.restoring() && second.documents().size() == 3;
+          }
+        });
+    assertFalse(second.activeDocument().ownsDocument());
+  }
+
   private void awaitWorkersSaved() throws InterruptedException {
     runUntil(
         new BooleanSupplier() {

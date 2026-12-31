@@ -367,7 +367,9 @@ class CloseLifecycleTest {
         }
       }
       final boolean opens = work != Work.FOLDER_RUN && !onBig;
-      final boolean tabClosed = close == Close.TAB;
+      // A window with session files still to open does not close with its last tab.
+      final boolean tabClosed =
+          close == Close.TAB || work == Work.SESSION_RESTORE && close == Close.LAST_TAB;
       runUntil(
           new BooleanSupplier() {
             @Override
