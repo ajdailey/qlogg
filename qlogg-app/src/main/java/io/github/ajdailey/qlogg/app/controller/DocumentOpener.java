@@ -19,6 +19,7 @@ import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -87,9 +88,6 @@ final class DocumentOpener {
      */
     default void marksLeftOut(Path path, long marks) {}
 
-    /** A restored tab carries a Rename Tab name. */
-    void restoredName(Path path, String name);
-
     /**
      * Shows the tab a restore ends on: the session's active tab, else the last restored one; called
      * after every restored tab's {@link #opened}.
@@ -103,13 +101,12 @@ final class DocumentOpener {
     default void restoreFinished() {}
 
     /**
-     * A session's file tab opened, did not open or was skipped; called after its other calls. Until
-     * then the saved session has to keep the entry.
+     * A session's file did not open for good or was given up, so its entry leaves the session. An
+     * entry whose file opened comes with {@link Opening#entry}.
      *
      * @param tab the session's entry
-     * @param path the opened document's path, or null when none opened
      */
-    default void restored(Session.Tab tab, Path path) {}
+    default void dropped(Session.Tab tab) {}
 
     /**
      * Ends {@link #adopt}; called on the UI thread.
@@ -129,14 +126,6 @@ final class DocumentOpener {
      * @return the entry, or null
      */
     Session.Tab keptEntry(FileRequest request);
-
-    /**
-     * A file the user opened took a {@link #keptEntry}; called after its {@link #opened}.
-     *
-     * @param tab the entry
-     * @param path the document's path
-     */
-    default void entryTaken(Session.Tab tab, Path path) {}
 
     /**
      * Returns the window's shown tab.
@@ -162,7 +151,7 @@ final class DocumentOpener {
 
     /**
      * A session's file did not open although it may still be there, so its entry has to stay.
-     * Called in place of {@link #restored}.
+     * Called in place of {@link #dropped}.
      *
      * @param tab the session's entry
      */
@@ -208,6 +197,8 @@ final class DocumentOpener {
    *     of a multi-file open, a late file and a restored tab
    * @param late the order the file belongs in when it is late, else null
    * @param index the file's position in {@code late}
+   * @param entry the session's entry whose parts the document holds: a restored tab's, or a kept
+   *     one of a file the user opened; else null
    */
   record Opening(
       long line,
@@ -219,7 +210,8 @@ final class DocumentOpener {
       int syncGroup,
       boolean last,
       OpenOrder late,
-      int index) {}
+      int index,
+      Session.Tab entry) {}
 
   /** A file's turn and its position in the order of its open. */
   private record Place(OpenTurns.Turn<LogDocument> turn, OpenOrder order, int index) {}
@@ -363,21 +355,16 @@ final class DocumentOpener {
                               }
                               Place place = new Place(mine, order, index);
                               try {
-                                LogDocument document =
-                                    load(
-                                        request.path(),
-                                        request.line(),
-                                        follow || entry != null && entry.follow(),
-                                        entry,
-                                        services,
-                                        source,
-                                        last,
-                                        request.rotated(),
-                                        place);
-                                if (document != null && entry != null) {
-                                  postTaken(entry, document.path(), mine);
-                                }
-                                return document;
+                                return load(
+                                    request.path(),
+                                    request.line(),
+                                    follow || entry != null && entry.follow(),
+                                    entry,
+                                    services,
+                                    source,
+                                    last,
+                                    request.rotated(),
+                                    place);
                               } finally {
                                 postEnded(place);
                               }
@@ -536,7 +523,7 @@ final class DocumentOpener {
         tabs.add(tab);
       } catch (InvalidPathException e) {
         LOG.warn("Session entry is not a path: {}", LogText.oneLine(e.getReason()));
-        listener.restored(tab, null);
+        listener.dropped(tab);
       }
     }
     final Session.Tab shown = session.active() >= 0 ? session.tabs().get(session.active()) : null;
@@ -625,21 +612,27 @@ final class DocumentOpener {
           load(file, 0, tab.follow(), tab, services, Source.SESSION, false, tab.rotated(), place);
       return document;
     } finally {
-      Path path = document == null ? null : document.path();
-      postRestored(tab, path, path != null || gone(file), place.turn());
+      if (document == null) {
+        postNotOpened(tab, gone(file), place.turn());
+      }
       postEnded(place);
     }
   }
 
   @WorkerThread
-  private void postTaken(
-      final Session.Tab entry, final Path path, final OpenTurns.Turn<LogDocument> turn) {
+  private void postNotOpened(
+      final Session.Tab tab, final boolean gone, final OpenTurns.Turn<LogDocument> turn) {
     post(
         new Runnable() {
           @Override
           public void run() {
-            if (!turn.dropped()) {
-              listener.entryTaken(entry, path);
+            if (turn.dropped()) {
+              return;
+            }
+            if (gone) {
+              listener.dropped(tab);
+            } else {
+              listener.unreachable(tab);
             }
           }
         });
@@ -660,7 +653,7 @@ final class DocumentOpener {
     }
     try (DirectoryStream<Path> names = Files.newDirectoryStream(folder)) {
       return names.iterator().hasNext();
-    } catch (IOException e) {
+    } catch (IOException | DirectoryIteratorException e) {
       return false;
     }
   }
@@ -709,40 +702,27 @@ final class DocumentOpener {
     return files;
   }
 
-  /** Returns session entries for the files the user opened that are waited for. */
-  List<Session.Tab> openedAndWaiting() {
-    List<Session.Tab> entries = new ArrayList<Session.Tab>();
+  /**
+   * A file the user opened that is waited for.
+   *
+   * @param entry a session entry to save it with
+   * @param earlier the open tab it goes right of, or null
+   * @param later without {@code earlier}, the open tab it goes left of, or null for the last place
+   */
+  record WaitingTab(Session.Tab entry, DocumentController earlier, DocumentController later) {}
+
+  /** Returns the files the user opened that are waited for, in the order of their opens. */
+  List<WaitingTab> openedAndWaiting(WindowTabs tabs) {
+    List<WaitingTab> entries = new ArrayList<WaitingTab>();
     for (Waiting file : waitingFiles) {
       if (!file.restored()) {
-        entries.add(file.entry());
+        OpenOrder order = file.place().order();
+        int index = file.place().index();
+        entries.add(
+            new WaitingTab(file.entry(), order.earlier(index, tabs), order.later(index, tabs)));
       }
     }
     return entries;
-  }
-
-  @WorkerThread
-  private void postRestored(
-      final Session.Tab tab,
-      final Path path,
-      final boolean handled,
-      final OpenTurns.Turn<LogDocument> turn) {
-    post(
-        new Runnable() {
-          @Override
-          public void run() {
-            if (turn.dropped()) {
-              return;
-            }
-            if (path != null && !tab.name().isEmpty()) {
-              listener.restoredName(path, tab.name());
-            }
-            if (handled) {
-              listener.restored(tab, path);
-            } else {
-              listener.unreachable(tab);
-            }
-          }
-        });
   }
 
   @WorkerThread
@@ -907,7 +887,7 @@ final class DocumentOpener {
       file.place().turn().drop();
       LOG.info("No longer waiting for {}", LogText.oneLine(file.path()));
       if (file.restored()) {
-        listener.restored(file.entry(), null);
+        listener.dropped(file.entry());
       }
     }
     if (!files.isEmpty()) {
@@ -1035,7 +1015,8 @@ final class DocumentOpener {
               tab == null ? 0 : tab.syncGroup(),
               last && inTime,
               inTime ? null : place.order(),
-              place.index());
+              place.index(),
+              tab);
       deliver(
           document,
           new Runnable() {
@@ -1095,7 +1076,7 @@ final class DocumentOpener {
         return;
       }
       final Opening opening =
-          new Opening(0, false, false, true, Source.COMMAND, 0, 0, true, null, 0);
+          new Opening(0, false, false, true, Source.COMMAND, 0, 0, true, null, 0, null);
       deliver(
           document,
           new Runnable() {

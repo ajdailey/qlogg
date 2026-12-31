@@ -111,9 +111,11 @@ of its own and waits for it before it starts the next:
   Then the next file opens. The status bar names the files still waited for
   whenever no notice shows (`NoticeQueue.rest`).
 - A file the user opened is saved with the session while it is waited for.
-- A file dialog starts in its folder only once the folder answered on a worker
-  within 1 s, else in the home folder with a notice (`StartFolder`): the Windows
-  and macOS dialogs read their start folder on the UI thread.
+- Every file dialog waits up to 1 s for its start folder and for the folder the
+  system remembers (`StartFolder`), because it reads both on the UI thread. A
+  start folder without an answer gives way to the home folder, with a notice in
+  the window that asks. A remembered one is forgotten before the dialog opens
+  (core `DialogMemory`; macOS goes there whatever folder a dialog is given).
 - A late file takes its place in the order of its open (`OpenOrder`). It is shown
   in a window without a tab, or when it is the only file of an open and the tab
   shown at the start of that open still is. A late file of a session, its filter
@@ -173,8 +175,8 @@ quit or an error exit during the restore, or with a file that never answers,
 therefore loses no tab and no mark. A window with such an entry does not close
 with its last tab. An entry leaves the session when its folder answers and holds
 other files but not this one; an empty folder can be a drive that is not mounted. One that fails to open for another reason stays, with a message
-at each start. When the user opens the file, its tab takes the entry's marks and
-the entry with it (`OpenListener.keptEntry`). File > Forget Unreachable Files
+at each start. When the user opens the file, the open carries the entry
+(`OpenListener.keptEntry`, `Opening.entry`) and the tab takes everything in it. File > Forget Unreachable Files
 removes the others after a question. The end of the restore schedules a save.
 
 Each window's normal bounds and maximized state are saved per window with its

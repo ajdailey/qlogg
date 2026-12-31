@@ -66,22 +66,37 @@ final class OpenOrder {
    * @return the tab index
    */
   int tabIndex(int index, WindowTabs tabs) {
+    DocumentController earlier = earlier(index, tabs);
+    if (earlier != null) {
+      int at = tabs.list().indexOf(earlier) + 1;
+      while (at < tabs.list().size() && !tabs.list().get(at).ownsDocument()) {
+        at++;
+      }
+      return at;
+    }
+    DocumentController later = later(index, tabs);
+    return later == null ? tabs.list().size() : tabs.list().indexOf(later);
+  }
+
+  /** Returns the open tab of the nearest file before one, or null. */
+  DocumentController earlier(int index, WindowTabs tabs) {
     for (int i = index - 1; i >= 0; i--) {
-      DocumentController earlier = tabs.find(opened.get(i));
-      if (earlier != null) {
-        int at = tabs.list().indexOf(earlier) + 1;
-        while (at < tabs.list().size() && !tabs.list().get(at).ownsDocument()) {
-          at++;
-        }
-        return at;
+      DocumentController tab = tabs.find(opened.get(i));
+      if (tab != null) {
+        return tab;
       }
     }
+    return null;
+  }
+
+  /** Returns the open tab of the nearest file after one, or null. */
+  DocumentController later(int index, WindowTabs tabs) {
     for (int i = index + 1; i < opened.length(); i++) {
-      DocumentController later = tabs.find(opened.get(i));
-      if (later != null) {
-        return tabs.list().indexOf(later);
+      DocumentController tab = tabs.find(opened.get(i));
+      if (tab != null) {
+        return tab;
       }
     }
-    return tabs.list().size();
+    return null;
   }
 }

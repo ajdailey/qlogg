@@ -41,20 +41,33 @@ final class UnrestoredTabs {
   }
 
   /**
-   * Returns the entry kept for a file the user opens, whose marks its tab then takes.
+   * Returns the entry kept for a file the user opens, whose parts its tab then takes.
    *
    * @param path the file
    * @param rotated true when it opens as its rotated set
+   * @param window the window that opens it, whose own entry comes first
+   * @param windows the open windows
    * @return the entry, or null; an entry of the other kind stays kept
    */
-  Session.Tab keptEntry(Path path, boolean rotated) {
+  Session.Tab keptEntry(
+      Path path,
+      boolean rotated,
+      ApplicationController window,
+      List<ApplicationController> windows) {
     Path absolute = path.toAbsolutePath().normalize();
-    for (Session.Tab tab : kept) {
+    List<Session.Tab> candidates = unreachable(List.of(window));
+    candidates.addAll(unreachable(windows));
+    for (Session.Tab tab : candidates) {
       if (tab.rotated() == rotated && sessions.samePath(tab.path(), absolute)) {
         return tab;
       }
     }
     return null;
+  }
+
+  /** Reports whether an entry's file could not be opened, so no tab stands for it. */
+  boolean isKept(Session.Tab tab) {
+    return kept.contains(tab);
   }
 
   /** Returns the kept entries of the open windows, in session order. */
@@ -74,6 +87,7 @@ final class UnrestoredTabs {
   void forget(List<Session.Tab> entries) {
     for (Session.Tab tab : entries) {
       restored(tab);
+      sessions.forget(tab);
     }
   }
 
@@ -113,9 +127,7 @@ final class UnrestoredTabs {
     }
     addFilterTabs(merge, windows, entries);
     for (int w = 0; w < windows.size(); w++) {
-      for (Session.Tab tab : windows.get(w).openedAndWaiting()) {
-        merge.append(w, kept(tab));
-      }
+      addOpened(merge, w, windows.get(w).openedAndWaiting());
     }
     for (SessionFilterTabs.Restoring started : sessions.started()) {
       int w = windows.indexOf(started.window());
@@ -193,6 +205,23 @@ final class UnrestoredTabs {
       if (draft != null) {
         entries.put(key, draft);
         before = merge.in(w, draft) ? draft : before;
+      }
+    }
+  }
+
+  /** Puts the files the user opened and QLogg waits for in the places their tabs will take. */
+  private static void addOpened(Merge merge, int w, List<DocumentOpener.WaitingTab> opened) {
+    for (int i = opened.size() - 1; i >= 0; i--) {
+      // Backwards: each goes directly right of the same tab, before the ones added already.
+      DocumentOpener.WaitingTab tab = opened.get(i);
+      WindowSet.DraftTab earlier = merge.find(tab.earlier());
+      if (earlier != null && !merge.holds(w, tab.entry())) {
+        merge.insertAfter(w, earlier, kept(tab.entry()));
+      }
+    }
+    for (DocumentOpener.WaitingTab tab : opened) {
+      if (merge.find(tab.earlier()) == null && !merge.holds(w, tab.entry())) {
+        merge.insertBefore(w, merge.find(tab.later()), kept(tab.entry()));
       }
     }
   }
@@ -348,14 +377,20 @@ final class UnrestoredTabs {
       window.add(at, draft);
     }
 
-    /** Adds a file last, unless the window has it. */
-    void append(int w, WindowSet.DraftTab draft) {
+    /** Reports whether a window has a file tab of an entry's path. */
+    boolean holds(int w, Session.Tab entry) {
       for (WindowSet.DraftTab other : tabs.get(w)) {
-        if (other.derived() == null && other.path().equals(draft.path())) {
-          return;
+        if (other.derived() == null && other.path().equals(entry.path())) {
+          return true;
         }
       }
-      tabs.get(w).add(draft);
+      return false;
+    }
+
+    /** Inserts left of a tab; last when null or not in the window. */
+    void insertBefore(int w, WindowSet.DraftTab later, WindowSet.DraftTab draft) {
+      int at = later == null ? -1 : indexOf(tabs.get(w), later);
+      tabs.get(w).add(at < 0 ? tabs.get(w).size() : at, draft);
     }
 
     /** Reports whether a tab is in a window. */

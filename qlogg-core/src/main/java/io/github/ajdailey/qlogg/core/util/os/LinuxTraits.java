@@ -24,6 +24,11 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
+  public DialogMemory dialogMemory() {
+    return NoDialogMemory.INSTANCE;
+  }
+
+  @Override
   public ForegroundRights foregroundRights() {
     return NoForegroundRights.INSTANCE;
   }

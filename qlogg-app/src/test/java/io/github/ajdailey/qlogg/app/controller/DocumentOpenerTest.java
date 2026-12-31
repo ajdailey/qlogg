@@ -90,7 +90,7 @@ class DocumentOpenerTest {
     assertEquals(second, recorder.documents.get(1).path());
     assertEquals(
         new DocumentOpener.Opening(
-            3, true, false, true, DocumentOpener.Source.COMMAND, 0, 0, false, null, 0),
+            3, true, false, true, DocumentOpener.Source.COMMAND, 0, 0, false, null, 0, null),
         recorder.openings.get(0));
     assertTrue(recorder.openings.get(1).last());
     assertEquals(0, opener.unclaimedCount());
@@ -288,12 +288,22 @@ class DocumentOpenerTest {
             return recorder.events.contains("active a.log");
           }
         });
+    assertEquals(List.of("opened a.log", "opened b.log", "active a.log"), recorder.events);
     assertEquals(
-        List.of("opened a.log", "name a.log first", "opened b.log", "active a.log"),
-        recorder.events);
+        "first", recorder.openings.get(0).entry().name(), "the entry comes with the document");
     assertEquals(
         new DocumentOpener.Opening(
-            0, true, true, true, DocumentOpener.Source.SESSION, 0, 0, false, null, 1),
+            0,
+            true,
+            true,
+            true,
+            DocumentOpener.Source.SESSION,
+            0,
+            0,
+            false,
+            null,
+            1,
+            recorder.openings.get(1).entry()),
         recorder.openings.get(1));
     assertTrue(recorder.documents.get(1).marks().contains(0));
   }
@@ -509,11 +519,6 @@ class DocumentOpenerTest {
     public void reopenFailed(DocumentController old, FileChange change, String message) {
       events.add("failed");
       failures.add(message);
-    }
-
-    @Override
-    public void restoredName(Path path, String name) {
-      events.add("name " + path.getFileName() + " " + name);
     }
 
     @Override

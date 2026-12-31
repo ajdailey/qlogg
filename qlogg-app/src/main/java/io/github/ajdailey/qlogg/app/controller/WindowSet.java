@@ -499,6 +499,11 @@ public final class WindowSet implements RememberedStateHost {
     return unrestored;
   }
 
+  /** Returns the entry kept for a file a window opens; see {@link UnrestoredTabs#keptEntry}. */
+  Session.Tab keptEntry(FileRequest request, ApplicationController window) {
+    return unrestored.keptEntry(request.path(), request.rotated(), window, windows);
+  }
+
   /** Returns the open windows' session entries whose file could not be opened. */
   List<Session.Tab> unreachable() {
     return unrestored.unreachable(windows);

@@ -92,6 +92,7 @@ class BusyCoverageTest {
       "controller.PathCommands#openInEditor",
       "controller.RecentFiles#openAll",
       "controller.StartFolder#ask",
+      "controller.StartFolder#forget",
       "controller.TimeController#readCaretTime",
       "controller.TimeFeatures#editFormats",
       "controller.ViewFeatures#save"

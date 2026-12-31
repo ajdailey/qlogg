@@ -195,13 +195,17 @@ class ArchitectureTest {
   /** The core class excepted to link {@code flock} through the foreign-function API. */
   private static final String LOCK_FOREIGN = ROOT + ".core.io.Flock";
 
+  /** The core class excepted to link CoreFoundation's preferences through the foreign API. */
+  private static final String DIALOGS_FOREIGN = ROOT + ".core.util.os.MacDialogMemory$Calls";
+
   /** The core class excepted to link a non-blocking {@code open} through the foreign API. */
   private static final String OPEN_FOREIGN = ROOT + ".core.util.os.PosixRegularOpen";
 
   /**
    * Only the listed exception classes, {@code Win32MenuThemes}, {@code WindowsForegroundRights},
-   * {@code Flock} and {@code PosixRegularOpen}, which link the Java 21 foreign-function API, load
-   * classes by name or open members; {@code Win32ElevatedDrop} does both.
+   * {@code Flock}, {@code MacDialogMemory} and {@code PosixRegularOpen}, which link the Java 21
+   * foreign-function API, load classes by name or open members; {@code Win32ElevatedDrop} does
+   * both.
    */
   @Test
   void reflectionOnlyInExceptionClasses() {
@@ -234,6 +238,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(FOREGROUND_FOREIGN)
         .and()
         .doNotHaveFullyQualifiedName(LOCK_FOREIGN)
+        .and()
+        .doNotHaveFullyQualifiedName(DIALOGS_FOREIGN)
         .and()
         .doNotHaveFullyQualifiedName(OPEN_FOREIGN + "$Calls")
         .and()

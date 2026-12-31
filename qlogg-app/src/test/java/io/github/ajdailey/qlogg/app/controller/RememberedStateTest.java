@@ -20,6 +20,7 @@ import io.github.ajdailey.qlogg.app.config.UiState;
 import io.github.ajdailey.qlogg.app.config.WindowState;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
+import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
 import io.github.ajdailey.qlogg.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
@@ -384,7 +385,8 @@ class RememberedStateTest {
       run.application.restoreSession(
           new Session(
               List.of(
-                  new Session.Tab(away.toString(), "", false, new long[] {1, 1}, List.of()),
+                  new Session.Tab(
+                      away.toString(), "mock name", false, new long[] {1, 1}, List.of()),
                   new Session.Tab(missing.toString(), "", false, new long[] {1, 1}, List.of()),
                   new Session.Tab(unmounted.toString(), "", false, new long[0], List.of()),
                   new Session.Tab(
@@ -406,6 +408,7 @@ class RememberedStateTest {
       run.application.open(List.of(new FileRequest(away, 0)));
       run.untilOpen(2);
       assertTrue(run.tab("away.log").marks().contains(1));
+      assertEquals("mock name", run.application.tabTitle(run.tab("away.log")));
       assertTrue(new CommandStates(run.application).enabled(CommandId.FORGET_UNREACHABLE));
     }
     text = Files.readString(saved);
@@ -424,7 +427,76 @@ class RememberedStateTest {
     assertFalse(Files.readString(saved).contains("away.log"));
   }
 
-  /** A quit while a file the user opened is waited for saves it with the session. */
+  /**
+   * A kept entry's parts reach a tab that is open already, and the request's line counts as in any
+   * open. A kept set's filter tab stays with its entry when the file opens alone, and goes with it.
+   */
+  @Test
+  void keptEntriesJoinAnOpenTabAndKeepTheirFilterTabs() throws Exception {
+    Path folder = Files.createDirectories(temp.resolve("share"));
+    Path file = Files.writeString(folder.resolve("svc.log"), "one\ntwo\nthree\nfour\n");
+    Path moved = temp.resolve("moved");
+    Files.move(folder, moved);
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    Session.Derived filter =
+        new Session.Derived(
+            0, 0, "two", RememberedState.toggles(SearchOptions.DEFAULTS), -1, -1, "");
+    List<Session.Tab> entries =
+        List.of(
+            new Session.Tab(
+                file.toString(), "", false, new long[0], List.of(), 0, 0, true, List.of(), null),
+            new Session.Tab(file.toString(), "", false, new long[] {1, 1}, List.of()),
+            new Session.Tab(file.toString(), "", false, new long[] {2, 2}, List.of()),
+            new Session.Tab(
+                file.toString(),
+                "",
+                false,
+                new long[0],
+                List.of(),
+                0,
+                0,
+                false,
+                List.of(),
+                filter));
+    try (final Run run = new Run()) {
+      run.application.restoreSession(new Session(entries, 0));
+      run.until(ended(run));
+      Files.move(moved, folder);
+      run.application.open(List.of(new FileRequest(file, 0)));
+      run.untilOpen(1);
+      run.application.open(List.of(new FileRequest(file, 4)));
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return run.tab("svc.log").marks().size() == 2
+                  && run.tab("svc.log").selection().caret().line() == 3;
+            }
+          });
+      run.untilOpen(1);
+      assertTrue(new CommandStates(run.application).enabled(CommandId.FORGET_UNREACHABLE));
+    }
+    String text = Files.readString(saved);
+    assertTrue(text.contains(".rotated=1") && text.contains("two"), text);
+    Files.move(folder, moved);
+    try (final Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.until(ended(run));
+      run.application.execute(CommandId.FORGET_UNREACHABLE);
+      Files.move(moved, folder);
+      run.application.open(List.of(new FileRequest(file, 0)));
+      run.untilOpen(1);
+    }
+    text = Files.readString(saved);
+    assertFalse(text.contains(".rotated=1") || text.contains("two"), text);
+  }
+
+  /** The path as a properties file holds it. */
+  private static String saved(Path path) {
+    return path.toString().replace("\\", "\\\\").replace(":", "\\:");
+  }
+
+  /** A file the user opened and QLogg waits for is saved in the place its tab will take. */
   @Test
   void aFileTheUserOpenedIsSavedWhileItIsWaitedFor() throws Exception {
     Path late = Files.write(temp.resolve("late.log"), new byte[] {'o', (byte) 0xE9, '\n'});
@@ -436,13 +508,21 @@ class RememberedStateTest {
         run.application.open(List.of(new FileRequest(lines("one.log", 3), 0)));
         run.untilOpen(1);
         gate.arm();
-        run.application.open(List.of(new FileRequest(late, 0)));
+        run.application.open(
+            List.of(
+                new FileRequest(lines("two.log", 3), 0),
+                new FileRequest(late, 0),
+                new FileRequest(lines("three.log", 3), 0)));
         run.until(
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
                 try {
-                  return Files.exists(saved) && Files.readString(saved).contains("late.log");
+                  if (!Files.exists(saved)) {
+                    return false;
+                  }
+                  String text = Files.readString(saved);
+                  return text.contains("tab.2.path=" + saved(late)) && text.contains("three.log");
                 } catch (IOException e) {
                   return false;
                 }
@@ -451,7 +531,7 @@ class RememberedStateTest {
       } finally {
         gate.release();
       }
-      run.untilOpen(2);
+      run.untilOpen(4);
     }
     String text = Files.readString(saved);
     assertEquals(text.indexOf("late.log"), text.lastIndexOf("late.log"), text);
@@ -1309,10 +1389,17 @@ class RememberedStateTest {
 
   @Test
   void openRemembersTheChosenFolder() throws Exception {
-    try (ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
+    try (final ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
       Path file = fixture.lines("chosen.log", 3);
       fixture.view.chosen = List.of(file);
       fixture.application.execute(CommandId.OPEN);
+      fixture.runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return !fixture.application.preferences().state().openDirectory().isEmpty();
+            }
+          });
       assertEquals(
           file.getParent().toString(), fixture.application.preferences().state().openDirectory());
     }

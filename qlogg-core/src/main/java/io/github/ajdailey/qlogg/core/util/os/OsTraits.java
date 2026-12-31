@@ -84,6 +84,13 @@ public interface OsTraits {
   ForegroundRights foregroundRights();
 
   /**
+   * Returns the folder the system remembers for file dialogs.
+   *
+   * @return {@link MacDialogMemory} on macOS, else {@link NoDialogMemory}
+   */
+  DialogMemory dialogMemory();
+
+  /**
    * Returns the check that no other account can change a settings folder or a link a settings file
    * follows.
    *

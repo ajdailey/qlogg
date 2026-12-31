@@ -12,6 +12,7 @@ import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.FolderRequest;
 import io.github.ajdailey.qlogg.app.view.FolderSearchState;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.core.folder.FileHits;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.core.text.BidiControls;
@@ -19,7 +20,6 @@ import io.github.ajdailey.qlogg.core.text.ControlChars;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
@@ -54,7 +54,7 @@ import org.eclipse.swt.widgets.Text;
 final class FolderSearchWindow {
   private final Shell shell;
   private final FolderSearchController search;
-  private final BiConsumer<Path, Consumer<Path>> startFolder;
+  private final StartFolders startFolder;
   private final Text folder;
   private final Text names;
   private final Text exclude;
@@ -91,7 +91,7 @@ final class FolderSearchWindow {
       Shell parent,
       FolderSearchController search,
       Supplier<Keymap> keymap,
-      BiConsumer<Path, Consumer<Path>> startFolder) {
+      StartFolders startFolder) {
     this.startFolder = startFolder;
     this.search = search;
     shell = Dialogs.shell(parent, UiText.FOLDER_TITLE.text(), false);
@@ -367,8 +367,16 @@ final class FolderSearchWindow {
     } catch (InvalidPathException e) {
       start = null;
     }
-    startFolder.accept(
+    startFolder.ask(
         start,
+        new Consumer<String>() {
+          @Override
+          public void accept(String notice) {
+            if (!summary.isDisposed()) {
+              summary.setText(Mnemonics.literal(notice));
+            }
+          }
+        },
         new Consumer<Path>() {
           @Override
           public void accept(Path from) {

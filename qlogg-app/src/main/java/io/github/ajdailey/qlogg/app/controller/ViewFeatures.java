@@ -19,6 +19,7 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -221,6 +222,21 @@ final class ViewFeatures {
     if (target == null) {
       return;
     }
+    host.withStartFolder(
+        null,
+        view::showNotice,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path start) {
+            if (!document.isClosed()) {
+              chooseTarget(document, target, filtered);
+            }
+          }
+        });
+  }
+
+  private void chooseTarget(
+      DocumentController document, final LineViewController target, final boolean filtered) {
     Path chosen;
     final boolean original;
     String title = document.state().title();

@@ -48,6 +48,7 @@ import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.time.TimestampFormat;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
 import io.github.ajdailey.qlogg.core.watch.FileMonitor;
 import java.io.IOException;
@@ -249,7 +250,13 @@ public final class ApplicationController
     this.time = new TimeFeatures(this, set.timeSync(), workers, ui, view, config);
     this.columns = new ColumnFeatures(this, config);
     this.monitor = set.monitor();
-    startFolder = new StartFolder(workers, ui, SettingsLocation.userHome(), new StartFolder.Look());
+    startFolder =
+        new StartFolder(
+            workers,
+            ui,
+            SettingsLocation.userHome(),
+            OsTraits.current().dialogMemory(),
+            new StartFolder.Look());
     this.opener =
         new DocumentOpener(
             workers,
@@ -526,8 +533,8 @@ public final class ApplicationController
   }
 
   /** Returns session entries for the files the user opened that have not answered. */
-  List<Session.Tab> openedAndWaiting() {
-    return opener.openedAndWaiting();
+  List<DocumentOpener.WaitingTab> openedAndWaiting() {
+    return opener.openedAndWaiting(tabs);
   }
 
   /**
@@ -848,16 +855,11 @@ public final class ApplicationController
       holder.showHanded(document.path(), line, follow, opening.late() == null);
       return;
     }
-    if (shown != null
-        && adopts(opening)
-        && opener.adopt(shown, document, opening.marksComplete())) {
+    boolean adopting =
+        shown != null && adopts(opening) && opener.adopt(shown, document, opening.marksComplete());
+    if (adopting) {
       adoptions.add(new Adoption(document, opening));
-      if (opening.source() != DocumentOpener.Source.SESSION) {
-        activate(shown);
-      }
-      return;
-    }
-    if (shown != null) {
+    } else if (shown != null) {
       closeOnWorker(document);
       if (document.files() != null && shown.document().files() == null) {
         // A rotated open of a file shown alone turns its tab into the set.
@@ -880,16 +882,37 @@ public final class ApplicationController
         view.queueNotice(notice);
       }
     }
+    Session.Tab entry = opening.entry();
+    if (entry != null && !entry.name().isEmpty() && tabs.name(shown) == null) {
+      setTabName(shown, entry.name());
+    }
     boolean session = opening.source() == DocumentOpener.Source.SESSION;
     boolean empty = active == null;
     // A burst builds the views for its last tab only, and for its first in an empty window.
     boolean asked = opening.late() != null && opening.late().shows(active);
-    present(shown, line, follow, empty || opening.last() || asked, session);
+    if (!adopting || !session) {
+      // A session's late document leaves the place in a tab the user opened as it is.
+      present(shown, line, follow, empty || opening.last() || asked, session);
+    }
     if (session && empty) {
       restoreShown = active;
     }
     if (opening.last() && opening.source() == DocumentOpener.Source.LAUNCH) {
       endLaunchHold();
+    }
+    if (entry != null && !adopting) {
+      entryOpened(entry, shown);
+    }
+  }
+
+  /** Ends a session entry whose tab holds everything in it. */
+  private void entryOpened(Session.Tab entry, DocumentController tab) {
+    set.unrestoredTabs().restored(entry);
+    set.derivedTabs().sessions().opened(entry, tab);
+    if (!restoring) {
+      // A late or a kept file: its filter tabs open now, without the focus.
+      set.derivedTabs().sessions().restored(this, true);
+      remembered.scheduleSave();
     }
   }
 
@@ -902,7 +925,6 @@ public final class ApplicationController
   private static final class Adoption {
     private final LogDocument document;
     private final DocumentOpener.Opening opening;
-    private Session.Tab entry;
 
     Adoption(LogDocument document, DocumentOpener.Opening opening) {
       this.document = document;
@@ -988,14 +1010,6 @@ public final class ApplicationController
     }
 
     @Override
-    public void restoredName(Path path, String name) {
-      DocumentController controller = find(path);
-      if (controller != null) {
-        setTabName(controller, name);
-      }
-    }
-
-    @Override
     public void restoredActive(Path path) {
       // A filter tab the restore shows is the session's shown tab; the path is the last file's.
       boolean filterTab = active != null && !active.ownsDocument();
@@ -1047,10 +1061,13 @@ public final class ApplicationController
           set.timeSync().restore(adoption.opening.syncGroup(), tab);
         }
       }
-      if (adoption.entry != null && taken) {
-        entryRestored(adoption.entry, path);
-      } else if (adoption.entry != null) {
-        set.unrestoredTabs().keep(adoption.entry);
+      Session.Tab entry = adoption.opening.entry();
+      if (taken && tab != null) {
+        entryOpened(entry, tab);
+      } else if (taken) {
+        dropped(entry);
+      } else {
+        set.unrestoredTabs().keep(entry);
       }
       if (!taken) {
         Path name = path.getFileName();
@@ -1061,40 +1078,16 @@ public final class ApplicationController
     }
 
     @Override
-    public void restored(Session.Tab tab, Path path) {
-      for (Adoption running : adoptions) {
-        if (running.entry == null && running.document.path().equals(path)) {
-          running.entry = tab;
-          return;
-        }
+    public void dropped(Session.Tab tab) {
+      set.unrestoredTabs().forget(List.of(tab));
+      if (!restoring) {
+        remembered.scheduleSave();
       }
-      entryRestored(tab, path);
     }
 
     @Override
     public Session.Tab keptEntry(FileRequest request) {
-      return set.unrestoredTabs().keptEntry(request.path(), request.rotated());
-    }
-
-    @Override
-    public void entryTaken(Session.Tab tab, Path path) {
-      // Not when the file turned out to be open in another window, which took no marks.
-      if (find(path) != null) {
-        restored(tab, path);
-      }
-    }
-
-    private void entryRestored(Session.Tab tab, Path path) {
-      set.unrestoredTabs().restored(tab);
-      ApplicationController holder = path == null ? null : set.holderOf(path);
-      DocumentController file = holder == null ? null : holder.find(path);
-      DocumentController here = find(path);
-      set.derivedTabs().sessions().opened(tab, here == null ? file : here);
-      if (!restoring) {
-        // A late file: its filter tabs open now, without the focus.
-        set.derivedTabs().sessions().restored(ApplicationController.this, true);
-        remembered.scheduleSave();
-      }
+      return set.keptEntry(request, ApplicationController.this);
     }
 
     @Override
@@ -2323,6 +2316,7 @@ public final class ApplicationController
     }
     withStartFolder(
         initial,
+        view::showNotice,
         new Consumer<Path>() {
           @Override
           public void accept(Path folder) {
@@ -2332,34 +2326,31 @@ public final class ApplicationController
   }
 
   /**
-   * Opens a file or folder dialog once its start folder answered, else in the home folder with a
-   * notice ({@link StartFolder}).
+   * Implements {@link StartFolders#ask}, through {@link StartFolder}.
    *
    * @param folder the folder the dialog starts in, or null for none
-   * @param open opens the dialog; called on the UI thread, not after the window closed
+   * @param notice shows a line in the window that asks
+   * @param open opens the dialog
    */
-  public void withStartFolder(Path folder, final Consumer<Path> open) {
+  public void withStartFolder(
+      Path folder, final Consumer<String> notice, final Consumer<Path> open) {
+    final int dialogs = view.openDialogs();
     startFolder.ask(
         folder,
         new Consumer<Path>() {
           @Override
-          public void accept(final Path start) {
-            view.whenNoDialog(
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    if (!shuttingDown) {
-                      open.accept(start);
-                    }
-                  }
-                });
+          public void accept(Path start) {
+            // The user went on when another dialog opened since.
+            if (!shuttingDown && view.openDialogs() <= dialogs) {
+              open.accept(start);
+            }
           }
         },
         new Consumer<Path>() {
           @Override
           public void accept(Path silent) {
             if (!shuttingDown) {
-              view.showNotice(
+              notice.accept(
                   UiText.NOTICE_FOLDER_SILENT.format(BidiControls.visible(silent.toString())));
             }
           }

@@ -436,9 +436,9 @@ public interface MainView
   void confirm(String title, String message, String action, Runnable accepted);
 
   /**
-   * Runs a task once no modal dialog shows, at once when none does.
+   * Counts the modal dialogs that show, native ones included.
    *
-   * @param task the task
+   * @return the count
    */
-  void whenNoDialog(Runnable task);
+  int openDialogs();
 }

@@ -18,6 +18,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -433,17 +434,29 @@ final class HighlightersDialog {
   }
 
   private void importFile() {
-    Path path = choose(SWT.OPEN);
-    if (path != null) {
-      importFrom(path);
-    }
+    withDialog(
+        new Runnable() {
+          @Override
+          public void run() {
+            Path path = choose(SWT.OPEN);
+            if (path != null) {
+              importFrom(path);
+            }
+          }
+        });
   }
 
   private void exportFile() {
-    Path path = choose(SWT.SAVE);
-    if (path != null) {
-      exportTo(path);
-    }
+    withDialog(
+        new Runnable() {
+          @Override
+          public void run() {
+            Path path = choose(SWT.SAVE);
+            if (path != null) {
+              exportTo(path);
+            }
+          }
+        });
   }
 
   /**
@@ -502,6 +515,21 @@ final class HighlightersDialog {
     if (!shell.isDisposed()) {
       status.setText(Mnemonics.literal(UiText.FILTERS_FILE_FAILED.format(message)));
     }
+  }
+
+  /** Opens a file dialog over this one once the folder the system remembers answered. */
+  private void withDialog(final Runnable open) {
+    application.withStartFolder(
+        null,
+        this::showFailure,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path start) {
+            if (!shell.isDisposed()) {
+              open.run();
+            }
+          }
+        });
   }
 
   private Path choose(int style) {

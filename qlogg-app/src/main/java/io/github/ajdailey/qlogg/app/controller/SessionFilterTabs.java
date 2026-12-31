@@ -12,8 +12,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Filter tabs in the session: a save keeps each as its parent tab's {@code W.N} and its search, and
@@ -164,6 +166,35 @@ final class SessionFilterTabs {
     }
   }
 
+  /**
+   * Drops the filter tabs, at every depth, that wait for an entry which leaves the session.
+   *
+   * @param entry the entry
+   */
+  void forget(Session.Tab entry) {
+    Set<String> gone = new HashSet<String>();
+    for (Restoring started : restoring) {
+      List<Session.Tab> entries = started.session().tabs();
+      for (int n = 0; n < entries.size(); n++) {
+        if (entries.get(n) == entry) {
+          gone.add(started.number() + "." + n);
+        }
+      }
+    }
+    boolean progressed = !gone.isEmpty();
+    while (progressed) {
+      progressed = false;
+      for (Pending waiting : new ArrayList<Pending>(pending)) {
+        Session.Derived derived = waiting.tab().derived();
+        if (gone.contains(derived.parentWindow() + "." + derived.parentTab())) {
+          pending.remove(waiting);
+          gone.add(waiting.key());
+          progressed = true;
+        }
+      }
+    }
+  }
+
   /** Follows a tab that a reload or a derivation replaced. */
   void replaced(DocumentController old, DocumentController replacement) {
     for (Map.Entry<String, DocumentController> entry : opened.entrySet()) {
@@ -191,10 +222,12 @@ final class SessionFilterTabs {
         String key = started.number() + "." + n;
         DocumentController known = opened.get(key);
         DocumentController file =
-            tab.derived() == null && (known == null || known.isClosed())
+            tab.derived() == null
+                    && (known == null || known.isClosed())
+                    && !set.unrestoredTabs().isKept(tab)
                 ? fileTab(window, tab.path())
                 : null;
-        if (file != null) {
+        if (file != null && (file.document().files() != null) == tab.rotated()) {
           opened.put(key, file);
         }
       }

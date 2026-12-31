@@ -2104,10 +2104,8 @@ public final class MainWindow implements MainView, ApplicationListener {
   }
 
   @Override
-  public void whenNoDialog(Runnable task) {
-    if (!shell.isDisposed()) {
-      ModalShells.whenClear(dispatcher, shell.getDisplay(), task);
-    }
+  public int openDialogs() {
+    return shell.isDisposed() ? 0 : ModalShells.count(shell.getDisplay());
   }
 
   @Override

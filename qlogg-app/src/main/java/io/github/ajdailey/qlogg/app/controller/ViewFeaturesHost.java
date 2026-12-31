@@ -2,8 +2,11 @@ package io.github.ajdailey.qlogg.app.controller;
 
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.theme.ThemeController;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** What {@link ViewFeatures} needs from its window. Called on the UI thread. */
 interface ViewFeaturesHost {
@@ -62,4 +65,7 @@ interface ViewFeaturesHost {
    * @return the current services
    */
   DocumentServices services();
+
+  /** Opens a dialog as {@link StartFolders#ask} does. */
+  void withStartFolder(Path folder, Consumer<String> notice, Consumer<Path> open);
 }

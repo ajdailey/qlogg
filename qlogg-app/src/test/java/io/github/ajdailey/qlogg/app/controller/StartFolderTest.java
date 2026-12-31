@@ -1,16 +1,19 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
+import io.github.ajdailey.qlogg.core.util.os.DialogMemory;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -34,12 +37,27 @@ class StartFolderTest {
             }
           });
   private final Path home = Path.of("mock-home");
+  private Path remembered;
+  private final AtomicInteger forgotten = new AtomicInteger();
+  private final DialogMemory memory =
+      new DialogMemory() {
+        @Override
+        public Path remembered() {
+          return remembered;
+        }
+
+        @Override
+        public void forget() {
+          forgotten.incrementAndGet();
+        }
+      };
   private final CountDownLatch answer = new CountDownLatch(1);
   private final StartFolder start =
       new StartFolder(
           workers,
           ui,
           home,
+          memory,
           new Consumer<Path>() {
             @Override
             public void accept(Path folder) {
@@ -120,9 +138,26 @@ class StartFolderTest {
     assertEquals(List.of(home, temp), opened);
   }
 
+  /** macOS goes to the folder it remembers whatever folder a dialog is given. */
   @Test
-  void noFolderOpensAtOnce() {
+  void aRememberedFolderThatDoesNotAnswerIsForgottenBeforeTheDialog() throws Exception {
+    ui.holdTimers(StartFolder.ANSWER_MILLIS);
+    remembered = temp.resolve("hung");
+    ask(temp);
+    ui.runHeldTimers();
+    untilOpened(1);
+    assertEquals(List.of(temp), opened);
+    assertEquals(List.of(), silent);
+    assertEquals(1, forgotten.get());
+  }
+
+  @Test
+  void noFolderLeavesTheStartToTheSystem() throws Exception {
+    ui.holdTimers(StartFolder.ANSWER_MILLIS);
+    remembered = temp;
     ask(null);
-    assertEquals(1, opened.size());
+    untilOpened(1);
+    assertNull(opened.get(0));
+    assertEquals(0, forgotten.get(), "a folder that answers stays remembered");
   }
 }

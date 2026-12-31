@@ -20,6 +20,11 @@ final class WindowsTraits implements OsTraits {
   }
 
   @Override
+  public DialogMemory dialogMemory() {
+    return NoDialogMemory.INSTANCE;
+  }
+
+  @Override
   public ForegroundRights foregroundRights() {
     return WindowsForegroundRights.INSTANCE;
   }

@@ -180,6 +180,28 @@ public final class ModalShells {
   }
 
   /**
+   * Counts the modal shells and native dialogs that show on a Display.
+   *
+   * @param display the Display
+   * @return the count; several native dialogs over one window count once
+   */
+  static int count(Display display) {
+    int count = 0;
+    for (Shell shell : display.getShells()) {
+      if (shell.isDisposed()) {
+        continue;
+      }
+      if (shell.getParent() == null && NativeDialogs.openOver(shell)) {
+        count++;
+      }
+      if (modal(shell)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
    * Reports whether a shell is a visible modal shell.
    *
    * @param shell the shell

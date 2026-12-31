@@ -564,8 +564,8 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public void whenNoDialog(Runnable task) {
-    view.whenNoDialog(task);
+  public int openDialogs() {
+    return view.openDialogs();
   }
 
   @Override

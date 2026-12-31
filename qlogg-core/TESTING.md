@@ -219,6 +219,7 @@ system's name rules run on every OS through `OsTraits.of`.
 | `OsTraitsTest` | `os.name` selecting one class, every answer of each class, and each class declaring every method itself (no default method) |
 | `FileConfinementTest` | Linux and macOS `placeBrowserData` returning true without touching `BrowserData`; on Windows, the user's entry added once, contents the user cannot write deleted first, `cleared` called only for a delete, and a DENY entry for the user returning false with nothing deleted |
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking, so a JDK or Windows change that removes a member fails |
+| `MacDialogMemoryTest` | On macOS, the CoreFoundation calls link and run, and nothing is remembered after `forget` |
 | `FolderTrustTest` | `PosixFolderTrust` and `WindowsFolderTrust` on injected owners, permissions and ACL entries and on real folders: other accounts, group write, the per-user private group, a user name that does not resolve, a dangling link checked without its target, and the parent checks and walk |
 | `RegularOpenTest` | Regular and missing files, folders, links and FIFOs through `open`, `openNoFollow`, `openNoFollowHeld` and `openAppend`, linked and unlinked; each FIFO refused within 30 s; on Linux the calls linking, and a name that is not UTF-8 opening its own file |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, trailing dots and spaces, `PATHEXT` entries |

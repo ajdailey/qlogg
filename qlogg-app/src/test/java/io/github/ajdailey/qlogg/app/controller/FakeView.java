@@ -165,9 +165,9 @@ final class FakeView implements MainView {
   }
 
   @Override
-  public void whenNoDialog(Runnable task) {
-    check("whenNoDialog");
-    task.run();
+  public int openDialogs() {
+    check("openDialogs");
+    return 0;
   }
 
   /** The text last given to {@code restingNotice}. */

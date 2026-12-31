@@ -21,6 +21,11 @@ final class MacTraits implements OsTraits {
   }
 
   @Override
+  public DialogMemory dialogMemory() {
+    return MacDialogMemory.INSTANCE;
+  }
+
+  @Override
   public ForegroundRights foregroundRights() {
     return NoForegroundRights.INSTANCE;
   }

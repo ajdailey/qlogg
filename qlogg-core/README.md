@@ -134,6 +134,7 @@ system's answers from `OsTraits.of(name)`.
 | `deviceNames` | `WindowsDeviceNames` | `MacDeviceNames` | `FileNames` | `SafePaths` refuses a path `DeviceNames.opensDevice` matches: `\\.\`, `\\?\`, `CON`, `NUL`, `COM1`... on Windows, none elsewhere. `LinkHops` ends at a name `DeviceNames.onNetwork` matches: a UNC path on another share on Windows; elsewhere `/net` itself and `/net/<host>` of another host than the file's. macOS ignores case there and drops a leading `/System/Volumes/Data` |
 | `confinement` | `WindowsFileConfinement` | `MacFileConfinement` | `LinuxFileConfinement` | `PlatformSetup` and `UserGuide.embedded`; see [Browser data folder](#browser-data-folder) |
 | `foregroundRights` | `WindowsForegroundRights` | `NoForegroundRights`: nothing | `NoForegroundRights` | `Launcher.handOff`, before the handoff |
+| `dialogMemory` | `NoDialogMemory`: nothing | `MacDialogMemory` | `NoDialogMemory` | `StartFolder`, before a file dialog |
 | `folderTrust` | `WindowsFolderTrust`: owner and write-right allow entries among the user and `AclTrust.profileAccounts` of `USERPROFILE` | `PosixFolderTrust`: owner the user, no other write, no group write unless the group has the user's name | as macOS | `SafePaths.settingsDirectory` (with the [parent walk](docs/files-and-text.md#settings-parent-folders)), `SettingsLinks` |
 | `regularOpen` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` | `FileByteSource`, `ReopeningByteSource`, `RotatedSet`, `MemberIdentity`, `ChangeDetector`, `PropertiesFiles`; `openNoFollow` for `SettingsLinks.open`; `openNoFollowHeld` for `EndpointFile`; `openAppend` for `LogFileHandler` |
 | `userSettings` | `%APPDATA%\QLogg` | `~/Library/Application Support/QLogg` | `$XDG_CONFIG_HOME/qlogg`, else `~/.config/qlogg` | `SettingsLocation` per-user mode |
@@ -145,6 +146,12 @@ system's answers from `OsTraits.of(name)`.
 | `fileNamesIgnoreCase` | true | true | false | `PathCase.of`; `DocumentOpener` passes its `ignoreCase` to the rotated-set calls |
 | `fileLock` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX`; `FLOCK_LINUX_ARM64` where `os.arch` is `aarch64` or `arm64` | `ProcessLock`, `Flock.Constants` ([process lock](docs/files-and-text.md#process-lock)) |
 | `runsInsteadOfOpening` | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit | `PathCommands.openInEditor` fallback |
+
+`MacDialogMemory` reads and removes the preference `NSOSPLastRootDirectory`,
+which Apple does not document, through CoreFoundation and `java.lang.foreign`.
+It takes the path from the bookmark data and must not resolve the bookmark:
+that reaches for the folder and hangs with it. A call that fails logs a WARN,
+and the dialog opens as before.
 
 `WindowsForegroundRights` calls user32 `AllowSetForegroundWindow(ASFW_ANY)`
 through `java.lang.foreign`, a preview API in Java 21, so it resolves every name
