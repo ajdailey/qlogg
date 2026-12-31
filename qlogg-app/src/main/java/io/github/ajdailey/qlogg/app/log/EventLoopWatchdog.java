@@ -22,6 +22,11 @@ public final class EventLoopWatchdog {
   /** Dispatch delay reported as a stall. */
   public static final long BOUND_MILLIS = 100;
 
+  /** The view class that opens every native dialog; its test in the view module pins the name. */
+  public static final String NATIVE_DIALOGS = "io.github.ajdailey.qlogg.ui.swt.NativeDialogs";
+
+  private static final String OWN_CODE = "io.github.ajdailey.qlogg.";
+
   private static final Logger LOG = LoggerFactory.getLogger(EventLoopWatchdog.class);
 
   /** Receives stalls on the watchdog thread. */
@@ -44,8 +49,8 @@ public final class EventLoopWatchdog {
   }
 
   /**
-   * Logs a stall with the UI thread's stack, at WARN or, for a startup stall, at INFO; logs the
-   * recovery at INFO.
+   * Logs a stall with the UI thread's stack, at WARN or, for a startup stall and one {@link
+   * #inNativeDialog}, at INFO; logs the recovery at INFO.
    */
   public static final StallListener LOGGING =
       new StallListener() {
@@ -55,6 +60,8 @@ public final class EventLoopWatchdog {
           stack.setStackTrace(uiStack);
           if (startup) {
             LOG.info("UI thread stalled for {} ms before the main window opened", millis, stack);
+          } else if (inNativeDialog(uiStack)) {
+            LOG.info("UI thread stalled for {} ms in a native dialog", millis, stack);
           } else {
             LOG.warn("UI thread stalled for {} ms", millis, stack);
           }
@@ -74,6 +81,23 @@ public final class EventLoopWatchdog {
    */
   public static boolean enabled() {
     return LOG.isDebugEnabled();
+  }
+
+  /**
+   * Reports whether the platform's own dialog code holds the UI thread, as while Windows builds a
+   * file dialog: the innermost QLogg frame is {@link #NATIVE_DIALOGS}. A QLogg task that runs in
+   * the dialog's event loop has its frames further in, so its stall is not one of the dialog.
+   *
+   * @param uiStack the UI thread's stack, innermost frame first
+   * @return true for a stall of the dialog itself
+   */
+  static boolean inNativeDialog(StackTraceElement[] uiStack) {
+    for (StackTraceElement frame : uiStack) {
+      if (frame.getClassName().startsWith(OWN_CODE)) {
+        return frame.getClassName().equals(NATIVE_DIALOGS);
+      }
+    }
+    return false;
   }
 
   /** Carries the UI thread's stack into the log; not thrown. */

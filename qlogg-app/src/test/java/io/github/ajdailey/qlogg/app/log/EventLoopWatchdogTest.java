@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.app.log;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
@@ -178,8 +179,29 @@ class EventLoopWatchdogTest {
     }
   }
 
+  /** Regression: opening a folder dialog on Windows showed the Warnings link. */
   @Test
-  void logsAStartupStallAtInfoAndALaterStallAtWarn() {
+  void aStallIsTheDialogsOwnOnlyWithNoQLoggFrameFurtherIn() {
+    StackTraceElement nativeCall = frame("org.eclipse.swt.internal.ole.win32.IFileDialog");
+    StackTraceElement loop = frame("org.eclipse.swt.widgets.Display");
+    StackTraceElement dialogs = frame(EventLoopWatchdog.NATIVE_DIALOGS);
+    StackTraceElement task = frame("io.github.ajdailey.qlogg.ui.swt.MainWindow");
+    assertTrue(
+        EventLoopWatchdog.inNativeDialog(
+            new StackTraceElement[] {nativeCall, dialogs, task, loop}));
+    assertFalse(
+        EventLoopWatchdog.inNativeDialog(
+            new StackTraceElement[] {nativeCall, task, loop, dialogs, task}));
+    assertFalse(EventLoopWatchdog.inNativeDialog(new StackTraceElement[] {loop, task}));
+    assertFalse(EventLoopWatchdog.inNativeDialog(new StackTraceElement[] {loop}));
+  }
+
+  private static StackTraceElement frame(String type) {
+    return new StackTraceElement(type, "mock", null, -1);
+  }
+
+  @Test
+  void logsAStartupOrDialogStallAtInfoAndAnyOtherAtWarn() {
     Logger logger = Logger.getLogger(EventLoopWatchdog.class.getName());
     final List<LogRecord> records = new ArrayList<LogRecord>();
     Handler handler =
@@ -204,12 +226,14 @@ class EventLoopWatchdogTest {
       StackTraceElement[] stack = Thread.currentThread().getStackTrace();
       EventLoopWatchdog.LOGGING.stalled(104, stack, true);
       EventLoopWatchdog.LOGGING.stalled(130, stack, false);
+      EventLoopWatchdog.LOGGING.stalled(
+          107, new StackTraceElement[] {frame(EventLoopWatchdog.NATIVE_DIALOGS)}, false);
     } finally {
       logger.removeHandler(handler);
       logger.setLevel(level);
     }
     synchronized (records) {
-      assertEquals(2, records.size());
+      assertEquals(3, records.size());
       assertEquals(Level.INFO, records.get(0).getLevel());
       assertEquals(
           "UI thread stalled for 104 ms before the main window opened",
@@ -217,6 +241,8 @@ class EventLoopWatchdogTest {
       assertTrue(records.get(0).getThrown() != null, "the startup stall carries the stack");
       assertEquals(Level.WARNING, records.get(1).getLevel());
       assertEquals("UI thread stalled for 130 ms", records.get(1).getMessage());
+      assertEquals(Level.INFO, records.get(2).getLevel());
+      assertEquals("UI thread stalled for 107 ms in a native dialog", records.get(2).getMessage());
     }
   }
 }

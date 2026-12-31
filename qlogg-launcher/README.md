@@ -309,6 +309,10 @@ later does not start it. It posts a probe through the dispatcher every 250 ms.
   line: the first paint passes 100 ms on slow machines. `Gui` calls
   `EventLoopWatchdog.windowOpened` from the task that logs that line, which
   runs after the loop's first dispatch.
+- A stall inside a native dialog's own code logs at INFO ("in a native
+  dialog"): Windows takes over 100 ms to open its folder dialog. The innermost
+  QLogg frame of the stack is then `NativeDialogs`; a QLogg task that blocks
+  while a dialog is open still logs at WARN.
 - It never interrupts the UI thread.
 
 ## Logging

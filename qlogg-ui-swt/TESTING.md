@@ -344,4 +344,5 @@ upgrade that removes one fails there.
 | `SwtUiDispatcherTest` | A canceled timer not running; cancel after dispose doing nothing |
 | `HangWatchdogTest` | The dump naming the test and showing the calling thread's stack |
 | `DarkPreferenceResetTest` | On GTK, a new `Display` light after the one before it preferred dark |
+| `NativeDialogsTest` | The class name `EventLoopWatchdog.NATIVE_DIALOGS` holds |
 | `TrimCacheRestoreTest` | The trim cache restored to the starting file, or deleted when there was none |
