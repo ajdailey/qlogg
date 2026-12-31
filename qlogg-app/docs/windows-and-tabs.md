@@ -109,8 +109,19 @@ of its own and waits for it before it starts the next:
 
 - The first file without an answer is waited for 5 s, each later one 250 ms.
   Then the next file opens, and a notice names the files still waited for.
-- A late file takes its place in the order of its open (`OpenOrder`) and never
-  the focus, except in a window without a tab.
+- A late file takes its place in the order of its open (`OpenOrder`). It is shown
+  in a window without a tab, or when it is the only file of an open and the tab
+  shown at the start of that open still is. A late file of a session, its filter
+  tabs and one that another window shows never take the focus.
+- When the user opens a file of the session again meanwhile, the session's
+  document takes over that tab (`DocumentOpener.adopt`): marks and comments of
+  both are kept. The entry stays saved until then.
+- Stop (`Esc`) gives up the files the notice named when no operation runs in the
+  shown tab (`DocumentOpener.giveUpWaiting`): a late answer is closed, and a
+  session entry leaves the session. In a window without a tab, `MainWindow`
+  passes the key on.
+- An unchecked exception reports the file as not opened and goes on to the
+  worker's handler.
 - At most 64 files are left unanswered over all windows. The next one without an
   answer holds its open until it or another one ends: the JDK backs blocked
   virtual threads with at most 256 platform threads.
@@ -154,7 +165,8 @@ opens or fails; a File > Open, drop, paste or handoff that ends first does not.
 A save writes each entry whose file has not opened yet as it was, in its place
 among the open tabs (`UnrestoredTabs`), with the filter tabs that wait for it. A
 quit or an error exit during the restore, or with a file that never answers,
-therefore loses no tab and no mark. An entry whose file fails to open leaves the
+therefore loses no tab and no mark. A window with such an entry does not close
+with its last tab. An entry whose file fails to open leaves the
 session at the next save. The end of the restore schedules a save.
 
 Each window's normal bounds and maximized state are saved per window with its

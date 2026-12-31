@@ -276,6 +276,213 @@ class RememberedStateTest {
     }
   }
 
+  /** Regression: the second open had no marks, and the restored document with them was dropped. */
+  @Test
+  void aWaitingFileTheUserOpensAgainKeepsItsMarks() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(3);
+      DocumentController marked = run.tab("svc-b.log");
+      marked.document().marks().add(0);
+      marked.setMarkComment(0, "mock note");
+      run.application.activate(run.tab("svc-a.log"));
+    }
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    Files.write(files.get(1), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n', 't', 'w', 'o', '\n'});
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(run.config.sessions().load());
+        run.until(ended(run));
+        // The gate holds one open only, so this one gets through first.
+        run.application.open(List.of(new FileRequest(files.get(1), 0)));
+        run.untilOpen(3);
+        assertEquals(0, run.tab("svc-b.log").marks().size());
+        run.tab("svc-b.log").document().marks().add(1);
+        run.application.setTabName(run.tab("svc-a.log"), "mock name");
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                try {
+                  String text = Files.readString(saved);
+                  return text.contains("mock name") && text.contains("mock note");
+                } catch (IOException e) {
+                  return false;
+                }
+              }
+            });
+      } finally {
+        gate.release();
+      }
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return run.tab("svc-b.log").marks().size() == 2;
+            }
+          });
+      run.untilOpen(3);
+      assertEquals("mock note", run.tab("svc-b.log").markComment(0));
+    }
+    assertTrue(Files.readString(saved).contains("mock note"));
+  }
+
+  /** The filter tab the session showed is a late file's: it opens without the focus. */
+  @Test
+  void aLateFilesFilterTabDoesNotTakeTheFocus() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(3);
+      filterTab(run, run.tab("svc-b.log"));
+      assertFalse(run.application.activeDocument().ownsDocument());
+    }
+    // A healthy start shows it.
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(4);
+      assertFalse(run.application.activeDocument().ownsDocument());
+    }
+    Files.write(files.get(1), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(run.config.sessions().load());
+        run.until(ended(run));
+        run.application.activate(run.tab("svc-a.log"));
+      } finally {
+        gate.release();
+      }
+      run.untilOpen(4);
+      assertEquals("svc-a.log", run.application.activeDocument().state().title());
+    }
+  }
+
+  /** One file the user opened: shown when late only while the user stayed on the same tab. */
+  @Test
+  void aLateSingleFileIsShownWhenTheUserStayed() throws Exception {
+    Path late = Files.write(temp.resolve("late.log"), new byte[] {'o', (byte) 0xE9, '\n'});
+    for (boolean stayed : new boolean[] {true, false}) {
+      GatedCharset gate = new GatedCharset();
+      try (final Run run = new Run(gate)) {
+        try {
+          run.application.open(
+              List.of(
+                  new FileRequest(lines("one.log", 3), 0),
+                  new FileRequest(lines("two.log", 3), 0)));
+          run.untilOpen(2);
+          run.application.activate(run.tab("one.log"));
+          gate.arm();
+          run.application.open(List.of(new FileRequest(late, 0)));
+          run.until(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return run.view.queued.contains(UiText.NOTICE_OPEN_WAITING.format("late.log"));
+                }
+              });
+          if (!stayed) {
+            run.application.activate(run.tab("two.log"));
+          }
+        } finally {
+          gate.release();
+        }
+        run.untilOpen(3);
+        assertEquals(
+            stayed ? "late.log" : "two.log", run.application.activeDocument().state().title());
+      }
+    }
+  }
+
+  /** Stop gives up a waiting file only when nothing else runs; its entry leaves the session. */
+  @Test
+  void stopGivesUpAFileThatDoesNotAnswer() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    Files.write(files.get(1), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(run.config.sessions().load());
+        run.until(ended(run));
+        untilSettled(run);
+        DocumentController shown = run.application.activeDocument();
+        shown.activity().setActive();
+        run.application.execute(CommandId.STOP);
+        assertFalse(run.view.notices.contains(UiText.NOTICE_OPEN_DROPPED.format("svc-b.log")));
+        shown.activity().setIdle();
+        run.application.execute(CommandId.STOP);
+        assertTrue(run.view.notices.contains(UiText.NOTICE_OPEN_DROPPED.format("svc-b.log")));
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                try {
+                  String text = Files.readString(saved);
+                  return text.contains("svc-c.log") && !text.contains("svc-b.log");
+                } catch (IOException e) {
+                  return false;
+                }
+              }
+            });
+      } finally {
+        gate.release();
+      }
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return !run.workers.liveThreadNames().contains(Workers.Kind.INDEX.prefix())
+                  && run.ui.queued() == 0;
+            }
+          });
+      assertEquals(List.of("svc-a.log", "svc-c.log"), titles(run));
+    }
+  }
+
+  private static void untilSettled(final Run run) throws InterruptedException {
+    run.until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            for (DocumentController document : run.application.documents()) {
+              if (document.state().indexing() || document.busy()) {
+                return false;
+              }
+            }
+            return true;
+          }
+        });
+  }
+
+  private static void filterTab(final Run run, final DocumentController root) throws Exception {
+    root.search().run("line", root.search().options());
+    run.until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return root.search().state().phase() == SearchViewState.Phase.DONE;
+          }
+        });
+    int tabs = run.application.documents().size();
+    run.application.filterToTab(root);
+    run.untilOpen(tabs + 1);
+  }
+
+  private static BooleanSupplier ended(final Run run) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !run.application.restoring();
+      }
+    };
+  }
+
   private static List<String> titles(Run run) {
     List<String> titles = new ArrayList<String>();
     for (DocumentController document : run.application.documents()) {

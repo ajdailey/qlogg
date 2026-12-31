@@ -168,6 +168,7 @@ final class DerivedTabs {
     Map<DocumentController, DocumentController> moved =
         new HashMap<DocumentController, DocumentController>();
     moved.put(old, replacement);
+    sessions().replaced(old, replacement);
     for (DocumentController tab : descendants(old)) {
       Derivation before = derived.remove(tab);
       DocumentController parent = moved.get(before.parent());
@@ -176,7 +177,9 @@ final class DerivedTabs {
         continue;
       }
       Derivation again = before.rederived(parent, replacement.budget());
-      moved.put(tab, holder.replaceDerived(tab, again, change));
+      DocumentController next = holder.replaceDerived(tab, again, change);
+      sessions().replaced(tab, next);
+      moved.put(tab, next);
     }
   }
 

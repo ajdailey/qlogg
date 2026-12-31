@@ -424,4 +424,22 @@ public final class Keymap {
     }
     return null;
   }
+
+  /**
+   * Reports whether a single stroke is bound to a command, in any scope.
+   *
+   * @param command the command
+   * @param stroke the stroke
+   * @return true when bound
+   */
+  public boolean binds(CommandId command, KeyStroke stroke) {
+    for (Binding binding : bindings) {
+      if (binding.command() == command
+          && binding.second() == null
+          && binding.first().equals(stroke)) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

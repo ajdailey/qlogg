@@ -36,6 +36,9 @@ final class LineCarry {
    */
   record Carried(LineMap map, boolean marksComplete, long droppedMarks) {}
 
+  /** The lines taken from the newest file, whose count is not known: its marks end at its size. */
+  private static final long LAST_LINES = Long.MAX_VALUE / 4;
+
   private LineCarry() {}
 
   /**
@@ -137,6 +140,37 @@ final class LineCarry {
               member == kept ? 0 : LineMap.DROPPED));
     }
     return new LineMap(entries);
+  }
+
+  /**
+   * Adds the marks and comments of a file opened alone to the same file in an open set; runs on a
+   * worker. A line count that fails logs a WARN and copies none.
+   *
+   * @param alone the file, not indexed yet
+   * @param set the open set
+   * @param closing true ends the count
+   */
+  @WorkerThread
+  static void intoSet(LogDocument alone, LogDocument set, BooleanSupplier closing) {
+    if (!set.enter()) {
+      return;
+    }
+    try {
+      long[] bases = set.memberBases(closing);
+      int member = memberOf(set.files(), alone.path());
+      long lines = member + 1 < bases.length ? bases[member + 1] - bases[member] : LAST_LINES;
+      copy(
+          alone,
+          set,
+          new LineMap(List.of(new LineMap.Entry(alone.path(), 0, lines, bases[member]))));
+    } catch (IOException e) {
+      LOG.warn(
+          "Marks of {} not kept: {}",
+          LogText.oneLine(alone.path()),
+          LogText.oneLine(e.getMessage()));
+    } finally {
+      set.exit();
+    }
   }
 
   /** The member with a file's name, else the last member. */

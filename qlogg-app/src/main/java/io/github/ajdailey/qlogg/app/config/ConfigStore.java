@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,6 +73,12 @@ public final class ConfigStore {
   static final String INVALID_SUFFIX = ".invalid";
 
   private static final Logger LOG = LoggerFactory.getLogger(ConfigStore.class);
+
+  /** A line that sets another key than a saved search. */
+  private static final Pattern NO_HISTORY =
+      Pattern.compile(
+          "(?s)(?!.*search\\.history\\.)(\u00ef\u00bb\u00bf)?[ \\t\\f]*"
+              + "[A-Za-z][\\w.-]*[ \\t\\f]*[=:]");
 
   private final SettingsLocation location;
   private final InstallPaths paths;
@@ -316,6 +323,48 @@ public final class ConfigStore {
       }
       failures.failed(e);
       return SaveResult.FAILED;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * Removes the saved searches from {@code qlogg.conf.invalid} and from a malformed {@code
+   * qlogg.conf} ({@link MalformedFile}), after a save removed them from a valid one. A failure logs
+   * one WARN. Blocking.
+   *
+   * @return false when {@code qlogg.conf} or its copy may still hold searches
+   */
+  public boolean forgetHistory() {
+    lock.lock();
+    try {
+      Path dir = location.directory();
+      Path file = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE);
+      Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
+      MalformedFile.retainLines(invalid, MAX_BYTES, NO_HISTORY);
+      Properties properties;
+      try {
+        properties = parse(file);
+      } catch (NoSuchFileException e) {
+        return true;
+      }
+      if (properties == null) {
+        MalformedFile.retainLines(file, MAX_BYTES, NO_HISTORY);
+        return true;
+      }
+      for (String key : properties.stringPropertyNames()) {
+        if (key.startsWith(HISTORY_KEY)) {
+          return false;
+        }
+      }
+      return true;
+    } catch (IOException e) {
+      LOG.warn(
+          "Cannot remove the search history from {} or {}: {}",
+          SettingsLocation.SETTINGS_FILE,
+          SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX,
+          LogText.oneLine(e.getMessage()));
+      return false;
     } finally {
       lock.unlock();
     }

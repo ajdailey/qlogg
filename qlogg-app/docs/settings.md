@@ -167,7 +167,7 @@ continuation patterns and at least one pattern in all are allowed.
 |---|---|---|---|
 | `ui.theme` | `light`, `dark`, `system` | `light` | View > Theme |
 | `search.historySize` | 1 to 1000 | 50 | Search > Edit Search History; Tools > Preferences, General |
-| `search.history.N` | Search text, most recent first | none | Each search; Search > Clear Search History |
+| `search.history.N` | Search text, most recent first | none | Each search; Search > Clear Search History, which also cleans `qlogg.conf.invalid` (`ConfigStore.forgetHistory`) and shows a notice when a search may be left |
 | `search.maxResults` | 0 (no limit) or the match count that stops a search; read at startup | 0 | Tools > Preferences, Advanced |
 | `search.runOnAdd` | `true`, `false` | `true` | Search > Search Options > Search After Add, Exclude or Replace; Tools > Preferences, General |
 | `filter.N.name`, `filter.N.pattern`, `filter.N.regex` | A predefined filter | none | Tools > Predefined Filters, Save as Filter |

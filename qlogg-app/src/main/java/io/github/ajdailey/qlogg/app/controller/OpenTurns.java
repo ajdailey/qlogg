@@ -48,6 +48,7 @@ final class OpenTurns {
     private boolean arrived;
     private boolean late;
     private boolean over;
+    private volatile boolean dropped;
     private volatile LogDocument document;
 
     /**
@@ -61,11 +62,15 @@ final class OpenTurns {
     }
 
     private synchronized boolean giveUp(AtomicInteger waiting) {
-      if (!arrived && !over && waiting.get() < MAX_WAITING) {
-        late = true;
-        waiting.incrementAndGet();
+      if (arrived || over) {
+        return false;
       }
-      return late;
+      if (waiting.incrementAndGet() > MAX_WAITING) {
+        waiting.decrementAndGet();
+        return false;
+      }
+      late = true;
+      return true;
     }
 
     private synchronized void end(AtomicInteger waiting) {
@@ -83,6 +88,29 @@ final class OpenTurns {
      */
     synchronized boolean late() {
       return late;
+    }
+
+    /**
+     * Reports whether the file has answered by now, late or not.
+     *
+     * @return true once its open ended
+     */
+    synchronized boolean answered() {
+      return over;
+    }
+
+    /** Drops a file that has not answered: its late answer is closed and not reported. */
+    void drop() {
+      dropped = true;
+    }
+
+    /**
+     * Reports whether {@link #drop} ran.
+     *
+     * @return true once dropped
+     */
+    boolean dropped() {
+      return dropped;
     }
 
     /**

@@ -203,10 +203,7 @@ public final class PositionStore {
     return saved;
   }
 
-  /**
-   * Returns the entries as properties, most recently used first, or null when none changed. The
-   * paths convert after the lock is released, because {@link InstallPaths#write} reads the disk.
-   */
+  /** Returns the entries as properties, most recently used first, or null when none changed. */
   private Properties snapshot() {
     List<Map.Entry<String, Entry>> list;
     lock.lock();

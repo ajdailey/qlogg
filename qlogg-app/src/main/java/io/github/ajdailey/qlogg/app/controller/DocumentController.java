@@ -454,6 +454,20 @@ public final class DocumentController extends LineViewController {
   }
 
   /**
+   * Takes marks and comments added to the open document from a restored session, without those past
+   * the last line. Call on the UI thread.
+   */
+  void marksAdded() {
+    if (state().indexing()) {
+      trimMarks.set(true);
+    } else {
+      document.marks().removeFrom(document.index().lineCount());
+      document.markComments().removeFrom(document.index().lineCount());
+    }
+    marksChanged();
+  }
+
+  /**
    * Ends the replaced tab's stop notice once this document's load completes. Call on the UI thread
    * before {@link #start}.
    *
@@ -480,6 +494,11 @@ public final class DocumentController extends LineViewController {
       stopNotice.stopped();
     }
     updates.post();
+  }
+
+  /** Reports whether an operation of this tab runs. */
+  boolean busy() {
+    return host.busy();
   }
 
   /** Starts indexing, or a filter tab's growth, and the first read. */

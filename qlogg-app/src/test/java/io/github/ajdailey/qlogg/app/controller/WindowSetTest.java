@@ -409,6 +409,89 @@ class WindowSetTest {
     assertTrue(other.filtered().whitespace());
   }
 
+  private static Session.Tab entry(Path file, Session.Derived derived) {
+    return new Session.Tab(
+        file.toString(), "", false, new long[0], List.of(), 0, 0, false, List.of(), derived);
+  }
+
+  private static Session.Derived derivedFrom(int window, int tab) {
+    return new Session.Derived(
+        window, tab, "two", RememberedState.toggles(SearchOptions.DEFAULTS), -1, -1, "");
+  }
+
+  private static BooleanSupplier tabs(final ApplicationController window, final int count) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return window.documents().size() == count;
+      }
+    };
+  }
+
+  /** Regression: the filter tab was looked for only in the window that restored its parent. */
+  @Test
+  void aParentMovedDuringTheRestoreKeepsItsFilterTab() throws Exception {
+    Path parent = log("a.log");
+    Path held = latin1("held.log");
+    gate.arm();
+    first.restoreSession(
+        new Session(
+            List.of(entry(parent, null), entry(held, null), entry(parent, derivedFrom(0, 0))), 0));
+    assertTrue(gate.awaitHeld());
+    runUntil(tabs(first, 1));
+    first.moveToNewWindow(first.documents().get(0), null, null);
+    final ApplicationController second = set.windows().get(1);
+    runUntil(tabs(second, 1));
+    gate.release();
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return first.documents().size() + second.documents().size() == 3;
+          }
+        });
+  }
+
+  /** Regression: a finished window's shown filter tab was saved as another tab's place. */
+  @Test
+  void aSaveKeepsTheShownFilterTabWhoseParentsWindowStillRestores() throws Exception {
+    first.execute(CommandId.NEW_WINDOW);
+    final ApplicationController second = set.windows().get(1);
+    Path held = latin1("held.log");
+    Path other = log("b.log");
+    gate.arm();
+    first.restoreSession(new Session(List.of(entry(log("a.log"), null), entry(held, null)), 0));
+    second.restoreSession(
+        new Session(List.of(entry(other, null), entry(log("a.log"), derivedFrom(0, 0))), 1));
+    assertTrue(gate.awaitHeld());
+    runUntil(tabs(first, 1));
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !second.restoring();
+          }
+        });
+    assertTrue(first.restoring());
+    set.flushSettings();
+    awaitWorkersSaved();
+    List<Session> saved = config.sessions().loadWindows();
+    gate.release();
+    assertEquals(2, saved.get(0).tabs().size());
+    assertEquals(1, saved.get(1).active());
+    assertEquals(0, saved.get(1).tabs().get(1).derived().parentWindow());
+  }
+
+  private void awaitWorkersSaved() throws InterruptedException {
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !workers.liveThreadNames().contains(Workers.Kind.LIFECYCLE.prefix());
+          }
+        });
+  }
+
   /** A log that is not valid UTF-8, so its open falls back to the gated charset. */
   private Path latin1(String name) throws IOException {
     return Files.write(temp.resolve(name), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});

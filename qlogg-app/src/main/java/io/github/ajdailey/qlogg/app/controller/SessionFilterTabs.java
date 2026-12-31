@@ -120,8 +120,8 @@ final class SessionFilterTabs {
     return pending;
   }
 
-  /** Returns the filter tab derived for a session entry {@code W.N}, or null. */
-  DocumentController derivedTab(String key) {
+  /** Returns the tab restored for a session entry {@code W.N}, or null. */
+  DocumentController restoredTab(String key) {
     return opened.get(key);
   }
 
@@ -145,12 +145,43 @@ final class SessionFilterTabs {
   }
 
   /**
+   * Records a restored file's tab, which keeps its filter tabs when it moves to another window.
+   *
+   * @param window the window that restored it
+   * @param entry the session's entry
+   * @param tab the tab, or null when the file did not open
+   */
+  void opened(ApplicationController window, Session.Tab entry, DocumentController tab) {
+    for (Restoring started : restoring) {
+      if (started.window() != window || tab == null) {
+        continue;
+      }
+      List<Session.Tab> entries = started.session().tabs();
+      for (int n = 0; n < entries.size(); n++) {
+        if (entries.get(n) == entry) {
+          opened.put(started.number() + "." + n, tab);
+        }
+      }
+    }
+  }
+
+  /** Follows a tab that a reload or a derivation replaced. */
+  void replaced(DocumentController old, DocumentController replacement) {
+    for (Map.Entry<String, DocumentController> entry : opened.entrySet()) {
+      if (entry.getValue() == old) {
+        entry.setValue(replacement);
+      }
+    }
+  }
+
+  /**
    * Matches a window's restored file tabs to their entries and derives each filter tab whose parent
    * is open.
    *
-   * @param window the window whose restore ended
+   * @param window the window whose restore ended, or whose late file opened
+   * @param late true for a late file, whose filter tabs are not shown
    */
-  void restored(ApplicationController window) {
+  void restored(ApplicationController window, boolean late) {
     for (Restoring started : restoring) {
       if (started.window() != window) {
         continue;
@@ -158,13 +189,18 @@ final class SessionFilterTabs {
       List<Session.Tab> entries = started.session().tabs();
       for (int n = 0; n < entries.size(); n++) {
         Session.Tab tab = entries.get(n);
-        DocumentController file = tab.derived() == null ? fileTab(window, tab.path()) : null;
+        String key = started.number() + "." + n;
+        DocumentController known = opened.get(key);
+        DocumentController file =
+            tab.derived() == null && (known == null || known.isClosed())
+                ? fileTab(window, tab.path())
+                : null;
         if (file != null) {
-          opened.put(started.number() + "." + n, file);
+          opened.put(key, file);
         }
       }
     }
-    resolve();
+    resolve(late);
   }
 
   /**
@@ -196,7 +232,7 @@ final class SessionFilterTabs {
   }
 
   /** Derives every pending tab whose parent is open, then the tabs waiting on those. */
-  private void resolve() {
+  private void resolve(boolean late) {
     boolean progressed = true;
     while (progressed) {
       progressed = false;
@@ -209,7 +245,7 @@ final class SessionFilterTabs {
         }
         pending.remove(entry);
         progressed = true;
-        DocumentController created = derive(entry, parent);
+        DocumentController created = derive(entry, parent, late);
         if (created != null) {
           opened.put(entry.key(), created);
         }
@@ -217,7 +253,7 @@ final class SessionFilterTabs {
     }
   }
 
-  private DocumentController derive(Pending entry, DocumentController parent) {
+  private DocumentController derive(Pending entry, DocumentController parent, boolean late) {
     ApplicationController window = entry.window();
     if (parent.isClosed() || window.isShuttingDown()) {
       return null;
@@ -243,7 +279,9 @@ final class SessionFilterTabs {
             RanSearch.unrun(definition.text(), options, query, new MutableLineSet(parent.budget())),
             set.services().search(),
             set.ui());
-    DocumentController created = window.openDerived(derivation, parent.document(), entry.shown());
+    DocumentController created =
+        window.openDerived(
+            derivation, parent.document(), entry.shown() && !late && window.showsRestored());
     if (!entry.tab().name().isEmpty()) {
       window.setTabName(created, entry.tab().name());
     }

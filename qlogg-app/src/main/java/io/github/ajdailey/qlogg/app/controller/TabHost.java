@@ -97,6 +97,16 @@ final class TabHost
   }
 
   @Override
+  public boolean busy() {
+    for (Binding binding : bindings.get()) {
+      if (binding.active().get() > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Override
   public void setText(String text) {
     view.setText(text);
   }

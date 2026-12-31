@@ -58,12 +58,29 @@ final class UnrestoredTabs {
     addFilterTabs(merge, windows, entries);
     for (SessionFilterTabs.Restoring started : sessions.started()) {
       int w = windows.indexOf(started.window());
-      if (w >= 0 && started.window().restoring()) {
-        merge.activate(w, entries.get(started.number() + "." + started.session().active()));
+      if (w < 0) {
+        continue;
+      }
+      WindowSet.DraftTab active = entries.get(started.number() + "." + started.session().active());
+      boolean due = started.window().restoring() || (active != null && active.kept() != null);
+      if (due && started.window().showsRestored()) {
+        merge.activate(w, active);
+      }
+      if (started.window().restoring()) {
         merge.dropped[w] = started.session().droppedComments();
       }
     }
     return merge.windows();
+  }
+
+  /**
+   * Reports whether a file of the restored session is still to open in a window.
+   *
+   * @param window the window
+   * @return true while its restore runs or a file has not answered
+   */
+  boolean waiting(ApplicationController window) {
+    return waiting(List.of(window));
   }
 
   private boolean waiting(List<ApplicationController> windows) {
@@ -95,20 +112,26 @@ final class UnrestoredTabs {
       Session.Tab tab = tabs.get(n);
       String key = started.number() + "." + n;
       if (tab.derived() != null) {
-        WindowSet.DraftTab open = merge.find(sessions.derivedTab(key));
+        WindowSet.DraftTab open = merge.find(sessions.restoredTab(key));
         if (open != null) {
           entries.put(key, open);
         }
         continue;
       }
-      WindowSet.DraftTab draft = merge.find(sessions.fileTab(started.window(), tab.path()));
-      if (draft == null && !restored.contains(tab)) {
+      WindowSet.DraftTab draft;
+      if (restored.contains(tab)) {
+        draft = merge.find(sessions.restoredTab(key));
+        if (draft == null) {
+          draft = merge.find(sessions.fileTab(started.window(), tab.path()));
+        }
+      } else {
+        // Also when the user opened the file again meanwhile: that tab lacks the entry's marks.
         draft = kept(tab);
         merge.insertAfter(w, before, draft);
       }
       if (draft != null) {
         entries.put(key, draft);
-        before = draft;
+        before = merge.in(w, draft) ? draft : before;
       }
     }
   }
@@ -262,6 +285,11 @@ final class UnrestoredTabs {
         }
       }
       window.add(at, draft);
+    }
+
+    /** Reports whether a tab is in a window. */
+    boolean in(int w, WindowSet.DraftTab draft) {
+      return indexOf(tabs.get(w), draft) >= 0;
     }
 
     /** Makes a tab the window's shown one when it is in the window. */

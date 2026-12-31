@@ -74,6 +74,21 @@ class ConfigStoreTest {
     return names;
   }
 
+  /** The copy of a damaged file loses the searches and keeps its other lines. */
+  @Test
+  void forgettingTheHistoryCleansTheDamagedCopy() throws IOException {
+    Path file = temp.resolve("qlogg.conf");
+    Path copy = temp.resolve("qlogg.conf.invalid");
+    Files.writeString(file, "version=1\nui.theme=dark\n");
+    Files.writeString(copy, "ui.theme=dark\nsearch.history.0=mock secret\nsearch.regex=true\n");
+    ConfigStore store = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp));
+    store.load();
+    assertTrue(store.forgetHistory());
+    assertEquals("ui.theme=dark\nsearch.regex=true\n", Files.readString(copy));
+    Files.writeString(file, "version=1\nsearch.history.0=mock secret\n");
+    assertFalse(store.forgetHistory(), "a save that did not reach the file");
+  }
+
   @Test
   void aMissingFileLoadsDefaults() {
     assertEquals(Preferences.DEFAULTS, store(temp).load());

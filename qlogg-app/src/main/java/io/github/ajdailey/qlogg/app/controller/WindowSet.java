@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -682,6 +683,35 @@ public final class WindowSet implements RememberedStateHost {
           }
         })) {
       LOG.warn("Settings not saved: workers are closed");
+    }
+  }
+
+  /**
+   * Saves now and removes the saved searches from the settings file and its damaged copy.
+   *
+   * @param done receives false on the UI thread when one of them may still hold searches
+   */
+  void forgetHistory(final Consumer<Boolean> done) {
+    final SaveSnapshot snapshot = capture();
+    boolean started =
+        workers.tryStart(
+            Workers.Kind.LIFECYCLE,
+            new Runnable() {
+              @Override
+              public void run() {
+                save(snapshot);
+                final boolean removed = config.forgetHistory();
+                ui.asyncExec(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        done.accept(removed);
+                      }
+                    });
+              }
+            });
+    if (!started) {
+      LOG.warn("Search history not removed: workers are closed");
     }
   }
 

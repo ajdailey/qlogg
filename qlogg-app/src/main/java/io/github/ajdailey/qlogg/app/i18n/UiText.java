@@ -654,10 +654,18 @@ public enum UiText {
   NOTICE_EDITOR_REFUSED,
   /** Notice. */
   NOTICE_LAUNCH_FAILED,
+  /** The reason of an open that ended on an internal error. */
+  OPEN_INTERNAL_ERROR,
   /** Notice: the name of a file that has not answered an open. */
   NOTICE_OPEN_WAITING,
   /** Notice: the first such name and the count of the others. */
   NOTICE_OPEN_WAITING_MORE,
+  /** Notice: the name of a file given up with Stop. */
+  NOTICE_OPEN_DROPPED,
+  /** Notice: the first such name and the count of the others. */
+  NOTICE_OPEN_DROPPED_MORE,
+  /** Notice: Clear Search History could not change the settings file or its damaged copy. */
+  NOTICE_HISTORY_NOT_REMOVED,
   /** Notice: a reload or a restore kept only part of the marks. */
   NOTICE_MARKS_NOT_KEPT,
   /** View submenu listing the open files. */

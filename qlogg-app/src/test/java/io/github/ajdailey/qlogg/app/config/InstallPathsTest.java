@@ -120,7 +120,7 @@ class InstallPathsTest {
     String through = link.resolve("docs").resolve("a.txt").toString();
     assertEquals(through, paths.write(through));
     InstallPaths throughLink = paths(SettingsMode.PORTABLE, link, link);
-    assertEquals("docs/a.txt", throughLink.write(file.toString()));
+    assertEquals("docs/a.txt", throughLink.write(file.toRealPath().toString()));
   }
 
   @Test

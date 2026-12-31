@@ -103,4 +103,11 @@ public interface DocumentHost {
    * @param settings the layouts
    */
   void setColumnSettings(ColumnSettings settings);
+
+  /**
+   * Reports whether an operation of the tab, or of the window's shown tab, runs.
+   *
+   * @return true while one is active
+   */
+  boolean busy();
 }

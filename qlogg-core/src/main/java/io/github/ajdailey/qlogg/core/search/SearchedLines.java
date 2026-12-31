@@ -213,6 +213,10 @@ abstract sealed class SearchedLines {
           return runs;
         }
         member = set.ceiling(last + 1);
+        if (member < 0) {
+          // The set was emptied: its tab closed and this search is canceled.
+          return runs;
+        }
         first = index.lineStart(member);
       }
     }

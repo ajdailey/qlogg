@@ -2225,6 +2225,13 @@ public final class MainWindow implements MainView, ApplicationListener {
             }
             KeyStroke stroke = SwtKeys.stroke(event.stateMask, event.keyCode, event.character);
             CommandId command = stroke == null ? null : keymap.windowCommand(stroke);
+            if (command == null
+                && stroke != null
+                && controller.activeDocument() == null
+                && keymap.binds(CommandId.STOP, stroke)) {
+              // Without a tab no log view takes Stop, which gives up a file that does not answer.
+              command = CommandId.STOP;
+            }
             if (command != null) {
               event.type = SWT.None;
               event.doit = false;

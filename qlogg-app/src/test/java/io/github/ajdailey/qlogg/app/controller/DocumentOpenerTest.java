@@ -452,6 +452,16 @@ class DocumentOpenerTest {
 
   /** Records every listener call in order; runs on the UI thread. */
   private static final class Recorder implements DocumentOpener.OpenListener {
+    @Override
+    public DocumentController shownTab() {
+      return null;
+    }
+
+    @Override
+    public DocumentController tabOf(Path path) {
+      return null;
+    }
+
     final List<String> events = new ArrayList<String>();
     final List<LogDocument> documents = new ArrayList<LogDocument>();
     final List<DocumentOpener.Opening> openings = new ArrayList<DocumentOpener.Opening>();

@@ -55,7 +55,9 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -132,6 +134,9 @@ public final class ApplicationController
 
   /** The tab the restore showed first; another active tab before its end is the user's choice. */
   private DocumentController restoreShown;
+
+  /** By document path. */
+  private final Map<Path, Adoption> adopting = new HashMap<Path, Adoption>();
 
   private List<FileRequest> launchFiles = List.of();
   private boolean launchFollow;
@@ -468,6 +473,40 @@ public final class ApplicationController
     set.setPreferences(changed);
   }
 
+  private void clearHistory() {
+    setPreferences(preferences.get().withSearchHistory(List.of()));
+    set.forgetHistory(
+        new Consumer<Boolean>() {
+          @Override
+          public void accept(Boolean removed) {
+            if (!removed && !shuttingDown) {
+              view.showNotice(UiText.NOTICE_HISTORY_NOT_REMOVED.text());
+            }
+          }
+        });
+  }
+
+  /** Reports whether an operation of the shown tab runs, which Stop ends first. */
+  @Override
+  public boolean busy() {
+    return active != null && active.busy();
+  }
+
+  /** Stops waiting for the files that have not answered and drops them from the saved session. */
+  private void giveUpWaiting() {
+    List<Path> files = opener.giveUpWaiting();
+    if (!files.isEmpty()) {
+      view.showNotice(
+          waitingNotice(files, UiText.NOTICE_OPEN_DROPPED, UiText.NOTICE_OPEN_DROPPED_MORE));
+    }
+  }
+
+  private static String waitingNotice(List<Path> files, UiText one, UiText more) {
+    Path name = files.get(0).getFileName();
+    String first = BidiControls.visible((name == null ? files.get(0) : name).toString());
+    return files.size() == 1 ? one.format(first) : more.format(first, files.size() - 1);
+  }
+
   /**
    * Returns quick find.
    *
@@ -759,7 +798,11 @@ public final class ApplicationController
             : null;
     if (holder != null) {
       closeOnWorker(document);
-      holder.showHanded(document.path(), line, follow);
+      holder.showHanded(document.path(), line, follow, opening.late() == null);
+      return;
+    }
+    if (shown != null && adopts(opening) && opener.adopt(shown, document)) {
+      adopting.put(document.path(), new Adoption(opening));
       return;
     }
     if (shown != null) {
@@ -788,12 +831,29 @@ public final class ApplicationController
     boolean session = opening.source() == DocumentOpener.Source.SESSION;
     boolean empty = active == null;
     // A burst builds the views for its last tab only, and for its first in an empty window.
-    present(shown, line, follow, empty || opening.last(), session);
+    boolean asked = opening.late() != null && opening.late().shows(active);
+    present(shown, line, follow, empty || opening.last() || asked, session);
     if (session && empty) {
       restoreShown = active;
     }
     if (opening.last() && opening.source() == DocumentOpener.Source.LAUNCH) {
       endLaunchHold();
+    }
+  }
+
+  /** A restored document that holds more than its path, which an open tab of its file must take. */
+  private static boolean adopts(DocumentOpener.Opening opening) {
+    return opening.source() == DocumentOpener.Source.SESSION
+        && (opening.marksCopied() || opening.timeOffset() != 0 || opening.syncGroup() > 0);
+  }
+
+  /** An open tab taking over a restored document of its file; the entry stays saved until then. */
+  private static final class Adoption {
+    private final DocumentOpener.Opening opening;
+    private Session.Tab entry;
+
+    Adoption(DocumentOpener.Opening opening) {
+      this.opening = opening;
     }
   }
 
@@ -886,6 +946,37 @@ public final class ApplicationController
     public void restoredActive(Path path) {
       if (active == null || active == restoreShown) {
         show(path);
+        restoreShown = active;
+      }
+    }
+
+    @Override
+    public DocumentController shownTab() {
+      return active;
+    }
+
+    @Override
+    public DocumentController tabOf(Path path) {
+      return find(path);
+    }
+
+    @Override
+    public void adopted(Path path) {
+      Adoption adoption = adopting.remove(path);
+      if (adoption == null) {
+        return;
+      }
+      DocumentController tab = find(path);
+      if (tab != null) {
+        if (tab.time().offset() == 0) {
+          tab.time().setOffset(adoption.opening.timeOffset());
+        }
+        if (set.timeSync().sessionNumber(tab) == 0) {
+          set.timeSync().restore(adoption.opening.syncGroup(), tab);
+        }
+      }
+      if (adoption.entry != null) {
+        entryRestored(adoption.entry, path);
       }
     }
 
@@ -897,33 +988,43 @@ public final class ApplicationController
     }
 
     @Override
-    public void restored(Session.Tab tab) {
+    public void restored(Session.Tab tab, Path path) {
+      Adoption adoption = path == null ? null : adopting.get(path);
+      if (adoption != null && adoption.entry == null) {
+        adoption.entry = tab;
+        return;
+      }
+      entryRestored(tab, path);
+    }
+
+    private void entryRestored(Session.Tab tab, Path path) {
       set.unrestoredTabs().restored(tab);
+      ApplicationController holder = path == null ? null : set.holderOf(path);
+      DocumentController file = holder == null ? null : holder.find(path);
+      DocumentController here = find(path);
+      set.derivedTabs()
+          .sessions()
+          .opened(ApplicationController.this, tab, here == null ? file : here);
       if (!restoring) {
-        // A late file: its filter tabs open now.
-        set.derivedTabs().sessions().restored(ApplicationController.this);
+        // A late file: its filter tabs open now, without the focus.
+        set.derivedTabs().sessions().restored(ApplicationController.this, true);
         remembered.scheduleSave();
       }
     }
 
     @Override
     public void stillWaiting(List<Path> files) {
-      Path name = files.get(0).getFileName();
-      String first = BidiControls.visible((name == null ? files.get(0) : name).toString());
       view.queueNotice(
-          files.size() == 1
-              ? UiText.NOTICE_OPEN_WAITING.format(first)
-              : UiText.NOTICE_OPEN_WAITING_MORE.format(first, files.size() - 1));
+          waitingNotice(files, UiText.NOTICE_OPEN_WAITING, UiText.NOTICE_OPEN_WAITING_MORE));
     }
 
     @Override
     public void restoreFinished() {
       // Cleared first, so a failure below does not keep the launch files waiting.
       restoring = false;
-      restoreShown = null;
       remembered.scheduleSave();
       noticeDroppedComments();
-      set.derivedTabs().sessions().restored(ApplicationController.this);
+      set.derivedTabs().sessions().restored(ApplicationController.this, false);
       List<FileRequest> files = launchFiles;
       launchFiles = List.of();
       if (!open(files, launchFollow, DocumentOpener.Source.LAUNCH)) {
@@ -1161,6 +1262,10 @@ public final class ApplicationController
     quickFind.cancelRunning();
     active = document;
     focused = document;
+    if (document != restoreShown) {
+      // The restore sets it again after a tab it shows itself.
+      restoreShown = null;
+    }
     tabs.use().shown(document);
     title.show(document);
     for (ApplicationListener listener : new ArrayList<ApplicationListener>(listeners)) {
@@ -1296,9 +1401,15 @@ public final class ApplicationController
     closeWindowAfterLastTab();
   }
 
-  /** Closes the window once its last tab closed, when the setting asks for it. */
+  /**
+   * Closes the window once its last tab closed, when the setting asks for it and no file of the
+   * restored session is still to open in it.
+   */
   private void closeWindowAfterLastTab() {
-    if (documents.isEmpty() && !shuttingDown && preferences().options().closeWindowWithLastTab()) {
+    if (documents.isEmpty()
+        && !shuttingDown
+        && preferences().options().closeWindowWithLastTab()
+        && !set.unrestoredTabs().waiting(this)) {
       closeWindow();
     }
   }
@@ -1558,6 +1669,9 @@ public final class ApplicationController
     features.documentClosed(old);
     set.timeSync().replace(old, replacement);
     old.close();
+    if (restoreShown == old) {
+      restoreShown = replacement;
+    }
     if (active == old) {
       active = replacement;
       focused = replacement;
@@ -1605,6 +1719,7 @@ public final class ApplicationController
     start(created);
     if (show) {
       activate(created);
+      restoreShown = created;
     }
     return created;
   }
@@ -1640,6 +1755,9 @@ public final class ApplicationController
    * @param command the command
    */
   public void execute(CommandId command) {
+    if (command == CommandId.STOP && !busy()) {
+      giveUpWaiting();
+    }
     if (shuttingDown
         || CommandStates.OFF_IN_COLUMNS.contains(command)
             && active != null
@@ -1718,7 +1836,7 @@ public final class ApplicationController
       case RUN_SEARCH_ON_ADD ->
           setPreferences(preferences.get().withRunSearchOnAdd(!runSearchOnAdd()));
       case EDIT_HISTORY -> view.showHistoryDialog();
-      case CLEAR_HISTORY -> setPreferences(preferences.get().withSearchHistory(List.of()));
+      case CLEAR_HISTORY -> clearHistory();
       case PREDEFINED_FILTERS -> view.showFiltersDialog();
       case KEYBOARD_SHORTCUTS -> view.showKeyboardShortcuts();
       case COMMAND_LINE_OPTIONS ->
@@ -2277,6 +2395,11 @@ public final class ApplicationController
     }
   }
 
+  /** Reports whether the shown tab is still the one the session restore showed, or none is. */
+  boolean showsRestored() {
+    return active == null || active == restoreShown;
+  }
+
   /** Reports whether {@link #restoreSession} still opens tabs. */
   boolean restoring() {
     return restoring;
@@ -2790,13 +2913,15 @@ public final class ApplicationController
   }
 
   /** Shows the tab of a handed file at its line, following when asked, and raises the window. */
-  private void showHanded(Path path, long line, boolean follow) {
+  private void showHanded(Path path, long line, boolean follow, boolean show) {
     DocumentController shown = find(path);
     if (shuttingDown || shown == null) {
       return;
     }
-    present(shown, line, follow, true, false);
-    view.toFront();
+    present(shown, line, follow, show, false);
+    if (show) {
+      view.toFront();
+    }
   }
 
   // Scratchpad transforms.

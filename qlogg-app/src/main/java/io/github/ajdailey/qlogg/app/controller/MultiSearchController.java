@@ -42,8 +42,7 @@ public final class MultiSearchController {
   }
 
   private final List<DocumentController> group = new ArrayList<DocumentController>();
-  private final Map<DocumentController, SearchOptions> ran =
-      new HashMap<DocumentController, SearchOptions>();
+  private final Map<DocumentController, Long> ran = new HashMap<DocumentController, Long>();
   private final List<Listener> listeners = new ArrayList<Listener>();
   private final SearchViewListener progress =
       new SearchViewListener() {
@@ -81,7 +80,7 @@ public final class MultiSearchController {
       document.search().addListener(progress);
       boolean inSelection = document.search().options().inSelection();
       document.search().run(searchText, options.withInSelection(false));
-      ran.put(document, compared(document.search().state().options()));
+      ran.put(document, document.search().generation());
       document.search().setOptions(document.search().options().withInSelection(inSelection));
     }
     fire();
@@ -185,18 +184,9 @@ public final class MultiSearchController {
     ran.clear();
   }
 
+  /** Each run and clear of a tab's search starts a generation; growth does not. */
   private boolean changed(DocumentController document) {
-    SearchViewState now = document.search().state();
-    return !now.text().equals(text) || !compared(now.options()).equals(ran.get(document));
-  }
-
-  /** The toggles that pick matches; the others leave the same results. */
-  private static SearchOptions compared(SearchOptions options) {
-    return options
-        .withAutoRefresh(false)
-        .withKeepResults(false)
-        .withContextBefore(0)
-        .withContextAfter(0);
+    return !Long.valueOf(document.search().generation()).equals(ran.get(document));
   }
 
   private void fire() {

@@ -9,9 +9,28 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  */
 final class OpenOrder {
   private final AtomicReferenceArray<Path> opened;
+  private final DocumentController shown;
 
-  OpenOrder(int files) {
-    opened = new AtomicReferenceArray<Path>(files);
+  /**
+   * Creates the order of one open.
+   *
+   * @param files the number of files
+   * @param shown the window's shown tab at the start of an open of one file the user asked for, so
+   *     the late file is shown while that tab still is; else null
+   */
+  OpenOrder(int files, DocumentController shown) {
+    this.opened = new AtomicReferenceArray<Path>(files);
+    this.shown = shown;
+  }
+
+  /**
+   * Reports whether a late file is shown.
+   *
+   * @param active the window's shown tab
+   * @return true for the only file of its open while the user stayed on the same tab
+   */
+  boolean shows(DocumentController active) {
+    return shown != null && shown == active;
   }
 
   /**
