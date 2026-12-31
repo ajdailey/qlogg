@@ -34,16 +34,16 @@ then:
    platform prints one line and exits 2. `NativesLocation` and `MacRelaunch`
    branch on that `Target`.
 2. Checks the target's `SystemRequirements` (`SystemRequirements.of`).
+   Its `report` also shows a failure of step 4
+   ([Start failure reports](#start-failure-reports)).
    `WindowsSystemRequirements` and `MacSystemRequirements` check nothing.
    `LinuxSystemRequirements` requires glibc 2.34, the floor of the SWT
    natives:
    - It reads `getconf GNU_LIBC_VERSION`, bounded at 5 seconds. No `getconf`,
      or output other than `glibc <major>.<minor>`, as on musl, passes.
    - Below 2.34 it prints `QLogg needs glibc 2.34 or later (Ubuntu 22.04,
-     Debian 12, RHEL 9 or newer). This system has glibc <major>.<minor>.`,
-     starts the first of `zenity`, `kdialog` and `xmessage` that starts, with
-     the message, when `DISPLAY` or `WAYLAND_DISPLAY` is set, and exits 5
-     without waiting for the dialog.
+     Debian 12, RHEL 9 or newer). This system has glibc <major>.<minor>.`
+     and exits 5.
    - No command runs through a shell.
 3. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
 4. Reads `META-INF/qlogg/index.properties` and prepares the natives
@@ -58,6 +58,18 @@ application class loader under `java -jar` and `qlogg.cmd`, and the
 `URLClassLoader` that `qlogg.exe` builds. `qlogg.home` is the parent of `lib/`
 when the jar sits in one, else the jar's directory. Exit status 3 means the
 natives could not be prepared.
+
+## Start failure reports
+
+`SystemRequirements.report` shows a failed requirement (exit 5) or natives that
+cannot be prepared (exit 3) before SWT is there to show anything. Every
+platform writes the message to standard error.
+
+| Platform | Dialog |
+|---|---|
+| Linux | The first of `zenity`, `kdialog` and `xmessage` that starts, when `DISPLAY` or `WAYLAND_DISPLAY` is set; the exit does not wait for it |
+| Windows | A message box, not from a terminal (`LaunchTerminal`) and not with `CI` set; the exit waits until the user closes it. `WindowsMessageBox` calls user32 `MessageBoxW` through `java.lang.foreign` by reflection, a preview API in Java 21. javaw and `qlogg.exe` have no console, so without the box the start ends with no sign |
+| macOS | None |
 
 ## Universal jar
 
@@ -155,7 +167,7 @@ failure also shows a message box. Standard output and error are inherited.
 | Class | Covers |
 |---|---|
 | `MainTest` | Java 21 and later accepted, the message naming the running Java, `Main` compiled as Java 8 bytecode; `java8PrintsMessageAndExits2` runs `Main` under the Java 8 binary named by `-Dqlogg.test.java8=<path to java>` and is skipped without it |
-| `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
+| `SystemRequirementsTest` | One class chosen per target; the Windows and macOS checks pass; the macOS report on standard error; the Windows report also in a box, except from a terminal or under `CI`; why a box cannot show; the box text as UTF-16; on Windows, `MessageBoxW` linked and not called |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `BootTest` | `--settings` found before `--`, `qlogg.home` as the parent of `lib/`, the settings directory created owner-only, an existing one keeping its mode or being a symbolic link, a file or empty `--settings` value printing the launcher's line, the natives location precedence (`lib/swt/<target>`, a flat `lib/swt`, the per-user cache), no natives in a portable folder, a relative `XDG_CACHE_HOME` ignored, the relaunch decision, each argument kept as one and `qlogg.terminal` passed |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qlogg.cmd` with no arguments |

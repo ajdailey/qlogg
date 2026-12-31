@@ -27,12 +27,6 @@ import java.util.concurrent.TimeUnit;
 final class MacRelaunch {
   static final String RELAUNCHED = "qlogg.relaunched";
 
-  /**
-   * Whether the launch came from a terminal, which the child cannot tell from its piped standard
-   * input; the launcher reads it.
-   */
-  static final String TERMINAL = "qlogg.terminal";
-
   /** Exit status of a child whose parent has ended: the status SIGTERM gives. */
   static final int EXIT_PARENT_ENDED = 143;
 
@@ -72,7 +66,7 @@ final class MacRelaunch {
    *
    * @param java the JVM binary
    * @param jar the universal jar
-   * @param terminal this process's {@link #TERMINAL} answer, passed to the child
+   * @param terminal this process's {@link LaunchTerminal} answer, passed to the child
    * @param args the original arguments
    * @return the command, one element per argument
    */
@@ -82,7 +76,7 @@ final class MacRelaunch {
     command.add("-XstartOnFirstThread");
     command.add("--enable-native-access=ALL-UNNAMED");
     command.add("-D" + RELAUNCHED + "=true");
-    command.add("-D" + TERMINAL + "=" + terminal);
+    command.add("-D" + LaunchTerminal.PROPERTY + "=" + terminal);
     command.add("-jar");
     command.add(jar.toString());
     for (String arg : args) {
@@ -106,9 +100,7 @@ final class MacRelaunch {
             .info()
             .command()
             .orElse(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-    String given = System.getProperty(TERMINAL);
-    boolean terminal = given == null ? System.console() != null : Boolean.parseBoolean(given);
-    return run(command(java, jar, terminal, args));
+    return run(command(java, jar, LaunchTerminal.attached(), args));
   }
 
   /**

@@ -4,8 +4,8 @@ import java.io.PrintStream;
 import java.util.Map;
 
 /**
- * The platform's checks that must pass before SWT loads, one implementation per platform, chosen by
- * {@link #of}.
+ * The platform's checks that must pass before SWT loads, and how it shows a start failure without
+ * SWT; one implementation per platform, chosen by {@link #of}.
  */
 interface SystemRequirements {
   /**
@@ -17,9 +17,10 @@ interface SystemRequirements {
   String check();
 
   /**
-   * Shows a failure from {@link #check} to the user.
+   * Shows why QLogg cannot start: on standard error, and where the platform has one, in a dialog
+   * that needs no SWT.
    *
-   * @param message the message {@link #check} returned
+   * @param message a failure from {@link #check} or of the SWT natives
    */
   void report(String message);
 
@@ -35,8 +36,10 @@ interface SystemRequirements {
     return switch (target) {
       case LINUX_X86_64, LINUX_AARCH64 ->
           new LinuxSystemRequirements(env, err, LinuxSystemRequirements.SYSTEM);
-      case WINDOWS_X86_64, WINDOWS_AARCH64 -> new WindowsSystemRequirements();
-      case MACOS_X86_64, MACOS_AARCH64 -> new MacSystemRequirements();
+      case WINDOWS_X86_64, WINDOWS_AARCH64 ->
+          new WindowsSystemRequirements(
+              env, err, LaunchTerminal.attached(), new WindowsMessageBox());
+      case MACOS_X86_64, MACOS_AARCH64 -> new MacSystemRequirements(err);
     };
   }
 }

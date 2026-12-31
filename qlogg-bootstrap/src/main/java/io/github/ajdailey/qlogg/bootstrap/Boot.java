@@ -86,10 +86,15 @@ public final class Boot {
     if ("true".equals(System.getProperty(MacRelaunch.RELAUNCHED))) {
       MacRelaunch.watchParent(System.in);
     }
-    return run(target, jar, env, args);
+    return run(target, jar, env, args, requirements);
   }
 
-  private static int run(Target target, Path jar, Map<String, String> env, String[] args)
+  private static int run(
+      Target target,
+      Path jar,
+      Map<String, String> env,
+      String[] args,
+      SystemRequirements requirements)
       throws Exception {
     Path home = home(jar);
     // The zip file systems back the class loader and stay open until the process exits.
@@ -112,10 +117,10 @@ public final class Boot {
       Natives.prepare(
           location.dir(), location.writable(), outer, fragmentRoot, target, index.natives(target));
     } catch (Natives.MismatchException e) {
-      System.err.println(e.getMessage());
+      requirements.report(e.getMessage());
       return EXIT_NATIVES;
     } catch (IOException | InvalidPathException e) {
-      System.err.println("QLogg cannot prepare the SWT natives: " + e.getMessage());
+      requirements.report("QLogg cannot prepare the SWT natives: " + e.getMessage());
       return EXIT_NATIVES;
     }
     System.setProperty("swt.library.path", location.dir().toString());

@@ -16,7 +16,7 @@ java -jar qlogg.jar [options] [[+line:N] file]...
 | `0` | Normal exit, `-h` or `-v`, or the files went to the running QLogg |
 | `1` | Command-line error: unknown option, bad value, `-s` with `-n`, `+line:N` without a file, a `--settings` path that cannot be a folder, a per-user settings folder that another account owns or can write to; or the window or log could not be set up, with `qlogg: <reason>` on standard error. A refused per-user settings folder is also shown in a message when QLogg was not started from a terminal or was started through `qlogg.cmd`, unless the `CI` environment variable is set |
 | `2` | Java older than 21, an unsupported platform, not started from `qlogg.jar`, or the macOS main-thread restart failed |
-| `3` | The display could not start, for example without the GTK libraries, or QLogg's native libraries could not be prepared |
+| `3` | The display could not start, for example without the GTK libraries, or QLogg's native libraries could not be prepared. On Windows and Linux desktops, a message also names the folder for the libraries |
 | `4` | QLogg closed after an internal error. The session is saved unless saving it failed too, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |
 | `5` | Linux with glibc older than 2.34. QLogg prints `QLogg needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). This system has glibc <version>.` on standard error, and shows it in a dialog from the first of `zenity`, `kdialog` and `xmessage` installed |
 

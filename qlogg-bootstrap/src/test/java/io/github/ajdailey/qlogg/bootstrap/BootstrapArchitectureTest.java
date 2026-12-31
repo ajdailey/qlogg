@@ -54,6 +54,19 @@ class BootstrapArchitectureTest {
         .check(classes);
   }
 
+  /** {@code Main} and {@code Boot} load the next class; the message box links native code. */
+  @Test
+  void onlyTheStartChainAndTheMessageBoxLoadClassesByName() {
+    noClasses()
+        .that()
+        .doNotBelongToAnyOf(Main.class, Boot.class, WindowsMessageBox.class)
+        .should()
+        .callMethod(Class.class, "forName", String.class)
+        .orShould()
+        .callMethod(Class.class, "forName", String.class, boolean.class, ClassLoader.class)
+        .check(classes);
+  }
+
   @Test
   void onlyMainExits() {
     noClasses()
