@@ -154,6 +154,22 @@ final class FakeView implements MainView {
     notices.add(message);
   }
 
+  /** The last question's text; {@code confirm} accepts it. */
+  String question;
+
+  @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    check("confirm");
+    question = message;
+    accepted.run();
+  }
+
+  @Override
+  public void whenNoDialog(Runnable task) {
+    check("whenNoDialog");
+    task.run();
+  }
+
   /** The text last given to {@code restingNotice}. */
   String resting = "";
 

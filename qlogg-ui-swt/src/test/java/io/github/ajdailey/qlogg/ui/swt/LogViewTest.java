@@ -462,6 +462,7 @@ class LogViewTest {
                 "Recent Files",
                 "Reopen Closed Tab",
                 "Recently Closed",
+                "Forget Unreachable Files",
                 "Favorites",
                 "-",
                 "Open Containing Folder",

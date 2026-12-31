@@ -134,6 +134,9 @@ public final class ApplicationController
   /** The tab the restore showed first; another active tab before its end is the user's choice. */
   private DocumentController restoreShown;
 
+  /** Most files Forget Unreachable Files names. */
+  private static final int MAX_NAMED = 10;
+
   private final StartFolder startFolder;
   private final List<Adoption> adoptions = new ArrayList<Adoption>();
 
@@ -471,6 +474,36 @@ public final class ApplicationController
    */
   public void setPreferences(Preferences changed) {
     set.setPreferences(changed);
+  }
+
+  /** Reports whether the saved session keeps files that could not be opened. */
+  boolean keepsUnreachable() {
+    return !set.unreachable().isEmpty();
+  }
+
+  private void forgetUnreachable() {
+    final List<Session.Tab> kept = set.unreachable();
+    if (kept.isEmpty()) {
+      return;
+    }
+    StringBuilder names = new StringBuilder();
+    for (int i = 0; i < Math.min(kept.size(), MAX_NAMED); i++) {
+      names.append('\n').append(BidiControls.visible(LogText.oneLine(kept.get(i).path())));
+    }
+    if (kept.size() > MAX_NAMED) {
+      names.append('\n').append(UiText.FORGET_MORE.format(kept.size() - MAX_NAMED));
+    }
+    view.confirm(
+        UiText.FORGET_TITLE.text(),
+        UiText.FORGET_MESSAGE.format(names),
+        UiText.FORGET_BUTTON.text(),
+        new Runnable() {
+          @Override
+          public void run() {
+            set.unrestoredTabs().forget(kept);
+            remembered.scheduleSave();
+          }
+        });
   }
 
   private void clearHistory() {
@@ -819,6 +852,9 @@ public final class ApplicationController
         && adopts(opening)
         && opener.adopt(shown, document, opening.marksComplete())) {
       adoptions.add(new Adoption(document, opening));
+      if (opening.source() != DocumentOpener.Source.SESSION) {
+        activate(shown);
+      }
       return;
     }
     if (shown != null) {
@@ -857,10 +893,9 @@ public final class ApplicationController
     }
   }
 
-  /** A restored document that holds more than its path, which an open tab of its file must take. */
+  /** A document with parts of a session's entry, which an open tab of its file must take. */
   private static boolean adopts(DocumentOpener.Opening opening) {
-    return opening.source() == DocumentOpener.Source.SESSION
-        && (opening.marksCopied() || opening.timeOffset() != 0 || opening.syncGroup() > 0);
+    return opening.marksCopied() || opening.timeOffset() != 0 || opening.syncGroup() > 0;
   }
 
   /** An open tab taking over a restored document of its file; the entry stays saved until then. */
@@ -1017,6 +1052,12 @@ public final class ApplicationController
       } else if (adoption.entry != null) {
         set.unrestoredTabs().keep(adoption.entry);
       }
+      if (!taken) {
+        Path name = path.getFileName();
+        view.queueNotice(
+            UiText.NOTICE_MARKS_NOT_ADDED.format(
+                BidiControls.visible((name == null ? path : name).toString())));
+      }
     }
 
     @Override
@@ -1030,14 +1071,25 @@ public final class ApplicationController
       entryRestored(tab, path);
     }
 
+    @Override
+    public Session.Tab keptEntry(FileRequest request) {
+      return set.unrestoredTabs().keptEntry(request.path(), request.rotated());
+    }
+
+    @Override
+    public void entryTaken(Session.Tab tab, Path path) {
+      // Not when the file turned out to be open in another window, which took no marks.
+      if (find(path) != null) {
+        restored(tab, path);
+      }
+    }
+
     private void entryRestored(Session.Tab tab, Path path) {
       set.unrestoredTabs().restored(tab);
       ApplicationController holder = path == null ? null : set.holderOf(path);
       DocumentController file = holder == null ? null : holder.find(path);
       DocumentController here = find(path);
-      set.derivedTabs()
-          .sessions()
-          .opened(ApplicationController.this, tab, here == null ? file : here);
+      set.derivedTabs().sessions().opened(tab, here == null ? file : here);
       if (!restoring) {
         // A late file: its filter tabs open now, without the focus.
         set.derivedTabs().sessions().restored(ApplicationController.this, true);
@@ -1476,7 +1528,6 @@ public final class ApplicationController
     // Recently Closed.
     if (!shuttingDown && document.ownsDocument()) {
       recent.closed(document.document());
-      set.unrestoredTabs().closed(document.document().path());
     }
     remembered.scheduleSave();
     document.close();
@@ -1927,6 +1978,7 @@ public final class ApplicationController
           recent.openAll(
               preferences.get().state().closedFiles(), preferences.get().state().closedSets());
       case CLEAR_CLOSED -> recent.clearClosed();
+      case FORGET_UNREACHABLE -> forgetUnreachable();
       // Clear Recent Files.
       case CLEAR_RECENT -> recent.clearRecent();
       case COMMAND_PALETTE -> view.showCommandPalette();
@@ -2291,10 +2343,16 @@ public final class ApplicationController
         folder,
         new Consumer<Path>() {
           @Override
-          public void accept(Path start) {
-            if (!shuttingDown) {
-              open.accept(start);
-            }
+          public void accept(final Path start) {
+            view.whenNoDialog(
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    if (!shuttingDown) {
+                      open.accept(start);
+                    }
+                  }
+                });
           }
         },
         new Consumer<Path>() {

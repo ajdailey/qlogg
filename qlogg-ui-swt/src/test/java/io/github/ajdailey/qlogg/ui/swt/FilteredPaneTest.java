@@ -801,6 +801,30 @@ class FilteredPaneTest {
     assertFalse(bar.rangeToggle().getSelection());
   }
 
+  /** Enter and Esc leave everything as it is; only the action button accepts. */
+  @Test
+  void aQuestionAcceptsWithItsActionButtonOnly() {
+    final List<String> accepted = new ArrayList<String>();
+    Runnable accept =
+        new Runnable() {
+          @Override
+          public void run() {
+            accepted.add("yes");
+          }
+        };
+    ConfirmDialog dialog =
+        new ConfirmDialog(window.shell(), "mock title", "a && b?\nmock.log", "&Forget", accept);
+    dialog.open();
+    dialog.shell().getDefaultButton().notifyListeners(SWT.Selection, new Event());
+    assertTrue(dialog.shell().isDisposed());
+    assertEquals(List.of(), accepted);
+    dialog = new ConfirmDialog(window.shell(), "mock title", "mock?", "&Forget", accept);
+    dialog.open();
+    dialog.accept().notifyListeners(SWT.Selection, new Event());
+    assertTrue(dialog.shell().isDisposed());
+    assertEquals(List.of("yes"), accepted);
+  }
+
   /** Regression: without a tab the window took every Esc for Stop, and the bar stayed open. */
   @Test
   void escClosesTheFindBarInAWindowWithoutTabs() {

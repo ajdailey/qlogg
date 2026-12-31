@@ -34,6 +34,8 @@ public enum CommandId {
   /** Empty Recently Closed; the cascade lists the closed files before Open All. */
   CLEAR_CLOSED(
       CommandGroup.FILE, UiText.COMMAND_CLEAR_CLOSED, false, false, UiText.MENU_RECENTLY_CLOSED),
+  /** Remove the files that could not be opened from the saved session, after a question. */
+  FORGET_UNREACHABLE(CommandGroup.FILE, UiText.COMMAND_FORGET_UNREACHABLE, false, false),
   /** Add the shown file to the favorites. */
   ADD_FAVORITE(CommandGroup.FILE, UiText.COMMAND_ADD_FAVORITE, false, false, UiText.MENU_FAVORITES),
   /** Remove the shown file from the favorites. */

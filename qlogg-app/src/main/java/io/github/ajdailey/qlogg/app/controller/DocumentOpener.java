@@ -19,6 +19,7 @@ import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
@@ -119,6 +120,23 @@ final class DocumentOpener {
      * @param complete false when marks were left out and no other call reported it
      */
     default void adopted(LogDocument document, boolean taken, boolean complete) {}
+
+    /**
+     * Returns the entry of the restored session whose file could not be opened, for a file the user
+     * opens.
+     *
+     * @param request the file
+     * @return the entry, or null
+     */
+    Session.Tab keptEntry(FileRequest request);
+
+    /**
+     * A file the user opened took a {@link #keptEntry}; called after its {@link #opened}.
+     *
+     * @param tab the entry
+     * @param path the document's path
+     */
+    default void entryTaken(Session.Tab tab, Path path) {}
 
     /**
      * Returns the window's shown tab.
@@ -308,6 +326,10 @@ final class DocumentOpener {
     }
     final List<FileRequest> requests = List.copyOf(files);
     final DocumentController shownNow = files.size() == 1 ? listener.shownTab() : null;
+    final List<Session.Tab> entries = new ArrayList<Session.Tab>();
+    for (FileRequest request : requests) {
+      entries.add(listener.keptEntry(request));
+    }
     boolean started =
         workers.tryStart(
             Workers.Kind.INDEX,
@@ -324,6 +346,7 @@ final class DocumentOpener {
                   final FileRequest request = requests.get(i);
                   final int index = i;
                   final boolean last = i == requests.size() - 1;
+                  final Session.Tab entry = entries.get(i);
                   OpenTurns.Turn<LogDocument> turn =
                       turns.next(
                           new OpenTurns.OneFile<LogDocument>() {
@@ -340,16 +363,21 @@ final class DocumentOpener {
                               }
                               Place place = new Place(mine, order, index);
                               try {
-                                return load(
-                                    request.path(),
-                                    request.line(),
-                                    follow,
-                                    null,
-                                    services,
-                                    source,
-                                    last,
-                                    request.rotated(),
-                                    place);
+                                LogDocument document =
+                                    load(
+                                        request.path(),
+                                        request.line(),
+                                        follow || entry != null && entry.follow(),
+                                        entry,
+                                        services,
+                                        source,
+                                        last,
+                                        request.rotated(),
+                                        place);
+                                if (document != null && entry != null) {
+                                  postTaken(entry, document.path(), mine);
+                                }
+                                return document;
                               } finally {
                                 postEnded(place);
                               }
@@ -603,13 +631,38 @@ final class DocumentOpener {
     }
   }
 
-  /** Reports whether a file is not there: its folder answers and does not hold the name. */
+  @WorkerThread
+  private void postTaken(
+      final Session.Tab entry, final Path path, final OpenTurns.Turn<LogDocument> turn) {
+    post(
+        new Runnable() {
+          @Override
+          public void run() {
+            if (!turn.dropped()) {
+              listener.entryTaken(entry, path);
+            }
+          }
+        });
+  }
+
+  /**
+   * Reports whether a file is not there: its folder answers and holds other names, or the name is a
+   * folder's. An empty folder does not count: on Linux a drive that is not mounted leaves one.
+   */
   @WorkerThread
   private static boolean gone(Path file) {
+    if (Files.isDirectory(file)) {
+      return true;
+    }
     Path folder = file.toAbsolutePath().getParent();
-    return folder != null
-        && Files.isDirectory(folder)
-        && Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+    if (folder == null || !Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+      return false;
+    }
+    try (DirectoryStream<Path> names = Files.newDirectoryStream(folder)) {
+      return names.iterator().hasNext();
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   /** Returns a session entry for a file the user opened. */

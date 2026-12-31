@@ -424,4 +424,21 @@ public interface MainView
    * @param message one line, or empty for none
    */
   void restingNotice(String message);
+
+  /**
+   * Asks a question with an action button and Cancel, without waiting for the answer.
+   *
+   * @param title the dialog's title
+   * @param message the question
+   * @param action the action button's text
+   * @param accepted runs on the UI thread after the action button
+   */
+  void confirm(String title, String message, String action, Runnable accepted);
+
+  /**
+   * Runs a task once no modal dialog shows, at once when none does.
+   *
+   * @param task the task
+   */
+  void whenNoDialog(Runnable task);
 }

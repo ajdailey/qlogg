@@ -37,19 +37,43 @@ final class UnrestoredTabs {
    */
   void restored(Session.Tab tab) {
     restored.add(tab);
+    kept.remove(tab);
   }
 
   /**
-   * Ends {@link #keep} for a file: the user closed its tab.
+   * Returns the entry kept for a file the user opens, whose marks its tab then takes.
    *
-   * @param path the document's path
+   * @param path the file
+   * @param rotated true when it opens as its rotated set
+   * @return the entry, or null; an entry of the other kind stays kept
    */
-  void closed(Path path) {
-    for (Session.Tab tab : new ArrayList<Session.Tab>(kept)) {
-      if (sessions.samePath(tab.path(), path)) {
-        kept.remove(tab);
-        restored.add(tab);
+  Session.Tab keptEntry(Path path, boolean rotated) {
+    Path absolute = path.toAbsolutePath().normalize();
+    for (Session.Tab tab : kept) {
+      if (tab.rotated() == rotated && sessions.samePath(tab.path(), absolute)) {
+        return tab;
       }
+    }
+    return null;
+  }
+
+  /** Returns the kept entries of the open windows, in session order. */
+  List<Session.Tab> unreachable(List<ApplicationController> windows) {
+    List<Session.Tab> found = new ArrayList<Session.Tab>();
+    for (SessionFilterTabs.Restoring started : sessions.started()) {
+      for (Session.Tab tab : started.session().tabs()) {
+        if (windows.contains(started.window()) && kept.contains(tab)) {
+          found.add(tab);
+        }
+      }
+    }
+    return found;
+  }
+
+  /** Drops kept entries, with their marks and filter tabs, from later saves. */
+  void forget(List<Session.Tab> entries) {
+    for (Session.Tab tab : entries) {
+      restored(tab);
     }
   }
 

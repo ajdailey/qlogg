@@ -499,6 +499,11 @@ public final class WindowSet implements RememberedStateHost {
     return unrestored;
   }
 
+  /** Returns the open windows' session entries whose file could not be opened. */
+  List<Session.Tab> unreachable() {
+    return unrestored.unreachable(windows);
+  }
+
   /** The count of files that have not answered an open, over all windows. */
   AtomicInteger filesWaiting() {
     return filesWaiting;

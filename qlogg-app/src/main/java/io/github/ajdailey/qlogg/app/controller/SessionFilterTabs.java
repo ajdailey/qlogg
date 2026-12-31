@@ -147,13 +147,12 @@ final class SessionFilterTabs {
   /**
    * Records a restored file's tab, which keeps its filter tabs when it moves to another window.
    *
-   * @param window the window that restored it
    * @param entry the session's entry
    * @param tab the tab, or null when the file did not open
    */
-  void opened(ApplicationController window, Session.Tab entry, DocumentController tab) {
+  void opened(Session.Tab entry, DocumentController tab) {
     for (Restoring started : restoring) {
-      if (started.window() != window || tab == null) {
+      if (tab == null) {
         continue;
       }
       List<Session.Tab> entries = started.session().tabs();

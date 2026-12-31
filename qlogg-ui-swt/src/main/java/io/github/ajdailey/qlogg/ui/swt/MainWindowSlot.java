@@ -559,6 +559,16 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    view.confirm(title, message, action, accepted);
+  }
+
+  @Override
+  public void whenNoDialog(Runnable task) {
+    view.whenNoDialog(task);
+  }
+
+  @Override
   public void restingNotice(String message) {
     view.restingNotice(message);
   }

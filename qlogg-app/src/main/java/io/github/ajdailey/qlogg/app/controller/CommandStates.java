@@ -181,6 +181,7 @@ public final class CommandStates {
       // Recently Closed and Reopen Closed Tab.
       case OPEN_ALL_CLOSED, CLEAR_CLOSED, REOPEN_CLOSED ->
           !application.preferences().state().closedFiles().isEmpty();
+      case FORGET_UNREACHABLE -> application.keepsUnreachable();
       case ADD_FAVORITE -> file && !application.isFavorite(document);
       case REMOVE_FAVORITE -> application.isFavorite(document);
       // Timestamps.

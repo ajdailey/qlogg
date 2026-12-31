@@ -171,9 +171,11 @@ A save writes each entry whose file has not opened yet as it was, in its place
 among the open tabs (`UnrestoredTabs`), with the filter tabs that wait for it. A
 quit or an error exit during the restore, or with a file that never answers,
 therefore loses no tab and no mark. A window with such an entry does not close
-with its last tab. An entry leaves the session when its folder answers and does not
-hold the file. One that fails to open for another reason stays, with a message
-at each start, until the user opens the file and closes its tab. The end of the restore schedules a save.
+with its last tab. An entry leaves the session when its folder answers and holds
+other files but not this one; an empty folder can be a drive that is not mounted. One that fails to open for another reason stays, with a message
+at each start. When the user opens the file, its tab takes the entry's marks and
+the entry with it (`OpenListener.keptEntry`). File > Forget Unreachable Files
+removes the others after a question. The end of the restore schedules a save.
 
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the

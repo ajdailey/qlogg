@@ -378,26 +378,50 @@ class RememberedStateTest {
     final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
     Path moved = temp.resolve("moved");
     Files.move(folder, moved);
+    // A drive that is not mounted leaves its empty folder on Linux.
+    Path unmounted = Files.createDirectories(temp.resolve("mount")).resolve("unmounted.log");
     try (Run run = new Run()) {
       run.application.restoreSession(
           new Session(
               List.of(
                   new Session.Tab(away.toString(), "", false, new long[] {1, 1}, List.of()),
                   new Session.Tab(missing.toString(), "", false, new long[] {1, 1}, List.of()),
+                  new Session.Tab(unmounted.toString(), "", false, new long[0], List.of()),
                   new Session.Tab(
                       lines("svc-a.log", 3).toString(), "", false, new long[0], List.of())),
-              2));
+              3));
       run.until(ended(run));
     }
     String text = Files.readString(saved);
     assertTrue(text.contains("away.log") && text.contains(".marks=1"), text);
     assertFalse(text.contains("missing.log"), text);
-    Files.move(moved, folder);
-    try (Run run = new Run()) {
+    assertTrue(text.contains("unmounted.log"), text);
+    // The share comes back during the run: the file the user opens takes the entry's marks.
+    try (final Run run = new Run()) {
       run.application.restoreSession(run.config.sessions().load());
+      run.until(ended(run));
+      run.untilOpen(1);
+      Files.writeString(unmounted.resolveSibling("other.log"), "x\n");
+      Files.move(moved, folder);
+      run.application.open(List.of(new FileRequest(away, 0)));
       run.untilOpen(2);
       assertTrue(run.tab("away.log").marks().contains(1));
+      assertTrue(new CommandStates(run.application).enabled(CommandId.FORGET_UNREACHABLE));
     }
+    text = Files.readString(saved);
+    assertEquals(text.indexOf("away.log"), text.lastIndexOf("away.log"), text);
+    assertTrue(text.contains(".marks=1"), text);
+    // A file that cannot open again leaves the session through the command only.
+    Files.move(folder, moved);
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.until(ended(run));
+      run.untilOpen(1);
+      assertTrue(new CommandStates(run.application).enabled(CommandId.FORGET_UNREACHABLE));
+      run.application.execute(CommandId.FORGET_UNREACHABLE);
+      assertTrue(run.view.question.contains(away.toString()), run.view.question);
+    }
+    assertFalse(Files.readString(saved).contains("away.log"));
   }
 
   /** A quit while a file the user opened is waited for saves it with the session. */

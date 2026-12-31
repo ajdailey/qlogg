@@ -1521,6 +1521,18 @@ public enum UiText {
   // Reopen Closed Tab.
   /** Command label. */
   COMMAND_REOPEN_CLOSED,
+  /** File menu item. */
+  COMMAND_FORGET_UNREACHABLE,
+  /** Title of its question. */
+  FORGET_TITLE,
+  /** Its question; the paths, each on a line after a line break. */
+  FORGET_MESSAGE,
+  /** The line after the first paths; the count of the others. */
+  FORGET_MORE,
+  /** The button that removes them. */
+  FORGET_BUTTON,
+  /** Notice: the name of a file whose saved marks reached no tab. */
+  NOTICE_MARKS_NOT_ADDED,
 
   // Always on Top.
   /** Command label. */

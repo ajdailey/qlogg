@@ -2097,6 +2097,20 @@ public final class MainWindow implements MainView, ApplicationListener {
   }
 
   @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    if (!shell.isDisposed()) {
+      new ConfirmDialog(ModalShells.owner(shell), title, message, action, accepted).open();
+    }
+  }
+
+  @Override
+  public void whenNoDialog(Runnable task) {
+    if (!shell.isDisposed()) {
+      ModalShells.whenClear(dispatcher, shell.getDisplay(), task);
+    }
+  }
+
+  @Override
   public void showInfo(String title, String message) {
     if (!shell.isDisposed()) {
       new ErrorDialog(ModalShells.owner(shell), title, message).open();

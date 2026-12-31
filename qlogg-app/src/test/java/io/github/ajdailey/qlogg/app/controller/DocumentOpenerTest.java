@@ -453,6 +453,11 @@ class DocumentOpenerTest {
   /** Records every listener call in order; runs on the UI thread. */
   private static final class Recorder implements DocumentOpener.OpenListener {
     @Override
+    public Session.Tab keptEntry(FileRequest request) {
+      return null;
+    }
+
+    @Override
     public DocumentController shownTab() {
       return null;
     }
