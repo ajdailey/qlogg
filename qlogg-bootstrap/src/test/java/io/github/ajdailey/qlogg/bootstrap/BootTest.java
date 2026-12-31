@@ -9,6 +9,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -23,6 +26,19 @@ import org.junit.jupiter.api.io.TempDir;
 
 class BootTest {
   @TempDir Path temp;
+
+  @Test
+  void aNativesFailureNamesThePathAndTheReason() {
+    assertEquals(
+        "/mock/cache: access denied", Boot.nativesReason(new AccessDeniedException("/mock/cache")));
+    assertEquals(
+        "/mock/cache: FileAlreadyExistsException",
+        Boot.nativesReason(new FileAlreadyExistsException("/mock/cache")));
+    assertEquals(
+        "/mock/cache: No space left",
+        Boot.nativesReason(new FileSystemException("/mock/cache", null, "No space left")));
+    assertEquals("mock failure", Boot.nativesReason(new IOException("mock\nfailure")));
+  }
 
   @Test
   void findsSettingsBeforeDoubleDash() {

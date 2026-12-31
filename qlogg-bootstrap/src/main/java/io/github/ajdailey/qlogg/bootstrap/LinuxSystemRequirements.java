@@ -94,7 +94,12 @@ final class LinuxSystemRequirements implements SystemRequirements {
     }
     List<List<String>> dialogs =
         List.of(
-            List.of("zenity", "--error", "--title=QLogg", "--text=" + message),
+            List.of(
+                "zenity",
+                "--error",
+                "--no-markup",
+                "--title=QLogg",
+                "--text=" + message.replace("\\", "\\\\")),
             List.of("kdialog", "--title", "QLogg", "--error", message),
             List.of("xmessage", "-center", message));
     for (List<String> dialog : dialogs) {

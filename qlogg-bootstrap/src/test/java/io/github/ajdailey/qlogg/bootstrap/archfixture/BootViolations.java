@@ -11,6 +11,14 @@ final class BootViolations {
     }
   }
 
+  /** Loads classes by name. */
+  static final class LoadsClassesByName {
+    void load(ClassLoader loader) throws ClassNotFoundException {
+      Class.forName("mock.Name");
+      Class.forName("mock.Name", false, loader);
+    }
+  }
+
   /** Ends the JVM through {@code Runtime}. */
   static final class RuntimeExits {
     void exit() {

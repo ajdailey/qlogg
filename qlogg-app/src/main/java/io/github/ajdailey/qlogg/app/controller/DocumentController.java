@@ -132,6 +132,7 @@ public final class DocumentController extends LineViewController {
   private SearchOptions highlightedOptions;
   private boolean highlightedHideAnsi;
   private PendingMove pending;
+  private boolean openingAtEnd;
   private boolean following;
   private long overscroll;
   private DocumentViewState state;
@@ -410,20 +411,24 @@ public final class DocumentController extends LineViewController {
 
   @Override
   void userMoved() {
-    if (following && !viewport().atBottom()) {
-      setFollowing(false);
+    if (!viewport().atBottom()) {
+      openingAtEnd = false;
+      if (following) {
+        setFollowing(false);
+      }
     }
   }
 
   @Override
   void resized() {
-    if (following) {
+    if (following || openingAtEnd) {
       viewport().scrollToLine(viewport().maxTop());
     }
   }
 
   @Override
   void caretMoved() {
+    openingAtEnd = false;
     time.caretMoved();
     if (!filteredMove) {
       history.stay();
@@ -861,6 +866,23 @@ public final class DocumentController extends LineViewController {
     } else {
       pending = new PendingMove(line, top, column, false, true);
     }
+  }
+
+  /**
+   * Shows the end without following: the view stays there while the file is indexed, then the caret
+   * goes to the last line. A scroll away from the end or a caret move before that cancels it.
+   */
+  void openAtEnd() {
+    openingAtEnd = true;
+  }
+
+  /**
+   * Reports whether {@link #openAtEnd} still waits for the end of indexing.
+   *
+   * @return true until indexing ends or the user moves
+   */
+  boolean openingAtEnd() {
+    return openingAtEnd;
   }
 
   private void applyPosition(long top, long line, long column) {
@@ -1456,7 +1478,12 @@ public final class DocumentController extends LineViewController {
         time.setQuiet(false);
       }
     }
-    if (following) {
+    if (openingAtEnd && !status.indexing()) {
+      openingAtEnd = false;
+      keepCaret(Math.max(0, index.lineCount() - 1));
+      viewport().scrollToLine(viewport().maxTop());
+    }
+    if (following || openingAtEnd) {
       viewport().scrollToLine(viewport().maxTop());
     }
     if (!status.indexing()) {

@@ -25,7 +25,7 @@ class LinuxSystemRequirementsTest {
       "QLogg needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). This system"
           + " has glibc 2.31.";
   private static final List<String> ZENITY =
-      List.of("zenity", "--error", "--title=QLogg", "--text=" + OLD);
+      List.of("zenity", "--error", "--no-markup", "--title=QLogg", "--text=" + OLD);
   private static final List<String> KDIALOG =
       List.of("kdialog", "--title", "QLogg", "--error", OLD);
   private static final List<String> XMESSAGE = List.of("xmessage", "-center", OLD);
@@ -111,6 +111,16 @@ class LinuxSystemRequirementsTest {
     requirements(Map.of("DISPLAY", ":0"), commands).report(OLD);
     assertEquals(OLD + System.lineSeparator(), err());
     assertEquals(List.of(ZENITY), commands.started);
+  }
+
+  /** zenity reads markup and backslash escapes in {@code --text} unless told not to. */
+  @Test
+  void zenityShowsAPathAsWritten() {
+    Recorder commands = new Recorder(null, Set.of("zenity"));
+    requirements(Map.of("DISPLAY", ":0"), commands).report("mock /a&b/<x>/c\\n");
+    assertEquals(
+        List.of("zenity", "--error", "--no-markup", "--title=QLogg", "--text=mock /a&b/<x>/c\\\\n"),
+        commands.started.get(0));
   }
 
   @Test

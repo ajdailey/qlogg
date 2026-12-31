@@ -54,17 +54,32 @@ class BootstrapArchitectureTest {
         .check(classes);
   }
 
-  /** {@code Main} and {@code Boot} load the next class; the message box links native code. */
   @Test
   void onlyTheStartChainAndTheMessageBoxLoadClassesByName() {
-    noClasses()
+    onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule().check(classes);
+  }
+
+  @Test
+  void classesByNameRuleFailsOnItsFixture() {
+    assertFails(
+        onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule(),
+        "LoadsClassesByName",
+        "forName(java.lang.String)");
+    assertFails(
+        onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule(),
+        "LoadsClassesByName",
+        "forName(java.lang.String, boolean, java.lang.ClassLoader)");
+  }
+
+  /** {@code Main} and {@code Boot} load the next class; the message box links native code. */
+  private static ArchRule onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule() {
+    return noClasses()
         .that()
         .doNotBelongToAnyOf(Main.class, Boot.class, WindowsMessageBox.class)
         .should()
         .callMethod(Class.class, "forName", String.class)
         .orShould()
-        .callMethod(Class.class, "forName", String.class, boolean.class, ClassLoader.class)
-        .check(classes);
+        .callMethod(Class.class, "forName", String.class, boolean.class, ClassLoader.class);
   }
 
   @Test

@@ -914,7 +914,7 @@ public final class ApplicationController
     if (line > 0) {
       shown.jumpToLine(line);
     } else if (!following && atEnd) {
-      shown.restorePosition(Long.MAX_VALUE, Long.MAX_VALUE, 0);
+      shown.openAtEnd();
     } else if (!following && !document.inMemory()) {
       PositionStore.Entry position = config.positions().get(document.path());
       if (!position.equals(PositionStore.Entry.NONE)) {
@@ -1450,7 +1450,9 @@ public final class ApplicationController
     if (follow) {
       replacement.setFollowing(true);
     }
-    if (kept) {
+    if (kept && old.openingAtEnd()) {
+      replacement.openAtEnd();
+    } else if (kept) {
       replacement.keepLine(caret + 1);
     }
     if (change == FileChange.ROLLED) {

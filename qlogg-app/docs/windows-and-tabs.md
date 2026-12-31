@@ -329,8 +329,9 @@ set's tab at the member's first line plus the line. While indexing has not
 reached that line, `SetJump` waits on the tab's state changes and goes there
 once the index holds it; it never applies a member line as a set line. A later
 jump or the tab closing drops the wait. A set records no position and opens at
-its end, following; a set a session restore opens follows only when its entry
-says so. The session keeps its marks per member
+its end, following. A set a session restore opens follows only when its entry
+says so; otherwise `DocumentController.openAtEnd` keeps the view at the end
+until indexing ends or the user moves. The session keeps its marks per member
 ([settings](settings.md#position-and-session-stores)).
 
 ### Failed reopen

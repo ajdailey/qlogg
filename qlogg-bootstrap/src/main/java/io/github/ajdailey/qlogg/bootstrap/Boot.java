@@ -5,7 +5,9 @@ import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystem;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -120,7 +122,7 @@ public final class Boot {
       requirements.report(e.getMessage());
       return EXIT_NATIVES;
     } catch (IOException | InvalidPathException e) {
-      requirements.report("QLogg cannot prepare the SWT natives: " + e.getMessage());
+      requirements.report("QLogg cannot prepare the SWT natives: " + nativesReason(e));
       return EXIT_NATIVES;
     }
     System.setProperty("swt.library.path", location.dir().toString());
@@ -148,6 +150,26 @@ public final class Boot {
       throw e;
     }
     return 0;
+  }
+
+  /**
+   * Returns why the natives failed: {@link #reason}, and what is wrong when that is a path alone,
+   * as for {@link AccessDeniedException}.
+   *
+   * @param failure the failure
+   * @return the text, on one line
+   */
+  static String nativesReason(Exception failure) {
+    if (!(failure instanceof IOException io)) {
+      return failure.getMessage();
+    }
+    if (io instanceof AccessDeniedException denied && denied.getReason() == null) {
+      return reason(io) + ": access denied";
+    }
+    if (io instanceof FileSystemException file && file.getReason() == null) {
+      return reason(io) + ": " + io.getClass().getSimpleName();
+    }
+    return reason(io);
   }
 
   /**
