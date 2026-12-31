@@ -27,7 +27,6 @@ Windows start ([win32-dark.md](win32-dark.md#dialog-colors));
 `ArchitectureTest.ownedShellsInheritIcons` and `ownedShellsTakeDialogColors`
 fail an owned `Shell` created without either. A modeless `Dialogs.shell` takes
 its main window's menus on macOS ([menus.md](menus.md#tool-window-menus)).
-`Dialogs.combo` and `Dialogs.list` create dialog combos and lists.
 
 A title taken from a menu, command or button label, `FileDialog` titles
 included, goes through `CommandId.title` or `UiText.title`
@@ -49,8 +48,8 @@ table's tool tip while the pointer is over it (`TableFit.cellTips`).
 - Every table creates column 0 `SWT.LEFT`: win32 draws column 0's cells left
   whatever the column's style, and a header colored under the dark theme
   follows the style.
-- Each table calls `TableFit.headerMinima` after setting or packing its
-  columns. It widens a column narrower than its header text plus
+- Each table with a header calls `TableFit.headerMinima` after setting or
+  packing its columns. It widens a column narrower than its header text plus
   `TableFit.HEADER_PADDING`, because SWT's custom-drawn dark header clips
   without an ellipsis. A dark header narrowed by hand is shortened by
   `Win32HeaderText` ([win32-dark.md](win32-dark.md#header-text)).
@@ -88,9 +87,9 @@ there.
 
 A wait rechecks every 250 ms and runs its call on the window current when it
 ends, so a call that waits through a theme rebuild opens in the new window.
-While the guide waits, `showGuide` returns true; a window that then has no
-browser calls `ApplicationController.showGuideElsewhere`. `WindowViews` holds a
-theme rebuild while `ModalShells.shown` is true
+`MainWindowSlot.showGuide` returns true at once; when the window then has no
+browser, the slot calls `ApplicationController.showGuideElsewhere`.
+`WindowViews` holds a theme rebuild while `ModalShells.shown` is true
 ([theme.md](theme.md#window-rebuild)).
 
 Information with no user action behind it is a status bar notice, not a dialog,
@@ -121,12 +120,13 @@ In column view the save chooser offers the form as its file types
 ### Predefined Filters
 
 `FiltersDialog` shows a table of Name, Pattern and Regex. A click on a selected
-row's name or pattern edits it in place; a click on Regex or Space toggles the
-selected row's box. The Regex boxes come from `PlatformTraits.cellImages`
-and the grid lines from `Dialogs.gridLines`. Import appends the filters
-of a chosen file not in the list yet and Export writes the list, both on a
-worker with the result reported in the dialog. OK saves and closes, Apply
-saves. The table has focus at open, so no tool item starts highlighted.
+row's name or pattern edits it in place; a click on a Regex box toggles it, and
+Space toggles the selected row's box. The Regex boxes come from
+`PlatformTraits.cellImages` and the grid lines from `Dialogs.gridLines`. Import
+appends the filters of a chosen file not in the list yet and Export writes the
+list, both on a worker with the result reported in the dialog. OK saves and
+closes, Apply saves. The table has focus at open, so no tool item starts
+highlighted.
 
 ## Configure Highlighters
 
@@ -177,7 +177,7 @@ Each is modal with OK disabled until its input parses.
 | `GoToTimeDialog` | A target (`TimeText.parseTarget`) |
 | `TimeOffsetDialog` | An offset field and a caret-time field; editing one rewrites the other |
 | `TimeZoneDialog` | An editable list of Default and the runtime's zone ids |
-| `TimestampFormatsDialog` | The user formats with name, locating regex and pattern. OK refuses a format that does not compile or a repeated name. The preview parses the caret line with the selected format on the UI thread, bounded as every user format is |
+| `TimestampFormatsDialog` | The user formats with name, locating regex and pattern. OK is disabled while a format does not compile or two share a name. The preview parses the caret line with the selected format on the UI thread, bounded as every user format is |
 
 ## User guide window
 
@@ -198,12 +198,15 @@ browser, else a notice naming the copy) when:
   calls `MainWindow.failGuide`. This covers WebView2, which throws its
   initialization failure from a callback outside every browser call.
 
-Each path takes the fallback once. When the launcher could not prepare the
-WebView2 data folder, the controller takes the fallback at once and creates no
-`GuideWindow` (`WindowSet.setEmbeddedGuide`).
+Each path takes the fallback once. The controller takes it at once and creates
+no `GuideWindow` (`WindowSet.setEmbeddedGuide`) in two cases:
 
-A failure during `create` returns null, and the controller takes the same
-fallback. A bound that expires during one of `GuideWindow`'s own browser or
+- the launcher could not prepare the WebView2 data folder;
+- on Linux outside per-user mode, because WebKitGTK writes its cache and data
+  under the user's home, outside the settings folder.
+
+`GuideWindow.create` returns null when it fails, and `MainWindowSlot` takes the
+same fallback. A bound that expires during one of `GuideWindow`'s own browser or
 shell calls closes the window after that call returns, since a native call can
 run SWT timers in a nested loop. A second User Guide reloads the page, restarts
 the bound and activates the window.

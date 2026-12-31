@@ -57,10 +57,8 @@ first use. `NativeRaise` calls `Shell.forceActive`. On GTK 3 under X11 SWT's
 with focus-stealing prevention refuses a request older than the user's last
 input elsewhere, so a launch from a terminal would leave the window behind it.
 
-`GtkX11Raise` focuses with a current X server time instead, read from the
-`PropertyNotify` events of a title rewrite. The rewrite sets the title with a
-space added and then the title, since GTK skips an unchanged title. A member
-that does not resolve or a call that fails logs one WARN, and later raises use
+`GtkX11Raise` focuses with a current X server time instead. A member that does
+not resolve or a call that fails logs one WARN, and later raises use
 `forceActive`. `GtkX11RaiseTest` fails when an SWT upgrade removes a reflected
 member.
 
@@ -84,9 +82,9 @@ caret time, each after a separator.
   caret line's member and line (`DocumentController.caretMember`).
 - The time field (`TimeText`) shows the main view's caret time in the display
   zone with the offset; its tooltip names the format, zone and offset, and a
-  click runs Go to Time. Position and time update on the views' `timeChanged`.
-- The path field shows the file's full path or a clipboard document's tab
-  name, and is empty and disabled with no file. Its context menu holds the
+  click runs Go to Time.
+- The path field shows the file's full path, or the document's title when it has
+  no path, and is empty and disabled without a tab. Its context menu holds the
   Edit and File menus' path commands, disabled for clipboard text, then Copy
   and Select All.
 
@@ -206,7 +204,7 @@ A tab whose `TabDataModel` state is not `NONE` shows a `TabDots` image: a dot
 in the palette's `newLinesDot`, `newMatchesDot` or `followStoppedDot` color
 with a darker rim. Its tooltip (`TabTips`) adds the state's line under the
 path, then the time sync group for a member; `timeSyncChanged` rebuilds every
-tab's. A rotated set's title and tooltip follow its state as members join
+tab's. A shown rotated set's or filter tab's title and tooltip follow its state
 (`TabStrip.showSet`).
 
 `TabDots` renders each image per zoom through an `ImageDataProvider`. A palette
@@ -241,7 +239,9 @@ shown only while the bound tab shows columns); the pattern field (a `Combo`
 over the search history); the range end
 field, shown only while Range is on; the context line fields (0 to
 `SearchToggles.MAX_CONTEXT`, 1,000); Clear, Search, the Keep results toggle and
-Stop; and the search status. With no document the row is disabled.
+Stop; and the search status. With no document the row is disabled. The context
+line fields are also disabled while `ColumnController.recordView()` is true,
+because a record is then the unit of the view, not a line.
 
 - Tooltips name the option and its key from the controller's keymap
   (`SearchBar.setKeymap`).
@@ -384,8 +384,6 @@ and hit test, answering what `CTabFolder` answers for the tab's child id.
 `AXTabs` and the focused element stay SWT's child-id elements, whose action
 opens the selected tab's menu: SWT answers a lightweight `Accessible` there with
 the folder's own view.
-
-`KeyboardMenu.below(Table)` and `below(Tree, TreeItem)` have no site in QLogg.
 
 `KeyboardMenu.place` requests `MenuBehavior.popupLocation` of the point, because
 AppKit shows a pop-up menu's top 6 pt above the requested point.
@@ -542,12 +540,10 @@ same for its per-tab elements.
 and `ToolBarNames.attach` adds the toolbar's listener that answers it by item
 index (win32). Cocoa reads an item's tool tip. SWT on GTK 3 asks no Java
 listener for a native tool item, so `ToolBarNames.name` also calls
-`NativeNames.PLATFORM.name`: `Gtk3NativeNames` sets `accessible-name` on the
-ATK object of the item's inner GtkButton, the object AT-SPI reads, through
-`Widget.handle`, `GTK3.gtk_bin_get_child`, `GTK3.gtk_widget_get_accessible` and
-`OS.g_object_set` by reflection. A member that does not resolve logs one WARN
-and leaves the items unnamed. `NoNativeNames` does nothing on GTK 4, win32 and
-cocoa; SWT 3.136.0 binds no GTK 4 accessible call.
+`NativeNames.PLATFORM.name`: `Gtk3NativeNames` sets `accessible-name` by
+reflection on the object AT-SPI reads. A member that does not resolve or a call
+that fails logs one WARN and leaves later items unnamed. `NoNativeNames` does
+nothing on GTK 4, win32 and cocoa; SWT 3.136.0 binds no GTK 4 accessible call.
 
 ## Platform traits
 
@@ -569,11 +565,12 @@ both directions:
 |---|---|---|---|
 | GTK 4 (`SWT_GTK4=1`) | GTK 4 | GTK 3 | `Gtk3Traits` and a WARN |
 | GTK 3 | GTK 3 | GTK 4 | `Gtk4Traits`, no WARN |
-| Either | Both | Nothing | `Gtk3Traits`, the failure logged at DEBUG; `Gui` then exits 3 (`Launcher.EXIT_SWT`) |
+| Either | Both | Nothing | `Gtk3Traits`, the failure logged at DEBUG, and the WARN when GTK 4 was requested; `Gui` then exits 3 (`Launcher.EXIT_SWT`) |
 
 `AccessibleLabels`, `ElevatedDrop`, `KeyBehavior`, `LaunchDocuments`,
-`MenuBehavior`, `NativeNames`, `ToolItemSizing`, `WindowPlacement` and
-`WindowStacking` hold the running platform's instance as `PLATFORM`.
+`MenuBehavior`, `NativeNames`, `ToolItemSizing`, `WindowPlacement`,
+`WindowRaise` and `WindowStacking` hold the running platform's instance as
+`PLATFORM`.
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest`
 checks every value and seam class on Linux; `PlatformSeamsTest` and
@@ -642,9 +639,6 @@ item image gives column 0 an empty image slot in every row. GTK keeps
 `TableItem.setImage`: owner drawing would draw the cell text in the list color
 GTK reported at startup.
 
-`GuideDisplay` on GTK 4 shows a notice and creates no `Browser`, because
-WebKitGTK 6.0 aborts the JVM when the browser starts.
-
 ## Platform services
 
 `MainWindow` starts desktop programs through the `SystemPrograms` it is built
@@ -660,7 +654,7 @@ creates.
 | `launch` | `SystemPrograms.launch`: `Program.launch` on a folder or file: the desktop's file association, no shell |
 | `launchAsText` | `SystemPrograms.launchAsText`: `NativePrograms.text` (`Program.findProgram("txt")`), then `Program.execute` on the file, no shell; `NO_PROGRAM` when `.txt` has no association |
 | `system` | `OsTraits.current()` |
-| `launchUrl` | `SystemPrograms.launch`: `Program.launch` on the fixed issue or project page |
+| `launchUrl` | `SystemPrograms.launch`: `Program.launch` on the fixed issue, release or project page |
 | `setActive`, `setIdle` | A `BusyCounter` driving `WindowBusyCursor`; see [Busy cursor](#busy-cursor) |
 
 ## Busy cursor

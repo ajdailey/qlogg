@@ -128,9 +128,8 @@ disabled until `ApplicationController.loadEncodingChoices` delivers the full
 list from a worker; `encodingsLoaded` then fills it once through
 `EncodingSlices`, `SLICE` (5) charsets per posted task, and Other stays
 disabled until the last. One task adding every charset would hold the GTK 4 UI
-thread past the 100 ms bound. `build` stops a running fill. A show
-sets the items' enablement and checks the shown file's forced charset, else
-Auto.
+thread past the 100 ms bound. A show sets the items' enablement and checks the
+shown file's forced charset, else Auto.
 
 ### Radio items
 

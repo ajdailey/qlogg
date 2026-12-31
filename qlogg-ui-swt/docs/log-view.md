@@ -169,7 +169,7 @@ canvas.
 | Slider arrow or page click | Scrolls by lines |
 | Slider drag | `setScrollbarSelection`, which maps past `int` range |
 | Wheel, over the text or the slider | Scrolls by the event count |
-| `Alt`+wheel | That many columns |
+| `Alt`+wheel, horizontal wheel | That many columns |
 | `Shift`+wheel | One page per notch |
 | `Ctrl`+wheel (`Cmd` on macOS) | `zoomFont` |
 
@@ -192,8 +192,8 @@ canvas.
   `LineViewController.rowChosen`, so a click in the filtered view is a jump of
   the navigation history.
 - A left click in the bullet column toggles the mark of the clicked row's line.
-  Over a commented mark's bullet the canvas tooltip shows the comment;
-  elsewhere it shows none.
+  Over a commented mark's bullet the canvas tooltip shows the comment, over a
+  [line marker](#line-wrap) Wrap line or Unwrap line; elsewhere it shows none.
 - An `Alt`-drag, or any drag with Edit > Block Selection on, selects a block of
   columns, painted per row between the two corners' columns.
 - A drag that leaves the view above or below scrolls one line at once, then one
