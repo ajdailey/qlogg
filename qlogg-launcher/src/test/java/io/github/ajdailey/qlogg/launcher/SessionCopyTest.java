@@ -41,7 +41,8 @@ class SessionCopyTest {
     String one = save("one.log");
     Path first = keep(Instant.parse("2026-12-19T14:25:01.123Z"), 42).copy();
     assertEquals(
-        temp.resolve(FileLog.FOLDER).resolve("session-20261219T142501123Z-42.conf"), first);
+        temp.resolve(FileLog.FOLDER).resolve("session-20261219T142501123Z-42.conf").toRealPath(),
+        first.toRealPath());
     String two = save("two.log");
     Path second = keep(Instant.parse("2026-12-19T14:26:01.123Z"), 43).copy();
     assertEquals(one, Files.readString(first));

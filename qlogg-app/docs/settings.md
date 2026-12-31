@@ -226,8 +226,8 @@ than 7 days when it starts with the log on (`FileLog` in `qlogg-launcher`).
 
 `SchemeStore.load` reads `<id>.properties` files in the `colors` folder of the
 settings directory; the launcher calls it before the Display exists. A folder
-that `SafePaths.settingsDirectory` refuses is not read, with one WARN; a
-symbolic link named `colors` is not followed and logs nothing. The schemes
+that `SafePaths.settingsDirectory` refuses, or a symbolic link named `colors`,
+is not read, with one WARN. The schemes
 follow Light, Dark and the bundled ones in `ColorSchemes.all()`, in file name
 order.
 

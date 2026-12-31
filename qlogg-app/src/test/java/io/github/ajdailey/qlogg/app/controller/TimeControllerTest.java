@@ -183,6 +183,24 @@ class TimeControllerTest {
         });
   }
 
+  /** One go to time ends one operation, so another one running in the tab keeps the indicator. */
+  @Test
+  void goToTimeLeavesAnotherOperationOfTheTabActive() throws Exception {
+    final DocumentController document = fixture.open(timed("busy.log", 40, BASE));
+    document.activity().setActive();
+    document.time().goToTime(nanos(BASE.plusSeconds(7)));
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.selection().caret().line() == entryLines.get(7).longValue();
+          }
+        });
+    assertEquals(1, fixture.view.active.get());
+    document.activity().setIdle();
+    assertEquals(0, fixture.view.active.get());
+  }
+
   @Test
   void goToTimeInAFilterTabGoesToTheLastRowAtOrBeforeTheTarget() throws Exception {
     final DocumentController root = fixture.open(timed("f.log", 40, BASE));

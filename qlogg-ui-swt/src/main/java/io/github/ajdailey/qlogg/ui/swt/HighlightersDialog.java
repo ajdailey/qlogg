@@ -324,7 +324,6 @@ final class HighlightersDialog {
         });
   }
 
-  /** Writes the fields into the selected rule; a pattern that does not compile is reported. */
   /**
    * Returns the Column field.
    *
@@ -334,6 +333,7 @@ final class HighlightersDialog {
     return column;
   }
 
+  /** Writes the fields into the selected rule; a pattern that does not compile is reported. */
   private void ruleEdited() {
     int s = setList.getSelectionIndex();
     int r = ruleList.getSelectionIndex();

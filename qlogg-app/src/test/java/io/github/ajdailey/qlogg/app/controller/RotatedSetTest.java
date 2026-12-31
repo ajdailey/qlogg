@@ -11,6 +11,7 @@ import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.config.FollowSettings;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
+import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.FolderRequest;
 import io.github.ajdailey.qlogg.app.view.FolderSearchState;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
@@ -197,6 +198,18 @@ class RotatedSetTest {
     assertNotNull(notice);
     assertTrue(notice.startsWith("app.log shown without its rotated files"), notice);
     assertTrue(notice.contains("1 marks left the set"), notice);
+  }
+
+  /** A map holds the lines read so far; a restored mark past them was lost without a notice. */
+  @Test
+  void marksPastTheMappedLinesCountAsNotKept() throws Exception {
+    DocumentController set = openSet(series(), "app.log +2");
+    set.document().marks().add(set.document().index().lineCount() + 5);
+    fixture.application.execute(CommandId.INCLUDE_ROTATED);
+    replacement(set);
+    assertTrue(
+        fixture.view.notices.contains(UiText.NOTICE_MARKS_NOT_KEPT.text()),
+        fixture.view.notices.toString());
   }
 
   /** Regression: a reopen opened the active file's name instead. */

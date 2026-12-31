@@ -886,9 +886,12 @@ public final class ApplicationController
 
     @Override
     public void restoreFinished() {
+      // Cleared first: while it is set no session is saved, so a failure below must not keep it.
+      restoring = false;
+      // Saves made during the restore wrote no session.
+      remembered.scheduleSave();
       noticeDroppedComments();
       set.derivedTabs().sessions().restored(ApplicationController.this);
-      restoring = false;
       List<FileRequest> files = launchFiles;
       launchFiles = List.of();
       if (!open(files, launchFollow, DocumentOpener.Source.LAUNCH)) {

@@ -108,6 +108,39 @@ class ColumnControllerTest {
     untilRows(document, List.of(3L));
   }
 
+  /** The rows change under the caret, which has to keep its line, not its row. */
+  @Test
+  void aColumnViewSwitchKeepsTheFilteredCaretOnItsLine() throws Exception {
+    StringBuilder text = new StringBuilder("time,level,text\n");
+    for (int i = 1; i <= 40; i++) {
+      text.append(i).append(",INFO,").append(i % 10 == 0 ? "hit" : "miss").append('\n');
+    }
+    final DocumentController document = open(Preferences.DEFAULTS, "caret.csv", text.toString());
+    scanned(document);
+    search(
+        document,
+        "hit",
+        new SearchOptions(MatchMode.LITERAL, true, false, false, false, false, false, false)
+            .withContextBefore(2)
+            .withContextAfter(2));
+    untilRows(document, List.of(10L, 20L, 30L, 40L));
+    final FilteredController filtered = document.filtered();
+    filtered.showNearest(30);
+    assertEquals(2, filtered.selection().caret().line());
+    fixture.application.execute(CommandId.TOGGLE_COLUMNS);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return filtered.contextRow(28) && filtered.settled();
+          }
+        });
+    assertEquals(30, filtered.sourceLine(filtered.selection().caret().line()));
+    fixture.application.execute(CommandId.TOGGLE_COLUMNS);
+    untilRows(document, List.of(10L, 20L, 30L, 40L));
+    assertEquals(30, filtered.sourceLine(filtered.selection().caret().line()));
+  }
+
   private void untilRows(final DocumentController document, final List<Long> rows)
       throws InterruptedException {
     fixture.runUntil(

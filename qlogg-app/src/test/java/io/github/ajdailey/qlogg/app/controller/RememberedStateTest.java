@@ -161,6 +161,49 @@ class RememberedStateTest {
     }
   }
 
+  /** A save whose delay passes during the restore writes no session; one after it does. */
+  @Test
+  void aChangeDuringTheRestoreIsSavedWithoutAQuit() throws Exception {
+    List<Path> files = saveThreeTabSession();
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(3);
+      run.application.activate(run.tab("svc-a.log"));
+    }
+    // Not valid UTF-8: the open falls back to the gated charset and waits there.
+    Files.write(files.get(2), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.ui.holdTimers(ApplicationController.SAVE_DELAY_MILLIS);
+        run.application.restoreSession(run.config.sessions().load());
+        assertTrue(gate.awaitHeld());
+        run.untilOpen(2);
+        run.application.setTabName(run.tab("svc-a.log"), "mock name");
+        run.ui.runHeldTimers();
+        run.ui.runPending();
+        assertTrue(run.application.restoring());
+      } finally {
+        gate.release();
+      }
+      run.untilOpen(3);
+      run.ui.runHeldTimers();
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              try {
+                return Files.readString(saved).contains("mock name");
+              } catch (IOException e) {
+                return false;
+              }
+            }
+          });
+    }
+  }
+
   /** Restores the saved session with a file named at the launch and waits for every open. */
   private String restoreWithLaunchFile(final Run run, Path named, final int tabs) throws Exception {
     return restoreWithLaunchFiles(run, List.of(named), tabs);

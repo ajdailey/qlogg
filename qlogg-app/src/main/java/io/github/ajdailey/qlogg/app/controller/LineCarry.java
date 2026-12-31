@@ -178,7 +178,12 @@ final class LineCarry {
             return Long.compare(a.newBase(), b.newBase());
           }
         });
-    boolean complete = true;
+    // A set turned off before its index ended has marks, restored ones, past the lines read so far.
+    long mapped = 0;
+    for (LineMap.Entry entry : map.members()) {
+      mapped = Math.max(mapped, entry.oldBase() + entry.lines());
+    }
+    boolean complete = count(from.marks(), mapped, Long.MAX_VALUE) == 0;
     for (LineMap.Entry entry : kept) {
       complete &= shift(from.marks(), to.marks(), entry);
     }

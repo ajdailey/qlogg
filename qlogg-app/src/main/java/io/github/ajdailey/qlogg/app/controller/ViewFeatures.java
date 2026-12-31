@@ -107,14 +107,14 @@ final class ViewFeatures {
       case TOGGLE_WHITESPACE -> {
         boolean on = !options.showWhitespace();
         setView(options.withShowWhitespace(on));
-        for (DocumentController open : host.documents()) {
+        for (DocumentController open : host.allDocuments()) {
           open.setWhitespaceBoth(on);
         }
       }
       case HIDE_ANSI -> {
         boolean on = !options.hideAnsi();
         setView(options.withHideAnsi(on));
-        for (DocumentController open : host.documents()) {
+        for (DocumentController open : host.allDocuments()) {
           open.document().setHideAnsi(on);
           open.changed();
           open.filtered().changed();

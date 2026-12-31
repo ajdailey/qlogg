@@ -1533,6 +1533,7 @@ scheme file you add.
 
 1. Create a file named `<id>.properties` in the `colors` folder of the
    settings folder ([Find the settings folder](#find-the-settings-folder)).
+   `colors` cannot be a symbolic link.
    `<id>` is 1 to 64 letters, digits, `-` and `_`, and is not `follow`,
    `light`, `dark` or a bundled scheme's id.
 2. In the file, set:
@@ -1651,9 +1652,9 @@ folder and logs a warning naming that folder and the account.
 - To clear the warning, have the folder's owner remove write permission for
   other accounts, or move the settings folder to a folder of your own.
 
-In the per-user folder, a folder inside it, such as `cache`, `logs` or `colors`, that
-another account owns or can write to is not used, and QLogg logs a warning or
-shows a message naming the reason. A portable copy or `--settings` folder uses
+In the per-user folder, a folder inside it, such as `cache`, `logs` or
+`colors`, that another account owns or can write to is not used, and QLogg logs
+a warning or shows a message naming the reason. A portable copy or `--settings` folder uses
 its folders either way.
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`

@@ -394,6 +394,21 @@ class WindowSetTest {
     assertEquals(used, first.documents().get(1).search().options());
   }
 
+  /** The settings are shared by the windows, so the open tabs of each window follow a toggle. */
+  @Test
+  void whitespaceAndAnsiTogglesReachTheOpenTabsOfEveryWindow() throws Exception {
+    first.execute(CommandId.NEW_WINDOW);
+    ApplicationController second = set.windows().get(1);
+    openIn(first, log("a.log"));
+    openIn(second, log("b.log"));
+    DocumentController other = first.documents().get(0);
+    second.execute(CommandId.HIDE_ANSI);
+    second.execute(CommandId.TOGGLE_WHITESPACE);
+    assertTrue(other.document().hideAnsi());
+    assertTrue(other.whitespace());
+    assertTrue(other.filtered().whitespace());
+  }
+
   /** A log that is not valid UTF-8, so its open falls back to the gated charset. */
   private Path latin1(String name) throws IOException {
     return Files.write(temp.resolve(name), new byte[] {'o', 'n', 'e', (byte) 0xE9, '\n'});

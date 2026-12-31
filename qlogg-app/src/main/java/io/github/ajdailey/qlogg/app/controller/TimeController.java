@@ -624,7 +624,6 @@ public final class TimeController {
   }
 
   private void found(Request request, Found found) {
-    document.activity().setIdle();
     if (running == request.token()) {
       running = null;
     }

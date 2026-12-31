@@ -9,9 +9,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 
 /**
- * The {@link ProcessLock} on {@value #FILE}: only its holder restores and writes {@value
- * SessionStore#FILE} and the window placement in {@code qlogg.conf}. The OS releases it when the
- * process dies. The log path checks reject the file through {@link #heldLock}.
+ * The {@link ProcessLock} on {@value #FILE}: an instance that finds it held neither restores nor
+ * writes {@value SessionStore#FILE} and does not write the window placement in {@code qlogg.conf}.
+ * The OS releases it when the process dies. The log path checks reject the file through {@link
+ * #heldLock}.
  */
 public final class SessionLock implements AutoCloseable {
   /** The file name in the settings directory. */

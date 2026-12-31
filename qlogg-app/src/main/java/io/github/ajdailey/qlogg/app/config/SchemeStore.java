@@ -98,6 +98,9 @@ public final class SchemeStore {
       return;
     }
     if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+      if (Files.isSymbolicLink(dir)) {
+        LOG.warn("Color schemes not read: {} is a link", LogText.oneLine(dir));
+      }
       schemes = ColorSchemes.NONE;
       return;
     }

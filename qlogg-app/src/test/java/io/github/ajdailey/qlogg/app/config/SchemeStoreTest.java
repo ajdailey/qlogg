@@ -117,6 +117,21 @@ class SchemeStoreTest {
   }
 
   @Test
+  void aLinkedFolderIsNotReadAndLogsOneWarning() throws IOException {
+    Path real = Files.createDirectories(temp.resolve("elsewhere"));
+    Files.writeString(real.resolve("mine.properties"), complete(""));
+    try {
+      Files.createSymbolicLink(temp.resolve(SchemeStore.FOLDER), real);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links here: " + e);
+    }
+    SchemeStore store = new SchemeStore(location());
+    store.load();
+    assertNull(store.schemes().find("mine"));
+    assertEquals(1, warnings.size(), warnings.toString());
+  }
+
+  @Test
   void aFolderAnotherAccountCanWriteIsNotRead() throws Exception {
     assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"));
     Path folder = Files.createDirectories(temp.resolve(SchemeStore.FOLDER));

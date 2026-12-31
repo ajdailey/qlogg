@@ -7,9 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qlogg.app.command.Binding;
 import io.github.ajdailey.qlogg.app.command.CommandId;
 import io.github.ajdailey.qlogg.app.command.KeyStroke;
+import io.github.ajdailey.qlogg.app.command.Keymap;
 import io.github.ajdailey.qlogg.app.command.MenuTable;
+import io.github.ajdailey.qlogg.app.command.ShortcutOverrides;
 import io.github.ajdailey.qlogg.app.config.ConfigStore;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.SettingsLocation;
@@ -796,6 +799,25 @@ class FilteredPaneTest {
     controller.execute(CommandId.TOGGLE_RANGE);
     assertFalse(bar.rangeEnd().isVisible());
     assertFalse(bar.rangeToggle().getSelection());
+  }
+
+  @Test
+  void theRangeTooltipNamesAnAssignedKey() {
+    SearchBar bar = window.searchBar();
+    assertEquals(UiText.SEARCH_RANGE.text(), bar.rangeToggle().getToolTipText());
+    KeyStroke key = KeyStroke.of(KeyStroke.PRIMARY | KeyStroke.SHIFT, 'Y');
+    List<Binding> keys =
+        List.of(
+            new Binding(
+                CommandId.TOGGLE_RANGE,
+                key,
+                null,
+                ShortcutOverrides.scopeFor(CommandId.TOGGLE_RANGE, key, null, Keymap.defaults())));
+    bar.setKeymap(
+        Keymap.defaults().withOverrides(ShortcutOverrides.NONE.with(CommandId.TOGGLE_RANGE, keys)));
+    assertTrue(
+        bar.rangeToggle().getToolTipText().contains(key.text(SwtKeys.mac())),
+        bar.rangeToggle().getToolTipText());
   }
 
   @Test

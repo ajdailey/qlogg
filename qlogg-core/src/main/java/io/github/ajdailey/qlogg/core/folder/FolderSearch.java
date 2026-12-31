@@ -309,15 +309,15 @@ public final class FolderSearch {
                 size = attrs.size();
               } else if (attrs.isSymbolicLink()) {
                 try {
-                  LinkHops.Kind reach = reach(file).kind();
-                  if (reach == LinkHops.Kind.NETWORK) {
+                  LinkHops.Reach reach = reach(file);
+                  if (reach.kind() == LinkHops.Kind.NETWORK) {
                     return listed(file, FileHits.Status.NETWORK_LINK);
                   }
-                  if (reach == LinkHops.Kind.DEVICE) {
+                  if (reach.kind() == LinkHops.Kind.DEVICE) {
                     return FileVisitResult.CONTINUE;
                   }
                   BasicFileAttributes target =
-                      Files.readAttributes(file, BasicFileAttributes.class);
+                      Files.readAttributes(reach.path(), BasicFileAttributes.class);
                   if (!target.isRegularFile()) {
                     return FileVisitResult.CONTINUE;
                   }

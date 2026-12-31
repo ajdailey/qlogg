@@ -151,8 +151,7 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qlogg-ui-sw
 - `check` passes its arguments to `mvnw`. The container builds the coverage
   report but publishes no badge; the `coverage-badge` job does
   ([ci.md](ci.md)).
-- `check` stops after 90 minutes. `container.sh` then exits 124;
-  `container.bat` exits 1, as for every failure.
+- `check` stops after 90 minutes with exit status 124.
 - On Linux the container runs as the calling user, so files in `dist/` and
   `target/` belong to that user.
 - The service is `linux/amd64`, because packaging runs the x86-64 Linux

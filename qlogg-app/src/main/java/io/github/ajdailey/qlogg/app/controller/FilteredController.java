@@ -53,6 +53,13 @@ public final class FilteredController extends LineViewController {
   private boolean noticeShown;
   private boolean contextNoticeShown;
   private long seenLines;
+
+  /** The line the caret keeps while a column view switch changes the rows, else -1. */
+  private long heldLine = -1;
+
+  /** The caret's row for {@link #heldLine}; a caret on another row was moved since. */
+  private long heldRow;
+
   private final SearchViewListener results =
       new SearchViewListener() {
         @Override
@@ -189,18 +196,42 @@ public final class FilteredController extends LineViewController {
     if (isClosed()) {
       return;
     }
+    holdLine();
     refreshRows(view.size());
     if (!buildContext()) {
       buildExtras();
     }
+    if (settled()) {
+      heldLine = -1;
+    }
+  }
+
+  /** Moves the caret to the held line's row in the current rows. */
+  private void holdLine() {
+    if (heldLine < 0 || view.size() == 0) {
+      return;
+    }
+    if (selection().caret().line() != heldRow) {
+      heldLine = -1;
+      return;
+    }
+    heldRow = Math.min(view.rowOf(heldLine), view.size() - 1);
+    viewport().setLineCount(view.size());
+    placeCaret(heldRow);
+    viewport().ensureVisible(heldRow);
   }
 
   // Context lines.
 
-  /** Column view turned to or from records; the context lines go or come back. */
+  /**
+   * Column view turned to or from records; the context lines go or come back, and the caret stays
+   * on its line through the builds that follow.
+   */
   void recordViewChanged() {
     SearchOptions shown = search.shownOptions();
     if (shown.contextBefore() > 0 || shown.contextAfter() > 0) {
+      heldRow = selection().caret().line();
+      heldLine = view.size() == 0 ? -1 : view.sourceLine(heldRow);
       applyContext();
       refresh();
     }

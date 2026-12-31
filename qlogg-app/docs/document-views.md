@@ -318,7 +318,8 @@ through the same snapshot, rebuilt when the rows grow.
 Context counts come from the shown set's toggles
 (`SearchController.shownOptions`: the current search's as it ran, or a kept
 set's), so a kept set keeps its counts. While records show in column view
-(`ColumnController.recordView`) the counts are 0.
+(`ColumnController.recordView`) the counts are 0. A switch between the two keeps
+the filtered view's caret on its line.
 
 - After the matches change, `ContextRows.extend` runs from a `qlogg-search-`
   worker as one CPU step before the marks snapshot, one build at a time. The

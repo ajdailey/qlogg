@@ -191,7 +191,7 @@ public final class SearchBar {
             ToolIcons.REFRESH,
             UiText.SEARCH_AUTO_REFRESH,
             CommandId.TOGGLE_AUTO_REFRESH);
-    range = item(toggles, SWT.CHECK, ToolIcons.RANGE, UiText.SEARCH_RANGE, null);
+    range = item(toggles, SWT.CHECK, ToolIcons.RANGE, UiText.SEARCH_RANGE, CommandId.TOGGLE_RANGE);
     ToolBarNames.attach(toggles);
     filterBar = new ToolBar(bar, SWT.FLAT);
     filterBar.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
@@ -381,7 +381,7 @@ public final class SearchBar {
   }
 
   private ToolItem[] keyedItems() {
-    return new ToolItem[] {matchCase, regex, inverse, combine, autoRefresh, keepResults};
+    return new ToolItem[] {matchCase, regex, inverse, combine, autoRefresh, range, keepResults};
   }
 
   /**
