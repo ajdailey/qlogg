@@ -29,9 +29,11 @@ class OpenTurnsTest {
   /** Does not answer until {@link #answer} opens; whether it was in time then. */
   private final class Held implements OpenTurns.OneFile<String> {
     volatile boolean inTime = true;
+    volatile boolean started;
 
     @Override
     public String open(OpenTurns.Turn<String> turn) {
+      started = true;
       try {
         answer.await(60, TimeUnit.SECONDS);
       } catch (InterruptedException e) {
@@ -80,9 +82,11 @@ class OpenTurnsTest {
     assertFalse(turns.next(new Quick(), OpenTurns.MAX_SESSION).skipped());
     slots.enter(OpenTurns.MAX_ALL);
     slots.silent();
-    assertTrue(turns.next(new Held(), OpenTurns.MAX_SESSION).skipped());
-    assertEquals(0, workers.liveThreads());
+    Held held = new Held();
+    assertTrue(turns.next(held, OpenTurns.MAX_SESSION).skipped());
     assertFalse(turns.next(new Quick(), OpenTurns.MAX_ALL).skipped(), "the user's own file");
+    assertTrue(workers.close(Duration.ofSeconds(60)));
+    assertFalse(held.started);
   }
 
   /** Regression: 256 opens that hung at once, each in its first wait, stopped the program. */
