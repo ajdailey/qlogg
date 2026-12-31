@@ -154,6 +154,15 @@ final class FakeView implements MainView {
     notices.add(message);
   }
 
+  /** The text last given to {@code restingNotice}. */
+  String resting = "";
+
+  @Override
+  public void restingNotice(String message) {
+    check("restingNotice");
+    resting = message;
+  }
+
   @Override
   public void queueNotice(String message) {
     check("queueNotice");

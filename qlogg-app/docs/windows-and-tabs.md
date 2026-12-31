@@ -108,7 +108,12 @@ end. Core `OpenTurns` gives each file of an open or a restore a `qlogg-index-` w
 of its own and waits for it before it starts the next:
 
 - The first file without an answer is waited for 5 s, each later one 250 ms.
-  Then the next file opens, and a notice names the files still waited for.
+  Then the next file opens. The status bar names the files still waited for
+  whenever no notice shows (`NoticeQueue.rest`).
+- A file the user opened is saved with the session while it is waited for.
+- A file dialog starts in its folder only once the folder answered on a worker
+  within 1 s, else in the home folder with a notice (`StartFolder`): the Windows
+  and macOS dialogs read their start folder on the UI thread.
 - A late file takes its place in the order of its open (`OpenOrder`). It is shown
   in a window without a tab, or when it is the only file of an open and the tab
   shown at the start of that open still is. A late file of a session, its filter
@@ -166,8 +171,9 @@ A save writes each entry whose file has not opened yet as it was, in its place
 among the open tabs (`UnrestoredTabs`), with the filter tabs that wait for it. A
 quit or an error exit during the restore, or with a file that never answers,
 therefore loses no tab and no mark. A window with such an entry does not close
-with its last tab. An entry whose file fails to open leaves the
-session at the next save. The end of the restore schedules a save.
+with its last tab. An entry leaves the session when its folder answers and does not
+hold the file. One that fails to open for another reason stays, with a message
+at each start, until the user opens the file and closes its tab. The end of the restore schedules a save.
 
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the

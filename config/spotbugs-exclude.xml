@@ -82,4 +82,11 @@
     <Class name="io.github.ajdailey.qlogg.launcher.Launcher$FailureLogger"/>
     <Bug pattern="CRLF_INJECTION_LOGS"/>
   </Match>
+  <!-- HOME comes before user.home: on Linux a portable or explicit settings run
+       points user.home at the settings directory. -->
+  <Match>
+    <Class name="io.github.ajdailey.qlogg.app.config.SettingsLocation"/>
+    <Method name="userHome"/>
+    <Bug pattern="ENV_USE_PROPERTY_INSTEAD_OF_ENV"/>
+  </Match>
 </FindBugsFilter>

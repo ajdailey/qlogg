@@ -417,4 +417,11 @@ public interface MainView
    * @param on true to fill the screen
    */
   void setFullScreen(boolean on);
+
+  /**
+   * Sets the text the status bar shows while no notice does ({@link NoticeQueue#rest}).
+   *
+   * @param message one line, or empty for none
+   */
+  void restingNotice(String message);
 }

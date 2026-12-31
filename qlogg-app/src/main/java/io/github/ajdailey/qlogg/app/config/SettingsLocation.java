@@ -3,6 +3,7 @@ package io.github.ajdailey.qlogg.app.config;
 import io.github.ajdailey.qlogg.core.util.os.EnvPaths;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -83,5 +84,26 @@ public record SettingsLocation(SettingsMode mode, Path directory, Path home) {
   private static boolean marks(Path dir) {
     return Files.isRegularFile(dir.resolve(PORTABLE_MARKER))
         || Files.isRegularFile(dir.resolve(SETTINGS_FILE));
+  }
+
+  /**
+   * Returns the user's home folder. {@code HOME} comes first: on Linux a {@code --settings} or
+   * portable run points {@code user.home} at the settings directory.
+   *
+   * @return the folder
+   */
+  public static Path userHome() {
+    String home = System.getenv("HOME");
+    if (home != null && !home.isBlank()) {
+      try {
+        Path path = Path.of(home);
+        if (path.isAbsolute()) {
+          return path;
+        }
+      } catch (InvalidPathException e) {
+        // Not a path of this platform, as a shell on Windows can set it.
+      }
+    }
+    return Path.of(System.getProperty("user.home", "."));
   }
 }

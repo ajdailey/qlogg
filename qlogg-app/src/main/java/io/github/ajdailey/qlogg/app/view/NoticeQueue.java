@@ -43,6 +43,7 @@ public final class NoticeQueue {
       };
   private Line line;
   private String showing;
+  private String resting = "";
   private boolean shownNow;
 
   /**
@@ -132,12 +133,24 @@ public final class NoticeQueue {
     }
   }
 
-  /** Removes every notice and clears the line. */
+  /**
+   * Sets the text the line shows while no notice does, for a state that lasts.
+   *
+   * @param text one line, or empty for none
+   */
+  public void rest(String text) {
+    resting = text;
+    if (showing == null) {
+      line.show(resting);
+    }
+  }
+
+  /** Removes every notice; the line shows the resting text. */
   public void clear() {
     if (showing != null) {
       ui.cancelTimer(ended);
       showing = null;
-      line.show("");
+      line.show(resting);
     }
     waiting.clear();
   }
@@ -150,7 +163,7 @@ public final class NoticeQueue {
    */
   public void moveTo(Line next) {
     line = next;
-    line.show(showing == null ? "" : showing);
+    line.show(showing == null ? resting : showing);
   }
 
   /**
@@ -175,7 +188,7 @@ public final class NoticeQueue {
     String text = waiting.pollFirst();
     if (text == null) {
       showing = null;
-      line.show("");
+      line.show(resting);
     } else {
       show(text, false);
     }

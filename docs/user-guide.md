@@ -1788,7 +1788,7 @@ not want to publish.
 |---|---|
 | `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
 | `Search stopped at <n> matches (memory limit); narrow the search or close files` | Narrow the search, close files, or raise the maximum heap with an `-Xmx` option in `qlogg.vmoptions`, described in `docs/command-line.md` |
-| `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab and marks. Check the connection to the share. To give the file up, press `Esc` while nothing else runs in the tab: its tab and its marks leave the saved session |
+| `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab and marks, also when Windows or macOS gives up and QLogg reports that the file cannot be opened. Check the connection to the share. To give the file up, press `Esc` while nothing else runs in the tab: its tab and its marks leave the saved session |
 | The status bar shows `Waiting to reopen` | The file could not be opened after a rotation. QLogg retries at each check and resumes when the file opens ([Rotation and deletion](#rotation-and-deletion)) |
 | Another program cannot rename or delete a log open in QLogg on Windows | Turn on [Keep file closed](#keep-file-closed), then reload the file |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |

@@ -231,6 +231,22 @@ final class SessionFilterTabs {
     return null;
   }
 
+  /**
+   * Reports whether a session entry's path names a document's file.
+   *
+   * @param saved the entry's path
+   * @param path the document's path
+   * @return true for the same absolute path, by the platform's case rule
+   */
+  boolean samePath(String saved, Path path) {
+    try {
+      Path absolute = Path.of(saved).toAbsolutePath().normalize();
+      return set.config().pathCase().same(path.toString(), absolute.toString());
+    } catch (InvalidPathException e) {
+      return false;
+    }
+  }
+
   /** Derives every pending tab whose parent is open, then the tabs waiting on those. */
   private void resolve(boolean late) {
     boolean progressed = true;

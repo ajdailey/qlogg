@@ -660,6 +660,8 @@ public enum UiText {
   NOTICE_OPEN_WAITING,
   /** Notice: the first such name and the count of the others. */
   NOTICE_OPEN_WAITING_MORE,
+  /** Notice: a folder a dialog was to start in did not answer. */
+  NOTICE_FOLDER_SILENT,
   /** Notice: the name of a file given up with Stop. */
   NOTICE_OPEN_DROPPED,
   /** Notice: the first such name and the count of the others. */

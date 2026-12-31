@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,8 +135,20 @@ final class DocumentOpener {
      */
     DocumentController tabOf(Path path);
 
-    /** The open or restore went on past files that have not answered yet. */
-    default void stillWaiting(List<Path> files) {}
+    /**
+     * The files an open or restore went on past changed: one more has not answered, or one did.
+     *
+     * @param files those still waited for, empty for none
+     */
+    default void waiting(List<Path> files) {}
+
+    /**
+     * A session's file did not open although it may still be there, so its entry has to stay.
+     * Called in place of {@link #restored}.
+     *
+     * @param tab the session's entry
+     */
+    default void unreachable(Session.Tab tab) {}
 
     /** A drop held folders, which were not opened; called after the drop's files. */
     default void foldersSkipped() {}
@@ -193,8 +206,13 @@ final class DocumentOpener {
   /** A file's turn and its position in the order of its open. */
   private record Place(OpenTurns.Turn<LogDocument> turn, OpenOrder order, int index) {}
 
-  /** A file the user was told is waited for, with its session entry or null. */
-  private record Waiting(OpenTurns.Turn<LogDocument> turn, Path path, Session.Tab entry) {}
+  /**
+   * A file the open went on past.
+   *
+   * @param entry the session's entry, or for a file the user opened one to save it with
+   * @param restored true for an entry of the restored session
+   */
+  private record Waiting(Place place, Path path, Session.Tab entry, boolean restored) {}
 
   private static final Logger LOG = LoggerFactory.getLogger(DocumentOpener.class);
 
@@ -320,23 +338,33 @@ final class DocumentOpener {
                                 }
                                 return null;
                               }
-                              return load(
-                                  request.path(),
-                                  request.line(),
-                                  follow,
-                                  null,
-                                  services,
-                                  source,
-                                  last,
-                                  request.rotated(),
-                                  new Place(mine, order, index));
+                              Place place = new Place(mine, order, index);
+                              try {
+                                return load(
+                                    request.path(),
+                                    request.line(),
+                                    follow,
+                                    null,
+                                    services,
+                                    source,
+                                    last,
+                                    request.rotated(),
+                                    place);
+                              } finally {
+                                postEnded(place);
+                              }
                             }
                           });
                   if (turn == null) {
                     break;
                   }
                   if (turn.late()) {
-                    late.add(new Waiting(turn, request.path(), null));
+                    late.add(
+                        new Waiting(
+                            new Place(turn, order, index),
+                            request.path(),
+                            opened(request, follow),
+                            false));
                   } else if (turn.document() != null) {
                     delivered = turn.document();
                     lastDelivered = last;
@@ -528,7 +556,7 @@ final class DocumentOpener {
                     break;
                   }
                   if (turn.late()) {
-                    late.add(new Waiting(turn, paths.get(i), tab));
+                    late.add(new Waiting(new Place(turn, order, index), paths.get(i), tab, true));
                   }
                   LogDocument document = turn.document();
                   if (document != null) {
@@ -569,13 +597,82 @@ final class DocumentOpener {
           load(file, 0, tab.follow(), tab, services, Source.SESSION, false, tab.rotated(), place);
       return document;
     } finally {
-      postRestored(tab, document == null ? null : document.path(), place.turn());
+      Path path = document == null ? null : document.path();
+      postRestored(tab, path, path != null || gone(file), place.turn());
+      postEnded(place);
     }
+  }
+
+  /** Reports whether a file is not there: its folder answers and does not hold the name. */
+  @WorkerThread
+  private static boolean gone(Path file) {
+    Path folder = file.toAbsolutePath().getParent();
+    return folder != null
+        && Files.isDirectory(folder)
+        && Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+  }
+
+  /** Returns a session entry for a file the user opened. */
+  private static Session.Tab opened(FileRequest request, boolean follow) {
+    return new Session.Tab(
+        request.path().toAbsolutePath().normalize().toString(),
+        "",
+        follow,
+        new long[0],
+        List.of(),
+        0,
+        0,
+        request.rotated(),
+        List.of(),
+        null);
+  }
+
+  /** Ends a file's place after its other posts, so it is waited for no more. */
+  @WorkerThread
+  private void postEnded(final Place place) {
+    post(
+        new Runnable() {
+          @Override
+          public void run() {
+            place.order().end(place.index());
+            boolean removed = false;
+            for (Waiting file : new ArrayList<Waiting>(waitingFiles)) {
+              if (file.place().order() == place.order() && file.place().index() == place.index()) {
+                removed |= waitingFiles.remove(file);
+              }
+            }
+            if (removed) {
+              listener.waiting(waitingPaths());
+            }
+          }
+        });
+  }
+
+  private List<Path> waitingPaths() {
+    List<Path> files = new ArrayList<Path>();
+    for (Waiting file : waitingFiles) {
+      files.add(file.path());
+    }
+    return files;
+  }
+
+  /** Returns session entries for the files the user opened that are waited for. */
+  List<Session.Tab> openedAndWaiting() {
+    List<Session.Tab> entries = new ArrayList<Session.Tab>();
+    for (Waiting file : waitingFiles) {
+      if (!file.restored()) {
+        entries.add(file.entry());
+      }
+    }
+    return entries;
   }
 
   @WorkerThread
   private void postRestored(
-      final Session.Tab tab, final Path path, final OpenTurns.Turn<LogDocument> turn) {
+      final Session.Tab tab,
+      final Path path,
+      final boolean handled,
+      final OpenTurns.Turn<LogDocument> turn) {
     post(
         new Runnable() {
           @Override
@@ -586,7 +683,11 @@ final class DocumentOpener {
             if (path != null && !tab.name().isEmpty()) {
               listener.restoredName(path, tab.name());
             }
-            listener.restored(tab, path);
+            if (handled) {
+              listener.restored(tab, path);
+            } else {
+              listener.unreachable(tab);
+            }
           }
         });
   }
@@ -720,50 +821,45 @@ final class DocumentOpener {
         new Runnable() {
           @Override
           public void run() {
-            List<Path> files = new ArrayList<Path>();
+            boolean added = false;
             for (Waiting file : late) {
-              if (!file.turn().answered()) {
+              if (!file.place().order().ended(file.place().index())) {
                 LOG.warn("Still waiting for {}", LogText.oneLine(file.path()));
-                files.add(file.path());
-                waitingFiles.add(file);
+                added |= waitingFiles.add(file);
               }
             }
-            if (!files.isEmpty()) {
-              listener.stillWaiting(files);
+            if (added) {
+              listener.waiting(waitingPaths());
             }
           }
         });
   }
 
-  /** Reports whether a file {@link OpenListener#stillWaiting} named has not answered yet. */
+  /** Reports whether a file {@link OpenListener#waiting} named has not answered yet. */
   boolean waitsForFiles() {
-    for (Waiting file : waitingFiles) {
-      if (!file.turn().answered()) {
-        return true;
-      }
-    }
-    return false;
+    return !waitingFiles.isEmpty();
   }
 
   /**
-   * Stops waiting for the files {@link OpenListener#stillWaiting} named: one that answers later is
+   * Stops waiting for the files {@link OpenListener#waiting} named: one that answers later is
    * closed without a tab, and a session entry counts as handled. Call on the UI thread.
    *
    * @return the files given up
    */
   List<Path> giveUpWaiting() {
-    List<Path> files = new ArrayList<Path>();
-    for (Waiting file : waitingFiles) {
-      if (!file.turn().answered()) {
-        file.turn().drop();
-        LOG.info("No longer waiting for {}", LogText.oneLine(file.path()));
-        files.add(file.path());
-        if (file.entry() != null) {
-          listener.restored(file.entry(), null);
-        }
+    List<Path> files = waitingPaths();
+    List<Waiting> dropped = new ArrayList<Waiting>(waitingFiles);
+    waitingFiles.clear();
+    for (Waiting file : dropped) {
+      file.place().turn().drop();
+      LOG.info("No longer waiting for {}", LogText.oneLine(file.path()));
+      if (file.restored()) {
+        listener.restored(file.entry(), null);
       }
     }
-    waitingFiles.clear();
+    if (!files.isEmpty()) {
+      listener.waiting(List.of());
+    }
     return files;
   }
 

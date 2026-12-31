@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import io.github.ajdailey.qlogg.app.config.Session;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -39,8 +40,22 @@ final class UnrestoredTabs {
   }
 
   /**
-   * Keeps an entry in every save of this run although its file opened, since its marks reached no
-   * tab. No window waits for it.
+   * Ends {@link #keep} for a file: the user closed its tab.
+   *
+   * @param path the document's path
+   */
+  void closed(Path path) {
+    for (Session.Tab tab : new ArrayList<Session.Tab>(kept)) {
+      if (sessions.samePath(tab.path(), path)) {
+        kept.remove(tab);
+        restored.add(tab);
+      }
+    }
+  }
+
+  /**
+   * Keeps an entry in every save of this run although no window waits for it: its file did not open
+   * and may still be there, or its marks reached no tab.
    *
    * @param tab the entry
    */
@@ -57,7 +72,11 @@ final class UnrestoredTabs {
    */
   List<WindowSet.WindowDraft> add(
       List<WindowSet.WindowDraft> linked, List<ApplicationController> windows) {
-    if (!waiting(windows, true)) {
+    boolean opened = false;
+    for (ApplicationController window : windows) {
+      opened |= !window.openedAndWaiting().isEmpty();
+    }
+    if (!opened && !waiting(windows, true)) {
       return linked;
     }
     Merge merge = new Merge(linked);
@@ -69,6 +88,11 @@ final class UnrestoredTabs {
       }
     }
     addFilterTabs(merge, windows, entries);
+    for (int w = 0; w < windows.size(); w++) {
+      for (Session.Tab tab : windows.get(w).openedAndWaiting()) {
+        merge.append(w, kept(tab));
+      }
+    }
     for (SessionFilterTabs.Restoring started : sessions.started()) {
       int w = windows.indexOf(started.window());
       if (w < 0) {
@@ -298,6 +322,16 @@ final class UnrestoredTabs {
         }
       }
       window.add(at, draft);
+    }
+
+    /** Adds a file last, unless the window has it. */
+    void append(int w, WindowSet.DraftTab draft) {
+      for (WindowSet.DraftTab other : tabs.get(w)) {
+        if (other.derived() == null && other.path().equals(draft.path())) {
+          return;
+        }
+      }
+      tabs.get(w).add(draft);
     }
 
     /** Reports whether a tab is in a window. */

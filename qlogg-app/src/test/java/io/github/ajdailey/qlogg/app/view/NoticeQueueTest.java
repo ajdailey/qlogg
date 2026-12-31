@@ -49,6 +49,17 @@ class NoticeQueueTest {
   }
 
   @Test
+  void theRestingTextShowsWheneverNoNoticeDoes() {
+    queue.add("one");
+    queue.rest("waiting");
+    elapse();
+    queue.showNow("two");
+    elapse();
+    queue.rest("");
+    assertEquals(List.of("one", "waiting", "two", "waiting", ""), line);
+  }
+
+  @Test
   void aRepeatOfAShowingOrWaitingNoticeIsNotAddedAgain() {
     queue.add("one");
     queue.add("two");

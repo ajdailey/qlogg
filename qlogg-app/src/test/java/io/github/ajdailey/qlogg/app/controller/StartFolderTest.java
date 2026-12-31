@@ -1,0 +1,128 @@
+package io.github.ajdailey.qlogg.app.controller;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
+import io.github.ajdailey.qlogg.core.concurrent.Workers;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Where a file dialog starts, with a folder a latch holds. */
+class StartFolderTest {
+  private static final Duration BOUND = Duration.ofSeconds(60);
+
+  @TempDir Path temp;
+
+  private final ManualUiDispatcher ui = new ManualUiDispatcher();
+  private final Workers workers =
+      new Workers(
+          1,
+          new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread thread, Throwable error) {
+              throw new AssertionError("worker failed", error);
+            }
+          });
+  private final Path home = Path.of("mock-home");
+  private final CountDownLatch answer = new CountDownLatch(1);
+  private final StartFolder start =
+      new StartFolder(
+          workers,
+          ui,
+          home,
+          new Consumer<Path>() {
+            @Override
+            public void accept(Path folder) {
+              if (folder.endsWith("hung")) {
+                try {
+                  answer.await(60, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+                }
+              }
+            }
+          });
+  private final List<Path> opened = new ArrayList<Path>();
+  private final List<Path> silent = new ArrayList<Path>();
+
+  private void ask(Path folder) {
+    start.ask(
+        folder,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path path) {
+            opened.add(path);
+          }
+        },
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path path) {
+            silent.add(path);
+          }
+        });
+  }
+
+  private void untilOpened(final int count) throws InterruptedException {
+    assertTrue(
+        ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return opened.size() == count;
+              }
+            },
+            BOUND));
+  }
+
+  @AfterEach
+  void close() {
+    answer.countDown();
+    workers.close();
+  }
+
+  @Test
+  void aFolderThatAnswersIsUsedOnce() throws Exception {
+    ui.holdTimers(StartFolder.ANSWER_MILLIS);
+    ask(temp);
+    ask(temp.resolve("second"));
+    untilOpened(1);
+    ui.runHeldTimers();
+    ui.runPending();
+    assertEquals(List.of(temp), opened);
+    assertEquals(List.of(), silent);
+    ask(temp.resolve("missing"));
+    untilOpened(2);
+  }
+
+  @Test
+  void aFolderThatDoesNotAnswerGivesTheHomeFolder() throws Exception {
+    ui.holdTimers(StartFolder.ANSWER_MILLIS);
+    Path hung = temp.resolve("hung");
+    ask(hung);
+    ui.runHeldTimers();
+    untilOpened(1);
+    assertEquals(List.of(home), opened);
+    assertEquals(List.of(hung), silent);
+    answer.countDown();
+    // The late answer opens no second dialog: the next one is the next request's.
+    ask(temp);
+    untilOpened(2);
+    assertEquals(List.of(home, temp), opened);
+  }
+
+  @Test
+  void noFolderOpensAtOnce() {
+    ask(null);
+    assertEquals(1, opened.size());
+  }
+}

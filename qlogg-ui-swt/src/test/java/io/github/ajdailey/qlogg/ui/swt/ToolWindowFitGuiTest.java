@@ -106,7 +106,11 @@ class ToolWindowFitGuiTest {
   @Test
   void aWindowTallerThanTheWorkAreaOpensInsideIt() {
     FolderSearchWindow folder =
-        new FolderSearchWindow(window.shell(), controller.folderSearch(), controller::keymap);
+        new FolderSearchWindow(
+            window.shell(),
+            controller.folderSearch(),
+            controller::keymap,
+            controller::withStartFolder);
     Shell shell = folder.shell();
     Point preferred = shell.computeSize(SWT.DEFAULT, SWT.DEFAULT);
     Rectangle work = new Rectangle(40, 30, preferred.x + 200, preferred.y / 2);

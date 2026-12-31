@@ -1840,7 +1840,9 @@ public final class MainWindow implements MainView, ApplicationListener {
   public void showFolderSearch() {
     boolean created = folderSearch == null || folderSearch.isDisposed();
     if (created) {
-      folderSearch = new FolderSearchWindow(shell, controller.folderSearch(), controller::keymap);
+      folderSearch =
+          new FolderSearchWindow(
+              shell, controller.folderSearch(), controller::keymap, controller::withStartFolder);
     }
     folderSearch.open();
     if (created) {
@@ -1922,6 +1924,13 @@ public final class MainWindow implements MainView, ApplicationListener {
   public void queueNotice(String message) {
     if (!shell.isDisposed()) {
       notices.add(message);
+    }
+  }
+
+  @Override
+  public void restingNotice(String message) {
+    if (notices != null) {
+      notices.rest(message);
     }
   }
 

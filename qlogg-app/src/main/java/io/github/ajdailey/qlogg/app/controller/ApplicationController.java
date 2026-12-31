@@ -13,6 +13,7 @@ import io.github.ajdailey.qlogg.app.config.PositionStore;
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.config.Session;
 import io.github.ajdailey.qlogg.app.config.SessionStore;
+import io.github.ajdailey.qlogg.app.config.SettingsLocation;
 import io.github.ajdailey.qlogg.app.config.UiState;
 import io.github.ajdailey.qlogg.app.config.ViewOptions;
 import io.github.ajdailey.qlogg.app.config.WindowState;
@@ -133,6 +134,7 @@ public final class ApplicationController
   /** The tab the restore showed first; another active tab before its end is the user's choice. */
   private DocumentController restoreShown;
 
+  private final StartFolder startFolder;
   private final List<Adoption> adoptions = new ArrayList<Adoption>();
 
   private List<FileRequest> launchFiles = List.of();
@@ -244,6 +246,7 @@ public final class ApplicationController
     this.time = new TimeFeatures(this, set.timeSync(), workers, ui, view, config);
     this.columns = new ColumnFeatures(this, config);
     this.monitor = set.monitor();
+    startFolder = new StartFolder(workers, ui, SettingsLocation.userHome(), new StartFolder.Look());
     this.opener =
         new DocumentOpener(
             workers,
@@ -487,6 +490,11 @@ public final class ApplicationController
   @Override
   public boolean busy() {
     return active != null && active.busy();
+  }
+
+  /** Returns session entries for the files the user opened that have not answered. */
+  List<Session.Tab> openedAndWaiting() {
+    return opener.openedAndWaiting();
   }
 
   /**
@@ -1038,9 +1046,17 @@ public final class ApplicationController
     }
 
     @Override
-    public void stillWaiting(List<Path> files) {
-      view.queueNotice(
-          waitingNotice(files, UiText.NOTICE_OPEN_WAITING, UiText.NOTICE_OPEN_WAITING_MORE));
+    public void waiting(List<Path> files) {
+      view.restingNotice(
+          files.isEmpty()
+              ? ""
+              : waitingNotice(files, UiText.NOTICE_OPEN_WAITING, UiText.NOTICE_OPEN_WAITING_MORE));
+      remembered.scheduleSave();
+    }
+
+    @Override
+    public void unreachable(Session.Tab tab) {
+      set.unrestoredTabs().keep(tab);
     }
 
     @Override
@@ -1460,6 +1476,7 @@ public final class ApplicationController
     // Recently Closed.
     if (!shuttingDown && document.ownsDocument()) {
       recent.closed(document.document());
+      set.unrestoredTabs().closed(document.document().path());
     }
     remembered.scheduleSave();
     document.close();
@@ -2252,7 +2269,46 @@ public final class ApplicationController
     } else {
       initial = remembered.rememberedDirectory();
     }
-    List<Path> chosen = view.chooseFilesToOpen(initial);
+    withStartFolder(
+        initial,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path folder) {
+            openChosen(view.chooseFilesToOpen(folder));
+          }
+        });
+  }
+
+  /**
+   * Opens a file or folder dialog once its start folder answered, else in the home folder with a
+   * notice ({@link StartFolder}).
+   *
+   * @param folder the folder the dialog starts in, or null for none
+   * @param open opens the dialog; called on the UI thread, not after the window closed
+   */
+  public void withStartFolder(Path folder, final Consumer<Path> open) {
+    startFolder.ask(
+        folder,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path start) {
+            if (!shuttingDown) {
+              open.accept(start);
+            }
+          }
+        },
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path silent) {
+            if (!shuttingDown) {
+              view.showNotice(
+                  UiText.NOTICE_FOLDER_SILENT.format(BidiControls.visible(silent.toString())));
+            }
+          }
+        });
+  }
+
+  private void openChosen(List<Path> chosen) {
     List<FileRequest> requests = new ArrayList<FileRequest>();
     for (Path path : chosen) {
       requests.add(new FileRequest(path, 0));

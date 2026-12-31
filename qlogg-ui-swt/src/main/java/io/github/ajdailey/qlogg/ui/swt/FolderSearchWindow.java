@@ -16,7 +16,11 @@ import io.github.ajdailey.qlogg.core.folder.FileHits;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.ControlChars;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -50,6 +54,7 @@ import org.eclipse.swt.widgets.Text;
 final class FolderSearchWindow {
   private final Shell shell;
   private final FolderSearchController search;
+  private final BiConsumer<Path, Consumer<Path>> startFolder;
   private final Text folder;
   private final Text names;
   private final Text exclude;
@@ -82,7 +87,12 @@ final class FolderSearchWindow {
         }
       };
 
-  FolderSearchWindow(Shell parent, FolderSearchController search, Supplier<Keymap> keymap) {
+  FolderSearchWindow(
+      Shell parent,
+      FolderSearchController search,
+      Supplier<Keymap> keymap,
+      BiConsumer<Path, Consumer<Path>> startFolder) {
+    this.startFolder = startFolder;
     this.search = search;
     shell = Dialogs.shell(parent, UiText.FOLDER_TITLE.text(), false);
     Composite form = new Composite(shell, SWT.NONE);
@@ -351,8 +361,29 @@ final class FolderSearchWindow {
   }
 
   private void browse() {
+    Path start;
+    try {
+      start = folder.getText().isBlank() ? null : Path.of(folder.getText());
+    } catch (InvalidPathException e) {
+      start = null;
+    }
+    startFolder.accept(
+        start,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path from) {
+            if (!shell.isDisposed()) {
+              browse(from);
+            }
+          }
+        });
+  }
+
+  private void browse(Path start) {
     DirectoryDialog dialog = new DirectoryDialog(shell);
-    dialog.setFilterPath(folder.getText());
+    if (start != null) {
+      dialog.setFilterPath(start.toString());
+    }
     String chosen = NativeDialogs.open(dialog);
     if (chosen != null && !folder.isDisposed()) {
       folder.setText(chosen);

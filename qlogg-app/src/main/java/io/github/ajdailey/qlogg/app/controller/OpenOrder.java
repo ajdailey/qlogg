@@ -1,15 +1,19 @@
 package io.github.ajdailey.qlogg.app.controller;
 
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * The files of one open in the order given, with the path each opened as, so a file that opens late
- * takes its place in that order. Thread-safe.
+ * takes its place in that order. Thread-safe except as noted.
  */
 final class OpenOrder {
   private final AtomicReferenceArray<Path> opened;
   private final DocumentController shown;
+
+  /** Files whose open ended; confined to the UI thread. */
+  private final BitSet ended = new BitSet();
 
   /**
    * Creates the order of one open.
@@ -21,6 +25,16 @@ final class OpenOrder {
   OpenOrder(int files, DocumentController shown) {
     this.opened = new AtomicReferenceArray<Path>(files);
     this.shown = shown;
+  }
+
+  /** Records on the UI thread that a file's open ended and its calls were made. */
+  void end(int index) {
+    ended.set(index);
+  }
+
+  /** Reports whether {@link #end} ran for a file. */
+  boolean ended(int index) {
+    return ended.get(index);
   }
 
   /**

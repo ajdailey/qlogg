@@ -247,7 +247,7 @@ class RememberedStateTest {
               }
             });
         assertEquals(List.of("svc-a.log", "svc-c.log"), titles(run));
-        assertEquals(List.of(UiText.NOTICE_OPEN_WAITING.format("svc-b.log")), run.view.queued);
+        assertEquals(UiText.NOTICE_OPEN_WAITING.format("svc-b.log"), run.view.resting);
         run.application.activate(run.tab("svc-a.log"));
         final List<String> kept = before.replace("active=1", "active=0").lines().sorted().toList();
         run.until(
@@ -273,6 +273,13 @@ class RememberedStateTest {
       assertEquals("svc-a.log", run.application.activeDocument().state().title());
       assertTrue(run.tab("svc-b.log").document().marks().contains(0));
       assertEquals("mock name", run.application.tabTitle(run.tab("svc-b.log")));
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return run.view.resting.isEmpty();
+            }
+          });
     }
   }
 
@@ -359,6 +366,73 @@ class RememberedStateTest {
     assertEquals(text.indexOf(".path="), text.lastIndexOf(".path="), text);
   }
 
+  /**
+   * A file whose folder does not answer keeps its entry with its marks; one missing from its folder
+   * leaves the session. Closing the tab once it opened removes a kept entry.
+   */
+  @Test
+  void anUnreachableFileStaysInTheSessionAndAMissingOneGoes() throws Exception {
+    Path folder = Files.createDirectories(temp.resolve("share"));
+    Path away = Files.writeString(folder.resolve("away.log"), "one\ntwo\n");
+    Path missing = temp.resolve("missing.log");
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    Path moved = temp.resolve("moved");
+    Files.move(folder, moved);
+    try (Run run = new Run()) {
+      run.application.restoreSession(
+          new Session(
+              List.of(
+                  new Session.Tab(away.toString(), "", false, new long[] {1, 1}, List.of()),
+                  new Session.Tab(missing.toString(), "", false, new long[] {1, 1}, List.of()),
+                  new Session.Tab(
+                      lines("svc-a.log", 3).toString(), "", false, new long[0], List.of())),
+              2));
+      run.until(ended(run));
+    }
+    String text = Files.readString(saved);
+    assertTrue(text.contains("away.log") && text.contains(".marks=1"), text);
+    assertFalse(text.contains("missing.log"), text);
+    Files.move(moved, folder);
+    try (Run run = new Run()) {
+      run.application.restoreSession(run.config.sessions().load());
+      run.untilOpen(2);
+      assertTrue(run.tab("away.log").marks().contains(1));
+    }
+  }
+
+  /** A quit while a file the user opened is waited for saves it with the session. */
+  @Test
+  void aFileTheUserOpenedIsSavedWhileItIsWaitedFor() throws Exception {
+    Path late = Files.write(temp.resolve("late.log"), new byte[] {'o', (byte) 0xE9, '\n'});
+    final Path saved = temp.resolve("settings").resolve(SessionStore.FILE);
+    GatedCharset gate = new GatedCharset();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(Session.EMPTY);
+        run.application.open(List.of(new FileRequest(lines("one.log", 3), 0)));
+        run.untilOpen(1);
+        gate.arm();
+        run.application.open(List.of(new FileRequest(late, 0)));
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                try {
+                  return Files.exists(saved) && Files.readString(saved).contains("late.log");
+                } catch (IOException e) {
+                  return false;
+                }
+              }
+            });
+      } finally {
+        gate.release();
+      }
+      run.untilOpen(2);
+    }
+    String text = Files.readString(saved);
+    assertEquals(text.indexOf("late.log"), text.lastIndexOf("late.log"), text);
+  }
+
   /** The filter tab the session showed is a late file's: it opens without the focus. */
   @Test
   void aLateFilesFilterTabDoesNotTakeTheFocus() throws Exception {
@@ -411,7 +485,7 @@ class RememberedStateTest {
               new BooleanSupplier() {
                 @Override
                 public boolean getAsBoolean() {
-                  return run.view.queued.contains(UiText.NOTICE_OPEN_WAITING.format("late.log"));
+                  return run.view.resting.equals(UiText.NOTICE_OPEN_WAITING.format("late.log"));
                 }
               });
           if (!stayed) {
