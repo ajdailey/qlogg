@@ -23,12 +23,16 @@ final class StartFolder {
 
   private static final Logger LOG = LoggerFactory.getLogger(StartFolder.class);
 
-  /** Reads a folder from the disk. */
+  /**
+   * Gets an answer from the disk or share that holds a folder. It asks for a name nobody has asked
+   * for: macOS answers for the folder itself, and for known names, from memory for a while after a
+   * share died. Listing the folder would ask too, but can make macOS prompt for access to it.
+   */
   static final class Look implements Consumer<Path> {
     @Override
     @WorkerThread
     public void accept(Path folder) {
-      Files.isDirectory(folder);
+      Files.exists(folder.resolve(".qlogg-" + Long.toHexString(System.nanoTime())));
     }
   }
 
@@ -72,12 +76,25 @@ final class StartFolder {
       this.folderAnswered = folder == null;
     }
 
-    /** The timer: a folder did not answer in time. The system's memory goes before the dialog. */
+    /** The timer: a folder did not answer in time. A silent memory goes before the dialog. */
     @Override
     public void run() {
-      if (running == this && !forget(this)) {
-        openNow();
+      if (running != this) {
+        return;
       }
+      if (memoryAnswered || !forget(this)) {
+        openNow();
+        return;
+      }
+      // The system's own call can block too.
+      ui.timerExec(
+          ANSWER_MILLIS,
+          new Runnable() {
+            @Override
+            public void run() {
+              openNow();
+            }
+          });
     }
 
     void answered(boolean ofMemory) {
@@ -126,6 +143,7 @@ final class StartFolder {
             Workers.Kind.INDEX,
             new Runnable() {
               @Override
+              @WorkerThread
               public void run() {
                 lookAtMemory();
                 post(request, true);
@@ -137,6 +155,7 @@ final class StartFolder {
               Workers.Kind.INDEX,
               new Runnable() {
                 @Override
+                @WorkerThread
                 public void run() {
                   look.accept(folder);
                   post(request, false);

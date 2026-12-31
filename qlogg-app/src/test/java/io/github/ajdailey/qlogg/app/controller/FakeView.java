@@ -363,7 +363,7 @@ final class FakeView implements MainView {
   int multiSearchShown;
 
   @Override
-  public Path chooseSaveFile(String suggestedName) {
+  public Path chooseSaveFile(Path start, String suggestedName) {
     check("chooseSaveFile");
     return saveTarget;
   }
@@ -372,7 +372,7 @@ final class FakeView implements MainView {
   String columnSaveName;
 
   @Override
-  public SaveTarget chooseColumnSaveFile(String suggestedName) {
+  public SaveTarget chooseColumnSaveFile(Path start, String suggestedName) {
     check("chooseColumnSaveFile");
     columnSaveName = suggestedName;
     return saveTarget == null ? null : new SaveTarget(saveTarget, saveOriginal);

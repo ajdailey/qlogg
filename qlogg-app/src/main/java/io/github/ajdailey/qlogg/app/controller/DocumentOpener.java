@@ -26,6 +26,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -156,6 +157,9 @@ final class DocumentOpener {
      * @param tab the session's entry
      */
     default void unreachable(Session.Tab tab) {}
+
+    /** Session files were not started, since too many others do not answer; each entry stays. */
+    default void notTried(int files) {}
 
     /** A drop held folders, which were not opened; called after the drop's files. */
     default void foldersSkipped() {}
@@ -369,11 +373,18 @@ final class DocumentOpener {
                                 postEnded(place);
                               }
                             }
-                          });
+                          },
+                          OpenTurns.MAX_ALL);
                   if (turn == null) {
                     break;
                   }
-                  if (turn.late()) {
+                  if (turn.skipped()) {
+                    failed(
+                        request.path(),
+                        new IOException(UiText.OPEN_TOO_MANY_SILENT.text()),
+                        source,
+                        turn);
+                  } else if (turn.late()) {
                     late.add(
                         new Waiting(
                             new Place(turn, order, index),
@@ -554,6 +565,8 @@ final class DocumentOpener {
                 OpenTurns<LogDocument> turns = new OpenTurns<LogDocument>(workers, waiting);
                 final OpenOrder order = new OpenOrder(tabs.size(), null);
                 List<Waiting> late = new ArrayList<Waiting>();
+                List<Session.Tab> skipped = new ArrayList<Session.Tab>();
+                Set<Path> silent = new HashSet<Path>();
                 for (int i = 0; i < tabs.size() && !closed; i++) {
                   final Session.Tab tab = tabs.get(i);
                   final int index = i;
@@ -566,12 +579,19 @@ final class DocumentOpener {
                               return restoreTab(
                                   paths.get(index), tab, services, new Place(mine, order, index));
                             }
-                          });
+                          },
+                          // A file of another folder is tried past the limit too.
+                          silent.contains(paths.get(i).getParent())
+                              ? OpenTurns.MAX_SESSION
+                              : OpenTurns.MAX_ALL);
                   if (turn == null) {
                     break;
                   }
-                  if (turn.late()) {
+                  if (turn.skipped()) {
+                    skipped.add(tab);
+                  } else if (turn.late()) {
                     late.add(new Waiting(new Place(turn, order, index), paths.get(i), tab, true));
+                    silent.add(paths.get(i).getParent());
                   }
                   LogDocument document = turn.document();
                   if (document != null) {
@@ -581,6 +601,7 @@ final class DocumentOpener {
                     activeDocument = document;
                   }
                 }
+                postSkipped(skipped);
                 postWaiting(late);
                 if (activeDocument == null) {
                   activeDocument = delivered;
@@ -600,6 +621,25 @@ final class DocumentOpener {
     if (!started) {
       LOG.warn("Session not restored: workers are closed");
     }
+  }
+
+  /** Keeps the session's files that were not started. */
+  @WorkerThread
+  private void postSkipped(final List<Session.Tab> skipped) {
+    if (skipped.isEmpty()) {
+      return;
+    }
+    LOG.warn("{} session files not opened: too many files do not answer", skipped.size());
+    post(
+        new Runnable() {
+          @Override
+          public void run() {
+            for (Session.Tab tab : skipped) {
+              listener.unreachable(tab);
+            }
+            listener.notTried(skipped.size());
+          }
+        });
   }
 
   /** Opens one session tab and reports its name; runs on its worker. */

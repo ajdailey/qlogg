@@ -2,7 +2,6 @@ package io.github.ajdailey.qlogg.app.controller;
 
 import io.github.ajdailey.qlogg.app.config.Preferences;
 import io.github.ajdailey.qlogg.app.theme.ThemeController;
-import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.core.model.DocumentServices;
 import java.nio.file.Path;
 import java.util.List;
@@ -66,6 +65,9 @@ interface ViewFeaturesHost {
    */
   DocumentServices services();
 
-  /** Opens a dialog as {@link StartFolders#ask} does. */
-  void withStartFolder(Path folder, Consumer<String> notice, Consumer<Path> open);
+  /** Opens a save dialog in the last dialog's folder once that answered. */
+  void withLastFolder(Consumer<String> notice, Consumer<Path> open);
+
+  /** Records the file a dialog chose. */
+  void dialogChose(Path chosen);
 }

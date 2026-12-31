@@ -98,7 +98,9 @@ final class UnrestoredTabs {
    * @param tab the entry
    */
   void keep(Session.Tab tab) {
-    kept.add(tab);
+    if (!restored.contains(tab)) {
+      kept.add(tab);
+    }
   }
 
   /**

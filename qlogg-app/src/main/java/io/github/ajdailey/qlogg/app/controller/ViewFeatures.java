@@ -214,6 +214,21 @@ final class ViewFeatures {
    * column view the chooser also takes the form, Columns (TSV) or Original Lines.
    */
   private void save(final boolean filtered) {
+    if (host.activeDocument() == null || !filtered && host.focusedView() == null) {
+      return;
+    }
+    host.withLastFolder(
+        view::showNotice,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path start) {
+            // The shown tab as it is by now: a reload replaces its controller.
+            chooseTarget(start, filtered);
+          }
+        });
+  }
+
+  private void chooseTarget(Path start, final boolean filtered) {
     final DocumentController document = host.activeDocument();
     if (document == null) {
       return;
@@ -222,36 +237,22 @@ final class ViewFeatures {
     if (target == null) {
       return;
     }
-    host.withStartFolder(
-        null,
-        view::showNotice,
-        new Consumer<Path>() {
-          @Override
-          public void accept(Path start) {
-            if (!document.isClosed()) {
-              chooseTarget(document, target, filtered);
-            }
-          }
-        });
-  }
-
-  private void chooseTarget(
-      DocumentController document, final LineViewController target, final boolean filtered) {
     Path chosen;
     final boolean original;
     String title = document.state().title();
     Path file = document.document().path();
     if (document.columns().shown()) {
-      SaveTarget answer = view.chooseColumnSaveFile(SaveNames.proposed(title, file, ".tsv"));
+      SaveTarget answer = view.chooseColumnSaveFile(start, SaveNames.proposed(title, file, ".tsv"));
       chosen = answer == null ? null : answer.path();
       original = answer != null && answer.original();
     } else {
-      chosen = view.chooseSaveFile(SaveNames.proposed(title, file, ".txt"));
+      chosen = view.chooseSaveFile(start, SaveNames.proposed(title, file, ".txt"));
       original = false;
     }
     if (chosen == null) {
       return;
     }
+    host.dialogChose(chosen);
     final Path given = chosen;
     final SafePaths.HeldLock held = host.services().heldLock();
     boolean started =

@@ -232,7 +232,7 @@ final class SessionFilterTabs {
         }
       }
     }
-    resolve(late);
+    resolve(window, late);
   }
 
   /**
@@ -280,7 +280,7 @@ final class SessionFilterTabs {
   }
 
   /** Derives every pending tab whose parent is open, then the tabs waiting on those. */
-  private void resolve(boolean late) {
+  private void resolve(ApplicationController window, boolean late) {
     boolean progressed = true;
     while (progressed) {
       progressed = false;
@@ -293,7 +293,7 @@ final class SessionFilterTabs {
         }
         pending.remove(entry);
         progressed = true;
-        DocumentController created = derive(entry, parent, late);
+        DocumentController created = derive(entry, parent, late && entry.window() == window);
         if (created != null) {
           opened.put(entry.key(), created);
         }

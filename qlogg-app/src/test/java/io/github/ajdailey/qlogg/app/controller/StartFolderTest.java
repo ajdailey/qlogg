@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qlogg.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
+import io.github.ajdailey.qlogg.core.testkit.Poll;
 import io.github.ajdailey.qlogg.core.util.os.DialogMemory;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,6 +39,7 @@ class StartFolderTest {
           });
   private final Path home = Path.of("mock-home");
   private Path remembered;
+  private volatile boolean forgetHangs;
   private final AtomicInteger forgotten = new AtomicInteger();
   private final DialogMemory memory =
       new DialogMemory() {
@@ -49,6 +51,9 @@ class StartFolderTest {
         @Override
         public void forget() {
           forgotten.incrementAndGet();
+          if (forgetHangs) {
+            hold();
+          }
         }
       };
   private final CountDownLatch answer = new CountDownLatch(1);
@@ -62,16 +67,33 @@ class StartFolderTest {
             @Override
             public void accept(Path folder) {
               if (folder.endsWith("hung")) {
-                try {
-                  answer.await(60, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                  Thread.currentThread().interrupt();
-                }
+                hold();
               }
             }
           });
   private final List<Path> opened = new ArrayList<Path>();
   private final List<Path> silent = new ArrayList<Path>();
+
+  /** The start folder's answer waits in the queue, before the timer. */
+  private void untilTheFolderAnswered() throws InterruptedException {
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return ui.queued() > 0;
+              }
+            },
+            BOUND));
+  }
+
+  private void hold() {
+    try {
+      answer.await(60, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
 
   private void ask(Path folder) {
     start.ask(
@@ -144,11 +166,28 @@ class StartFolderTest {
     ui.holdTimers(StartFolder.ANSWER_MILLIS);
     remembered = temp.resolve("hung");
     ask(temp);
+    untilTheFolderAnswered();
     ui.runHeldTimers();
     untilOpened(1);
     assertEquals(List.of(temp), opened);
     assertEquals(List.of(), silent);
     assertEquals(1, forgotten.get());
+  }
+
+  /** The system's own call can block: the dialog comes after a second wait. */
+  @Test
+  void aForgetThatHangsDoesNotKeepTheDialogAway() throws Exception {
+    ui.holdTimers(StartFolder.ANSWER_MILLIS);
+    remembered = temp.resolve("hung");
+    forgetHangs = true;
+    ask(temp);
+    untilTheFolderAnswered();
+    ui.runHeldTimers();
+    ui.runPending();
+    assertEquals(List.of(), opened);
+    ui.runHeldTimers();
+    untilOpened(1);
+    assertEquals(List.of(temp), opened);
   }
 
   @Test

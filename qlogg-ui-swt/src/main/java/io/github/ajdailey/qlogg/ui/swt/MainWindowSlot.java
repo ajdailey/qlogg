@@ -507,13 +507,13 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public Path chooseSaveFile(String suggestedName) {
-    return view.chooseSaveFile(suggestedName);
+  public Path chooseSaveFile(Path start, String suggestedName) {
+    return view.chooseSaveFile(start, suggestedName);
   }
 
   @Override
-  public SaveTarget chooseColumnSaveFile(String suggestedName) {
-    return view.chooseColumnSaveFile(suggestedName);
+  public SaveTarget chooseColumnSaveFile(Path start, String suggestedName) {
+    return view.chooseColumnSaveFile(start, suggestedName);
   }
 
   @Override

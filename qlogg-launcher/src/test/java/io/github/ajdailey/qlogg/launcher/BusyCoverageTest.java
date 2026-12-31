@@ -95,7 +95,7 @@ class BusyCoverageTest {
       "controller.StartFolder#forget",
       "controller.TimeController#readCaretTime",
       "controller.TimeFeatures#editFormats",
-      "controller.ViewFeatures#save"
+      "controller.ViewFeatures#chooseTarget"
     };
     for (String site : quick) {
       row(site, Shows.QUICK, null);

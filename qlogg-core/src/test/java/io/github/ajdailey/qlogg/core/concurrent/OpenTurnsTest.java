@@ -62,9 +62,9 @@ class OpenTurnsTest {
     AtomicInteger waiting = new AtomicInteger();
     OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
     Held held = new Held();
-    assertTrue(turns.next(held).late());
+    assertTrue(turns.next(held, OpenTurns.MAX_ALL).late());
     assertEquals(1, waiting.get());
-    assertFalse(turns.next(new Quick()).late());
+    assertFalse(turns.next(new Quick(), OpenTurns.MAX_ALL).late());
     answer.countDown();
     assertTrue(ended.await(60, TimeUnit.SECONDS));
     assertFalse(held.inTime);
@@ -72,37 +72,22 @@ class OpenTurnsTest {
     assertEquals(0, waiting.get());
   }
 
-  /** At the limit the open holds until this file or another one ends, here this one. */
+  /** Past the limit nothing is started, so nothing holds up the files after it. */
   @Test
-  void atTheLimitTheNextFileIsWaitedFor() throws Exception {
-    AtomicInteger waiting = new AtomicInteger(OpenTurns.MAX_WAITING);
-    final OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
-    assertFalse(turns.next(new Quick()).late(), "a file that answers opens at the limit too");
-    final Held held = new Held();
-    final AtomicInteger outcome = new AtomicInteger(-1);
-    final CountDownLatch returned = new CountDownLatch(1);
-    Thread open =
-        Thread.ofPlatform()
-            .start(
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    outcome.set(turns.next(held).late() ? 1 : 0);
-                    returned.countDown();
-                  }
-                });
-    assertFalse(returned.await(OpenTurns.PATIENCE.toMillis() + 1000, TimeUnit.MILLISECONDS));
-    // Another waiting file ended.
-    waiting.decrementAndGet();
-    assertTrue(returned.await(60, TimeUnit.SECONDS));
-    open.join();
-    assertEquals(1, outcome.get());
-    assertEquals(OpenTurns.MAX_WAITING, waiting.get());
+  void atTheLimitAFileIsNotStarted() {
+    AtomicInteger waiting = new AtomicInteger(OpenTurns.MAX_SESSION - 1);
+    OpenTurns<String> turns = new OpenTurns<String>(workers, waiting);
+    assertFalse(turns.next(new Quick(), OpenTurns.MAX_SESSION).skipped());
+    waiting.incrementAndGet();
+    assertTrue(turns.next(new Held(), OpenTurns.MAX_SESSION).skipped());
+    assertEquals(0, workers.liveThreads());
+    assertFalse(turns.next(new Quick(), OpenTurns.MAX_ALL).skipped(), "the user's own file");
   }
 
   @Test
   void aClosedOwnerEndsTheOpen() {
     workers.close();
-    assertNull(new OpenTurns<String>(workers, new AtomicInteger()).next(new Quick()));
+    assertNull(
+        new OpenTurns<String>(workers, new AtomicInteger()).next(new Quick(), OpenTurns.MAX_ALL));
   }
 }

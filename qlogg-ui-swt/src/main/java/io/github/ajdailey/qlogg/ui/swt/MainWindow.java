@@ -1750,21 +1750,24 @@ public final class MainWindow implements MainView, ApplicationListener {
   // Save, scratchpad, search across open files and automatic highlighter sets.
 
   @Override
-  public Path chooseSaveFile(String suggestedName) {
-    return savePath(saveDialog(suggestedName));
+  public Path chooseSaveFile(Path start, String suggestedName) {
+    return savePath(saveDialog(start, suggestedName));
   }
 
   @Override
-  public SaveTarget chooseColumnSaveFile(String suggestedName) {
-    FileDialog dialog = saveDialog(suggestedName);
+  public SaveTarget chooseColumnSaveFile(Path start, String suggestedName) {
+    FileDialog dialog = saveDialog(start, suggestedName);
     SaveForms.offer(dialog);
     Path chosen = savePath(dialog);
     return chosen == null ? null : new SaveTarget(chosen, SaveForms.original(dialog));
   }
 
-  private FileDialog saveDialog(String suggestedName) {
+  private FileDialog saveDialog(Path start, String suggestedName) {
     FileDialog dialog = new FileDialog(shell, SWT.SAVE);
     dialog.setText(CommandId.SAVE_SELECTION.title());
+    if (start != null) {
+      dialog.setFilterPath(start.toString());
+    }
     dialog.setFileName(suggestedName);
     dialog.setOverwrite(true);
     return dialog;

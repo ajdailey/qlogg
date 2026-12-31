@@ -15,7 +15,7 @@ import java.nio.file.Path;
  *   <tr><td>macOS</td><td>{@link MacDialogMemory}</td>
  *       <td>the preference {@value MacDialogMemory#KEY}</td></tr>
  *   <tr><td>Windows, Linux</td><td>{@link NoDialogMemory}</td>
- *       <td>nothing: the start folder decides</td></tr>
+ *       <td>nothing: a dialog given a start folder goes there</td></tr>
  * </table>
  */
 public interface DialogMemory {

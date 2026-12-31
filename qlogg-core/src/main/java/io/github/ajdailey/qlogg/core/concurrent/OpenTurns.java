@@ -11,11 +11,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * a call, so its worker stays until the system answers and then delivers the file late.
  *
  * <p>The first file that does not answer is waited for {@link #PATIENCE}, each later one {@link
- * #LATER_PATIENCE}. With {@link #MAX_WAITING} files unanswered over all windows, the next one that
- * does not answer holds the open until it or another one ends: the JDK backs blocked virtual
- * threads with at most 256 platform threads, and the rest of the program needs some of them. {@link
- * Workers} owns every thread; its close waits a bounded time for them and interrupts the rest.
- * Confined to one worker.
+ * #LATER_PATIENCE}. A file is not started at all once as many files as the caller allows are
+ * unanswered: the JDK backs blocked virtual threads with at most 256 platform threads, and with all
+ * of them blocked the whole program stops.
+ *
+ * <p>{@link Workers} owns every thread; its close waits a bounded time for them and interrupts the
+ * rest. Confined to one worker.
  *
  * @param <T> what an open gives, such as a document
  */
@@ -26,8 +27,14 @@ public final class OpenTurns<T> {
   /** The wait for each file after one that did not answer. */
   public static final Duration LATER_PATIENCE = Duration.ofMillis(250);
 
-  /** Most files left unanswered at once, over all windows. */
-  public static final int MAX_WAITING = 64;
+  /**
+   * Unanswered files, over all windows, past which a session's further files of a folder without an
+   * answer are not started.
+   */
+  public static final int MAX_SESSION = 128;
+
+  /** Unanswered files, over all windows, past which no file is started. */
+  public static final int MAX_ALL = 200;
 
   /**
    * Opens one file.
@@ -56,6 +63,7 @@ public final class OpenTurns<T> {
     private boolean late;
     private boolean over;
     private volatile boolean dropped;
+    private volatile boolean skipped;
     private volatile T document;
 
     /**
@@ -72,11 +80,8 @@ public final class OpenTurns<T> {
       if (arrived || over) {
         return false;
       }
-      if (waiting.incrementAndGet() > MAX_WAITING) {
-        waiting.decrementAndGet();
-        return false;
-      }
       late = true;
+      waiting.incrementAndGet();
       return true;
     }
 
@@ -104,6 +109,15 @@ public final class OpenTurns<T> {
      */
     public synchronized boolean answered() {
       return over;
+    }
+
+    /**
+     * Reports whether the file was not started, since too many others have not answered.
+     *
+     * @return true when nothing runs for it
+     */
+    public boolean skipped() {
+      return skipped;
     }
 
     /** Drops a file that has not answered: its late answer is closed and not reported. */
@@ -149,10 +163,15 @@ public final class OpenTurns<T> {
    * Opens the next file and waits for it.
    *
    * @param file the file
+   * @param most the unanswered files past which it is not started, such as {@link #MAX_SESSION}
    * @return its turn, or null when the workers are closed
    */
-  public Turn<T> next(final OneFile<T> file) {
+  public Turn<T> next(final OneFile<T> file, int most) {
     final Turn<T> turn = new Turn<T>();
+    if (waiting.get() >= most) {
+      turn.skipped = true;
+      return turn;
+    }
     boolean started =
         workers.tryStart(
             Workers.Kind.INDEX,
@@ -171,12 +190,12 @@ public final class OpenTurns<T> {
     }
     Duration limit = unanswered ? LATER_PATIENCE : PATIENCE;
     try {
-      // At the limit it waits on until this file ends or another one does.
-      while (!turn.ended.await(limit.toMillis(), TimeUnit.MILLISECONDS)) {
-        limit = LATER_PATIENCE;
+      if (!turn.ended.await(limit.toMillis(), TimeUnit.MILLISECONDS)) {
         if (turn.giveUp(waiting)) {
           unanswered = true;
-          break;
+        } else {
+          // It arrived in this moment and only has its posts left.
+          turn.ended.await();
         }
       }
     } catch (InterruptedException e) {

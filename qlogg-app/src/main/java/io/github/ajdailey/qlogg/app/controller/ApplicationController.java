@@ -48,7 +48,6 @@ import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.core.text.BidiControls;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import io.github.ajdailey.qlogg.core.time.TimestampFormat;
-import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import io.github.ajdailey.qlogg.core.watch.FileChange;
 import io.github.ajdailey.qlogg.core.watch.FileMonitor;
 import java.io.IOException;
@@ -255,7 +254,7 @@ public final class ApplicationController
             workers,
             ui,
             SettingsLocation.userHome(),
-            OsTraits.current().dialogMemory(),
+            config.dialogMemory(),
             new StartFolder.Look());
     this.opener =
         new DocumentOpener(
@@ -855,6 +854,7 @@ public final class ApplicationController
       holder.showHanded(document.path(), line, follow, opening.late() == null);
       return;
     }
+    boolean created = shown == null;
     boolean adopting =
         shown != null && adopts(opening) && opener.adopt(shown, document, opening.marksComplete());
     if (adopting) {
@@ -890,8 +890,8 @@ public final class ApplicationController
     boolean empty = active == null;
     // A burst builds the views for its last tab only, and for its first in an empty window.
     boolean asked = opening.late() != null && opening.late().shows(active);
-    if (!adopting || !session) {
-      // A session's late document leaves the place in a tab the user opened as it is.
+    if (created || !session) {
+      // A session's late document leaves a tab the user opened as it is.
       present(shown, line, follow, empty || opening.last() || asked, session);
     }
     if (session && empty) {
@@ -1097,6 +1097,11 @@ public final class ApplicationController
               ? ""
               : waitingNotice(files, UiText.NOTICE_OPEN_WAITING, UiText.NOTICE_OPEN_WAITING_MORE));
       remembered.scheduleSave();
+    }
+
+    @Override
+    public void notTried(int files) {
+      view.queueNotice(UiText.NOTICE_OPEN_NOT_TRIED.format(files));
     }
 
     @Override
@@ -2341,7 +2346,7 @@ public final class ApplicationController
           @Override
           public void accept(Path start) {
             // The user went on when another dialog opened since.
-            if (!shuttingDown && view.openDialogs() <= dialogs) {
+            if (view.openDialogs() <= dialogs && !shuttingDown) {
               open.accept(start);
             }
           }
@@ -2349,12 +2354,32 @@ public final class ApplicationController
         new Consumer<Path>() {
           @Override
           public void accept(Path silent) {
-            if (!shuttingDown) {
+            if (!shuttingDown && view.openDialogs() <= dialogs) {
               notice.accept(
                   UiText.NOTICE_FOLDER_SILENT.format(BidiControls.visible(silent.toString())));
             }
           }
         });
+  }
+
+  /**
+   * Opens a dialog as {@link #withStartFolder} does, in the folder of the last dialog. Without a
+   * folder named, Windows goes to the one it remembers, which nothing has looked at.
+   *
+   * @param notice shows a line in the window that asks
+   * @param open opens the dialog
+   */
+  public void withLastFolder(Consumer<String> notice, Consumer<Path> open) {
+    withStartFolder(remembered.dialogFolder(), notice, open);
+  }
+
+  /**
+   * Records where a dialog ended, for {@link #withLastFolder}.
+   *
+   * @param chosen the file chosen
+   */
+  public void dialogChose(Path chosen) {
+    remembered.rememberDialogFolder(chosen.getParent());
   }
 
   private void openChosen(List<Path> chosen) {
@@ -2365,6 +2390,7 @@ public final class ApplicationController
     Path parent = chosen.isEmpty() ? null : chosen.get(0).getParent();
     if (parent != null) {
       remembered.rememberOpenDirectory(parent);
+      remembered.rememberDialogFolder(parent);
     }
     open(requests, false);
   }

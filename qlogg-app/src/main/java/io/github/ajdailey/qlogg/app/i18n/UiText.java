@@ -654,6 +654,10 @@ public enum UiText {
   NOTICE_EDITOR_REFUSED,
   /** Notice. */
   NOTICE_LAUNCH_FAILED,
+  /** The reason of an open not tried since too many files do not answer. */
+  OPEN_TOO_MANY_SILENT,
+  /** Notice: the count of session files not tried for that reason. */
+  NOTICE_OPEN_NOT_TRIED,
   /** The reason of an open that ended on an internal error. */
   OPEN_INTERNAL_ERROR,
   /** Notice: the name of a file that has not answered an open. */

@@ -297,10 +297,10 @@ final class FiltersDialog {
 
   private void importFile() {
     withDialog(
-        new Runnable() {
+        new Consumer<Path>() {
           @Override
-          public void run() {
-            Path path = choose(SWT.OPEN);
+          public void accept(Path start) {
+            Path path = choose(SWT.OPEN, start);
             if (path != null) {
               importFrom(path);
             }
@@ -310,10 +310,10 @@ final class FiltersDialog {
 
   private void exportFile() {
     withDialog(
-        new Runnable() {
+        new Consumer<Path>() {
           @Override
-          public void run() {
-            Path path = choose(SWT.SAVE);
+          public void accept(Path start) {
+            Path path = choose(SWT.SAVE, start);
             if (path != null) {
               exportTo(path);
             }
@@ -386,22 +386,24 @@ final class FiltersDialog {
   }
 
   /** Opens a file dialog over this one once the folder the system remembers answered. */
-  private void withDialog(final Runnable open) {
-    application.withStartFolder(
-        null,
+  private void withDialog(final Consumer<Path> open) {
+    application.withLastFolder(
         this::showFailure,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
             if (!shell.isDisposed()) {
-              open.run();
+              open.accept(start);
             }
           }
         });
   }
 
-  private Path choose(int style) {
+  private Path choose(int style, Path start) {
     FileDialog dialog = new FileDialog(shell, style);
+    if (start != null) {
+      dialog.setFilterPath(start.toString());
+    }
     dialog.setText(style == SWT.SAVE ? UiText.BUTTON_EXPORT.title() : UiText.BUTTON_IMPORT.title());
     dialog.setOverwrite(true);
     String chosen = NativeDialogs.open(dialog);
@@ -409,7 +411,9 @@ final class FiltersDialog {
       return null;
     }
     try {
-      return Path.of(chosen);
+      Path path = Path.of(chosen);
+      application.dialogChose(path);
+      return path;
     } catch (InvalidPathException e) {
       showFailure(UiText.OPEN_INVALID_PATH.format(e.getReason()));
       return null;

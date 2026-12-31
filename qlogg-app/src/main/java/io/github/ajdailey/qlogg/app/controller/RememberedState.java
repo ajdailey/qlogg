@@ -23,6 +23,7 @@ import java.util.function.BooleanSupplier;
  */
 public final class RememberedState {
   private final RememberedStateHost host;
+  private Path dialogFolder;
   private final ConfigStore config;
   private final BooleanSupplier closing;
 
@@ -144,6 +145,18 @@ public final class RememberedState {
     if (!directory.equals(state.openDirectory())) {
       host.setPreferences(host.settings().withState(state.withOpenDirectory(directory)));
     }
+  }
+
+  /** Records the folder of the last file dialog of this run; null records nothing. */
+  void rememberDialogFolder(Path folder) {
+    if (folder != null) {
+      dialogFolder = folder;
+    }
+  }
+
+  /** Returns the last file dialog's folder, else {@link #rememberedDirectory}. */
+  Path dialogFolder() {
+    return dialogFolder == null ? rememberedDirectory() : dialogFolder;
   }
 
   /** Returns the folder File > Open chose from last, or null when none or it does not parse. */

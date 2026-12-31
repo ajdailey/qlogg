@@ -537,6 +537,47 @@ class RememberedStateTest {
     assertEquals(text.indexOf("late.log"), text.lastIndexOf("late.log"), text);
   }
 
+  /** Regression: a late session file without marks moved the user's tab and made it follow. */
+  @Test
+  void aLateSessionFileLeavesTheTabTheUserOpenedAsItIs() throws Exception {
+    Path held = lines("held.log", 50);
+    byte[] text = Files.readAllBytes(held);
+    text[0] = (byte) 0xE9;
+    Files.write(held, text);
+    GatedCharset gate = new GatedCharset();
+    gate.arm();
+    try (final Run run = new Run(gate)) {
+      try {
+        run.application.restoreSession(
+            new Session(
+                List.of(new Session.Tab(held.toString(), "", true, new long[0], List.of())), 0));
+        run.until(ended(run));
+        run.application.open(List.of(new FileRequest(held, 7)));
+        run.untilOpen(1);
+        run.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return run.tab("held.log").selection().caret().line() == 6;
+              }
+            });
+      } finally {
+        gate.release();
+      }
+      run.until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return run.view.resting.isEmpty()
+                  && !run.workers.liveThreadNames().contains(Workers.Kind.INDEX.prefix())
+                  && run.ui.queued() == 0;
+            }
+          });
+      assertEquals(6, run.tab("held.log").selection().caret().line());
+      assertFalse(run.tab("held.log").following());
+    }
+  }
+
   /** The filter tab the session showed is a late file's: it opens without the focus. */
   @Test
   void aLateFilesFilterTabDoesNotTakeTheFocus() throws Exception {

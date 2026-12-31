@@ -116,22 +116,27 @@ of its own and waits for it before it starts the next:
   start folder without an answer gives way to the home folder, with a notice in
   the window that asks. A remembered one is forgotten before the dialog opens
   (core `DialogMemory`; macOS goes there whatever folder a dialog is given).
+  Save, import and export dialogs start in the last dialog's folder. On Windows
+  the folder dialog of Search in Folder can still go to the one Windows remembers.
 - A late file takes its place in the order of its open (`OpenOrder`). It is shown
   in a window without a tab, or when it is the only file of an open and the tab
   shown at the start of that open still is. A late file of a session, its filter
   tabs and one that another window shows never take the focus.
 - When the user opens a file of the session again meanwhile, the session's
-  document takes over that tab (`DocumentOpener.adopt`): marks and comments of
-  both are kept. The entry stays saved until then.
+  document takes over that tab when the entry holds marks, a time offset or a
+  sync group (`DocumentOpener.adopt`): marks and comments of both are kept, and
+  the entry stays saved until then. Line, follow and focus stay the user's.
 - Stop (`Esc`) gives up the files the notice named when no operation runs in the
   shown tab (`DocumentOpener.giveUpWaiting`): a late answer is closed, and a
   session entry leaves the session. In a window without a tab, `MainWindow`
   passes the key on.
 - An unchecked exception reports the file as not opened and goes on to the
   worker's handler.
-- At most 64 files are left unanswered over all windows. The next one without an
-  answer holds its open until it or another one ends: the JDK backs blocked
-  virtual threads with at most 256 platform threads.
+- Past 128 unanswered files over all windows, a session's further files of a
+  folder that has not answered are not started and keep their entries; past 200,
+  no file is. The JDK backs blocked
+  virtual threads with at most 256 platform threads, and with all of them
+  blocked the program stops.
 - `Workers` owns these threads. The quit waits for them within its bound.
 
 No code before the first window, on the UI thread or in a save may read a stored

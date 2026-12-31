@@ -10,6 +10,7 @@ import io.github.ajdailey.qlogg.core.io.PropertiesFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.text.LogText;
+import io.github.ajdailey.qlogg.core.util.os.DialogMemory;
 import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -150,6 +151,15 @@ public final class ConfigStore {
    */
   public PathCase pathCase() {
     return names;
+  }
+
+  /**
+   * Returns the folder the system remembers for file dialogs.
+   *
+   * @return the running system's implementation
+   */
+  public DialogMemory dialogMemory() {
+    return OsTraits.current().dialogMemory();
   }
 
   // View colors.
