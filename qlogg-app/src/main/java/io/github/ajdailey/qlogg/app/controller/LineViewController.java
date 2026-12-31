@@ -1569,6 +1569,9 @@ public abstract class LineViewController {
       fireContent();
     } else if (error != null) {
       LOG.warn("Cannot read {}: {}", LogText.oneLine(document.path()), LogText.oneLine(error));
+      // The old rows do not stand in for ones that cannot be read.
+      linesTop = Long.MAX_VALUE;
+      fireContent();
     }
     if (readWanted) {
       readWanted = false;

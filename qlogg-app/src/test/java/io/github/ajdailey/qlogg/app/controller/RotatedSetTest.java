@@ -543,6 +543,34 @@ class RotatedSetTest {
     assertFalse(restored.following());
   }
 
+  /** Regression: fitting the column widths during indexing left the view short of the end. */
+  @Test
+  void aRowMapChangeWhileARestoredSetIsIndexedKeepsItGoingToTheEnd() throws Exception {
+    Path base = series();
+    fixture = new ControllerFixture(temp, Preferences.DEFAULTS);
+    Session.Tab tab =
+        new Session.Tab(base.toString(), "", false, new long[0], List.of(), 0, 0, true, List.of());
+    fixture.application.restoreSession(new Session(List.of(tab), 0));
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return fixture.application.activeDocument() != null;
+          }
+        });
+    DocumentController restored = fixture.application.activeDocument();
+    // As after a flush that has indexed part of the set.
+    restored.viewport().setLineCount(5);
+    restored.changeRows(
+        new Runnable() {
+          @Override
+          public void run() {
+            // The map stays; the change moves the selection to the same lines.
+          }
+        });
+    assertTrue(restored.openingAtEnd());
+  }
+
   @Test
   void recentlyClosedReopensTheSet() throws Exception {
     Path base = series();

@@ -646,6 +646,8 @@ public final class DocumentController extends LineViewController {
    */
   void changeRows(Runnable change) {
     long topLine = viewport().topLine() == 0 ? -1 : sourceLine(viewport().topLine());
+    // Moving the selection with its lines is no user move.
+    boolean toEnd = openingAtEnd;
     Selection current = selection();
     long anchor = sourceLine(current.anchor().line());
     long caret = sourceLine(current.caret().line());
@@ -666,6 +668,7 @@ public final class DocumentController extends LineViewController {
         select(moved);
       }
     }
+    openingAtEnd = toEnd;
     refreshRows(count);
     overview.foldsChanged();
   }

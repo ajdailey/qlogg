@@ -146,6 +146,34 @@ class FollowControllerTest {
     assertEquals(document.viewport().topLine(), document.paintTop());
   }
 
+  /** Regression: the start of a file that could not be read stood in for its end. */
+  @Test
+  void aFollowingViewShowsNoOldRowsOnceTheNewOnesCannotBeRead() throws Exception {
+    final DocumentController document =
+        open(Preferences.DEFAULTS.withFollow(new FollowSettings(false, true, true)), 200000);
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.lines().contains(9);
+          }
+        });
+    assertFalse(document.lines().contains(199999));
+    Files.delete(temp.resolve("follow.log"));
+    fixture.application.execute(CommandId.FOLLOW);
+    assertEquals(199990, document.viewport().topLine());
+    assertEquals(0, document.paintTop());
+    fixture.runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return document.paintTop() == 199990;
+          }
+        });
+    assertFalse(document.lines().contains(199999));
+    assertTrue(document.following());
+  }
+
   @Test
   void shrinkingTheViewWhileFollowingKeepsTheLastLineVisible() throws Exception {
     DocumentController document = open(Preferences.DEFAULTS, 100);
