@@ -288,7 +288,9 @@ loads no `qlogg_session.conf`: no tabs, further windows, Always on Top or
 dropped-comment notice. It opens the command-line files and owns the session
 as a restoring launch does, so its quit replaces the saved tabs. `SessionCopy`
 first copies the session to `logs/session-<time>-<pid>.conf`, one copy per
-start and the newest 10 kept, and `NOTICE_SESSION_KEPT` names it. With `-m` the
+start with tabs in its session and the newest 10 kept, and
+`NOTICE_SESSION_KEPT` names it. When the copy fails, the launch does not own the
+session, so nothing replaces it (`NOTICE_SESSION_NOT_KEPT`). With `-m` the
 launch saves no session and makes no copy. Settings,
 window geometry and per-file positions in `qlogg.conf` and `positions.conf`
 load as usual, so a file the user opens again returns to its position. The

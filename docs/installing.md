@@ -7,8 +7,8 @@ and Homebrew casks. The interactive install on each platform is in the
 Releases, release candidates and the `continuous` build are signed: the
 Windows executables and setups with Authenticode, and the macOS apps and disk
 images with Developer ID and notarized by Apple. Every downloaded file
-installs without a network connection; the package repository and Homebrew
-use the network.
+installs without a network connection, a Linux package only where GTK 3 is
+installed already; the package repository and Homebrew use the network.
 
 ## Install folders
 
@@ -110,7 +110,8 @@ To remove the repository:
 1. Remove QLogg: `sudo apt remove qlogg` or `sudo dnf remove qlogg`.
 2. Debian and Ubuntu: delete `/etc/apt/sources.list.d/ajdailey.sources` and
    `/etc/apt/keyrings/ajdailey-packages.asc`. Fedora and RHEL: delete
-   `/etc/yum.repos.d/ajdailey.repo`.
+   `/etc/yum.repos.d/ajdailey.repo`. QCaret comes from the same repository, so
+   it gets no updates either once these files are gone.
 
 Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
 before `0.2.0`.

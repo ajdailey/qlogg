@@ -69,7 +69,8 @@ record (`RecordRows(records, true)`): row 0 is the first data record, a header
 line maps to row 0, and the cursor never returns a header line. Text view and
 the filter tabs keep line 0. Each flush takes the newest snapshot through
 `changeRows`, which keeps the top line and the selection on their lines; a view
-at row 0 stays at row 0. Folding is off while records show; the fold rules and
+at row 0 stays at row 0. Folding and context lines
+(`ColumnController.recordView`) are off while records show; the fold rules and
 collapsed entries stay for text view. A filter tab keeps its `DerivedRows` and
 reads its parent's records for its searches.
 

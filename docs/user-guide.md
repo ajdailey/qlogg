@@ -46,7 +46,8 @@ connection that stays on your computer (see
 [Launch QLogg again while it runs](#launch-qlogg-again-while-it-runs)).
 
 Installing from the package repository or Homebrew uses the network. Every
-file in [Downloads](#downloads) installs without a network connection.
+file in [Downloads](#downloads) installs without a network connection; a Linux
+package needs GTK 3 already installed for that.
 
 ## Install QLogg
 
@@ -58,8 +59,8 @@ Each release offers these files. `<arch>` is `x86_64` or `aarch64`.
 |---|---|---|---|
 | `qlogg-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable | Yes |
 | `qlogg-<version>-windows-<arch>-portable.zip` | Windows | Portable copy | Yes |
-| `qlogg-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package | Yes |
-| `qlogg-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package | Yes |
+| `qlogg-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package | Yes, when GTK 3 is installed |
+| `qlogg-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package | Yes, when GTK 3 is installed |
 | `qlogg-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy | Yes |
 | `qlogg-<version>-macos-<arch>.dmg` | macOS | Disk image | Yes |
 | `qlogg-<version>-macos-<arch>.zip` | macOS | App without install | Yes |
@@ -657,8 +658,8 @@ in the bullet column marks or unmarks one line. `]` and `[` go to the next and
 previous mark. Marks show in the gutter, the overview bar and the filtered view.
 
 **Caution:** Closing a file's tab drops its marks and mark comments. They are
-also dropped when the file is truncated or replaced on disk. A reload and the
-saved session keep them.
+also dropped when the file is truncated or replaced on disk, and a notice counts
+them. A reload and the saved session keep them.
 
 ### Comment on a mark
 
@@ -812,7 +813,7 @@ Showing the tab clears the dot.
 
 A file that is truncated, replaced or rotated reopens by name with its results
 cleared, and a notice names it. Its marks, mark comments and color labels are
-dropped. A search with **Auto-refresh** on runs again. To keep marks through a
+dropped; the notice counts the marks. A search with **Auto-refresh** on runs again. To keep marks through a
 rotation, [open the log with its rotated files](#open-a-log-with-its-rotated-files).
 
 A deleted file keeps its content on screen until a file with that name appears
@@ -835,7 +836,7 @@ or dated names such as `app.log-20261125` and `app-2026-11-25.log`.
 - Marks, mark comments and the current line stay with their text when the tab
   becomes a set.
 - **Caution:** Choosing the item again shows the newest file alone and drops
-  the marks and mark comments of the older files, without a notice.
+  the marks and mark comments of the older files. A notice counts them.
 - The tab reads `app.log +2`, counting the files before the active one, and its
   tool tip lists each file with its size and modification time.
 - Line numbers run through the whole set, and **Go to Line** and `+line:N` use
@@ -1140,9 +1141,8 @@ or number: `level:"ERROR" and message:"timeout"`.
   a prefix, `level:"ERROR"`.
 
 In a CSV, TSV or log4j XML file, a match anywhere in a record lists the record.
-A range search there cannot use column terms. When records span lines, set the
-context lines to 0: they count lines of the file, so one record can fill several
-rows.
+A range search there cannot use column terms, and the context line counts are off
+while the file shows in column view.
 
 ### Highlighters in columns
 
@@ -1326,16 +1326,18 @@ report the error, see [Report an issue](#report-an-issue).
 
 That start keeps the earlier session, with its tabs, marks and mark comments, as
 `logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
-file. QLogg keeps the newest 10.
+file. QLogg keeps the newest 10. If the copy fails, a notice says so, and QLogg
+saves no tabs in that run, so the earlier ones stay.
 
-**Caution:** Going back to the earlier session replaces the tabs, marks and mark
-comments of the current one.
+**Caution:** Going back to the earlier session drops the tabs, marks and mark
+comments you have now, also those made since the error.
 
 1. Select **Help > Open Settings Folder**.
 2. Quit QLogg. Otherwise it saves its own tabs over the session when it closes.
 3. Copy the kept file from `logs` to the settings folder as
    `qlogg_session.conf`, replacing the file there.
-4. Start QLogg without naming a file. The earlier tabs open.
+4. Start QLogg without naming a file, or with `-s` when **Load the last session
+   at startup** is off. The earlier tabs open.
 
 ## Tabs and windows
 
@@ -1652,7 +1654,8 @@ folder and logs a warning naming that folder and the account.
 In the per-user folder, a folder inside it, such as `cache` or `logs`, that
 another account owns or can write to is not used, and QLogg logs a warning or
 shows a message naming the reason. A portable copy or `--settings` folder uses
-its folders either way.
+its folders either way. The `colors` folder, which QLogg only reads, is not
+checked.
 
 A file in the settings folder can be a symbolic link, such as a `qlogg.conf`
 kept in a dotfiles folder. QLogg reads and saves through the link only when
@@ -1708,7 +1711,7 @@ QLogg source repository.
 | `--rotated` | Open each file with its rotated files (`app.log.1`, `app-2026-11-25.log`) as one tab, oldest first ([Open a log with its rotated files](#open-a-log-with-its-rotated-files)); without it a file opens alone |
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, each on its own, not saved; without them, the size at the last exit, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4 |
-| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QLogg starts and logs a warning |
+| `--settings <dir>` | Use this [settings folder](#settings-folder). A missing one is created, on Linux and macOS for your account only; on Windows it takes the permissions of the folder above it. When another account owns the folder or can write to it, QLogg starts and logs a warning |
 | `+line:N` | Open the next file at line N once indexing reaches it; a line past the end goes to the last line |
 | `--gtk4` | Linux, `bin/qlogg` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QLogg starts on GTK 3 and logs a warning. `java -jar`, `qlogg.exe` and `qlogg.cmd` reject it |
 | `--` | End of options; the remaining arguments are files |

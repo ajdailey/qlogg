@@ -64,7 +64,7 @@ and **Help > Keyboard Shortcuts** lists every key binding.
 Each release offers a Windows setup, portable zip and tar.gz archives,
 `.deb` and `.rpm` packages, a macOS disk image and zip, and a universal zip
 for an installed Java 21. Every downloaded file installs without a network
-connection. The [user guide](docs/user-guide.md#install-qlogg) has the install
+connection, a Linux package only where GTK 3 is installed already. The [user guide](docs/user-guide.md#install-qlogg) has the install
 steps for each; [docs/installing.md](docs/installing.md) has the install
 folders, silent setup and its exit codes, the package repository channels and
 the Homebrew casks.

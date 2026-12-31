@@ -134,6 +134,10 @@ the title names no tab before the launch's final one. Only the `LAUNCH` open
 opens or fails; a File > Open, drop, paste or handoff that ends first does not.
 `catchUp` then names the tab shown.
 
+While a window's tabs are being restored, `WindowSet` writes no session part: a
+quit or an error exit then would replace the saved session with the tabs open so
+far.
+
 Each window's normal bounds and maximized state are saved per window with its
 tabs. The launcher opens the first window at its session bounds, else at the
 `qlogg.conf` geometry, with `--window-*` options winning, and each further
