@@ -62,6 +62,34 @@ class ReparsePointsTest {
     assertFalse(ReparsePoints.leadsAway(link.resolve("a.txt")));
   }
 
+  /**
+   * Regression: Windows paths compare without case, so the junction counted as in its own place.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aJunctionToASiblingThatDiffersInCaseOnlyLeadsAway() throws Exception {
+    Path sensitive = Files.createDirectory(temp.resolve("sensitive"));
+    Process process =
+        new ProcessBuilder("fsutil", "file", "setCaseSensitiveInfo", sensitive.toString(), "enable")
+            .inheritIO()
+            .start();
+    assumeTrue(process.waitFor() == 0, "case-sensitive folders are off here");
+    Path target = Files.createDirectory(sensitive.resolve("mock"));
+    Path junction = sensitive.resolve("MOCK");
+    junction(junction, target);
+    assertTrue(ReparsePoints.leadsAway(junction));
+    assertFalse(ReparsePoints.leadsAway(target));
+  }
+
+  @Test
+  void aLinkToASiblingThatDiffersInCaseOnlyLeadsAway() throws Exception {
+    Path target = Files.createDirectory(temp.resolve("mock"));
+    Path link = temp.resolve("MOCK");
+    assumeTrue(Files.notExists(link), "names here ignore case");
+    link(link, target);
+    assertTrue(ReparsePoints.leadsAway(link));
+  }
+
   /** Attributes as the JDK gives them on Windows for a reparse point that is no symbolic link. */
   private static final class Reparse implements BasicFileAttributes {
     private final boolean directory;
@@ -123,6 +151,14 @@ class ReparsePointsTest {
     Path link = temp.resolve("link.txt");
     link(link, file);
     assertFalse(WindowsRegularOpen.inPlace(link, new Reparse(false)));
+  }
+
+  /** On POSIX the same attributes are a FIFO's or a device's. */
+  @Test
+  void onlyOnWindowsDoesAnEntryThatIsOtherCountAsAFile() {
+    assertTrue(WindowsRegularOpen.INSTANCE.isRegular(file, new Reparse(false)));
+    RegularOpen posix = new PosixRegularOpen(PosixRegularOpen.Constants.LINUX, "no.such.package.");
+    assertFalse(posix.isRegular(file, new Reparse(false)));
   }
 
   @Test

@@ -24,17 +24,15 @@ public final class ReparsePoints {
     try {
       Path own = entry.toRealPath(LinkOption.NOFOLLOW_LINKS);
       Path real = entry.toRealPath();
-      if (real.equals(own)) {
-        return false;
-      }
       Path name = own.getFileName();
+      Path realName = real.getFileName();
       Path from = own.getParent();
       Path to = real.getParent();
-      return name == null
-          || from == null
-          || to == null
-          || !name.equals(real.getFileName())
-          || !Files.isSameFile(from, to);
+      if (name == null || realName == null || from == null || to == null) {
+        return !real.equals(own);
+      }
+      // As text: Windows paths ignore case, but a folder there can hold both A and a.
+      return !name.toString().equals(realName.toString()) || !Files.isSameFile(from, to);
     } catch (IOException e) {
       return true;
     }

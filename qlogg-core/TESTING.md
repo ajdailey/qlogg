@@ -221,7 +221,7 @@ system's name rules run on every OS through `OsTraits.of`.
 | `ForegroundRightsTest` | Each system's class; on Windows, `AllowSetForegroundWindow` linking, so a JDK or Windows change that removes a member fails |
 | `MacDialogMemoryTest` | On macOS, the CoreFoundation calls link and run, and nothing is remembered after `forget` |
 | `FolderTrustTest` | `PosixFolderTrust` and `WindowsFolderTrust` on injected owners, permissions and ACL entries and on real folders: other accounts, group write, the per-user private group, a user name that does not resolve, a dangling link checked without its target, and the parent checks and walk |
-| `ReparsePointsTest` | A link or junction leads away, an entry below one does not; a reparse point in its own place is the file it is; `isRegular` for files, folders, links and missing entries |
+| `ReparsePointsTest` | A link or junction leads away, also to a sibling that differs in case only, an entry below one does not; a reparse point in its own place is the file it is; `isRegular` for files, folders, links and missing entries |
 | `RegularOpenTest` | Regular and missing files, folders, links and FIFOs through `open`, `openNoFollow`, `openNoFollowHeld` and `openAppend`, linked and unlinked; each FIFO refused within 30 s; on Linux the calls linking, and a name that is not UTF-8 opening its own file |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, trailing dots and spaces, `PATHEXT` entries |
 | `FolderLinksTest` | Where a link in a folder leads: local, chained, relative, to a device, to another host; on Windows a target without a drive taken on the link's drive (`SubstDrive`) |
