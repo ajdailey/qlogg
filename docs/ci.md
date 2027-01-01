@@ -234,7 +234,7 @@ the page is being replaced, the job's last step finishes it
 (`publish-continuous.sh finish`); a draft left over goes at the next publish.
 
 Every module's version is `${revision}`, set once in the parent POM
-(`<revision>0.2.6-SNAPSHOT</revision>`); flatten-maven-plugin writes the
+(`<revision>0.2.7-SNAPSHOT</revision>`); flatten-maven-plugin writes the
 resolved POM into each jar. The `package` job builds with `-Drevision`: the
 tag's version for a `v*` tag, otherwise `<revision>+` and the commit's first 7
 characters (for example `0.2.0-SNAPSHOT+60d8d67`; Git may abbreviate to more),
