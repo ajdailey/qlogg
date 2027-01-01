@@ -9,6 +9,8 @@ import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -22,34 +24,81 @@ final class WindowsRegularOpen implements RegularOpen {
   private WindowsRegularOpen() {}
 
   @Override
-  public FileChannel open(Path file) throws IOException {
-    return checkedOpen(file);
+  public boolean isRegular(Path file) {
+    try {
+      return isRegular(file, attributes(file));
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
+  @Override
+  public boolean isRegular(Path file, BasicFileAttributes attributes) {
+    return attributes.isRegularFile() || inPlace(file, attributes);
   }
 
   /**
-   * Refuses a link, then opens with {@code NOFOLLOW_LINKS}, which the JDK refuses for a link
-   * swapped in between.
+   * Reports whether an entry the JDK calls no regular file is one all the same: a reparse point
+   * that leads to its own place, as deduplication and a cloud client leave.
+   */
+  static boolean inPlace(Path file, BasicFileAttributes attributes) {
+    return attributes.isOther()
+        && !attributes.isDirectory()
+        && !attributes.isSymbolicLink()
+        && !ReparsePoints.leadsAway(file);
+  }
+
+  private static BasicFileAttributes attributes(Path file) throws IOException {
+    return Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+  }
+
+  /**
+   * Returns the options that open a file without following a link. For a reparse point in its own
+   * place there are none: {@code NOFOLLOW_LINKS} opens the point itself, and whether the bytes read
+   * are then the file's depends on what made it. Data Deduplication gives them. {@link #isRegular}
+   * after the open refuses a link swapped in.
+   */
+  private static List<OpenOption> noFollow(Path file) {
+    boolean inPlace;
+    try {
+      inPlace = inPlace(file, attributes(file));
+    } catch (IOException e) {
+      // The open gives the reason.
+      inPlace = false;
+    }
+    return inPlace ? List.<OpenOption>of() : List.<OpenOption>of(LinkOption.NOFOLLOW_LINKS);
+  }
+
+  @Override
+  public FileChannel open(Path file) throws IOException {
+    return checkedOpen(file, false);
+  }
+
+  /**
+   * Refuses a link, then opens with {@link #noFollow}; the JDK refuses {@code NOFOLLOW_LINKS} for a
+   * link swapped in between.
    */
   @Override
   public FileChannel openNoFollow(Path file) throws IOException {
-    return checkedOpen(file, LinkOption.NOFOLLOW_LINKS);
+    return checkedOpen(file, true);
   }
 
   /** Opens without delete sharing, so the file cannot be renamed or deleted while open. */
   @Override
   public FileChannel openNoFollowHeld(Path file) throws IOException {
-    return checkedOpen(file, LinkOption.NOFOLLOW_LINKS, ExtendedOpenOption.NOSHARE_DELETE);
+    return checkedOpen(file, true, ExtendedOpenOption.NOSHARE_DELETE);
   }
 
   @Override
   public OutputStream openAppend(Path file) throws IOException {
     refuseLink(file);
-    OutputStream out =
-        Files.newOutputStream(
-            file, StandardOpenOption.CREATE, StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS);
+    List<OpenOption> options = new ArrayList<OpenOption>(noFollow(file));
+    options.add(StandardOpenOption.CREATE);
+    options.add(StandardOpenOption.APPEND);
+    OutputStream out = Files.newOutputStream(file, options.toArray(new OpenOption[0]));
     boolean regular = false;
     try {
-      regular = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+      regular = isRegular(file);
       if (!regular) {
         throw new IOException(file + " is not a regular file");
       }
@@ -67,21 +116,19 @@ final class WindowsRegularOpen implements RegularOpen {
     }
   }
 
-  /** Opens for reading with extra options; {@code NOFOLLOW_LINKS} among them refuses a link. */
-  private static FileChannel checkedOpen(Path file, OpenOption... extra) throws IOException {
-    boolean noFollow = List.of(extra).contains(LinkOption.NOFOLLOW_LINKS);
+  /** Opens for reading with extra options, refusing a link when it must not be followed. */
+  private FileChannel checkedOpen(Path file, boolean noFollow, OpenOption... extra)
+      throws IOException {
+    List<OpenOption> options = new ArrayList<OpenOption>(List.of(extra));
+    options.add(StandardOpenOption.READ);
     if (noFollow) {
       refuseLink(file);
+      options.addAll(noFollow(file));
     }
-    LinkOption[] links =
-        noFollow ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS} : new LinkOption[0];
-    OpenOption[] options = new OpenOption[extra.length + 1];
-    options[0] = StandardOpenOption.READ;
-    System.arraycopy(extra, 0, options, 1, extra.length);
-    FileChannel channel = FileChannel.open(file, options);
+    FileChannel channel = FileChannel.open(file, options.toArray(new OpenOption[0]));
     boolean regular = false;
     try {
-      regular = Files.isRegularFile(file, links);
+      regular = noFollow ? isRegular(file) : Files.isRegularFile(file);
       if (!regular) {
         throw new IOException(file + " is not a regular file");
       }

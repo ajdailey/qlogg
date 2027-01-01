@@ -5,6 +5,7 @@ import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -135,7 +136,7 @@ final class CrashLog {
       }
     } catch (NoSuchFileException e) {
       return;
-    } catch (IOException e) {
+    } catch (IOException | DirectoryIteratorException e) {
       LOG.debug("Cannot list {}: {}", LogText.oneLine(folder), LogText.oneLine(e.getMessage()));
       return;
     }

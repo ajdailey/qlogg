@@ -3,7 +3,9 @@ package io.github.ajdailey.qlogg.launcher;
 import io.github.ajdailey.qlogg.app.log.LogFiles;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
 import io.github.ajdailey.qlogg.core.text.LogText;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -140,7 +142,7 @@ final class FileLog implements LogFiles {
       }
     } catch (NoSuchFileException e) {
       return 0;
-    } catch (IOException e) {
+    } catch (IOException | DirectoryIteratorException e) {
       LOG.warn("Cannot list {}: {}", LogText.oneLine(directory), LogText.oneLine(e.getMessage()));
     }
     if (deleted > 0) {
@@ -153,7 +155,7 @@ final class FileLog implements LogFiles {
     try {
       BasicFileAttributes attributes =
           Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-      if (!attributes.isRegularFile()
+      if (!OsTraits.current().regularOpen().isRegular(file, attributes)
           || !attributes.lastModifiedTime().toInstant().isBefore(cutoff)) {
         return false;
       }

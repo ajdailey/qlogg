@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 
 /**
  * Opens a regular file for reading or append without blocking on a file that is not one. A FIFO
@@ -12,6 +13,25 @@ import java.nio.file.Path;
  * WindowsRegularOpen} on Windows.
  */
 public interface RegularOpen {
+  /**
+   * Reports whether an entry is a regular file itself. On Windows a file that is a reparse point in
+   * its own place counts: one on a deduplicated volume or of a cloud client.
+   *
+   * @param file the entry
+   * @return false for a link, a FIFO, a device, a folder, a missing entry and one that cannot be
+   *     read
+   */
+  boolean isRegular(Path file);
+
+  /**
+   * Answers as {@link #isRegular(Path)} from attributes already read, as a folder walk has them.
+   *
+   * @param file the entry
+   * @param attributes its attributes, read without following a link
+   * @return true for a regular file itself
+   */
+  boolean isRegular(Path file, BasicFileAttributes attributes);
+
   /**
    * Opens a file for reading, following links.
    *

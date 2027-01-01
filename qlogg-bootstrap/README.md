@@ -175,6 +175,6 @@ failure also shows a message box. Standard output and error are inherited.
 | `RelaunchTest` | The relaunched child ends when its parent is stopped or killed |
 | `ChildStopTest` | A stop during a child's start stops the child |
 | `TargetTest` | The supported `os.name` and `os.arch` pairs |
-| `NativesTest` | Extraction and verification: a tampered library is extracted again, a bundle directory is never written, no name leaves the directory |
+| `NativesTest` | Extraction and verification: a tampered library is extracted again, a bundle directory is never written, no name leaves the directory; a link to a matching library is refused |
 | `NestedJarClassLoaderTest` | Classes and resources from nested jars |
 | `BootstrapArchitectureTest` | The module depends on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target`, `Class.forName` only in `Main`, `Boot` and `WindowsMessageBox` (the last three shown to fail on `archfixture.BootViolations`) |

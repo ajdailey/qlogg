@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
@@ -220,12 +221,17 @@ final class Natives {
   }
 
   private static boolean matches(Path file, byte[] expected) throws IOException {
+    OpenOption[] options = {LinkOption.NOFOLLOW_LINKS};
     if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-      return false;
+      if (Files.isSymbolicLink(file) || !Files.isRegularFile(file)) {
+        return false;
+      }
+      // Windows: a file on a deduplicated volume or of a cloud client.
+      options = new OpenOption[0];
     }
     MessageDigest digest = sha256();
     byte[] buffer = new byte[BUFFER];
-    try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = Files.newInputStream(file, options)) {
       int n = in.read(buffer);
       while (n >= 0) {
         digest.update(buffer, 0, n);

@@ -11,6 +11,7 @@ import io.github.ajdailey.qlogg.core.io.SettingsLinks;
 import io.github.ajdailey.qlogg.core.model.Rgb;
 import io.github.ajdailey.qlogg.core.model.TokenKind;
 import io.github.ajdailey.qlogg.core.text.LogText;
+import io.github.ajdailey.qlogg.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
@@ -152,7 +153,7 @@ public final class SchemeStore {
     }
     try {
       Path file = SafePaths.child(dir, fileName);
-      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+      if (!OsTraits.current().regularOpen().isRegular(file)) {
         skip(fileName, "not a regular file");
         return null;
       }

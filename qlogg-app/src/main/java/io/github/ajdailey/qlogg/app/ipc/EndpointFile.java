@@ -173,7 +173,7 @@ final class EndpointFile {
           posix
               ? Files.readAttributes(file, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS)
               : Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-      if (!basic.isRegularFile()) {
+      if (!OsTraits.current().regularOpen().isRegular(file, basic)) {
         throw new EndpointRefusal("the endpoint file is not a regular file");
       }
       if (basic instanceof PosixFileAttributes attributes) {

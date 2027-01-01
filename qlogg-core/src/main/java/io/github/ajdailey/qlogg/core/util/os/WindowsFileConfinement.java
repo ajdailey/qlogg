@@ -1,6 +1,7 @@
 package io.github.ajdailey.qlogg.core.util.os;
 
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -122,7 +123,7 @@ final class WindowsFileConfinement implements FileConfinement {
 
   /** Fails for a symbolic link or a junction, whose target is not the browser's to change. */
   private static void refuseLink(Path folder, BasicFileAttributes attributes) throws IOException {
-    if (attributes.isSymbolicLink() || attributes.isOther()) {
+    if (attributes.isSymbolicLink() || (attributes.isOther() && ReparsePoints.leadsAway(folder))) {
       throw new IOException(folder + " is a link");
     }
   }
@@ -159,6 +160,8 @@ final class WindowsFileConfinement implements FileConfinement {
           return false;
         }
       }
+    } catch (DirectoryIteratorException e) {
+      throw e.getCause();
     }
     return true;
   }
@@ -184,7 +187,7 @@ final class WindowsFileConfinement implements FileConfinement {
               refuseLink(folder, attrs);
               return FileVisitResult.CONTINUE;
             }
-            if (attrs.isOther()) {
+            if (attrs.isOther() && ReparsePoints.leadsAway(dir)) {
               Files.delete(dir);
               deleted[0] = true;
               return FileVisitResult.SKIP_SUBTREE;

@@ -305,7 +305,7 @@ public final class FolderSearch {
                 return FileVisitResult.CONTINUE;
               }
               long size;
-              if (attrs.isRegularFile()) {
+              if (OsTraits.current().regularOpen().isRegular(file, attrs)) {
                 size = attrs.size();
               } else if (attrs.isSymbolicLink()) {
                 try {

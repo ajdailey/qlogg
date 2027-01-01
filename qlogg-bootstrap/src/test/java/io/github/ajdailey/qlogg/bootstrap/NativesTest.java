@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
@@ -130,6 +131,25 @@ class NativesTest {
               }
             });
     assertSame(failure, e);
+  }
+
+  @Test
+  void aLinkToAMatchingLibraryInABundleIsRefused() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    final Path dir = Files.createDirectory(temp.resolve("bundle"));
+    Path target = Files.write(temp.resolve("elsewhere"), CONTENT);
+    Files.createSymbolicLink(dir.resolve(LIB), target);
+    assertThrows(
+        Natives.MismatchException.class,
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            prepare(dir, false);
+          }
+        });
+    Files.delete(dir.resolve(LIB));
+    Files.move(target, dir.resolve(LIB));
+    prepare(dir, false);
   }
 
   @Test
