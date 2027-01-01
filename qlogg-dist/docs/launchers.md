@@ -93,7 +93,10 @@ message, pauses and exits 1.
 an option such as `-javaagent` runs code before `SettingsFolderCheck` does. The
 file, each link on the way to it and each folder above must pass the rules of
 `PosixFolderTrust`: change both together. A refused file is skipped with a line on
-stderr. The file in the installation folder is not checked, because who can write
+stderr, and the script hands the same line to the program as
+`-Dqlogg.notice=<line>`, after the files' options; the first window shows it once
+(`Launcher.NOTICE_PROPERTY`). An environment variable would reach every program
+QLogg starts. The file in the installation folder is not checked, because who can write
 it can replace the program.
 
 The options are passed to `JNI_CreateJavaVM` or `exec` only after the whole of

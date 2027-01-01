@@ -164,10 +164,12 @@ final class FakeView implements MainView {
     accepted.run();
   }
 
+  int dialogs;
+
   @Override
   public int openDialogs() {
     check("openDialogs");
-    return 0;
+    return dialogs;
   }
 
   /** The text last given to {@code restingNotice}. */

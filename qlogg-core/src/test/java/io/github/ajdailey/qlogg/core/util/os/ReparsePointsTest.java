@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qlogg.core.io.SafePaths;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,6 +80,16 @@ class ReparsePointsTest {
     junction(junction, target);
     assertTrue(ReparsePoints.leadsAway(junction));
     assertFalse(ReparsePoints.leadsAway(target));
+    Path logs =
+        Files.createDirectory(Files.createDirectory(sensitive.resolve("a")).resolve("logs"));
+    Path upper = Files.createDirectory(sensitive.resolve("A"));
+    Path beside = upper.resolve("logs");
+    junction(beside, logs);
+    assertTrue(ReparsePoints.leadsAway(beside), "the folders differ in case only");
+    assertFalse(ReparsePoints.leadsAway(logs));
+    assertTrue(SafePaths.passesLink(sensitive, junction));
+    assertTrue(SafePaths.passesLink(sensitive, beside));
+    assertFalse(SafePaths.passesLink(sensitive, logs));
   }
 
   @Test

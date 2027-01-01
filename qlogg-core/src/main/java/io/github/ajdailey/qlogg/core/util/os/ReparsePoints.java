@@ -32,9 +32,19 @@ public final class ReparsePoints {
         return !real.equals(own);
       }
       // As text: Windows paths ignore case, but a folder there can hold both A and a.
-      return !name.toString().equals(realName.toString()) || !Files.isSameFile(from, to);
+      return !name.toString().equals(realName.toString()) || !sameFolder(from, to);
     } catch (IOException e) {
       return true;
     }
+  }
+
+  /** Files.isSameFile alone takes paths that differ in case only for one folder on Windows. */
+  static boolean sameFolder(Path from, Path to) throws IOException {
+    return from.equals(to) ? belowRoot(from).equals(belowRoot(to)) : Files.isSameFile(from, to);
+  }
+
+  private static String belowRoot(Path folder) {
+    Path root = folder.getRoot();
+    return root == null ? folder.toString() : root.relativize(folder).toString();
   }
 }

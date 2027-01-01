@@ -328,6 +328,40 @@ class ViewFeaturesTest {
     }
   }
 
+  @Test
+  void aDialogThatAnotherOneKeptAwaySaysSo() throws Exception {
+    try (final ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
+      fixture.ui.holdTimers(StartFolder.ANSWER_MILLIS);
+      DocumentController document = fixture.open(fixture.lines("kept.log", 5));
+      document.select(new Selection(new TextPosition(0, 0), new TextPosition(1, 0)));
+      fixture.application.execute(CommandId.SAVE_SELECTION);
+      // The same one again: the first still comes.
+      fixture.application.execute(CommandId.SAVE_SELECTION);
+      assertNull(fixture.view.lastNotice());
+      fixture.application.execute(CommandId.OPEN);
+      assertEquals(UiText.NOTICE_OPEN_DIALOG_DROPPED.text(), fixture.view.lastNotice());
+      fixture.view.dialogs = 1;
+      fixture.runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return UiText.NOTICE_SAVE_DIALOG_DROPPED.text().equals(fixture.view.lastNotice());
+            }
+          });
+      assertNull(fixture.view.saveStart);
+    }
+  }
+
+  @Test
+  void theStartScriptsSentenceShowsAsOneLineWithItsHiddenCharsVisible() throws Exception {
+    try (ControllerFixture fixture = new ControllerFixture(temp, Preferences.DEFAULTS)) {
+      fixture.application.noticeStartScript("QLogg does not use /mock\n\u202Etxt: mock.");
+      String shown = fixture.view.lastNotice();
+      assertTrue(shown.startsWith("QLogg does not use /mock"), shown);
+      assertFalse(shown.contains("\n") || shown.contains("\u202E"), shown);
+    }
+  }
+
   private static BooleanSupplier startsIn(final ControllerFixture fixture, final Path folder) {
     return new BooleanSupplier() {
       @Override

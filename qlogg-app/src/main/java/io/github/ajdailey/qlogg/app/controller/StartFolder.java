@@ -135,10 +135,11 @@ final class StartFolder {
    * @param folder the folder, or null for the home folder
    * @param open opens the dialog in the folder given
    * @param silent receives the folder first when it did not answer
+   * @return false when this dialog does not open: another one waits, or the workers are closed
    */
-  void ask(Path folder, Consumer<Path> open, Consumer<Path> silent) {
+  boolean ask(Path folder, Consumer<Path> open, Consumer<Path> silent) {
     if (running != null) {
-      return;
+      return false;
     }
     final Request request = new Request(folder, open, silent);
     running = request;
@@ -171,6 +172,7 @@ final class StartFolder {
     } else {
       running = null;
     }
+    return started;
   }
 
   @WorkerThread

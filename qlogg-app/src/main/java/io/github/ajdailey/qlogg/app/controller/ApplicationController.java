@@ -34,6 +34,7 @@ import io.github.ajdailey.qlogg.app.theme.ThemeService;
 import io.github.ajdailey.qlogg.app.view.MainView;
 import io.github.ajdailey.qlogg.app.view.SearchOptions;
 import io.github.ajdailey.qlogg.app.view.SearchViewState;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.app.view.StatusText;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.app.view.WindowGeometry;
@@ -132,6 +133,9 @@ public final class ApplicationController
   private long droppedComments;
   // True from a session restore's start to its restoreFinished; launch files wait for it.
   private boolean restoring;
+
+  /** The kind of this window's dialog whose folder is being looked at, or null. */
+  private StartFolders.Kind asking;
 
   /** The tabs the running restore opened. */
   private final Set<DocumentController> restoredTabs = new HashSet<DocumentController>();
@@ -2324,6 +2328,7 @@ public final class ApplicationController
 
   private void chooseAndOpen() {
     withStartFolder(
+        StartFolders.Kind.OPEN,
         shownFolder(),
         view::showNotice,
         new Consumer<Path>() {
@@ -2337,33 +2342,60 @@ public final class ApplicationController
   /**
    * Implements {@link StartFolders#ask}, through {@link StartFolder}.
    *
+   * @param kind what the dialog asks for
    * @param folder the folder the dialog starts in, or null for none
    * @param notice shows a line in the window that asks
    * @param open opens the dialog
    */
   public void withStartFolder(
-      Path folder, final Consumer<String> notice, final Consumer<Path> open) {
+      final StartFolders.Kind kind,
+      Path folder,
+      final Consumer<String> notice,
+      final Consumer<Path> open) {
     final int dialogs = view.openDialogs();
-    startFolder.ask(
-        folder,
-        new Consumer<Path>() {
-          @Override
-          public void accept(Path start) {
-            // The user went on when another dialog opened since.
-            if (view.openDialogs() <= dialogs && !shuttingDown) {
-              open.accept(start);
-            }
-          }
-        },
-        new Consumer<Path>() {
-          @Override
-          public void accept(Path silent) {
-            if (!shuttingDown && view.openDialogs() <= dialogs) {
-              notice.accept(
-                  UiText.NOTICE_FOLDER_SILENT.format(BidiControls.visible(silent.toString())));
-            }
-          }
-        });
+    boolean again = asking == kind;
+    boolean asked =
+        startFolder.ask(
+            folder,
+            new Consumer<Path>() {
+              @Override
+              public void accept(Path start) {
+                asking = null;
+                // The user went on when another dialog opened since.
+                if (shuttingDown || view.openDialogs() > dialogs) {
+                  tellDropped(kind, notice);
+                } else {
+                  open.accept(start);
+                }
+              }
+            },
+            new Consumer<Path>() {
+              @Override
+              public void accept(Path silent) {
+                if (!shuttingDown && view.openDialogs() <= dialogs) {
+                  notice.accept(
+                      UiText.NOTICE_FOLDER_SILENT.format(BidiControls.visible(silent.toString())));
+                }
+              }
+            });
+    if (asked) {
+      asking = kind;
+    } else if (!again) {
+      tellDropped(kind, notice);
+    }
+  }
+
+  /** Says that a dialog did not open; not when the one asked for twice still comes. */
+  private void tellDropped(StartFolders.Kind kind, Consumer<String> notice) {
+    if (!shuttingDown) {
+      UiText text =
+          switch (kind) {
+            case OPEN -> UiText.NOTICE_OPEN_DIALOG_DROPPED;
+            case SAVE -> UiText.NOTICE_SAVE_DIALOG_DROPPED;
+            case FOLDER -> UiText.NOTICE_FOLDER_DIALOG_DROPPED;
+          };
+      notice.accept(text.text());
+    }
   }
 
   /** Returns the shown file's folder, else the one File > Open chose from last, or null. */
@@ -2378,12 +2410,13 @@ public final class ApplicationController
    * Opens a dialog as {@link #withStartFolder} does, in the folder of the last such dialog, else in
    * the shown file's.
    *
+   * @param kind what the dialog asks for
    * @param notice shows a line in the window that asks
    * @param open opens the dialog
    */
-  public void withLastFolder(Consumer<String> notice, Consumer<Path> open) {
+  public void withLastFolder(StartFolders.Kind kind, Consumer<String> notice, Consumer<Path> open) {
     Path last = remembered.saveDirectory();
-    withStartFolder(last == null ? shownFolder() : last, notice, open);
+    withStartFolder(kind, last == null ? shownFolder() : last, notice, open);
   }
 
   /**
@@ -2627,6 +2660,16 @@ public final class ApplicationController
    */
   public void noticeSessionNotKept() {
     view.queueNotice(UiText.NOTICE_SESSION_NOT_KEPT.text());
+  }
+
+  /**
+   * Shows what the start script said, such as a skipped options file; the script has already
+   * printed it.
+   *
+   * @param text the sentence, which can hold any path
+   */
+  public void noticeStartScript(String text) {
+    view.queueNotice(BidiControls.visible(LogText.oneLine(text)));
   }
 
   /**

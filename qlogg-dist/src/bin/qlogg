@@ -356,6 +356,7 @@ vm_cr=$(printf '\r')
 vm_space=" $(printf '\t\r\f\v')"
 vm_80=????????????????????????????????????????????????????????????????????????????????
 vmopts=
+vm_notice=
 vm_heap=
 vm_heap_milli=50000
 vm_start_line=
@@ -393,7 +394,8 @@ if [ -z "$portable" ] && [ -n "$vm_config" ]; then
     elif vmoptions_trusted "$vm_file"; then
         read_vmoptions "$vm_path"
     else
-        printf 'QLogg does not use %s: %s.\n' "$vm_file" "$vm_reason" >&2
+        vm_notice="QLogg does not use $vm_file: $vm_reason."
+        printf '%s\n' "$vm_notice" >&2
     fi
 fi
 # The last -Xms against the last -Xmx, else the last -XX:MaxRAMPercentage= or
@@ -440,4 +442,6 @@ if [ -n "$settings" ]; then
     fi
 fi
 
-eval "exec \"\$java\" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 $vmopts -jar \"\$home/lib/qlogg.jar\" \"\$@\""
+# vm_notice passes as one argument, whatever its path holds; the first window
+# shows it.
+eval "exec \"\$java\" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Xms64m -XX:GCTimeRatio=1 $vmopts \${vm_notice:+\"-Dqlogg.notice=\$vm_notice\"} -jar \"\$home/lib/qlogg.jar\" \"\$@\""

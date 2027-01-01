@@ -120,6 +120,8 @@ of its own and waits for it before it starts the next:
   (`save.directory`), else the shown file's. A folder that is gone gives the home
   folder. On Windows the folder dialog of Search in Folder can still go to the
   one Windows remembers.
+- A file dialog that another dialog keeps away meanwhile does not open, and a
+  notice says so (`ApplicationController.tellDropped`).
 - A late file takes its place in the order of its open (`OpenOrder`). It is shown
   in a window without a tab, or when it is the only file of an open and the tab
   shown at the start of that open still is. A late file of a session, its filter

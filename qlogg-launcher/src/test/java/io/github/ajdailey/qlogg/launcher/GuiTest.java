@@ -144,6 +144,46 @@ class GuiTest {
   }
 
   @Test
+  void theFirstWindowShowsWhatTheStartScriptSaid() {
+    final String said = "QLogg does not use /mock/qlogg.vmoptions: mock.";
+    StartupRequest request =
+        new StartupRequest(List.of(), false, SessionMode.NEW, 900, 480, null, null, null, true);
+    final List<Boolean> shown = new ArrayList<Boolean>();
+    Gui.Observer observer =
+        new Gui.Observer() {
+          @Override
+          public void opened(
+              final MainWindow window, final ApplicationController controller, Workers workers) {
+            final Display display = window.shell().getDisplay();
+            final long deadline = System.nanoTime() + BOUND_NANOS;
+            display.timerExec(
+                20,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    boolean found = showsText(window.shell(), said);
+                    if (found || System.nanoTime() > deadline) {
+                      shown.add(found);
+                      controller.shutdown();
+                    } else {
+                      display.timerExec(20, this);
+                    }
+                  }
+                });
+          }
+        };
+    ConfigStore config =
+        new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings")));
+    PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
+    assertEquals(
+        0,
+        new Gui(request, config, Preferences.DEFAULTS, err, observer, new RecordingPrograms())
+            .withScriptNotice(said)
+            .run());
+    assertEquals(List.of(Boolean.TRUE), shown);
+  }
+
+  @Test
   void aFailingUiTaskIsLoggedAndTheWindowStaysOpen() {
     StartupRequest request =
         new StartupRequest(List.of(), false, SessionMode.NEW, 640, 480, null, null, null, true);

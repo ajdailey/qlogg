@@ -368,6 +368,7 @@ final class FolderSearchWindow {
       start = null;
     }
     startFolder.ask(
+        StartFolders.Kind.FOLDER,
         start,
         new Consumer<String>() {
           @Override

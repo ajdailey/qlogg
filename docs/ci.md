@@ -229,7 +229,9 @@ pre-release, which never becomes the repository's latest release. Only the
 The [`continuous`](https://github.com/ajdailey/qlogg/releases/tag/continuous)
 pre-release holds the build of the newest `main` commit whose CI run passed,
 never marked Latest; its body names the commit, the run and the date. A re-run
-of an older run never replaces a newer build.
+of an older run never replaces a newer build. When a push cancels the run while
+the page is being replaced, the job's last step finishes it
+(`publish-continuous.sh finish`); a draft left over goes at the next publish.
 
 Every module's version is `${revision}`, set once in the parent POM
 (`<revision>0.2.6-SNAPSHOT</revision>`); flatten-maven-plugin writes the

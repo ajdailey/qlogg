@@ -117,6 +117,7 @@ final class Gui {
   private final GuideFailures guides = new GuideFailures();
   private ExitNotice exitNotice;
   private String message;
+  private String scriptNotice;
   private boolean browserData = true;
 
   Gui(
@@ -154,6 +155,17 @@ final class Gui {
     this.server = server;
     this.logFiles = logFiles;
     this.programs = programs;
+  }
+
+  /**
+   * Sets what the start script said, which the first window shows once.
+   *
+   * @param text the sentence, or null for none
+   * @return this composition
+   */
+  Gui withScriptNotice(String text) {
+    scriptNotice = text;
+    return this;
   }
 
   /**
@@ -456,6 +468,9 @@ final class Gui {
       controller.openAtLaunch(request.files(), request.follow());
       if (message != null) {
         controller.noticeUnopenedNames(message);
+      }
+      if (scriptNotice != null) {
+        controller.noticeStartScript(scriptNotice);
       }
       CmdStreams.closeAfterWindow();
       if (server != null) {

@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.highlight.HighlightSelector;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.view.MainView;
 import io.github.ajdailey.qlogg.app.view.SaveTarget;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.app.view.UiDispatcher;
 import io.github.ajdailey.qlogg.core.concurrent.Workers;
 import io.github.ajdailey.qlogg.core.io.SafePaths;
@@ -218,6 +219,7 @@ final class ViewFeatures {
       return;
     }
     host.withLastFolder(
+        StartFolders.Kind.SAVE,
         view::showNotice,
         new Consumer<Path>() {
           @Override

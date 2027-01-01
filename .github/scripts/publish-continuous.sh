@@ -4,6 +4,10 @@
 # previous one. Skips when $TAG holds a newer commit, unless $GITHUB_SHA is
 # the branch head (a force push). Run from the repository root with GH_TOKEN
 # allowed contents: write.
+#
+# Usage: publish-continuous.sh [finish]
+#   finish  ends a replacement a cancel stopped, and does nothing otherwise.
+#           Run it in a later step with if: always().
 set -euo pipefail
 
 tag="${TAG:-continuous}"
@@ -12,6 +16,51 @@ repo="$GITHUB_REPOSITORY"
 sha="$GITHUB_SHA"
 run_url="$GITHUB_SERVER_URL/$repo/actions/runs/$GITHUB_RUN_ID"
 draft="$tag-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+# Exists from the draft's last upload until the page is replaced.
+ready="$RUNNER_TEMP/$draft"
+
+page() {
+  gh release view "$1" --repo "$repo" > /dev/null 2>&1
+}
+
+# Replaces the page by the complete draft and checks that the page is this
+# run's. Each call goes on from where an earlier one stopped.
+replace() {
+  if page "$draft"; then
+    if gh api "repos/$repo/git/ref/tags/$tag" > /dev/null 2>&1; then
+      gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$sha" -F force=true > /dev/null || return 1
+    else
+      gh api -X POST "repos/$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null || return 1
+    fi
+    if page "$tag"; then
+      gh release delete "$tag" --repo "$repo" --yes || return 1
+    fi
+    gh release edit "$draft" --repo "$repo" --tag "$tag" --draft=false --prerelease \
+      --latest=false || return 1
+  fi
+  gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$run_url"
+}
+
+replace_page() {
+  for attempt in 1 2 3; do
+    if replace; then
+      rm -f "$ready"
+      echo "Published $tag at $sha"
+      return
+    fi
+    sleep "$attempt"
+  done
+  echo "::error::$tag is not replaced; the draft $draft holds the build"
+  exit 1
+}
+
+if [ "${1:-}" = finish ]; then
+  if [ -e "$ready" ]; then
+    replace_page
+  fi
+  exit 0
+fi
+
 sbom=$(ls release/*-sbom.cdx.json)
 version=$(basename "$sbom" -sbom.cdx.json)
 version="${version#qlogg-}"
@@ -40,18 +89,9 @@ Every test and bundle job in that run passed; the build is not tested by hand. \
 EOF
 
 # Assets go up on a draft; the page is missing only between the delete and
-# the publish.
+# the publish, and finish closes that gap after a cancel.
 gh release create "$draft" release/* --repo "$repo" --draft --prerelease \
   --latest=false --target "$sha" --title "Continuous build $version" \
   --notes-file notes.md
-if [ -n "$old" ]; then
-  gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$sha" -F force=true > /dev/null
-else
-  gh api -X POST "repos/$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
-fi
-if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
-  gh release delete "$tag" --repo "$repo" --yes
-fi
-gh release edit "$draft" --repo "$repo" --tag "$tag" --draft=false --prerelease \
-  --latest=false
-echo "Published $tag at $sha"
+touch "$ready"
+replace_page

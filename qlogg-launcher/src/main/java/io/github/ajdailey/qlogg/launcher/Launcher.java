@@ -53,6 +53,9 @@ import org.slf4j.LoggerFactory;
  * opens no file discards them.
  */
 public final class Launcher {
+  /** What {@code bin/qlogg} says about this start, for the first window; unset for nothing. */
+  static final String NOTICE_PROPERTY = "qlogg.notice";
+
   static final int EXIT_USAGE = 1;
   static final int EXIT_SWT = 3;
   static final int EXIT_UI_FAILURE = 4;
@@ -190,6 +193,7 @@ public final class Launcher {
       return new Gui(
               request, config, preferences, err, null, server, logFile, SystemPrograms.DESKTOP)
           .withMessage(message)
+          .withScriptNotice(System.getProperty(NOTICE_PROPERTY))
           .withBrowserData(browserData)
           .run();
     } catch (IOException e) {

@@ -9,6 +9,7 @@ import io.github.ajdailey.qlogg.app.highlight.HighlightSettings;
 import io.github.ajdailey.qlogg.app.highlight.MatchHighlight;
 import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.core.model.HighlightRule;
 import io.github.ajdailey.qlogg.core.model.HighlightSet;
 import io.github.ajdailey.qlogg.core.model.RuleTrigger;
@@ -435,6 +436,7 @@ final class HighlightersDialog {
 
   private void importFile() {
     withDialog(
+        StartFolders.Kind.OPEN,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -448,6 +450,7 @@ final class HighlightersDialog {
 
   private void exportFile() {
     withDialog(
+        StartFolders.Kind.SAVE,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -511,6 +514,12 @@ final class HighlightersDialog {
         });
   }
 
+  private void showLine(String text) {
+    if (!shell.isDisposed()) {
+      status.setText(Mnemonics.literal(text));
+    }
+  }
+
   private void showFailure(String message) {
     if (!shell.isDisposed()) {
       status.setText(Mnemonics.literal(UiText.FILTERS_FILE_FAILED.format(message)));
@@ -518,9 +527,10 @@ final class HighlightersDialog {
   }
 
   /** Opens a file dialog over this one once the folder the system remembers answered. */
-  private void withDialog(final Consumer<Path> open) {
+  private void withDialog(StartFolders.Kind kind, final Consumer<Path> open) {
     application.withLastFolder(
-        this::showFailure,
+        kind,
+        this::showLine,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {

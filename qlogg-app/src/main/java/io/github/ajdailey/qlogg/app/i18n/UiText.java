@@ -658,6 +658,12 @@ public enum UiText {
   OPEN_TOO_MANY_SILENT,
   /** Notice: the count of session files not tried for that reason. */
   NOTICE_OPEN_NOT_TRIED,
+  /** Notice: a dialog to open files did not open, as the user went on meanwhile. */
+  NOTICE_OPEN_DIALOG_DROPPED,
+  /** As above for a save dialog. */
+  NOTICE_SAVE_DIALOG_DROPPED,
+  /** As above for a folder dialog. */
+  NOTICE_FOLDER_DIALOG_DROPPED,
   /** Save: the file was read again while its save dialog was open. */
   SAVE_RELOADED,
   /** The reason of an open that ended on an internal error. */

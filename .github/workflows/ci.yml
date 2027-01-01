@@ -569,6 +569,13 @@ jobs:
       - name: SBOM check
         run: .github/scripts/sbom-components.sh check release/*-sbom.cdx.json
       - name: Publish
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/publish-continuous.sh
+      # A push cancels this run, also while the page is being replaced.
+      - name: Finish a canceled publish
+        if: always() && (steps.publish.outcome == 'cancelled' || steps.publish.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/publish-continuous.sh finish

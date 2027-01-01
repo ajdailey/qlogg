@@ -7,6 +7,7 @@ import io.github.ajdailey.qlogg.app.i18n.Mnemonics;
 import io.github.ajdailey.qlogg.app.i18n.UiText;
 import io.github.ajdailey.qlogg.app.search.FilterFile;
 import io.github.ajdailey.qlogg.app.search.PredefinedFilter;
+import io.github.ajdailey.qlogg.app.view.StartFolders;
 import io.github.ajdailey.qlogg.core.search.MatchMode;
 import io.github.ajdailey.qlogg.ui.swt.platform.CellImages;
 import io.github.ajdailey.qlogg.ui.swt.platform.PlatformTraits;
@@ -297,6 +298,7 @@ final class FiltersDialog {
 
   private void importFile() {
     withDialog(
+        StartFolders.Kind.OPEN,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -310,6 +312,7 @@ final class FiltersDialog {
 
   private void exportFile() {
     withDialog(
+        StartFolders.Kind.SAVE,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -379,6 +382,12 @@ final class FiltersDialog {
         });
   }
 
+  private void showLine(String text) {
+    if (!shell.isDisposed()) {
+      status.setText(Mnemonics.literal(text));
+    }
+  }
+
   private void showFailure(String message) {
     if (!shell.isDisposed()) {
       status.setText(Mnemonics.literal(UiText.FILTERS_FILE_FAILED.format(message)));
@@ -386,9 +395,10 @@ final class FiltersDialog {
   }
 
   /** Opens a file dialog over this one once the folder the system remembers answered. */
-  private void withDialog(final Consumer<Path> open) {
+  private void withDialog(StartFolders.Kind kind, final Consumer<Path> open) {
     application.withLastFolder(
-        this::showFailure,
+        kind,
+        this::showLine,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
